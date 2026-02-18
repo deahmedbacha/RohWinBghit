@@ -1,21 +1,9 @@
-import { useState, useRef } from 'react';
-import { motion } from 'framer-motion';
-import {
-    User,
-    Lock,
-    Bell,
-    Eye,
-    ChevronRight,
-    Save,
-    Trash2,
-    Camera,
-    Loader2,
-    CheckCircle2
-} from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
-import DriverLayout from '../../components/layout/DriverLayout';
 import { useAuthStore } from '../../store/authStore';
 import { userApi, authApi } from '../../services/api';
+import { cn } from '@/utils/cn';
 
 const Settings = () => {
     const { user, setUser } = useAuthStore();
@@ -23,7 +11,6 @@ const Settings = () => {
     const [isLoading, setIsLoading] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement>(null);
 
-    // Form states
     const [profileData, setProfileData] = useState({
         firstName: user?.firstName || '',
         lastName: user?.lastName || '',
@@ -38,10 +25,10 @@ const Settings = () => {
     });
 
     const sections = [
-        { id: 'profile', title: 'Public Profile', icon: <User size={18} />, description: 'Manage visible info' },
-        { id: 'account', title: 'Security', icon: <Lock size={18} />, description: 'Password & access' },
-        { id: 'notifications', title: 'Notifications', icon: <Bell size={18} />, description: 'Alerts & messages' },
-        { id: 'display', title: 'Display', icon: <Eye size={18} />, description: 'Theme & language' }
+        { id: 'profile', title: 'Profil Public', icon: 'person', description: 'Infos visibles' },
+        { id: 'account', title: 'Sécurité', icon: 'lock', description: 'Accès & Pass' },
+        { id: 'notifications', title: 'Alertes', icon: 'notifications', description: 'Messages & Recettes' },
+        { id: 'display', title: 'Préférences', icon: 'palette', description: 'Interface' }
     ];
 
     const handleProfileUpdate = async () => {
@@ -49,9 +36,9 @@ const Settings = () => {
         try {
             const response = await userApi.updateProfile(profileData);
             setUser(response.data.data.user);
-            toast.success('Profile updated!');
+            toast.success('Profil mis à jour !');
         } catch (error) {
-            toast.error('Update failed');
+            toast.error('Échec de la mise à jour');
         } finally {
             setIsLoading(false);
         }
@@ -59,7 +46,7 @@ const Settings = () => {
 
     const handlePasswordChange = async () => {
         if (passwordData.newPassword !== passwordData.confirmPassword) {
-            toast.error('Passwords do not match');
+            toast.error('Les mots de passe ne correspondent pas');
             return;
         }
 
@@ -69,10 +56,10 @@ const Settings = () => {
                 currentPassword: passwordData.currentPassword,
                 newPassword: passwordData.newPassword
             });
-            toast.success('Password changed!');
+            toast.success('Mot de passe changé !');
             setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
         } catch (error) {
-            toast.error('Incorrect current password');
+            toast.error('Mot de passe actuel incorrect');
         } finally {
             setIsLoading(false);
         }
@@ -82,189 +69,205 @@ const Settings = () => {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        const formData = new FormData();
-        formData.append('avatar', file);
-
         setIsLoading(true);
         try {
             await userApi.uploadAvatar(file);
             const userResponse = await authApi.me();
             setUser(userResponse.data.data.user);
-            toast.success('Profile picture updated');
+            toast.success('Photo de profil mise à jour');
         } catch (error) {
-            toast.error('Image upload failed');
+            toast.error('Échec du téléchargement');
         } finally {
             setIsLoading(false);
         }
     };
 
     return (
-        <DriverLayout>
-            <div className="min-h-screen text-white p-6 md:p-10 font-body">
-                <input type="file" ref={avatarInputRef} className="hidden" accept="image/*" onChange={handleAvatarUpload} />
+        <div className="space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <input type="file" ref={avatarInputRef} className="hidden" accept="image/*" onChange={handleAvatarUpload} />
 
-                {/* Header */}
-                <div className="mb-10 max-w-6xl mx-auto">
-                    <h1 className="text-4xl font-display text-accent-teal tracking-wide mb-2">SETTINGS</h1>
-                    <p className="text-white/60 text-lg font-body">Customize your driver account and preferences</p>
-                </div>
+            {/* Header */}
+            <div>
+                <h1 className="text-4xl font-black text-slate-900 tracking-tight mb-2">Paramètres du Compte</h1>
+                <p className="text-slate-500 font-medium">Personnalisez votre identité et sécurisez votre espace chauffeur.</p>
+            </div>
 
-                <div className="flex flex-col lg:flex-row gap-8 max-w-6xl mx-auto">
-                    {/* Sidebar */}
-                    <aside className="w-full lg:w-80 shrink-0 space-y-4">
-                        <div className="bg-white/5 border border-white/10 rounded-3xl overflow-hidden backdrop-blur-xl">
-                            <div className="p-4 space-y-2">
-                                {sections.map((section) => {
-                                    const isActive = activeSection === section.id;
-                                    return (
-                                        <button
-                                            key={section.id}
-                                            onClick={() => setActiveSection(section.id)}
-                                            className={`w-full flex items-center gap-4 p-4 rounded-2xl transition-all group ${isActive
-                                                ? 'bg-accent-teal text-night-900 shadow-glow'
-                                                : 'text-white/60 hover:bg-white/10 hover:text-white'}`}
-                                        >
-                                            <div className={`${isActive ? 'text-night-900' : 'text-white/40 group-hover:text-accent-teal'}`}>
-                                                {section.icon}
-                                            </div>
-                                            <div className="text-left">
-                                                <p className="text-sm font-bold tracking-tight font-display uppercase">{section.title}</p>
-                                                <p className={`text-[10px] font-mono opacity-60 ${isActive ? 'text-night-900' : 'text-white/40'}`}>
-                                                    {section.description}
-                                                </p>
-                                            </div>
-                                            {isActive && <ChevronRight size={14} className="ml-auto opacity-70" />}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-
-                            <div className="p-4 border-t border-white/10 bg-white/5">
-                                <button className="w-full flex items-center gap-3 p-4 rounded-2xl text-red-400 hover:bg-red-500/10 transition-all font-bold text-xs uppercase tracking-widest font-mono">
-                                    <Trash2 size={16} />
-                                    Delete Account
-                                </button>
-                            </div>
+            <div className="flex flex-col lg:flex-row gap-12">
+                {/* Sidebar Navigation */}
+                <aside className="w-full lg:w-80 shrink-0 space-y-6">
+                    <div className="bg-white rounded-[2.5rem] p-4 border border-slate-100 shadow-soft">
+                        <div className="space-y-2">
+                            {sections.map((section) => {
+                                const isActive = activeSection === section.id;
+                                return (
+                                    <button
+                                        key={section.id}
+                                        onClick={() => setActiveSection(section.id)}
+                                        className={cn(
+                                            "w-full flex items-center gap-4 p-4 rounded-2xl transition-all duration-300 group",
+                                            isActive
+                                                ? "bg-slate-900 text-white shadow-xl shadow-slate-200"
+                                                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                                        )}
+                                    >
+                                        <div className={cn(
+                                            "w-10 h-10 rounded-xl flex items-center justify-center transition-all",
+                                            isActive ? "bg-white/10 text-brand-green" : "bg-slate-50 text-slate-400 group-hover:text-brand-green"
+                                        )}>
+                                            <span className="material-symbols-outlined font-black">{section.icon}</span>
+                                        </div>
+                                        <div className="text-left">
+                                            <p className="text-xs font-black tracking-widest uppercase">{section.title}</p>
+                                            <p className={cn(
+                                                "text-[9px] font-bold uppercase tracking-widest",
+                                                isActive ? "text-white/40" : "text-slate-300"
+                                            )}>
+                                                {section.description}
+                                            </p>
+                                        </div>
+                                    </button>
+                                );
+                            })}
                         </div>
-                    </aside>
+                    </div>
 
-                    {/* Content Area */}
-                    <div className="flex-1">
+                    <div className="bg-red-50/50 rounded-[2rem] p-4 border border-red-50">
+                        <button className="w-full flex items-center gap-4 p-4 rounded-2xl text-red-500 hover:bg-red-100 transition-all group">
+                            <span className="material-symbols-outlined font-black group-hover:rotate-12 transition-transform">logout</span>
+                            <span className="text-[10px] font-black uppercase tracking-widest">Déconnexion</span>
+                        </button>
+                    </div>
+                </aside>
+
+                {/* Main Content Area */}
+                <div className="flex-1 bg-white rounded-[3rem] p-10 md:p-14 border border-slate-100 shadow-soft relative overflow-hidden group">
+                    <div className="absolute inset-0 opacity-[0.02] zellige-pattern pointer-events-none group-hover:scale-105 transition-transform duration-1000"></div>
+
+                    <AnimatePresence mode="wait">
                         <motion.div
                             key={activeSection}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="bg-white/5 border border-white/10 rounded-3xl p-8 md:p-10 shadow-card min-h-[600px] backdrop-blur-xl relative overflow-hidden"
+                            initial={{ opacity: 0, x: 20 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{ opacity: 0, x: -20 }}
+                            transition={{ duration: 0.4 }}
+                            className="relative z-10 h-full flex flex-col"
                         >
-                            {/* Ambient Glow */}
-                            <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-accent-teal/5 rounded-full blur-[100px] -mt-20 -mr-20 pointer-events-none"></div>
-
                             {activeSection === 'profile' && (
-                                <div className="space-y-10 relative z-10">
-                                    <div>
-                                        <h3 className="text-3xl font-display text-accent-teal mb-8 tracking-wide">DRIVER PROFILE</h3>
-                                        <div className="flex items-center gap-8 mb-10">
-                                            <div className="relative group">
-                                                <div className="absolute inset-0 bg-accent-teal rounded-3xl blur opacity-20 group-hover:opacity-40 transition-opacity"></div>
+                                <div className="space-y-12">
+                                    {/* Avatar Section */}
+                                    <div className="flex flex-col sm:flex-row items-center gap-10">
+                                        <div className="relative group/avatar">
+                                            <div className="absolute inset-0 bg-brand-green rounded-[3rem] blur-2xl opacity-0 group-hover/avatar:opacity-20 transition-opacity"></div>
+                                            <div className="relative w-40 h-40 rounded-[3rem] overflow-hidden border-4 border-white shadow-2xl">
                                                 <img
-                                                    src={user?.avatarUrl ? (user.avatarUrl.startsWith('http') ? user.avatarUrl : `http://localhost:5001${user.avatarUrl}`) : "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png"}
+                                                    src={user?.avatarUrl ? (user.avatarUrl.startsWith('http') ? user.avatarUrl : `${import.meta.env.VITE_API_URL || 'http://localhost:5001'}${user.avatarUrl}`) : "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png"}
                                                     alt="Avatar"
-                                                    className="relative w-28 h-28 rounded-3xl object-cover border-2 border-white/20 shadow-2xl"
+                                                    className="w-full h-full object-cover group-hover/avatar:scale-110 transition-transform duration-700"
                                                 />
                                                 <button
                                                     onClick={() => avatarInputRef.current?.click()}
-                                                    className="absolute -right-3 -bottom-3 bg-accent-teal text-night-900 p-3 rounded-xl shadow-lg hover:scale-110 hover:shadow-glow transition-all"
+                                                    className="absolute inset-0 bg-slate-900/60 flex items-center justify-center opacity-0 group-hover/avatar:opacity-100 transition-opacity"
                                                 >
-                                                    <Camera size={18} />
+                                                    <span className="material-symbols-outlined text-white text-3xl font-black">photo_camera</span>
                                                 </button>
                                             </div>
-                                            <div>
-                                                <h4 className="font-display text-2xl text-white tracking-wide">{user?.fullName}</h4>
-                                                <p className="text-sm text-white/40 font-mono mb-3">{user?.email}</p>
-                                                <div className="flex gap-2">
-                                                    <span className="text-[10px] bg-accent-teal/10 text-accent-teal px-3 py-1 rounded-full font-bold uppercase tracking-widest border border-accent-teal/20 font-mono">Pro Driver</span>
-                                                    {user?.isVerified && (
-                                                        <span className="text-[10px] bg-green-500/10 text-green-400 px-3 py-1 rounded-full font-bold uppercase tracking-widest border border-green-500/20 flex items-center gap-1 font-mono">
-                                                            <CheckCircle2 size={12} /> Verified
-                                                        </span>
-                                                    )}
+                                        </div>
+                                        <div className="text-center sm:text-left space-y-3">
+                                            <h4 className="text-3xl font-black text-slate-900 tracking-tight">{user?.fullName}</h4>
+                                            <p className="text-slate-400 font-medium">Chauffeur certifié RohWin</p>
+                                            <div className="flex flex-wrap justify-center sm:justify-start gap-4 pt-2">
+                                                <div className="flex items-center gap-2 px-4 py-2 bg-green-50 rounded-xl text-brand-green border border-green-100">
+                                                    <span className="material-symbols-outlined text-sm font-black">verified_user</span>
+                                                    <span className="text-[10px] font-black uppercase tracking-widest">Identité confirmée</span>
+                                                </div>
+                                                <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl text-slate-500 border border-slate-100">
+                                                    <span className="material-symbols-outlined text-sm font-black">grade</span>
+                                                    <span className="text-[10px] font-black uppercase tracking-widest">4.9/5 Rating</span>
                                                 </div>
                                             </div>
                                         </div>
+                                    </div>
 
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                            <div className="space-y-3">
-                                                <label className="text-xs font-bold text-white/40 uppercase tracking-widest ml-1 font-mono">First Name</label>
-                                                <input
-                                                    type="text"
-                                                    value={profileData.firstName}
-                                                    onChange={e => setProfileData(p => ({ ...p, firstName: e.target.value }))}
-                                                    className="w-full bg-night-800 border border-white/10 rounded-xl px-5 py-4 focus:ring-2 focus:ring-accent-teal outline-none text-white font-bold transition-all focus:border-accent-teal/50"
-                                                />
-                                            </div>
-                                            <div className="space-y-3">
-                                                <label className="text-xs font-bold text-white/40 uppercase tracking-widest ml-1 font-mono">Last Name</label>
-                                                <input
-                                                    type="text"
-                                                    value={profileData.lastName}
-                                                    onChange={e => setProfileData(p => ({ ...p, lastName: e.target.value }))}
-                                                    className="w-full bg-night-800 border border-white/10 rounded-xl px-5 py-4 focus:ring-2 focus:ring-accent-teal outline-none text-white font-bold transition-all focus:border-accent-teal/50"
-                                                />
-                                            </div>
-                                            <div className="space-y-3">
-                                                <label className="text-xs font-bold text-white/40 uppercase tracking-widest ml-1 font-mono">Phone Number</label>
+                                    {/* Profile Form */}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Prénom</label>
+                                            <input
+                                                type="text"
+                                                value={profileData.firstName}
+                                                onChange={e => setProfileData(p => ({ ...p, firstName: e.target.value }))}
+                                                className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-4 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Nom de famille</label>
+                                            <input
+                                                type="text"
+                                                value={profileData.lastName}
+                                                onChange={e => setProfileData(p => ({ ...p, lastName: e.target.value }))}
+                                                className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-4 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
+                                            />
+                                        </div>
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Téléphone Mobile</label>
+                                            <div className="relative">
+                                                <span className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">DZ</span>
                                                 <input
                                                     type="tel"
                                                     value={profileData.phone}
                                                     onChange={e => setProfileData(p => ({ ...p, phone: e.target.value }))}
-                                                    className="w-full bg-night-800 border border-white/10 rounded-xl px-5 py-4 focus:ring-2 focus:ring-accent-teal outline-none text-white font-bold transition-all focus:border-accent-teal/50"
+                                                    className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-14 py-4 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
                                                 />
                                             </div>
-                                            <div className="md:col-span-2 space-y-3">
-                                                <label className="text-xs font-bold text-white/40 uppercase tracking-widest ml-1 font-mono">Bio</label>
-                                                <textarea
-                                                    value={profileData.bio}
-                                                    onChange={e => setProfileData(p => ({ ...p, bio: e.target.value }))}
-                                                    placeholder="Tell passengers about yourself..."
-                                                    className="w-full h-32 bg-night-800 border border-white/10 rounded-xl px-5 py-4 focus:ring-2 focus:ring-accent-teal outline-none text-white font-bold resize-none transition-all focus:border-accent-teal/50"
-                                                />
-                                            </div>
+                                        </div>
+                                        <div className="md:col-span-2 space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Bio & Présentation</label>
+                                            <textarea
+                                                value={profileData.bio}
+                                                onChange={e => setProfileData(p => ({ ...p, bio: e.target.value }))}
+                                                placeholder="Partagez vos règles de conduite, vos préférences musicales..."
+                                                className="w-full h-40 bg-slate-50 border border-slate-100 rounded-[1.5rem] px-6 py-5 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-medium resize-none transition-all placeholder:text-slate-300"
+                                            />
                                         </div>
                                     </div>
                                 </div>
                             )}
 
                             {activeSection === 'account' && (
-                                <div className="space-y-10 relative z-10">
-                                    <h3 className="text-3xl font-display text-accent-teal mb-8 tracking-wide">SECURITY & ACCESS</h3>
-                                    <div className="space-y-6 max-w-md">
-                                        <div className="space-y-3">
-                                            <label className="text-xs font-bold text-white/40 uppercase tracking-widest ml-1 font-mono">Current Password</label>
+                                <div className="space-y-12 max-w-xl">
+                                    <div>
+                                        <h3 className="text-3xl font-black text-slate-900 tracking-tight mb-4">Sécurité du Compte</h3>
+                                        <p className="text-slate-500 font-medium">Modifiez votre mot de passe régulièrement pour plus de sécurité.</p>
+                                    </div>
+
+                                    <div className="space-y-8">
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Mot de passe actuel</label>
                                             <input
                                                 type="password"
                                                 value={passwordData.currentPassword}
                                                 onChange={e => setPasswordData(p => ({ ...p, currentPassword: e.target.value }))}
-                                                className="w-full bg-night-800 border border-white/10 rounded-xl px-5 py-4 focus:ring-2 focus:ring-accent-teal outline-none text-white font-bold transition-all focus:border-accent-teal/50"
+                                                className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-5 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
                                                 placeholder="••••••••"
                                             />
                                         </div>
-                                        <div className="space-y-3">
-                                            <label className="text-xs font-bold text-white/40 uppercase tracking-widest ml-1 font-mono">New Password</label>
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Nouveau mot de passe</label>
                                             <input
                                                 type="password"
                                                 value={passwordData.newPassword}
                                                 onChange={e => setPasswordData(p => ({ ...p, newPassword: e.target.value }))}
-                                                className="w-full bg-night-800 border border-white/10 rounded-xl px-5 py-4 focus:ring-2 focus:ring-accent-teal outline-none text-white font-bold transition-all focus:border-accent-teal/50"
+                                                className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-5 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
                                                 placeholder="••••••••"
                                             />
                                         </div>
-                                        <div className="space-y-3">
-                                            <label className="text-xs font-bold text-white/40 uppercase tracking-widest ml-1 font-mono">Confirm Password</label>
+                                        <div className="space-y-2">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Confirmer nouveau mot de passe</label>
                                             <input
                                                 type="password"
                                                 value={passwordData.confirmPassword}
                                                 onChange={e => setPasswordData(p => ({ ...p, confirmPassword: e.target.value }))}
-                                                className="w-full bg-night-800 border border-white/10 rounded-xl px-5 py-4 focus:ring-2 focus:ring-accent-teal outline-none text-white font-bold transition-all focus:border-accent-teal/50"
+                                                className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-5 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
                                                 placeholder="••••••••"
                                             />
                                         </div>
@@ -273,40 +276,76 @@ const Settings = () => {
                             )}
 
                             {activeSection === 'notifications' && (
-                                <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center">
-                                    <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-6 text-white/20 border border-white/10">
-                                        <Bell size={32} />
+                                <div className="space-y-10">
+                                    <div>
+                                        <h3 className="text-3xl font-black text-slate-900 tracking-tight mb-4">Centrale de Notifications</h3>
+                                        <p className="text-slate-500 font-medium">Gérez comment et quand vous recevez des alertes.</p>
                                     </div>
-                                    <h3 className="text-xl font-display text-white mb-2 tracking-wide">NOTIFICATIONS COMING SOON</h3>
-                                    <p className="text-white/40 font-mono text-sm">You'll be able to manage your alerts here.</p>
+
+                                    <div className="grid grid-cols-1 gap-6">
+                                        {[
+                                            { title: 'Nouvelles Réservations', desc: 'Alertes par email et push quand un voyageur réserve.' },
+                                            { title: 'Rapports Financiers', desc: 'Recevez un récapitulatif de vos gains chaque fin de semaine.' },
+                                            { title: 'Messages Chat', desc: 'Notifications immédiates pour les messages des passagers.' }
+                                        ].map((item, i) => (
+                                            <div key={i} className="flex items-center justify-between p-8 bg-slate-50 rounded-[2rem] border border-slate-50">
+                                                <div className="space-y-1">
+                                                    <p className="text-sm font-black text-slate-900 uppercase tracking-tight">{item.title}</p>
+                                                    <p className="text-xs text-slate-500 font-medium">{item.desc}</p>
+                                                </div>
+                                                <button className="w-16 h-10 bg-brand-green rounded-full relative p-1 transition-colors">
+                                                    <div className="w-8 h-8 bg-white rounded-full absolute right-1"></div>
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
 
                             {activeSection === 'display' && (
-                                <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center">
-                                    <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-6 text-white/20 border border-white/10">
-                                        <Eye size={32} />
+                                <div className="space-y-10">
+                                    <div>
+                                        <h3 className="text-3xl font-black text-slate-900 tracking-tight mb-4">Configuration Visuelle</h3>
+                                        <p className="text-slate-500 font-medium">Personnalisez votre interface RohWin.</p>
                                     </div>
-                                    <h3 className="text-xl font-display text-white mb-2 tracking-wide">THEME SETTINGS LOCKED</h3>
-                                    <p className="text-white/40 font-mono text-sm">System is currently locked to Dark Mode.</p>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                                        <div className="p-8 bg-slate-900 rounded-[2.5rem] text-white border-4 border-brand-green/30">
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-brand-green mb-4">Actif</p>
+                                            <h4 className="text-xl font-black mb-2 tracking-tight">Thème Light Luxe</h4>
+                                            <p className="text-sm text-white/50 leading-relaxed font-medium">L'interface premium par défaut, optimisée pour la clarté.</p>
+                                        </div>
+                                        <div className="p-8 bg-white rounded-[2.5rem] border-2 border-slate-50 opacity-40 grayscale pointer-events-none">
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-slate-300 mb-4">Bientôt</p>
+                                            <h4 className="text-xl font-black mb-2 tracking-tight text-slate-900">Mode Sombre</h4>
+                                            <p className="text-sm text-slate-400 leading-relaxed font-medium">Une version contrastée pour la conduite de nuit.</p>
+                                        </div>
+                                    </div>
                                 </div>
                             )}
 
-                            <div className="mt-12 pt-8 border-t border-white/10 flex justify-end relative z-10">
+                            {/* Sticky Footer for current section actions */}
+                            <div className="mt-auto pt-14 flex justify-end">
                                 <button
                                     disabled={isLoading}
                                     onClick={activeSection === 'profile' ? handleProfileUpdate : handlePasswordChange}
-                                    className="bg-accent-teal text-night-900 px-10 py-4 rounded-full font-bold uppercase tracking-widest text-xs hover:shadow-glow hover:scale-[1.02] active:scale-95 transition-all flex items-center gap-3 disabled:opacity-50"
+                                    className="bg-brand-green text-white px-12 py-5 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-2xl shadow-brand-green/20 hover:scale-[1.02] active:scale-[0.95] transition-all flex items-center gap-3 disabled:opacity-50"
                                 >
-                                    {isLoading ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-                                    Save Changes
+                                    {isLoading ? (
+                                        <div className="w-5 h-5 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+                                    ) : (
+                                        <>
+                                            <span className="material-symbols-outlined font-black text-sm">save</span>
+                                            Enregistrer les modifications
+                                        </>
+                                    )}
                                 </button>
                             </div>
                         </motion.div>
-                    </div>
+                    </AnimatePresence>
                 </div>
             </div>
-        </DriverLayout>
+        </div>
     );
 };
 

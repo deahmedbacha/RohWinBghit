@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { userApi } from '../../services/api';
 import { toast } from 'react-hot-toast';
+import { cn } from '@/utils/cn';
 
-const PassengerProfile: React.FC = () => {
+const Profile: React.FC = () => {
     const { user, setUser } = useAuthStore();
     const [activeSection, setActiveSection] = useState('personal');
     const [isEditing, setIsEditing] = useState(false);
@@ -36,73 +37,92 @@ const PassengerProfile: React.FC = () => {
         }
     };
 
-    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : "Amine Dahmani";
+    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : "Utilisateur";
 
     const menuItems = [
-        { id: 'personal', icon: 'person', label: 'Infos Personnelles' },
-        { id: 'security', icon: 'shield', label: 'Sécurité & Accès' },
-        { id: 'preferences', icon: 'tune', label: 'Préférences' },
+        { id: 'personal', icon: 'person', label: 'Compte' },
+        { id: 'security', icon: 'verified_user', label: 'Sécurité' },
+        { id: 'preferences', icon: 'tune', label: 'Réglages' },
     ];
 
     return (
-        <div className="max-w-6xl mx-auto py-8 animate-fade-in">
-            <div className="bg-white/70 dark:bg-slate-900/40 backdrop-blur-2xl rounded-[3rem] border border-white dark:border-slate-800 shadow-elevated overflow-hidden mb-20 transition-all">
-                {/* Premium Profile Header */}
-                <div className="h-64 bg-slate-900 dark:bg-slate-950 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-40 bg-primary/20 blur-[120px] rounded-full translate-x-1/2 -translate-y-1/2"></div>
-                    <div className="absolute bottom-0 left-0 p-32 bg-secondary/10 blur-[100px] rounded-full -translate-x-1/2 translate-y-1/2"></div>
+        <div className="min-h-screen bg-white relative overflow-hidden font-sans text-slate-900 pb-20">
+            {/* Background Pattern */}
+            <div className="absolute inset-0 z-0 pointer-events-none zellige-pattern opacity-[0.03] h-full w-full"></div>
 
-                    <div className="absolute -bottom-20 left-12 flex items-end gap-8 z-10 transition-transform hover:scale-[1.02] duration-500">
-                        <div className="relative group">
-                            <img
-                                src={user?.avatarUrl || "https://ui-avatars.com/api/?name=Amine+Dahmani&background=2bee6c&color=fff&bold=true"}
-                                alt="Avatar"
-                                className="w-48 h-48 rounded-[2.5rem] object-cover border-8 border-white dark:border-slate-900 shadow-2xl transition-all"
-                            />
-                            <button className="absolute bottom-4 right-4 p-3 bg-primary text-slate-900 rounded-2xl shadow-xl hover:scale-110 active:scale-95 transition-all opacity-0 group-hover:opacity-100 flex items-center justify-center">
-                                <span className="material-symbols-outlined font-black">photo_camera</span>
-                            </button>
-                        </div>
-                        <div className="mb-24">
-                            <h2 className="text-4xl font-black text-white flex items-center gap-3 tracking-tighter">
-                                {displayName}
-                                <span className="material-symbols-outlined text-primary text-3xl fill-1">verified</span>
-                            </h2>
-                            <p className="text-slate-400 font-bold mt-2 uppercase tracking-[0.2em] text-xs">Membre Élite • Depuis 2023</p>
-                        </div>
-                    </div>
+            <div className="relative z-10 max-w-7xl mx-auto px-6 pt-12">
+                {/* Header */}
+                <div className="mb-12">
+                    <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight mb-4">
+                        Mon <span className="text-brand-green">Profil</span>
+                    </h1>
+                    <p className="text-slate-500 text-lg font-medium max-w-xl leading-relaxed">
+                        Gérez vos informations personnelles et personnalisez votre expérience de voyage.
+                    </p>
                 </div>
 
-                <div className="pt-32 px-12 pb-16">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-16">
-                        {/* Interactive Sidebar */}
-                        <aside className="lg:col-span-3">
-                            <nav className="flex flex-col gap-3">
-                                <p className="text-[10px] font-black text-slate-400 dark:text-slate-600 uppercase tracking-[0.2em] ml-6 mb-4">SETTINGS</p>
-                                {menuItems.map((item) => {
-                                    const isActive = activeSection === item.id;
-                                    return (
-                                        <button
-                                            key={item.id}
-                                            onClick={() => setActiveSection(item.id)}
-                                            className={`w-full flex items-center gap-4 px-8 py-5 rounded-[1.5rem] font-black text-sm transition-all group ${isActive
-                                                ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-xl'
-                                                : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60'
-                                                }`}
-                                        >
-                                            <span className={`material-symbols-outlined font-black ${isActive ? 'fill-1' : 'group-hover:scale-110 transition-transform'}`}>{item.icon}</span>
-                                            {item.label}
-                                        </button>
-                                    );
-                                })}
-                            </nav>
-                        </aside>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+                    {/* Sidebar / Profile Summary */}
+                    <div className="lg:col-span-4 space-y-8">
+                        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-soft p-10 text-center relative overflow-hidden group">
+                            <div className="absolute top-0 right-0 p-24 bg-brand-green/5 blur-[80px] rounded-full -translate-y-1/2 translate-x-1/2"></div>
 
-                        {/* Content Area */}
-                        <div className="lg:col-span-9 bg-slate-50/50 dark:bg-slate-800/10 rounded-[2.5rem] p-10 border border-slate-100 dark:border-slate-800/50">
+                            <div className="relative z-10 flex flex-col items-center">
+                                <div className="relative group/avatar mb-8">
+                                    <img
+                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=random&bold=true`}
+                                        alt="Avatar"
+                                        className="w-40 h-40 rounded-[2.5rem] object-cover border-4 border-slate-50 shadow-xl transition-all group-hover/avatar:scale-105"
+                                    />
+                                    <button className="absolute bottom-2 right-2 w-10 h-10 bg-brand-green text-white rounded-xl shadow-lg flex items-center justify-center hover:scale-110 active:scale-95 transition-all opacity-0 group-hover/avatar:opacity-100">
+                                        <span className="material-symbols-outlined text-base font-black">photo_camera</span>
+                                    </button>
+                                </div>
+                                <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-1 flex items-center gap-2">
+                                    {displayName}
+                                    <span className="material-symbols-outlined text-brand-green text-xl fill-1">verified</span>
+                                </h2>
+                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-8">Passager Vérifié</p>
+
+                                <div className="grid grid-cols-2 gap-4 w-full">
+                                    <div className="bg-slate-50 p-4 rounded-2xl">
+                                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Trajets</p>
+                                        <p className="text-lg font-black text-slate-900">24</p>
+                                    </div>
+                                    <div className="bg-slate-50 p-4 rounded-2xl">
+                                        <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Note</p>
+                                        <p className="text-lg font-black text-slate-900">4.9/5</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Navigation Menu */}
+                        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-soft p-4 space-y-2">
+                            {menuItems.map((item) => (
+                                <button
+                                    key={item.id}
+                                    onClick={() => setActiveSection(item.id)}
+                                    className={cn(
+                                        "w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all",
+                                        activeSection === item.id
+                                            ? "bg-slate-900 text-white shadow-lg"
+                                            : "text-slate-500 hover:bg-slate-50"
+                                    )}
+                                >
+                                    <span className="material-symbols-outlined text-lg">{item.icon}</span>
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Content Area */}
+                    <div className="lg:col-span-8">
+                        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-soft p-10 min-h-[600px]">
                             <div className="flex items-center justify-between mb-12">
-                                <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight italic">
-                                    {menuItems.find(i => i.id === activeSection)?.label}
+                                <h3 className="text-2xl font-black text-slate-900 tracking-tight">
+                                    {menuItems.find(i => i.id === activeSection)?.label} Detials
                                 </h3>
                                 <button
                                     onClick={() => {
@@ -117,99 +137,88 @@ const PassengerProfile: React.FC = () => {
                                         }
                                         setIsEditing(!isEditing);
                                     }}
-                                    className={`px-6 py-3 rounded-2xl font-black text-xs transition-all flex items-center gap-2 uppercase tracking-widest ${isEditing ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:scale-105' : 'bg-primary/20 text-primary hover:bg-primary shadow-sm hover:text-slate-900 hover:scale-105'
-                                        }`}
+                                    className={cn(
+                                        "px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center gap-2",
+                                        isEditing
+                                            ? "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                                            : "bg-brand-green/10 text-brand-green hover:bg-brand-green hover:text-white"
+                                    )}
                                 >
-                                    <span className="material-symbols-outlined text-base font-black">{isEditing ? 'close' : 'edit'}</span>
-                                    {isEditing ? 'ANNULER' : 'MODIFIER'}
+                                    <span className="material-symbols-outlined text-sm font-black">{isEditing ? 'close' : 'edit'}</span>
+                                    {isEditing ? 'Annuler' : 'Modifier'}
                                 </button>
                             </div>
 
                             {activeSection === 'personal' && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                    <div className="space-y-3 group">
-                                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-4">PRÉNOM</label>
-                                        <div className="relative">
-                                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">person</span>
-                                            <input
-                                                type="text"
-                                                name="firstName"
-                                                value={formData.firstName}
-                                                onChange={handleInputChange}
-                                                disabled={!isEditing}
-                                                className="w-full pl-12 pr-6 py-4 bg-white dark:bg-slate-800/40 border-2 border-transparent rounded-2xl text-sm font-bold focus:border-primary/30 outline-none transition-all disabled:opacity-50 dark:text-white"
-                                            />
+                                <div className="space-y-8">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                        <div className="space-y-3">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4">Prénom</label>
+                                            <div className="relative">
+                                                <input
+                                                    type="text"
+                                                    name="firstName"
+                                                    value={formData.firstName}
+                                                    onChange={handleInputChange}
+                                                    disabled={!isEditing}
+                                                    className="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold focus:ring-4 focus:ring-brand-green/5 transition-all outline-none disabled:opacity-50"
+                                                />
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div className="space-y-3 group">
-                                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-4">NOM</label>
-                                        <div className="relative">
-                                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">badge</span>
+                                        <div className="space-y-3">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4">Nom</label>
                                             <input
                                                 type="text"
                                                 name="lastName"
                                                 value={formData.lastName}
                                                 onChange={handleInputChange}
                                                 disabled={!isEditing}
-                                                className="w-full pl-12 pr-6 py-4 bg-white dark:bg-slate-800/40 border-2 border-transparent rounded-2xl text-sm font-bold focus:border-primary/30 outline-none transition-all disabled:opacity-50 dark:text-white"
+                                                className="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold focus:ring-4 focus:ring-brand-green/5 transition-all outline-none disabled:opacity-50"
                                             />
                                         </div>
-                                    </div>
-                                    <div className="space-y-3 group">
-                                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-4">EMAIL</label>
-                                        <div className="relative">
-                                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">alternate_email</span>
+                                        <div className="space-y-3">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4">Email</label>
                                             <input
                                                 type="email"
                                                 name="email"
                                                 value={formData.email}
                                                 onChange={handleInputChange}
                                                 disabled={!isEditing}
-                                                className="w-full pl-12 pr-6 py-4 bg-white dark:bg-slate-800/40 border-2 border-transparent rounded-2xl text-sm font-bold focus:border-primary/30 outline-none transition-all disabled:opacity-50 dark:text-white"
+                                                className="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold focus:ring-4 focus:ring-brand-green/5 transition-all outline-none disabled:opacity-50"
                                             />
                                         </div>
-                                    </div>
-                                    <div className="space-y-3 group">
-                                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-4">TÉLÉPHONE</label>
-                                        <div className="relative">
-                                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">phone_iphone</span>
+                                        <div className="space-y-3">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4">Téléphone</label>
                                             <input
                                                 type="tel"
                                                 name="phone"
                                                 value={formData.phone}
                                                 onChange={handleInputChange}
                                                 disabled={!isEditing}
-                                                className="w-full pl-12 pr-6 py-4 bg-white dark:bg-slate-800/40 border-2 border-transparent rounded-2xl text-sm font-bold focus:border-primary/30 outline-none transition-all disabled:opacity-50 dark:text-white"
+                                                className="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold focus:ring-4 focus:ring-brand-green/5 transition-all outline-none disabled:opacity-50"
                                             />
-                                            <span className="material-symbols-outlined absolute right-4 top-1/2 -translate-y-1/2 text-[#13ec6d] text-base font-black fill-1">check_circle</span>
                                         </div>
                                     </div>
-
-                                    <div className="md:col-span-2 space-y-3 group text-left">
-                                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-4">BIO & PRÉSENTATION</label>
-                                        <div className="relative">
-                                            <span className="material-symbols-outlined absolute left-4 top-6 text-slate-400 group-focus-within:text-primary transition-colors">history_edu</span>
-                                            <textarea
-                                                rows={4}
-                                                name="bio"
-                                                value={formData.bio}
-                                                onChange={handleInputChange}
-                                                disabled={!isEditing}
-                                                placeholder="Parlez de vous, vos préférences de voyage..."
-                                                className="w-full pl-12 pr-6 py-4 bg-white dark:bg-slate-800/40 border-2 border-transparent rounded-2xl text-sm font-bold focus:border-primary/30 outline-none transition-all disabled:opacity-50 dark:text-white resize-none"
-                                            />
-                                        </div>
+                                    <div className="space-y-3">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4">Bio & Présentation</label>
+                                        <textarea
+                                            name="bio"
+                                            value={formData.bio}
+                                            onChange={handleInputChange}
+                                            disabled={!isEditing}
+                                            rows={4}
+                                            className="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold focus:ring-4 focus:ring-brand-green/5 transition-all outline-none disabled:opacity-50 resize-none"
+                                        />
                                     </div>
 
                                     {isEditing && (
-                                        <div className="md:col-span-2 pt-8 flex justify-end">
+                                        <div className="pt-8 w-full">
                                             <button
                                                 onClick={handleSave}
                                                 disabled={loading}
-                                                className="bg-primary text-slate-900 font-black py-4 px-12 rounded-2xl shadow-xl shadow-primary/20 hover:scale-105 transition-all active:scale-95 disabled:opacity-50 flex items-center gap-2"
+                                                className="w-full bg-brand-green text-white font-black py-4 rounded-2xl shadow-lg shadow-brand-green/20 hover:bg-brand-dark transition-all active:scale-95 flex items-center justify-center gap-2 uppercase tracking-[0.2em] text-[10px]"
                                             >
-                                                {loading ? <span className="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin"></span> : <span className="material-symbols-outlined font-black">save</span>}
-                                                SAUVEGARDER
+                                                {loading ? <span className="w-4 h-4 border-2 border-white/50 border-t-white rounded-full animate-spin"></span> : 'Sauvegarder les modifications'}
                                             </button>
                                         </div>
                                     )}
@@ -217,24 +226,24 @@ const PassengerProfile: React.FC = () => {
                             )}
 
                             {activeSection === 'security' && (
-                                <div className="space-y-10 max-w-xl">
+                                <div className="space-y-8 max-w-md">
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-4">MOT DE PASSE ACTUEL</label>
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4">Ancien mot de passe</label>
                                         <input
                                             type="password"
                                             placeholder="••••••••••••"
-                                            className="w-full px-6 py-4 bg-white dark:bg-slate-800/40 border-2 border-transparent rounded-2xl text-sm font-bold focus:border-primary/30 outline-none dark:text-white"
+                                            className="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold outline-none"
                                         />
                                     </div>
                                     <div className="space-y-3">
-                                        <label className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] ml-4">NOUVEAU MOT DE PASSE</label>
+                                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-4">Nouveau mot de passe</label>
                                         <input
                                             type="password"
                                             placeholder="••••••••••••"
-                                            className="w-full px-6 py-4 bg-white dark:bg-slate-800/40 border-2 border-transparent rounded-2xl text-sm font-bold focus:border-primary/30 outline-none dark:text-white"
+                                            className="w-full px-6 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold outline-none"
                                         />
                                     </div>
-                                    <button className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-black py-4 px-10 rounded-2xl transition-all shadow-xl active:scale-95 uppercase tracking-widest text-xs">
+                                    <button className="bg-slate-900 text-white font-black py-4 px-10 rounded-2xl transition-all shadow-xl uppercase tracking-widest text-[9px] hover:bg-slate-800">
                                         Mettre à jour la sécurité
                                     </button>
                                 </div>
@@ -243,23 +252,23 @@ const PassengerProfile: React.FC = () => {
                             {activeSection === 'preferences' && (
                                 <div className="space-y-6">
                                     {[
-                                        { title: 'Notifications Push', desc: 'Alertes en temps réel pour vos messages et trajets.', icon: 'notifications_active' },
-                                        { title: 'Email de Campagne', desc: 'Offres exclusives et nouveautés de la plateforme.', icon: 'mail' },
-                                        { title: 'Mode Sombre', desc: "Adapter l'interface pour une lecture nocturne.", icon: 'dark_mode', isToggle: true },
+                                        { title: 'Notifications Push', desc: 'Alertes en temps réel pour vos messages.', icon: 'notifications' },
+                                        { title: 'Email de Campagne', desc: 'Nos offres et bons plans.', icon: 'mail' },
+                                        { title: 'Partage de données', desc: "Améliorer l'expérience utilisateur.", icon: 'share' },
                                     ].map((pref, i) => (
-                                        <div key={i} className="flex items-center justify-between p-6 bg-white dark:bg-slate-800/40 rounded-3xl border border-transparent hover:border-primary/20 transition-all shadow-sm group">
+                                        <div key={i} className="flex items-center justify-between p-6 bg-slate-50 rounded-[1.75rem] border border-transparent hover:border-brand-green/10 transition-all group">
                                             <div className="flex items-center gap-6">
-                                                <div className="w-14 h-14 bg-slate-50 dark:bg-slate-800 rounded-2xl flex items-center justify-center text-slate-400 group-hover:bg-primary group-hover:text-slate-900 transition-all">
-                                                    <span className="material-symbols-outlined font-black">{pref.icon}</span>
+                                                <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center text-slate-400 group-hover:text-brand-green transition-all shadow-sm">
+                                                    <span className="material-symbols-outlined text-xl">{pref.icon}</span>
                                                 </div>
                                                 <div>
-                                                    <p className="text-base font-black text-slate-900 dark:text-white leading-none">{pref.title}</p>
-                                                    <p className="text-xs text-slate-500 font-medium mt-2">{pref.desc}</p>
+                                                    <p className="text-sm font-black text-slate-900 leading-none">{pref.title}</p>
+                                                    <p className="text-[10px] text-slate-400 font-bold mt-2 uppercase tracking-tight">{pref.desc}</p>
                                                 </div>
                                             </div>
                                             <label className="relative inline-flex items-center cursor-pointer">
                                                 <input type="checkbox" className="sr-only peer" defaultChecked={i < 2} />
-                                                <div className="w-14 h-7 bg-slate-200 peer-focus:outline-none dark:bg-slate-700 peer-checked:after:translate-x-7 peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary rounded-full"></div>
+                                                <div className="w-12 h-6 bg-slate-200 peer-focus:outline-none peer-checked:after:translate-x-6 peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-green rounded-full"></div>
                                             </label>
                                         </div>
                                     ))}
@@ -273,4 +282,4 @@ const PassengerProfile: React.FC = () => {
     );
 };
 
-export default PassengerProfile;
+export default Profile;

@@ -4,30 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import {
-  MapPin,
-  Calendar,
-  Clock,
-  Users as UsersIcon,
-  Car,
-  Banknote,
-  CheckCircle,
-  ChevronRight,
-  ChevronLeft,
-  Briefcase,
-  Cigarette,
-  PawPrint,
-  Zap,
-  Info,
-  ArrowRightLeft
-} from 'lucide-react'
 import toast from 'react-hot-toast'
 import { tripsApi, wilayasApi, vehiclesApi } from '../../services/api'
 import { useQuery } from '@tanstack/react-query'
 import { WILAYA_COORDS } from '../../constants/wilayaCoords'
-import DriverLayout from '../../components/layout/DriverLayout'
 import TripMap from '../../components/trips/TripMap'
 import { useAuthStore } from '../../store/authStore'
+import { cn } from '@/utils/cn'
 
 const tripSchema = z.object({
   fromWilayaId: z.number().min(1, 'Sélectionnez une wilaya de départ'),
@@ -49,10 +32,10 @@ const tripSchema = z.object({
 type TripFormData = z.infer<typeof tripSchema>
 
 const steps = [
-  { id: 1, title: 'Itinéraire', icon: MapPin },
-  { id: 2, title: 'Date & Heure', icon: Calendar },
-  { id: 3, title: 'Détails', icon: Car },
-  { id: 4, title: 'Confirmation', icon: CheckCircle },
+  { id: 1, title: 'Itinéraire', icon: 'location_on' },
+  { id: 2, title: 'Date & Heure', icon: 'calendar_month' },
+  { id: 3, title: 'Détails', icon: 'directions_car' },
+  { id: 4, title: 'Confirmation', icon: 'check_circle' },
 ]
 
 const PublishTrip = () => {
@@ -116,7 +99,6 @@ const PublishTrip = () => {
       const fromCoords = WILAYA_COORDS[data.fromWilayaId];
       const toCoords = WILAYA_COORDS[data.toWilayaId];
 
-      // Calculate distance and duration (simple approximation)
       const R = 6371;
       const dLat = (toCoords[0] - fromCoords[0]) * Math.PI / 180;
       const dLon = (toCoords[1] - fromCoords[1]) * Math.PI / 180;
@@ -172,405 +154,379 @@ const PublishTrip = () => {
     }
   }
 
-  const renderStepContent = () => {
-    switch (currentStep) {
-      case 1:
-        return (
-          <div className="space-y-6">
-            <div className="bg-night-800/80 p-6 rounded-3xl border border-border shadow-card backdrop-blur-md">
-              <h3 className="text-xl font-display text-text-primary mb-6 flex items-center gap-3 tracking-wide">
-                <div className="w-10 h-10 rounded-xl bg-accent-teal/10 flex items-center justify-center border border-accent-teal/20">
-                  <MapPin className="text-accent-teal" size={20} />
-                </div>
-                Où allez-vous ?
-              </h3>
-
-              <div className="space-y-6 relative">
-                {/* Departure */}
-                <div className="relative">
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block font-mono">D'où partez-vous ?</label>
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    <select
-                      {...register('fromWilayaId', { valueAsNumber: true })}
-                      className="flex-[2] bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold appearance-none"
-                    >
-                      <option value="">Wilaya de départ</option>
-                      {wilayas?.map((w: any) => (
-                        <option key={w.code} value={w.code}>
-                          {w.code} - {w.name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      {...register('fromCity')}
-                      type="text"
-                      className="flex-[3] bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold placeholder:text-text-muted/50"
-                      placeholder="Ville / Commune"
-                    />
-                  </div>
-                  {(errors.fromWilayaId || errors.fromCity) && (
-                    <p className="mt-2 text-xs font-bold text-accent-red uppercase tracking-wide">Informations de départ requises</p>
-                  )}
-                </div>
-
-                {/* Swap Button */}
-                <div className="flex justify-center -my-6 relative z-10">
-                  <button
-                    type="button"
-                    onClick={handleSwap}
-                    className="bg-night-900 border border-border p-3 rounded-full hover:rotate-180 transition-all duration-500 text-accent-teal shadow-glow hover:bg-night-800 active:scale-95"
-                  >
-                    <ArrowRightLeft size={20} className="rotate-90" />
-                  </button>
-                </div>
-
-                {/* Destination */}
-                <div className="relative">
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block font-mono">Quelle est votre destination ?</label>
-                  <div className="flex flex-col sm:flex-row gap-4">
-                    <select
-                      {...register('toWilayaId', { valueAsNumber: true })}
-                      className="flex-[2] bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold appearance-none"
-                    >
-                      <option value="">Wilaya d'arrivée</option>
-                      {wilayas?.map((w: any) => (
-                        <option key={w.code} value={w.code}>
-                          {w.code} - {w.name}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      {...register('toCity')}
-                      type="text"
-                      className="flex-[3] bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold placeholder:text-text-muted/50"
-                      placeholder="Ville / Commune"
-                    />
-                  </div>
-                  {(errors.toWilayaId || errors.toCity) && (
-                    <p className="mt-2 text-xs font-bold text-accent-red uppercase tracking-wide">Informations d'arrivée requises</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-
-      case 2:
-        return (
-          <div className="space-y-6">
-            <div className="bg-night-800/80 p-6 rounded-3xl border border-border shadow-card backdrop-blur-md">
-              <h3 className="text-xl font-display text-text-primary mb-6 flex items-center gap-3 tracking-wide">
-                <div className="w-10 h-10 rounded-xl bg-accent-teal/10 flex items-center justify-center border border-accent-teal/20">
-                  <Calendar className="text-accent-teal" size={20} />
-                </div>
-                Planification
-              </h3>
-              <div className="grid md:grid-cols-2 gap-6">
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block flex items-center font-mono">
-                    <Calendar size={12} className="mr-2" />
-                    Date de départ
-                  </label>
-                  <input
-                    {...register('departureDate')}
-                    type="date"
-                    className="w-full bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold dark-date-input"
-                    min={new Date().toISOString().split('T')[0]}
-                  />
-                  {errors.departureDate && (
-                    <p className="mt-2 text-xs font-bold text-accent-red uppercase tracking-wide">{errors.departureDate.message}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block flex items-center font-mono">
-                    <Clock size={12} className="mr-2" />
-                    Heure de départ
-                  </label>
-                  <input
-                    {...register('departureTime')}
-                    type="time"
-                    className="w-full bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold dark-time-input"
-                  />
-                  {errors.departureTime && (
-                    <p className="mt-2 text-xs font-bold text-accent-red uppercase tracking-wide">{errors.departureTime.message}</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-night-800/80 p-6 rounded-3xl border border-border shadow-card backdrop-blur-md">
-              <h3 className="text-xl font-display text-text-primary mb-6 flex items-center gap-3 tracking-wide">
-                <div className="w-10 h-10 rounded-xl bg-accent-teal/10 flex items-center justify-center border border-accent-teal/20">
-                  <Banknote className="text-accent-teal" size={20} />
-                </div>
-                Capacité & Prix
-              </h3>
-              <div className="grid md:grid-cols-2 gap-6">
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block flex items-center font-mono">
-                    <UsersIcon size={12} className="mr-2" />
-                    Places disponibles
-                  </label>
-                  <select {...register('availableSeats', { valueAsNumber: true })}
-                    className="w-full bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold appearance-none"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-                      <option key={n} value={n}>
-                        {n} place{n > 1 ? 's' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block flex items-center font-mono">
-                    <Banknote size={12} className="mr-2" />
-                    Prix par place (DZD)
-                  </label>
-                  <input
-                    {...register('pricePerSeat', { valueAsNumber: true })}
-                    type="number"
-                    className="w-full bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold"
-                    min="100"
-                    step="50"
-                  />
-                  {errors.pricePerSeat && (
-                    <p className="mt-2 text-xs font-bold text-accent-red uppercase tracking-wide">{errors.pricePerSeat.message}</p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-
-      case 3:
-        return (
-          <div className="space-y-6">
-            <div className="bg-night-800/80 p-6 rounded-3xl border border-border shadow-card backdrop-blur-md">
-              <h3 className="text-xl font-display text-text-primary mb-6 flex items-center gap-3 tracking-wide">
-                <div className="w-10 h-10 rounded-xl bg-accent-teal/10 flex items-center justify-center border border-accent-teal/20">
-                  <Car className="text-accent-teal" size={20} />
-                </div>
-                Véhicule & Options
-              </h3>
-              <div className="space-y-6">
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block flex items-center font-mono">
-                    Véhicule
-                  </label>
-                  <select {...register('vehicleId')}
-                    className="w-full bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold appearance-none"
-                  >
-                    <option value="">Sélectionnez un véhicule</option>
-                    {vehicles?.map((v: any) => (
-                      <option key={v.id} value={v.id}>
-                        {v.make} {v.model} ({v.year}) - {v.color}
-                      </option>
-                    ))}
-                  </select>
-                  {errors.vehicleId && (
-                    <p className="mt-2 text-xs font-bold text-accent-red uppercase tracking-wide">{errors.vehicleId.message}</p>
-                  )}
-                  {(!vehicles || vehicles.length === 0) && (
-                    <p className="mt-2 text-xs text-text-muted italic flex items-center gap-2">
-                      <Info size={14} /> Vous n'avez pas encore ajouté de véhicule.
-                    </p>
-                  )}
-                </div>
-
-                <div className="grid md:grid-cols-2 gap-4">
-                  {[
-                    { name: 'luggageAllowed', icon: Briefcase, label: 'Bagages autorisés' },
-                    { name: 'smokingAllowed', icon: Cigarette, label: 'Fumeur autorisé' },
-                    { name: 'petsAllowed', icon: PawPrint, label: 'Animaux acceptés' },
-                    { name: 'instantBooking', icon: Zap, label: 'Réservation instantanée' },
-                  ].map((pref) => (
-                    <label key={pref.name} className="flex items-center p-4 border border-border bg-night-900/50 rounded-xl cursor-pointer hover:bg-night-800 hover:border-accent-teal/50 transition-all group">
-                      <input
-                        //@ts-ignore
-                        {...register(pref.name)}
-                        type="checkbox"
-                        className="w-5 h-5 text-accent-teal border-border rounded focus:ring-accent-teal bg-night-900"
-                      />
-                      <pref.icon className="w-5 h-5 ml-4 text-text-muted group-hover:text-accent-teal transition-colors" />
-                      <span className="ml-3 text-text-primary text-sm font-bold">{pref.label}</span>
-                    </label>
-                  ))}
-                </div>
-
-                <div>
-                  <label className="text-[10px] font-bold uppercase tracking-[0.2em] text-text-dim mb-3 block flex items-center font-mono">
-                    Description (optionnel)
-                  </label>
-                  <textarea
-                    {...register('description')}
-                    className="w-full bg-night-900 border border-border rounded-xl px-4 py-4 focus:ring-1 focus:ring-accent-teal focus:border-accent-teal outline-none transition-all text-text-primary text-sm font-bold h-32 resize-none placeholder:text-text-muted/50 leading-relaxed"
-                    placeholder="Informations complémentaires pour les passagers..."
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-
-      case 4:
-        return (
-          <div className="space-y-6">
-            <div className="bg-gradient-to-br from-accent-teal/10 to-transparent rounded-3xl p-8 border border-accent-teal/20 backdrop-blur-md">
-              <h3 className="text-2xl font-display text-text-primary mb-8 flex items-center gap-3 tracking-wide">
-                <CheckCircle className="text-accent-teal" size={24} />
-                Récapitulatif de votre trajet
-              </h3>
-
-              <div className="space-y-6">
-                {[
-                  { label: 'Départ', value: `${wilayas?.find((w: any) => w.code === formData.fromWilayaId)?.name} - ${formData.fromCity}` },
-                  { label: 'Arrivée', value: `${wilayas?.find((w: any) => w.code === formData.toWilayaId)?.name} - ${formData.toCity}` },
-                  { label: 'Date', value: formData.departureDate && new Date(formData.departureDate).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) },
-                  { label: 'Heure', value: formData.departureTime },
-                  { label: 'Places', value: formData.availableSeats },
-                  { label: 'Véhicule', value: vehicles?.find((v: any) => v.id === formData.vehicleId) ? `${vehicles.find((v: any) => v.id === formData.vehicleId).make} ${vehicles.find((v: any) => v.id === formData.vehicleId).model}` : 'Non sélectionné' },
-                ].map((row, i) => (
-                  <div key={i} className="flex justify-between items-center py-3 border-b border-white/5 last:border-0 capitalize group">
-                    <span className="text-text-muted text-sm font-bold font-mono tracking-wide">{row.label}:</span>
-                    <span className="font-bold text-text-primary text-right pl-4">{row.value}</span>
-                  </div>
-                ))}
-
-                <div className="flex justify-between items-center bg-night-900 p-6 rounded-2xl shadow-lg border border-border mt-8 hover:border-accent-teal/30 transition-all">
-                  <div>
-                    <span className="text-text-dim text-[10px] uppercase font-bold tracking-widest font-mono block mb-1">Revenu estimé</span>
-                    <p className="text-3xl font-display text-accent-teal tracking-wide">{(formData.pricePerSeat || 0) * (formData.availableSeats || 0)} <span className="text-xs font-bold font-sans opacity-60">DZD</span></p>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-text-dim text-[10px] uppercase font-bold tracking-widest font-mono block mb-1">Par place</span>
-                    <p className="text-lg font-bold text-text-primary uppercase">{formData.pricePerSeat} DZD</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-start space-x-3 bg-accent-orange/5 p-4 rounded-xl border border-accent-orange/10">
-              <Info className="w-5 h-5 text-accent-orange mt-1 shrink-0" />
-              <p className="text-xs leading-relaxed text-accent-orange font-bold">
-                En publiant ce trajet, vous acceptez nos conditions d'utilisation.
-                Une fois publié, les passagers pourront réserver instantanément ou sur demande selon vos réglages.
-              </p>
-            </div>
-          </div>
-        )
-
-      default:
-        return null
-    }
-  }
-
   return (
-    <DriverLayout fullContent>
-      <div className="flex min-h-[calc(100vh-80px)] overflow-hidden font-body text-text-primary">
+    <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+      <div className="flex flex-col xl:flex-row gap-12 min-h-[calc(100vh-12rem)]">
+
         {/* Left Column: Form Section */}
-        <div className="w-full lg:w-1/2 p-8 overflow-y-auto max-h-[calc(100vh-80px)] scrollbar-hide dark-scrollbar">
-          <div className="max-w-xl mx-auto">
-            {/* Header */}
-            <div className="mb-10">
-              <h1 className="text-4xl font-display text-text-primary mb-2 tracking-wide">PUBLIER UN <span className="text-accent-teal">TRAJET</span></h1>
-              <p className="text-text-muted font-medium text-lg">Partagez votre voyage et économisez sur les frais.</p>
-            </div>
+        <div className="flex-1 space-y-12">
+          <div>
+            <h1 className="text-4xl font-black text-slate-900 tracking-tight mb-2">Publier un trajet</h1>
+            <p className="text-slate-500 font-medium">Partagez votre route et optimisez vos frais de voyage.</p>
+          </div>
 
-            {/* Progress Steps */}
-            <div className="mb-12 relative flex items-center justify-between">
-              <div className="absolute top-6 left-0 w-full h-0.5 bg-border -z-0"></div>
-              {steps.map((step) => {
-                const Icon = step.icon;
-                const isCompleted = currentStep > step.id;
-                const isActive = currentStep === step.id;
+          {/* Steps Indicator */}
+          <div className="flex items-center justify-between relative px-2">
+            <div className="absolute top-1/2 left-0 w-full h-0.5 bg-slate-50 -z-10 transform -translate-y-1/2"></div>
+            {steps.map((step) => {
+              const isCompleted = currentStep > step.id;
+              const isActive = currentStep === step.id;
 
-                return (
-                  <div key={step.id} className="flex flex-col items-center gap-3 relative z-10 bg-night-900 px-3 py-2 rounded-xl border border-transparent">
-                    <div
-                      className={`flex items-center justify-center w-12 h-12 rounded-xl transition-all duration-300 ${isCompleted || isActive
-                        ? 'bg-accent-teal text-night-900 shadow-glow'
-                        : 'bg-night-800 text-text-muted border border-border'
-                        }`}
-                    >
-                      <Icon size={20} />
-                    </div>
-                    <span className={`text-[9px] uppercase font-bold tracking-widest font-mono ${isActive ? 'text-accent-teal' : 'text-text-dim'}`}>{step.title}</span>
+              return (
+                <div key={step.id} className="flex flex-col items-center gap-3 bg-white px-4 rounded-2xl border border-transparent transition-all">
+                  <div
+                    className={cn(
+                      "w-12 h-12 rounded-2xl flex items-center justify-center font-black transition-all duration-500 border-2",
+                      isActive
+                        ? "bg-slate-900 text-white border-slate-900 shadow-2xl shadow-slate-200 rotate-6"
+                        : isCompleted
+                          ? "bg-brand-green text-white border-brand-green"
+                          : "bg-white text-slate-200 border-slate-50"
+                    )}
+                  >
+                    {isCompleted ? <span className="material-symbols-outlined font-black">check</span> : step.id}
                   </div>
-                )
-              })}
-            </div>
+                  <span
+                    className={cn(
+                      "text-[9px] font-black uppercase tracking-[0.2em] hidden md:block transition-colors",
+                      isActive ? "text-slate-900" : "text-slate-300"
+                    )}
+                  >
+                    {step.title}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
 
-            {/* Form Content */}
-            <form onSubmit={handleSubmit(onSubmit)}>
+          <div className="bg-white rounded-[3rem] p-10 border border-slate-100 shadow-soft relative overflow-hidden group">
+            <div className="absolute inset-0 opacity-[0.02] zellige-pattern pointer-events-none transition-transform duration-1000 group-hover:scale-110"></div>
+
+            <form className="relative z-10">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentStep}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.3 }}
+                  transition={{ duration: 0.4 }}
                 >
-                  {renderStepContent()}
+                  {currentStep === 1 && (
+                    <div className="space-y-10">
+                      <div>
+                        <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Itinéraire de voyage</h2>
+                        <p className="text-sm text-slate-400 font-medium italic">Spécifiez précisément vos points de rencontre.</p>
+                      </div>
+
+                      <div className="space-y-8 relative">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Départ</label>
+                          <div className="flex gap-4">
+                            <select
+                              {...register('fromWilayaId', { valueAsNumber: true })}
+                              className="w-[140px] bg-slate-50 border border-slate-100 rounded-2xl py-4 px-5 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all appearance-none cursor-pointer"
+                            >
+                              <option value="">Wilaya</option>
+                              {wilayas?.map((w: any) => <option key={w.code} value={w.code}>{w.code} - {w.name}</option>)}
+                            </select>
+                            <input
+                              {...register('fromCity')}
+                              className="flex-1 bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all placeholder:text-slate-300"
+                              placeholder="Ville / Quartier précis"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex justify-center -my-4 relative z-20">
+                          <button
+                            type="button"
+                            onClick={handleSwap}
+                            className="w-12 h-12 bg-white border border-slate-100 p-2 rounded-2xl text-slate-300 hover:text-brand-green hover:rotate-180 hover:shadow-xl transition-all shadow-soft flex items-center justify-center group/swap"
+                          >
+                            <span className="material-symbols-outlined font-black group-hover/swap:scale-110 transition-transform">swap_vert</span>
+                          </button>
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Arrivée</label>
+                          <div className="flex gap-4">
+                            <select
+                              {...register('toWilayaId', { valueAsNumber: true })}
+                              className="w-[140px] bg-slate-50 border border-slate-100 rounded-2xl py-4 px-5 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all appearance-none cursor-pointer"
+                            >
+                              <option value="">Wilaya</option>
+                              {wilayas?.map((w: any) => <option key={w.code} value={w.code}>{w.code} - {w.name}</option>)}
+                            </select>
+                            <input
+                              {...register('toCity')}
+                              className="flex-1 bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all placeholder:text-slate-300"
+                              placeholder="Destination finale"
+                            />
+                          </div>
+                        </div>
+
+                        {(errors.fromWilayaId || errors.fromCity || errors.toWilayaId || errors.toCity) && (
+                          <div className="bg-red-50 text-red-500 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center gap-3 border border-red-100">
+                            <span className="material-symbols-outlined text-sm font-black">error</span>
+                            Localisation incomplète
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {currentStep === 2 && (
+                    <div className="space-y-10">
+                      <div>
+                        <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Planification temporelle</h2>
+                        <p className="text-sm text-slate-400 font-medium italic">Soyez ponctuel pour garantir une bonne note.</p>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Date de départ</label>
+                          <input
+                            {...register('departureDate')}
+                            type="date"
+                            min={new Date().toISOString().split('T')[0]}
+                            className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all appearance-none"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Heure de départ</label>
+                          <input
+                            {...register('departureTime')}
+                            type="time"
+                            className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all appearance-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="pt-10 border-t border-slate-50 grid grid-cols-2 gap-8">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Places disponibles</label>
+                          <div className="relative">
+                            <select {...register('availableSeats', { valueAsNumber: true })} className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all appearance-none cursor-pointer">
+                              {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n} Places</option>)}
+                            </select>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Prix par siège (DZD)</label>
+                          <input {...register('pricePerSeat', { valueAsNumber: true })} type="number" step="50" className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 px-6 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all placeholder:text-slate-300" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {currentStep === 3 && (
+                    <div className="space-y-10">
+                      <div>
+                        <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Confort & Options</h2>
+                        <p className="text-sm text-slate-400 font-medium italic">Personnalisez l'expérience de voyage.</p>
+                      </div>
+
+                      <div className="space-y-8">
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Véhicule utilisé</label>
+                          <select
+                            {...register('vehicleId')}
+                            className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-5 px-6 font-black text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all appearance-none cursor-pointer"
+                          >
+                            <option value="">Choisir un véhicule...</option>
+                            {vehicles?.map((v: any) => (
+                              <option key={v.id} value={v.id}>
+                                {v.make} {v.model} - {v.color} ({v.year})
+                              </option>
+                            ))}
+                          </select>
+                          {(!vehicles || vehicles.length === 0) && (
+                            <p className="mt-4 text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-2 bg-amber-50 px-4 py-2 rounded-xl border border-amber-100">
+                              <span className="material-symbols-outlined text-sm font-black">warning</span>
+                              Aucun véhicule enregistré
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                          {[
+                            { name: 'luggageAllowed', icon: 'luggage', label: 'Grands Bagages' },
+                            { name: 'smokingAllowed', icon: 'smoking_rooms', label: 'Espace Fumeur' },
+                            { name: 'petsAllowed', icon: 'pets', label: 'Animaux' },
+                            { name: 'instantBooking', icon: 'bolt', label: 'Réservation Instantanée' },
+                          ].map((pref) => (
+                            <label key={pref.name} className="flex items-center gap-4 p-5 rounded-[1.5rem] bg-slate-50 border border-slate-50 cursor-pointer hover:bg-white hover:border-brand-green hover:shadow-xl transition-all group/opt">
+                              <input
+                                //@ts-ignore
+                                {...register(pref.name)}
+                                type="checkbox"
+                                className="w-6 h-6 text-brand-green border-slate-200 rounded-lg focus:ring-brand-green"
+                              />
+                              <div className="flex items-center gap-3">
+                                <span className="material-symbols-outlined text-slate-300 font-black group-hover/opt:text-brand-green transition-colors">{pref.icon}</span>
+                                <span className="text-xs font-black text-slate-900 group-hover/opt:text-brand-green transition-colors">{pref.label}</span>
+                              </div>
+                            </label>
+                          ))}
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Commentaire (Facultatif)</label>
+                          <textarea
+                            {...register('description')}
+                            className="w-full bg-slate-50 border border-slate-100 rounded-[1.5rem] p-6 font-medium text-slate-900 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none transition-all h-32 resize-none placeholder:text-slate-300"
+                            placeholder="Précisions sur le point de rendez-vous, etc."
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {currentStep === 4 && (
+                    <div className="space-y-10">
+                      <div>
+                        <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Vérification Finale</h2>
+                        <p className="text-sm text-slate-400 font-medium italic">Confirmez les détails de votre annonce.</p>
+                      </div>
+
+                      <div className="space-y-6">
+                        <div className="bg-slate-900 rounded-[2.5rem] p-8 text-white relative overflow-hidden shadow-2xl shadow-slate-200">
+                          <div className="absolute top-0 right-0 w-48 h-48 bg-brand-green/10 blur-[60px] -translate-y-1/2 translate-x-1/2"></div>
+
+                          <div className="relative z-10 flex flex-col gap-6">
+                            <div className="flex items-center justify-between">
+                              <p className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Itinéraire</p>
+                              <span className="px-3 py-1 bg-white/10 rounded-lg text-[9px] font-black uppercase tracking-widest text-brand-green">Validation Requise</span>
+                            </div>
+
+                            <h3 className="text-2xl font-black tracking-tight leading-tight">
+                              {wilayas?.find((w: any) => w.code === formData.fromWilayaId)?.name}
+                              <span className="text-brand-green mx-4">→</span>
+                              {wilayas?.find((w: any) => w.code === formData.toWilayaId)?.name}
+                            </h3>
+
+                            <div className="flex flex-wrap gap-4 pt-4 border-t border-white/5">
+                              <div className="flex items-center gap-2">
+                                <span className="material-symbols-outlined text-brand-green text-sm font-black">calendar_today</span>
+                                <span className="text-sm font-black capitalize">
+                                  {formData.departureDate && new Date(formData.departureDate).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="material-symbols-outlined text-brand-green text-sm font-black">schedule</span>
+                                <span className="text-sm font-black">{formData.departureTime}</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="material-symbols-outlined text-brand-green text-sm font-black">group</span>
+                                <span className="text-sm font-black">{formData.availableSeats} places</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                          <div className="bg-slate-50 rounded-[2rem] p-6 border border-slate-100 flex flex-col gap-2">
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Gains Brut Estimés</p>
+                            <p className="text-3xl font-black text-slate-900">{(formData.pricePerSeat || 0) * (formData.availableSeats || 0)} <span className="text-sm text-slate-400 ml-1">DZD</span></p>
+                          </div>
+                          <div className="bg-slate-50 rounded-[2rem] p-6 border border-slate-100 flex flex-col gap-2">
+                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Frais RohWin</p>
+                            <p className="text-3xl font-black text-slate-400">-5<span className="text-sm ml-1">%</span></p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </motion.div>
               </AnimatePresence>
-
-              {/* Navigation Buttons */}
-              <div className="flex justify-between items-center mt-12 pt-8 border-t border-border">
-                <button
-                  type="button"
-                  onClick={prevStep}
-                  disabled={currentStep === 1}
-                  className="flex items-center gap-2 text-text-muted hover:text-text-primary font-bold transition-colors disabled:opacity-30 disabled:cursor-not-allowed group"
-                >
-                  <ChevronLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
-                  RETOUR
-                </button>
-
-                {currentStep < steps.length ? (
-                  <button
-                    type="button"
-                    onClick={nextStep}
-                    className="bg-accent-teal text-night-900 px-8 py-4 rounded-xl font-bold hover:shadow-glow transition-all flex items-center gap-2 transform hover:-translate-y-0.5 active:scale-95 border border-accent-teal/50"
-                  >
-                    CONTINUER
-                    <ChevronRight size={20} />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="bg-accent-teal text-night-900 px-10 py-4 rounded-xl font-bold hover:shadow-glow transition-all flex items-center gap-2 transform hover:-translate-y-0.5 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed border border-accent-teal/50"
-                  >
-                    {isSubmitting ? (
-                      <div className="w-5 h-5 border-2 border-night-900/50 border-t-night-900 rounded-full animate-spin" />
-                    ) : (
-                      <>
-                        <CheckCircle size={20} />
-                        PUBLIER
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
             </form>
+
+            {/* Navigation Buttons */}
+            <div className="mt-12 pt-10 border-t border-slate-50 flex gap-4">
+              {currentStep > 1 && (
+                <button
+                  onClick={prevStep}
+                  type="button"
+                  className="w-16 h-16 flex items-center justify-center bg-slate-50 text-slate-400 hover:bg-slate-100 hover:text-slate-900 rounded-2xl transition-all active:scale-95"
+                >
+                  <span className="material-symbols-outlined font-black">arrow_back</span>
+                </button>
+              )}
+
+              {currentStep < steps.length ? (
+                <button
+                  onClick={nextStep}
+                  type="button"
+                  className="flex-1 h-16 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-2xl shadow-slate-200 hover:bg-brand-green transition-all flex items-center justify-center gap-3 active:scale-[0.98]"
+                >
+                  Continuer
+                  <span className="material-symbols-outlined font-black text-sm">arrow_forward</span>
+                </button>
+              ) : (
+                <button
+                  onClick={handleSubmit(onSubmit)}
+                  disabled={isSubmitting}
+                  type="button"
+                  className="flex-1 h-16 bg-brand-green text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-2xl shadow-brand-green/20 hover:scale-[1.01] transition-all flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-50"
+                >
+                  {isSubmitting ? (
+                    <span className="w-5 h-5 border-4 border-white border-t-transparent rounded-full animate-spin"></span>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined font-black text-sm">rocket_launch</span>
+                      Publier l'annonce
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right Column: Map Preview Section */}
-        <div className="hidden lg:block lg:w-1/2 p-8 bg-transparent relative">
-          <div className="absolute inset-0 bg-gradient-to-l from-transparent via-transparent to-transparent z-10 pointer-events-none"></div>
-          <div className="sticky top-8 h-[calc(100vh-64px)] w-full rounded-[2.5rem] overflow-hidden shadow-2xl border border-border bg-night-800/80 backdrop-blur-md relative z-0">
-            <TripMap
-              fromWilayaId={formData.fromWilayaId}
-              toWilayaId={formData.toWilayaId}
-              departureTime={formData.departureTime}
-              darkMode={true}
-            />
+        {/* Right Column: Visualization */}
+        <div className="w-full xl:w-[500px] space-y-10">
+          <div className="bg-white rounded-[3rem] border border-slate-100 shadow-soft overflow-hidden sticky top-32">
+            <div className="h-[400px] relative w-full">
+              <TripMap
+                fromWilayaId={formData.fromWilayaId}
+                toWilayaId={formData.toWilayaId}
+                departureTime={formData.departureTime}
+                darkMode={false}
+              />
+              <div className="absolute top-6 left-6 z-10">
+                <div className="bg-white/80 backdrop-blur-xl px-4 py-2 rounded-xl border border-white/50 shadow-soft flex items-center gap-3">
+                  <div className="w-2 h-2 rounded-full bg-brand-green animate-pulse"></div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-900">Aperçu en direct</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-10 space-y-8">
+              <div className="flex gap-6 items-start">
+                <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-200 flex-shrink-0">
+                  <span className="material-symbols-outlined font-black">insights</span>
+                </div>
+                <div>
+                  <h4 className="text-sm font-black text-slate-900 uppercase tracking-widest mb-1">Impact Écologique</h4>
+                  <p className="text-sm text-slate-500 font-medium leading-relaxed">
+                    Chaque trajet partagé réduit l'empreinte carbone de ~15kg par passager.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-8 bg-green-50 rounded-[2rem] border border-green-100/50">
+                <h5 className="text-[10px] font-black text-brand-green uppercase tracking-[0.2em] mb-4">Conseil Pro</h5>
+                <p className="text-sm font-bold text-slate-900 leading-relaxed italic">
+                  "Les trajets avec une photo de véhicule et une description détaillée trouvent preneur 2x plus vite."
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    </DriverLayout>
+    </div>
   )
 }
 
-export default PublishTrip
+export default PublishTrip;

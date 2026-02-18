@@ -1,20 +1,5 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import {
-    Search,
-    MoreVertical,
-    Shield,
-    User as UserIcon,
-    Car,
-    CheckCircle,
-    Mail,
-    Loader2,
-    Clock,
-    Filter,
-    ArrowUpRight,
-    UserCheck,
-    Smartphone
-} from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../../services/api'
 import toast from 'react-hot-toast'
@@ -49,88 +34,89 @@ const UsersManagement = () => {
         mutationFn: (id: string) => adminApi.verifyUser(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-users'] })
-            toast.success('Utilisateur vérifié par le Hub')
+            toast.success('Utilisateur vérifié')
         }
     })
 
     const getRoleBadgeStyles = (role: string) => {
         switch (role) {
-            case 'admin': return 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-            case 'driver': return 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-            default: return 'bg-primary/10 text-primary border-primary/20'
+            case 'admin': return 'bg-purple-50 text-purple-600 border-purple-100'
+            case 'driver': return 'bg-blue-50 text-blue-600 border-blue-100'
+            default: return 'bg-green-50 text-brand-green border-green-100'
         }
     }
 
     const getRoleIcon = (role: string) => {
         switch (role) {
-            case 'admin': return Shield
-            case 'driver': return Car
-            default: return UserIcon
+            case 'admin': return 'shield'
+            case 'driver': return 'directions_car'
+            default: return 'person'
         }
     }
 
     return (
-        <div className="space-y-10">
+        <div className="space-y-10 font-sans text-slate-800">
             {/* Header / Tools Section */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
                 <div>
-                    <h1 className="text-4xl font-black text-white tracking-tighter italic">
-                        Gestion des <span className="text-primary italic">Utilisateurs</span>
+                    <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+                        Gestion des <span className="text-brand-green">Utilisateurs</span>
                     </h1>
-                    <p className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.3em] mt-3 italic">Contrôle global des comptes et privilèges</p>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-2">Contrôle global des comptes et privilèges</p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4">
                     <div className="relative group">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-primary transition-colors" />
+                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-green transition-colors">search</span>
                         <input
                             type="text"
-                            placeholder="RECHERCHE PAR NOM / EMAIL..."
-                            className="pl-12 pr-6 py-4 bg-white/5 border border-white/5 rounded-2xl focus:border-primary/30 outline-none transition-all w-72 text-[10px] font-black uppercase tracking-widest text-white placeholder:text-slate-600"
+                            placeholder="Recherche par Nom / Email..."
+                            className="pl-12 pr-6 py-3 bg-white border border-slate-200 rounded-xl focus:border-brand-green/30 focus:ring-4 focus:ring-brand-green/10 outline-none transition-all w-72 text-xs font-bold uppercase tracking-wide text-slate-900 placeholder:text-slate-400"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
 
                     <div className="relative group">
-                        <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">filter_alt</span>
                         <select
-                            className="pl-12 pr-10 py-4 bg-white/5 border border-white/5 rounded-2xl focus:border-primary/30 outline-none transition-all text-[10px] font-black uppercase tracking-widest text-white appearance-none cursor-pointer"
+                            className="pl-12 pr-10 py-3 bg-white border border-slate-200 rounded-xl focus:border-brand-green/30 outline-none transition-all text-xs font-bold uppercase tracking-wide text-slate-900 appearance-none cursor-pointer hover:border-brand-green/30"
                             value={roleFilter}
                             onChange={(e) => setRoleFilter(e.target.value)}
                         >
-                            <option value="all" className="bg-slate-900">TOUS LES RÔLES</option>
-                            <option value="passenger" className="bg-slate-900">PASSAGERS</option>
-                            <option value="driver" className="bg-slate-900">CONDUCTEURS</option>
-                            <option value="admin" className="bg-slate-900">ADMINISTRATEURS</option>
+                            <option value="all">Tous les rôles</option>
+                            <option value="passenger">Passagers</option>
+                            <option value="driver">Conducteurs</option>
+                            <option value="admin">Administrateurs</option>
                         </select>
+                        <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-sm">expand_more</span>
                     </div>
                 </div>
             </div>
 
             {/* Table Area */}
-            <div className="bg-slate-900/40 backdrop-blur-3xl rounded-[3rem] border border-white/5 shadow-elevated overflow-hidden">
+            <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] overflow-hidden">
                 {isLoading ? (
                     <div className="flex flex-col items-center justify-center py-40 gap-6">
-                        <Loader2 className="w-12 h-12 text-primary animate-spin" />
-                        <p className="text-[10px] font-black text-slate-500 tracking-[0.3em] uppercase italic">Indexation de la base de données...</p>
+                        <span className="material-symbols-outlined text-4xl text-brand-green animate-spin">progress_activity</span>
+                        <p className="text-[10px] font-bold text-slate-400 tracking-[0.2em] uppercase">Chargement des utilisateurs...</p>
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-left">
                             <thead>
-                                <tr className="bg-white/5 text-slate-500 text-[10px] font-black uppercase tracking-[0.2em] italic">
-                                    <th className="px-10 py-6">IDENTITÉ</th>
-                                    <th className="px-10 py-6">PRIVILÈGES</th>
-                                    <th className="px-10 py-6">CRÉÉ LE</th>
-                                    <th className="px-10 py-6">SÉCURITÉ</th>
-                                    <th className="px-10 py-6 text-right">GESTION</th>
+                                <tr className="bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-[0.1em]">
+                                    <th className="px-10 py-6 pl-12">Identité</th>
+                                    <th className="px-10 py-6">Privilèges</th>
+                                    <th className="px-10 py-6">Créé le</th>
+                                    <th className="px-10 py-6">Sécurité</th>
+                                    <th className="px-10 py-6 text-right pr-12">Gestion</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-white/5">
+                            <tbody className="divide-y divide-slate-50">
                                 <AnimatePresence mode="popLayout">
                                     {users?.map((user: any) => {
-                                        const RoleIcon = getRoleIcon(user.role)
+                                        const roleIcon = getRoleIcon(user.role)
                                         return (
                                             <motion.tr
                                                 key={user.id}
@@ -138,80 +124,80 @@ const UsersManagement = () => {
                                                 initial={{ opacity: 0 }}
                                                 animate={{ opacity: 1 }}
                                                 exit={{ opacity: 0 }}
-                                                className="group hover:bg-white/5 transition-all"
+                                                className="group hover:bg-slate-50 transition-all"
                                             >
-                                                <td className="px-10 py-8">
-                                                    <div className="flex items-center gap-6">
+                                                <td className="px-10 py-6 pl-12">
+                                                    <div className="flex items-center gap-4">
                                                         <div className="relative">
-                                                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 flex items-center justify-center font-black text-primary text-xl shadow-lg ring-2 ring-transparent group-hover:ring-primary/40 transition-all">
+                                                            <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-600 text-lg shadow-sm">
                                                                 {user.firstName[0]}{user.lastName[0]}
                                                             </div>
                                                             {user.isVerified && (
-                                                                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-primary text-slate-900 rounded-lg flex items-center justify-center shadow-lg">
-                                                                    <CheckCircle className="w-3 h-3 font-black" />
+                                                                <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-brand-green text-white rounded-full flex items-center justify-center shadow-md border-2 border-white">
+                                                                    <span className="material-symbols-outlined text-[10px] font-bold">check</span>
                                                                 </div>
                                                             )}
                                                         </div>
                                                         <div>
-                                                            <div className="font-black text-white text-lg italic tracking-tight uppercase">{user.fullName}</div>
-                                                            <div className="text-[10px] text-slate-500 font-bold flex items-center mt-1 uppercase tracking-widest">
-                                                                <Mail className="w-3 h-3 mr-2 text-primary" />
+                                                            <div className="font-bold text-slate-900 text-base">{user.fullName}</div>
+                                                            <div className="text-[11px] text-slate-500 font-medium flex items-center mt-0.5">
+                                                                <span className="material-symbols-outlined text-[13px] mr-1 text-slate-400">mail</span>
                                                                 {user.email}
                                                             </div>
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="px-10 py-8">
-                                                    <div className={`inline-flex items-center px-4 py-2 rounded-xl border text-[9px] font-black uppercase tracking-widest transition-all ${getRoleBadgeStyles(user.role)}`}>
-                                                        <RoleIcon className="w-3 h-3 mr-2" />
+                                                <td className="px-10 py-6">
+                                                    <div className={`inline-flex items-center px-3 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-widest transition-all ${getRoleBadgeStyles(user.role)}`}>
+                                                        <span className="material-symbols-outlined text-[14px] mr-1.5">{roleIcon}</span>
                                                         {user.role}
                                                     </div>
                                                 </td>
-                                                <td className="px-10 py-8">
-                                                    <div className="flex items-center gap-2 text-slate-400 text-xs font-black italic">
-                                                        <Clock className="w-4 h-4 opacity-30" />
+                                                <td className="px-10 py-6">
+                                                    <div className="flex items-center gap-2 text-slate-500 text-xs font-bold">
+                                                        <span className="material-symbols-outlined text-[16px] text-slate-300">schedule</span>
                                                         {user.createdAt ? format(new Date(user.createdAt), 'dd.MM.yyyy', { locale: fr }) : '--.--.----'}
                                                     </div>
                                                 </td>
-                                                <td className="px-10 py-8">
-                                                    <div className="flex flex-col gap-2">
-                                                        <div className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-widest ${user.isVerified ? 'text-primary' : 'text-slate-500'}`}>
-                                                            <span className={`w-2 h-2 rounded-full ${user.isVerified ? 'bg-primary animate-pulse' : 'bg-slate-700'}`}></span>
-                                                            {user.isVerified ? 'COMPTE VÉRIFIÉ' : 'NON VÉRIFIÉ'}
+                                                <td className="px-10 py-6">
+                                                    <div className="flex flex-col gap-1">
+                                                        <div className={`flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide ${user.isVerified ? 'text-brand-green' : 'text-slate-400'}`}>
+                                                            <span className={`w-1.5 h-1.5 rounded-full ${user.isVerified ? 'bg-brand-green' : 'bg-slate-300'}`}></span>
+                                                            {user.isVerified ? 'Vérifié' : 'Non Vérifié'}
                                                         </div>
-                                                        <div className="flex items-center gap-2 text-[9px] text-slate-600 font-bold italic">
-                                                            <Smartphone className="w-3 h-3" />
+                                                        <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium">
+                                                            <span className="material-symbols-outlined text-[12px]">smartphone</span>
                                                             {user.phone || 'Aucun numéro'}
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td className="px-10 py-8 text-right">
-                                                    <div className="flex items-center justify-end gap-3 opacity-0 group-hover:opacity-100 transition-all duration-300">
+                                                <td className="px-10 py-6 pr-12 text-right">
+                                                    <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-all duration-300">
                                                         {!user.isVerified && (
                                                             <button
                                                                 onClick={() => verifyUserMutation.mutate(user.id)}
-                                                                className="w-12 h-12 flex items-center justify-center bg-primary text-slate-900 rounded-xl hover:scale-110 active:scale-95 transition-all shadow-lg shadow-primary/20"
+                                                                className="w-10 h-10 flex items-center justify-center bg-brand-green text-white rounded-xl hover:bg-brand-dark transition-all shadow-md hover:shadow-lg active:scale-95"
                                                                 title="Vérifier l'utilisateur"
                                                             >
-                                                                <UserCheck className="w-5 h-5 font-black" />
+                                                                <span className="material-symbols-outlined text-xl">how_to_reg</span>
                                                             </button>
                                                         )}
 
                                                         <div className="relative">
                                                             <select
                                                                 onChange={(e) => updateRoleMutation.mutate({ id: user.id, role: e.target.value })}
-                                                                className="appearance-none h-12 px-5 bg-white/5 border border-white/10 rounded-xl text-[9px] font-black uppercase tracking-widest text-slate-400 outline-none hover:border-primary/30 transition-all pr-10"
+                                                                className="appearance-none h-10 px-4 bg-white border border-slate-200 rounded-xl text-[10px] font-bold uppercase tracking-widest text-slate-600 outline-none hover:border-brand-green transition-all pr-8 cursor-pointer shadow-sm"
                                                                 value={user.role}
                                                             >
-                                                                <option value="passenger">PASSAGER</option>
-                                                                <option value="driver">CONDUCTEUR</option>
-                                                                <option value="admin">ADMIN</option>
+                                                                <option value="passenger">Passager</option>
+                                                                <option value="driver">Conducteur</option>
+                                                                <option value="admin">Admin</option>
                                                             </select>
-                                                            <ArrowUpRight className="absolute right-4 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-500 pointer-events-none" />
+                                                            <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-sm">arrow_drop_down</span>
                                                         </div>
 
-                                                        <button className="w-12 h-12 flex items-center justify-center bg-white/5 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition-all">
-                                                            <MoreVertical className="w-5 h-5" />
+                                                        <button className="w-10 h-10 flex items-center justify-center bg-white text-slate-400 hover:text-slate-900 rounded-xl hover:bg-slate-50 border border-slate-200 transition-all">
+                                                            <span className="material-symbols-outlined text-xl">more_vert</span>
                                                         </button>
                                                     </div>
                                                 </td>
@@ -223,12 +209,12 @@ const UsersManagement = () => {
                         </table>
 
                         {!isLoading && users?.length === 0 && (
-                            <div className="py-40 text-center flex flex-col items-center">
-                                <div className="w-24 h-24 bg-white/5 rounded-[2.5rem] flex items-center justify-center mb-8 border border-white/5">
-                                    <UserIcon className="w-10 h-10 text-slate-700" />
+                            <div className="py-32 text-center flex flex-col items-center">
+                                <div className="w-20 h-20 bg-slate-50 rounded-[2rem] flex items-center justify-center mb-6 border border-slate-100">
+                                    <span className="material-symbols-outlined text-4xl text-slate-300">person_off</span>
                                 </div>
-                                <h3 className="text-xl font-black text-white italic tracking-tighter uppercase">Aucun raccordement trouvé</h3>
-                                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.2em] mt-2">Ajustez vos filtres de recherche ou réinitialisez l'index</p>
+                                <h3 className="text-lg font-bold text-slate-900 tracking-tight">Aucun utilisateur trouvé</h3>
+                                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-2">Essayez d'ajuster vos filtres de recherche</p>
                             </div>
                         )}
                     </div>

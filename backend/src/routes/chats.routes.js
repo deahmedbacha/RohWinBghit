@@ -1,0 +1,17 @@
+/**
+ * Chats Routes
+ */
+const { Router } = require('express');
+const { authenticate } = require('../middlewares/auth.middleware');
+
+module.exports = (controller) => {
+    const router = Router();
+
+    router.get('/', authenticate, controller.list);
+    router.post('/initiate', authenticate, controller.initiate);
+    router.get('/:chatId/messages', authenticate, controller.getMessages);
+    router.post('/:chatId/messages', authenticate, controller.sendMessage);
+    router.post('/:chatId/read', authenticate, controller.markAsRead);
+
+    return router;
+};

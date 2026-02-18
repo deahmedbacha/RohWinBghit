@@ -3,7 +3,6 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect } from 'react';
 import { WILAYA_COORDS } from '../../constants/wilayaCoords';
-import { Locate, Plus, Minus, Layers } from 'lucide-react';
 
 // Fix for default marker icons in Leaflet with React
 // @ts-ignore
@@ -17,8 +16,8 @@ L.Icon.Default.mergeOptions({
 // Custom markers for Start and End - Updated to use Teal/Sand colors
 const startIcon = L.divIcon({
     html: `<div class="relative">
-            <div class="absolute inset-0 w-8 h-8 -translate-x-1/2 -translate-y-1/2 bg-[#1adfb8]/20 rounded-full animate-ping"></div>
-            <div class="w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-[#1adfb8] border-4 border-[#0a0b0e] rounded-full shadow-[0_0_15px_rgba(26,223,184,0.5)] flex items-center justify-center">
+            <div class="absolute inset-0 w-8 h-8 -translate-x-1/2 -translate-y-1/2 bg-brand-green/20 rounded-full animate-ping"></div>
+            <div class="w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-brand-green border-4 border-white rounded-full shadow-lg flex items-center justify-center">
                 <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
             </div>
           </div>`,
@@ -28,7 +27,7 @@ const startIcon = L.divIcon({
 });
 
 const endIcon = L.divIcon({
-    html: `<div class="w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-[#4a9eff] border-4 border-[#0a0b0e] rounded-full shadow-[0_0_15px_rgba(74,158,255,0.5)] flex items-center justify-center">
+    html: `<div class="w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-brand-orange border-4 border-white rounded-full shadow-lg flex items-center justify-center">
             <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
           </div>`,
     className: 'custom-div-icon',
@@ -75,7 +74,7 @@ const MapBoundsHandler = ({ points }: { points: [number, number][] }) => {
     return null;
 };
 
-const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTime, darkMode }) => {
+const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTime, darkMode = false }) => {
     const fromCoords = fromWilayaId ? WILAYA_COORDS[fromWilayaId] : null;
     const toCoords = toWilayaId ? WILAYA_COORDS[toWilayaId] : null;
 
@@ -100,16 +99,20 @@ const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTi
     // Algeria bounds as default view
     const center: [number, number] = [36.7538, 3.0588]; // Algiers
 
+    const tileLayerUrl = darkMode
+        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+        : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+
     return (
-        <div className="h-full w-full relative font-body">
+        <div className="h-full w-full relative font-sans">
             <MapContainer
                 center={center}
                 zoom={6}
-                style={{ height: '100%', width: '100%', zIndex: 0, background: '#0a0b0e' }}
+                style={{ height: '100%', width: '100%', zIndex: 0, background: darkMode ? '#0a0b0e' : '#f8fafc' }}
                 zoomControl={false}
             >
                 <TileLayer
-                    url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+                    url={tileLayerUrl}
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
                 />
 
@@ -125,7 +128,7 @@ const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTi
                     <Polyline
                         positions={[fromCoords, toCoords]}
                         pathOptions={{
-                            color: '#1adfb8',
+                            color: '#10b981', // brand-green
                             weight: 4,
                             dashArray: '10, 10',
                             lineCap: 'round',
@@ -141,21 +144,21 @@ const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTi
             {/* Floating Info Card */}
             {fromCoords && toCoords && (
                 <div className="absolute bottom-8 left-8 right-8 z-[400]">
-                    <div className="bg-night-900/80 backdrop-blur-xl p-6 rounded-[2rem] shadow-elevated border border-accent-teal/20">
+                    <div className={`${darkMode ? 'bg-slate-900/80 border-slate-700' : 'bg-white/90 border-slate-200'} backdrop-blur-xl p-6 rounded-[2rem] shadow-xl border`}>
                         <div className="flex items-center gap-6">
                             <div className="flex-1">
-                                <p className="text-[9px] uppercase font-bold tracking-[0.2em] text-accent-teal/80 mb-1 font-mono">Distance totale</p>
-                                <p className="text-xl font-display text-text-primary tracking-wide">{distance} km <span className="text-text-muted font-bold text-xs ml-1 font-mono">Est-Ouest</span></p>
+                                <p className={`text-[9px] uppercase font-bold tracking-[0.2em] ${darkMode ? 'text-slate-400' : 'text-slate-500'} mb-1`}>Distance totale</p>
+                                <p className={`text-xl font-extrabold tracking-wide ${darkMode ? 'text-white' : 'text-slate-900'}`}>{distance} km <span className="text-slate-400 font-bold text-xs ml-1">Est-Ouest</span></p>
                             </div>
-                            <div className="w-px h-10 bg-accent-teal/20"></div>
+                            <div className={`w-px h-10 ${darkMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
                             <div className="flex-1 text-center">
-                                <p className="text-[9px] uppercase font-bold tracking-[0.2em] text-accent-teal/80 mb-1 font-mono">Arrivée prévue</p>
-                                <p className="text-xl font-display text-text-primary tracking-wide">{arrivalTime}</p>
+                                <p className={`text-[9px] uppercase font-bold tracking-[0.2em] ${darkMode ? 'text-slate-400' : 'text-slate-500'} mb-1`}>Arrivée prévue</p>
+                                <p className={`text-xl font-extrabold tracking-wide ${darkMode ? 'text-white' : 'text-slate-900'}`}>{arrivalTime}</p>
                             </div>
-                            <div className="w-px h-10 bg-accent-teal/20"></div>
+                            <div className={`w-px h-10 ${darkMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
                             <div className="flex-1 text-right">
-                                <p className="text-[9px] uppercase font-bold tracking-[0.2em] text-accent-teal/80 mb-1 font-mono">Durée approx.</p>
-                                <p className="text-xl font-display text-accent-teal tracking-wide">{distance ? Math.floor(distance / 80) : 0}h {distance ? Math.round(((distance / 80) % 1) * 60) : 0}m</p>
+                                <p className={`text-[9px] uppercase font-bold tracking-[0.2em] ${darkMode ? 'text-slate-400' : 'text-slate-500'} mb-1`}>Durée approx.</p>
+                                <p className={`text-xl font-extrabold tracking-wide ${darkMode ? 'text-brand-green' : 'text-brand-orange'}`}>{distance ? Math.floor(distance / 80) : 0}h {distance ? Math.round(((distance / 80) % 1) * 60) : 0}m</p>
                             </div>
                         </div>
                     </div>
@@ -164,35 +167,32 @@ const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTi
 
             {/* Live Indicator */}
             <div className="absolute top-8 left-8 z-[400]">
-                <div className="bg-night-900/80 backdrop-blur-md border border-accent-teal/30 text-text-primary px-5 py-2.5 rounded-xl text-xs font-bold shadow-glow flex items-center gap-3">
-                    <span className="w-2.5 h-2.5 bg-accent-teal rounded-full animate-pulse shadow-[0_0_10px_#1adfb8]"></span>
-                    LIVE GPS TRACKING
+                <div className={`${darkMode ? 'bg-slate-900/80 border-slate-700 text-white' : 'bg-white/90 border-slate-200 text-slate-800'} backdrop-blur-md border px-5 py-2.5 rounded-xl text-xs font-bold shadow-lg flex items-center gap-3`}>
+                    <span className="w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse shadow-[0_0_10px_#22c55e]"></span>
+                    GPS TEMPS RÉEL
                 </div>
             </div>
 
             {/* Sidebar / Floating Controls */}
             <div className="absolute right-8 top-1/2 -translate-y-1/2 flex flex-col gap-3 z-[400]">
-                <button className="bg-night-900/80 backdrop-blur-xl p-3.5 rounded-xl text-text-primary hover:text-accent-teal transition-all shadow-card border border-border group active:scale-90">
-                    <Locate size={20} className="group-hover:scale-110 transition-transform" />
+                <button className={`${darkMode ? 'bg-slate-900/80 text-white border-slate-700' : 'bg-white/90 text-slate-600 border-slate-200'} backdrop-blur-xl p-3.5 rounded-xl hover:text-brand-green transition-all shadow-md border group active:scale-90`}>
+                    <span className="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">my_location</span>
                 </button>
-                <div className="flex flex-col bg-night-900/80 backdrop-blur-xl rounded-xl shadow-card border border-border overflow-hidden">
+                <div className={`flex flex-col ${darkMode ? 'bg-slate-900/80 border-slate-700' : 'bg-white/90 border-slate-200'} backdrop-blur-xl rounded-xl shadow-md border overflow-hidden`}>
                     <button
-                        className="p-3.5 text-text-primary hover:text-accent-teal hover:bg-accent-teal/10 transition-all border-b border-border group"
+                        className={`p-3.5 ${darkMode ? 'text-white hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-50'} hover:text-brand-green transition-all border-b ${darkMode ? 'border-slate-700' : 'border-slate-100'} group`}
                     >
-                        <Plus size={20} className="group-hover:scale-110 transition-transform" />
+                        <span className="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">add</span>
                     </button>
-                    <button className="p-3.5 text-text-primary hover:text-accent-teal hover:bg-accent-teal/10 transition-all group">
-                        <Minus size={20} className="group-hover:scale-110 transition-transform" />
+                    <button className={`p-3.5 ${darkMode ? 'text-white hover:bg-slate-800' : 'text-slate-600 hover:bg-slate-50'} hover:text-brand-green transition-all group`}>
+                        <span className="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">remove</span>
                     </button>
                 </div>
-                <button className="bg-night-900/80 backdrop-blur-xl p-3.5 rounded-xl text-text-primary hover:text-accent-teal transition-all shadow-card border border-border group active:scale-90">
-                    <Layers size={20} className="group-hover:scale-110 transition-transform" />
+                <button className={`${darkMode ? 'bg-slate-900/80 text-white border-slate-700' : 'bg-white/90 text-slate-600 border-slate-200'} backdrop-blur-xl p-3.5 rounded-xl hover:text-brand-green transition-all shadow-md border group active:scale-90`}>
+                    <span className="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">layers</span>
                 </button>
             </div>
 
-            {/* Map Decorative Gradients */}
-            <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-night-900/80 to-transparent pointer-events-none z-[399]"></div>
-            <div className="absolute bottom-0 left-0 w-full h-48 bg-gradient-to-t from-night-900 via-night-900/50 to-transparent pointer-events-none z-[399]"></div>
         </div>
     );
 };

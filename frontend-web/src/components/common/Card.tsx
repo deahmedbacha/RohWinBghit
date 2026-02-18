@@ -5,17 +5,14 @@ interface CardProps {
     children: React.ReactNode;
     className?: string;
     hover?: boolean;
-    bordered?: boolean;
-    glass?: boolean;
+    interactive?: boolean;
     padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
 export const Card: React.FC<CardProps> = ({
     children,
     className,
-    hover = false,
-    bordered = false,
-    glass = false,
+    interactive = false,
     padding = 'md',
 }) => {
     const paddingClasses = {
@@ -28,12 +25,9 @@ export const Card: React.FC<CardProps> = ({
     return (
         <div
             className={cn(
-                'rounded-xl bg-white',
-                hover && 'transition-all duration-300 hover:shadow-elevated hover:-translate-y-1',
-                bordered && 'border border-border',
-                glass && 'bg-white/80 backdrop-blur-md border border-white/20',
+                'bg-white rounded-xl border border-slate-100 shadow-soft transition-all duration-200 overflow-hidden',
+                interactive && 'hover:shadow-md hover:scale-[1.01] cursor-pointer',
                 paddingClasses[padding],
-                !hover && !bordered && !glass && 'shadow-card',
                 className
             )}
         >
@@ -59,8 +53,8 @@ export const CardHeader: React.FC<CardHeaderProps> = ({
     return (
         <div className={cn('flex items-start justify-between mb-4', className)}>
             <div>
-                <h3 className="text-lg font-semibold text-dark-900">{title}</h3>
-                {subtitle && <p className="text-sm text-dark-500 mt-0.5">{subtitle}</p>}
+                <h3 className="text-lg font-bold text-slate-900 leading-tight">{title}</h3>
+                {subtitle && <p className="text-sm text-slate-500 mt-0.5">{subtitle}</p>}
             </div>
             {action && <div>{action}</div>}
         </div>
@@ -74,7 +68,7 @@ interface CardContentProps {
 }
 
 export const CardContent: React.FC<CardContentProps> = ({ children, className }) => {
-    return <div className={cn('', className)}>{children}</div>;
+    return <div className={cn('text-slate-600', className)}>{children}</div>;
 };
 
 // Card Footer
@@ -85,10 +79,11 @@ interface CardFooterProps {
 
 export const CardFooter: React.FC<CardFooterProps> = ({ children, className }) => {
     return (
-        <div className={cn('flex items-center justify-end gap-3 mt-4 pt-4 border-t border-border', className)}>
+        <div className={cn('flex items-center justify-end gap-3 mt-4 pt-4 border-t border-slate-50', className)}>
             {children}
         </div>
     );
 };
 
 export default Card;
+

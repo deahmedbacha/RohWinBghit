@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons'
 
 const BookingScreen = () => {
     const route = useRoute()
-    const navigation = useNavigation()
+    const navigation = useNavigation<any>()
     const { trip, seats } = route.params as any || {}
     const [selectedPayment, setSelectedPayment] = useState('cash')
     const queryClient = useQueryClient()
@@ -23,7 +23,7 @@ const BookingScreen = () => {
                 [
                     {
                         text: 'Voir mon billet',
-                        onPress: () => navigation.navigate('Ticket', { bookingId: data.data.data.id } as never),
+                        onPress: () => navigation.navigate('Ticket', { bookingId: data.data.data.id }),
                     }
                 ]
             )

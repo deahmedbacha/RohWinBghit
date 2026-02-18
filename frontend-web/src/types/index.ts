@@ -371,6 +371,8 @@ export interface UpdateTripRequest {
 export interface TripSearchParams {
   fromWilayaId?: number
   toWilayaId?: number
+  from_city?: string
+  to_city?: string
   date?: string
   seats?: number
   page?: number

@@ -1,85 +1,131 @@
 /**
- * Token Blacklist
- * In-memory token blacklist for logout functionality
- * Note: For production, consider using Redis for distributed systems
+ * Token Blacklist — Redis-backed with in-memory fallback
+ *
+ * Production: REDIS_URL env var → ioredis connection
+ * Development: automatic in-memory fallback (no Redis required)
+ *
+ * Interface:
+ *   add(token, expirySeconds)  → void  (blacklists a JWT)
+ *   has(token)                  → bool  (if blacklisted)
  */
 
 class TokenBlacklist {
     constructor() {
-        this.blacklist = new Set();
-        this.expiryTimes = new Map();
-        this.cleanupInterval = null;
+        this.redis = null;
+        this.fallbackSet = new Set();
+        this.fallbackTimers = new Map();
+        this._initRedis();
     }
 
-    /**
-     * Add token to blacklist
-     * @param {string} token - JWT token to blacklist
-     * @param {number} expirySeconds - Seconds until token naturally expires
-     */
-    add(token, expirySeconds = 900) { // Default 15 minutes (JWT expiry)
-        this.blacklist.add(token);
-        const expiryTime = Date.now() + (expirySeconds * 1000);
-        this.expiryTimes.set(token, expiryTime);
+    /** Attempt Redis connection; fall back silently in dev */
+    _initRedis() {
+        const redisUrl = process.env.REDIS_URL;
+        if (!redisUrl) {
+            console.log('[TokenBlacklist] No REDIS_URL — using in-memory fallback (NOT safe for multi-instance)');
+            return;
+        }
 
-        // Schedule cleanup if not already running
-        if (!this.cleanupInterval) {
-            this.startCleanup();
+        try {
+            const Redis = require('ioredis');
+            this.redis = new Redis(redisUrl, {
+                maxRetriesPerRequest: 3,
+                retryStrategy: (times) => {
+                    if (times > 5) {
+                        console.error('[TokenBlacklist] Redis retry limit reached — falling back to memory');
+                        this.redis = null;
+                        return null;              // stop retrying
+                    }
+                    return Math.min(times * 200, 2000);
+                },
+                lazyConnect: true,            // don't crash on import
+            });
+
+            this.redis.connect().catch((err) => {
+                console.error('[TokenBlacklist] Redis connection failed:', err.message);
+                this.redis = null;
+            });
+
+            this.redis.on('error', (err) => {
+                console.error('[TokenBlacklist] Redis error:', err.message);
+            });
+
+            this.redis.on('connect', () => {
+                console.log('[TokenBlacklist] Redis connected ✓');
+            });
+        } catch (err) {
+            console.error('[TokenBlacklist] ioredis init error:', err.message);
+            this.redis = null;
         }
     }
 
     /**
-     * Check if token is blacklisted
-     * @param {string} token - JWT token to check
-     * @returns {boolean} True if token is blacklisted
+     * Blacklist a token.
+     * @param {string} token   JWT to blacklist
+     * @param {number} expirySeconds  TTL in seconds (default: 15 min)
      */
-    has(token) {
-        return this.blacklist.has(token);
-    }
+    async add(token, expirySeconds = 900) {
+        const ttl = Math.ceil(expirySeconds);
+        if (ttl <= 0) return;
 
-    /**
-     * Remove token from blacklist
-     * @param {string} token - JWT token to remove
-     */
-    remove(token) {
-        this.blacklist.delete(token);
-        this.expiryTimes.delete(token);
-    }
-
-    /**
-     * Clean up expired tokens from blacklist
-     */
-    cleanup() {
-        const now = Date.now();
-        for (const [token, expiryTime] of this.expiryTimes.entries()) {
-            if (expiryTime < now) {
-                this.blacklist.delete(token);
-                this.expiryTimes.delete(token);
+        if (this.redis) {
+            try {
+                await this.redis.set(`bl:${token}`, '1', 'EX', ttl);
+                return;
+            } catch {
+                // fall through to memory
             }
         }
 
-        // Stop cleanup if blacklist is empty
-        if (this.blacklist.size === 0 && this.cleanupInterval) {
-            clearInterval(this.cleanupInterval);
-            this.cleanupInterval = null;
+        // In-memory fallback
+        this.fallbackSet.add(token);
+        const timerId = setTimeout(() => {
+            this.fallbackSet.delete(token);
+            this.fallbackTimers.delete(token);
+        }, ttl * 1000);
+        timerId.unref?.();               // don't keep process alive
+        this.fallbackTimers.set(token, timerId);
+    }
+
+    /**
+     * Check if a token is blacklisted.
+     * @param {string} token
+     * @returns {boolean}
+     */
+    async has(token) {
+        if (this.redis) {
+            try {
+                const exists = await this.redis.exists(`bl:${token}`);
+                return exists === 1;
+            } catch {
+                // fall through
+            }
         }
+        return this.fallbackSet.has(token);
     }
 
-    /**
-     * Start periodic cleanup of expired tokens
-     */
-    startCleanup() {
-        // Clean up every 5 minutes
-        this.cleanupInterval = setInterval(() => this.cleanup(), 5 * 60 * 1000);
+    /** Number of blacklisted tokens (monitoring). */
+    async size() {
+        if (this.redis) {
+            try {
+                const keys = await this.redis.keys('bl:*');
+                return keys.length;
+            } catch {
+                // fall through
+            }
+        }
+        return this.fallbackSet.size;
     }
 
-    /**
-     * Get blacklist size (for monitoring)
-     * @returns {number} Number of blacklisted tokens
-     */
-    size() {
-        return this.blacklist.size;
+    /** Graceful shutdown. */
+    async disconnect() {
+        if (this.redis) {
+            await this.redis.quit();
+        }
+        for (const t of this.fallbackTimers.values()) clearTimeout(t);
+        this.fallbackTimers.clear();
+        this.fallbackSet.clear();
     }
 }
 
-// Export singleton instance
+// Export singleton
 module.exports = new TokenBlacklist();

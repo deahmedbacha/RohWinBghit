@@ -1,271 +1,276 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { tripsApi } from '../../services/api';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
-import { tripsApi, wilayasApi } from '../../services/api';
+import { Card, CardContent } from '../../components/common/Card';
+import { Badge } from '../../components/common/Badge';
+import { cn } from '@/utils/cn';
 
 const SearchTrips: React.FC = () => {
     const navigate = useNavigate();
-    const [searchFilters, setSearchFilters] = useState({
-        fromWilayaId: '',
-        toWilayaId: '',
-        date: '',
-        seats: 1
-    });
+    const [from, setFrom] = useState('');
+    const [to, setTo] = useState('');
+    const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+    const [seats, setSeats] = useState(1);
+    const [isSearching, setIsSearching] = useState(false);
 
-    const { data: wilayas } = useQuery({
-        queryKey: ['wilayas'],
+    const { data: tripsData, isLoading, refetch } = useQuery({
+        queryKey: ['trips-search', from, to, date, seats],
         queryFn: async () => {
-            const response = await wilayasApi.getAll();
-            return response.data.data;
-        }
-    });
-
-    const { data: trips, isLoading, isError, refetch } = useQuery({
-        queryKey: ['trips-search', searchFilters],
-        queryFn: async () => {
-            if (!searchFilters.fromWilayaId && !searchFilters.toWilayaId) return [];
             const response = await tripsApi.search({
-                fromWilayaId: searchFilters.fromWilayaId ? Number(searchFilters.fromWilayaId) : undefined,
-                toWilayaId: searchFilters.toWilayaId ? Number(searchFilters.toWilayaId) : undefined,
-                date: searchFilters.date || undefined,
-                seats: searchFilters.seats
+                from_city: from,
+                to_city: to,
+                date,
+                seats
             });
             return response.data.data;
         },
-        enabled: !!searchFilters.fromWilayaId || !!searchFilters.toWilayaId
+        enabled: isSearching
     });
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
+        setIsSearching(true);
         refetch();
     };
 
-    const getWilayaName = (id: number) => {
-        return wilayas?.find((w: any) => w.code === id)?.name || id;
-    };
+    const popularDestinations = [
+        { from: 'Alger', to: 'Oran', price: '1200', image: 'https://images.unsplash.com/photo-1596464716127-f2a82984de30?auto=format&fit=crop&q=80&w=400' },
+        { from: 'Alger', to: 'Constantine', price: '1500', image: 'https://images.unsplash.com/photo-1549417229-aa67d3263c09?auto=format&fit=crop&q=80&w=400' },
+        { from: 'Oran', to: 'Tlemcen', price: '800', image: 'https://images.unsplash.com/photo-1578496479914-7ef3b0193be3?auto=format&fit=crop&q=80&w=400' },
+    ];
 
     return (
-        <div className="max-w-7xl mx-auto py-8 animate-fade-up font-body text-text-primary">
-            <div className="mb-12">
-                <h1 className="font-display text-5xl mb-3 tracking-wide">
-                    TROUVER UN <span className="text-sand-300">TRAJET</span>
-                </h1>
-                <p className="text-text-muted text-lg max-w-2xl leading-relaxed">
-                    Recherchez parmi des centaines de trajets quotidiens partagés par notre communauté de conducteurs vérifiés.
-                </p>
-            </div>
+        <div className="min-h-screen bg-white relative overflow-hidden font-sans text-slate-900 pb-20">
+            {/* Background Pattern */}
+            <div className="absolute inset-0 z-0 pointer-events-none zellige-pattern opacity-[0.03] h-full w-full"></div>
 
-            {/* Premium Search Bar */}
-            <div className="bg-night-800/60 backdrop-blur-xl p-8 rounded-3xl border border-border shadow-card mb-16">
-                <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-                    <div className="group relative">
-                        <label className="text-[10px] font-bold text-text-dim uppercase tracking-[2px] ml-4 mb-2 block font-mono">DÉPART</label>
-                        <div className="relative">
-                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-sand-300 group-hover:scale-110 transition-transform">location_on</span>
-                            <select
-                                value={searchFilters.fromWilayaId}
-                                onChange={(e) => setSearchFilters({ ...searchFilters, fromWilayaId: e.target.value })}
-                                className="w-full pl-12 pr-4 py-4 bg-night-900 border border-border rounded-xl text-sm font-bold text-text-primary focus:border-sand-300 focus:ring-1 focus:ring-sand-300/20 outline-none transition-all appearance-none"
-                            >
-                                <option value="" className="bg-night-900">Choisir wilaya</option>
-                                {wilayas?.map((w: any) => (
-                                    <option key={w.code} value={w.code} className="bg-night-900">{w.code} - {w.name}</option>
-                                ))}
-                            </select>
+            <div className="relative z-10 max-w-7xl mx-auto px-6 pt-12">
+                {/* Hero Header */}
+                <div className="mb-12">
+                    <h1 className="text-5xl md:text-6xl font-black text-slate-900 tracking-tight mb-4">
+                        Trouver un <span className="text-brand-green">trajet</span>
+                    </h1>
+                    <p className="text-slate-500 text-lg md:text-xl font-medium max-w-2xl leading-relaxed">
+                        Recherchez parmi des centaines de trajets quotidiens partagés par notre communauté de conducteurs vérifiés.
+                    </p>
+                </div>
+
+                {/* Redesigned Search Bar */}
+                <div className="bg-white/70 backdrop-blur-xl p-4 md:p-6 mb-16 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-white/20">
+                    <form onSubmit={handleSearch} className="flex flex-col lg:flex-row items-center gap-4 lg:gap-2">
+                        {/* DÉPART */}
+                        <div className="flex-1 w-full flex flex-col gap-1.5 px-6 py-3 bg-slate-50/50 rounded-2xl border border-slate-100 hover:border-brand-green/30 transition-all focus-within:border-brand-green/50 focus-within:bg-white focus-within:shadow-sm">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Départ</label>
+                            <div className="flex items-center gap-3">
+                                <span className="material-symbols-outlined text-brand-green text-xl">location_on</span>
+                                <input
+                                    type="text"
+                                    placeholder="Choisir ville"
+                                    value={from}
+                                    onChange={(e) => setFrom(e.target.value)}
+                                    className="bg-transparent border-none p-0 focus:ring-0 text-sm font-bold w-full text-slate-800 placeholder:text-slate-400"
+                                />
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="group relative">
-                        <label className="text-[10px] font-bold text-text-dim uppercase tracking-[2px] ml-4 mb-2 block font-mono">ARRIVÉE</label>
-                        <div className="relative">
-                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-accent-teal group-hover:scale-110 transition-transform">location_on</span>
-                            <select
-                                value={searchFilters.toWilayaId}
-                                onChange={(e) => setSearchFilters({ ...searchFilters, toWilayaId: e.target.value })}
-                                className="w-full pl-12 pr-4 py-4 bg-night-900 border border-border rounded-xl text-sm font-bold text-text-primary focus:border-accent-teal focus:ring-1 focus:ring-accent-teal/20 outline-none transition-all appearance-none"
-                            >
-                                <option value="" className="bg-night-900">Choisir wilaya</option>
-                                {wilayas?.map((w: any) => (
-                                    <option key={w.code} value={w.code} className="bg-night-900">{w.code} - {w.name}</option>
-                                ))}
-                            </select>
+                        {/* ARRIVÉE */}
+                        <div className="flex-1 w-full flex flex-col gap-1.5 px-6 py-3 bg-slate-50/50 rounded-2xl border border-slate-100 hover:border-brand-green/30 transition-all focus-within:border-brand-green/50 focus-within:bg-white focus-within:shadow-sm">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Arrivée</label>
+                            <div className="flex items-center gap-3">
+                                <span className="material-symbols-outlined text-brand-green text-xl">location_on</span>
+                                <input
+                                    type="text"
+                                    placeholder="Choisir ville"
+                                    value={to}
+                                    onChange={(e) => setTo(e.target.value)}
+                                    className="bg-transparent border-none p-0 focus:ring-0 text-sm font-bold w-full text-slate-800 placeholder:text-slate-400"
+                                />
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="group relative text-left">
-                        <label className="text-[10px] font-bold text-text-dim uppercase tracking-[2px] ml-4 mb-2 block font-mono">DATE</label>
-                        <div className="relative">
-                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-text-muted group-hover:scale-110 transition-transform">calendar_today</span>
-                            <input
-                                type="date"
-                                value={searchFilters.date}
-                                onChange={(e) => setSearchFilters({ ...searchFilters, date: e.target.value })}
-                                className="w-full pl-12 pr-4 py-4 bg-night-900 border border-border rounded-xl text-sm font-bold text-text-primary focus:border-sand-300 focus:ring-1 focus:ring-sand-300/20 outline-none transition-all dark-date-input"
-                            />
+                        {/* DATE */}
+                        <div className="flex-1 w-full flex flex-col gap-1.5 px-6 py-3 bg-slate-50/50 rounded-2xl border border-slate-100 hover:border-brand-green/30 transition-all focus-within:border-brand-green/50 focus-within:bg-white focus-within:shadow-sm">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Date</label>
+                            <div className="flex items-center gap-3">
+                                <span className="material-symbols-outlined text-brand-green text-xl">calendar_month</span>
+                                <input
+                                    type="date"
+                                    value={date}
+                                    onChange={(e) => setDate(e.target.value)}
+                                    className="bg-transparent border-none p-0 focus:ring-0 text-sm font-bold w-full text-slate-800"
+                                />
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="group relative">
-                        <label className="text-[10px] font-bold text-text-dim uppercase tracking-[2px] ml-4 mb-2 block font-mono">PLACES</label>
-                        <div className="relative">
-                            <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-text-muted group-hover:scale-110 transition-transform">group</span>
-                            <select
-                                value={searchFilters.seats}
-                                onChange={(e) => setSearchFilters({ ...searchFilters, seats: Number(e.target.value) })}
-                                className="w-full pl-12 pr-4 py-4 bg-night-900 border border-border rounded-xl text-sm font-bold text-text-primary focus:border-sand-300 focus:ring-1 focus:ring-sand-300/20 outline-none transition-all appearance-none"
-                            >
-                                {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                                    <option key={n} value={n} className="bg-night-900">{n} {n > 1 ? 'Places' : 'Place'}</option>
-                                ))}
-                            </select>
+                        {/* PLACES */}
+                        <div className="flex-1 w-full flex flex-col gap-1.5 px-6 py-3 bg-slate-50/50 rounded-2xl border border-slate-100 hover:border-brand-green/30 transition-all focus-within:border-brand-green/50 focus-within:bg-white focus-within:shadow-sm">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Places</label>
+                            <div className="flex items-center gap-3">
+                                <span className="material-symbols-outlined text-brand-green text-xl">person</span>
+                                <select
+                                    value={seats}
+                                    onChange={(e) => setSeats(parseInt(e.target.value))}
+                                    className="bg-transparent border-none p-0 focus:ring-0 text-sm font-bold w-full text-slate-800"
+                                >
+                                    {[1, 2, 3, 4, 5, 6].map(n => (
+                                        <option key={n} value={n}>{n} {n > 1 ? 'Places' : 'Place'}</option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="flex items-end">
-                        <button
-                            type="submit"
-                            className="w-full h-[58px] btn btn-primary rounded-xl shadow-glow hover:scale-[1.02] transition-all active:scale-95 flex items-center justify-center gap-3 group"
-                        >
-                            <span className="material-symbols-outlined font-bold group-hover:rotate-12 transition-transform">travel_explore</span>
-                            RECHERCHER
+                        <button type="submit" className="w-full lg:w-auto bg-brand-green text-white px-10 py-5 rounded-2xl font-black uppercase text-xs tracking-[0.2em] hover:bg-brand-dark transition-all shadow-xl shadow-brand-green/20 flex items-center justify-center gap-3 active:scale-95">
+                            <span className="material-symbols-outlined text-lg">search</span>
+                            Rechercher
                         </button>
-                    </div>
-                </form>
-            </div>
+                    </form>
+                </div>
 
-            {/* Results Section */}
-            <div className="space-y-8">
-                {isLoading && (
-                    <div className="flex flex-col items-center justify-center py-32">
-                        <div className="w-16 h-16 border-4 border-sand-300/20 border-t-sand-300 rounded-full animate-spin"></div>
-                        <p className="text-sand-300 font-mono text-xs mt-6 uppercase tracking-widest">Recherche en cours...</p>
-                    </div>
-                )}
-
-                {isError && (
-                    <div className="bg-accent-red/10 backdrop-blur-md p-10 rounded-3xl border border-accent-red/20 text-center max-w-2xl mx-auto">
-                        <span className="material-symbols-outlined text-accent-red text-5xl mb-4">error</span>
-                        <h3 className="text-xl font-bold text-text-primary mb-2">Oups ! Une erreur est survenue</h3>
-                        <p className="text-accent-red/80">Nous n'avons pas pu récupérer les trajets. Veuillez réessayer.</p>
-                    </div>
-                )}
-
-                {!isLoading && !isError && trips && trips.length > 0 ? (
-                    <div className="grid grid-cols-1 gap-6">
-                        <div className="flex items-center justify-between px-4">
-                            <h2 className="font-display text-2xl text-text-primary tracking-wide">
-                                {trips.length} TRAJETS <span className="text-sand-300 ml-1">DISPONIBLES</span>
+                {/* Results or Empty State */}
+                {isSearching ? (
+                    <div className="space-y-8 animate-fade-in">
+                        <div className="flex items-center justify-between mb-8">
+                            <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
+                                Trajets <span className="text-brand-green">Trouvés</span>
                             </h2>
-                            <div className="flex gap-3">
-                                <button className="p-3 bg-night-800 border border-border rounded-xl text-text-muted hover:text-sand-300 hover:border-sand-300/50 transition-all">
-                                    <span className="material-symbols-outlined">tune</span>
+                            <div className="flex gap-4">
+                                <Badge variant="primary" className="bg-brand-green/10 text-brand-green border-brand-green/20">
+                                    {tripsData?.length || 0} résultats
+                                </Badge>
+                                <button
+                                    onClick={() => setIsSearching(false)}
+                                    className="text-xs font-black text-slate-400 uppercase tracking-widest hover:text-brand-green transition-colors flex items-center gap-2"
+                                >
+                                    <span className="material-symbols-outlined text-sm">arrow_back</span>
+                                    Retour
                                 </button>
                             </div>
                         </div>
-                        {trips.map((trip: any) => (
-                            <div key={trip.id} className="bg-night-800/40 backdrop-blur-md p-8 rounded-3xl border border-border hover:border-sand-300/50 hover:bg-night-800/60 transition-all group relative overflow-hidden">
-                                <div className="absolute top-0 right-0 p-8">
-                                    <span className="px-4 py-1.5 bg-accent-teal/10 text-accent-teal border border-accent-teal/20 text-[10px] font-mono font-bold uppercase tracking-widest rounded-full">CONFIRMÉ</span>
-                                </div>
-                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-10">
-                                    <div className="flex-1 flex gap-8 lg:gap-12 items-center">
-                                        <div className="flex flex-col items-center gap-2">
-                                            <span className="text-2xl font-display tracking-widest text-text-primary">{trip.departure_time.split('T')[1].substring(0, 5)}</span>
-                                            <div className="h-16 w-px bg-gradient-to-b from-sand-300 to-accent-teal relative my-2">
-                                                <div className="absolute -top-1.5 -left-1.5 w-3 h-3 rounded-full border-2 border-sand-300 bg-night-900"></div>
-                                                <div className="absolute -bottom-1.5 -left-1.5 w-3 h-3 rounded-full border-2 border-accent-teal bg-night-900"></div>
-                                            </div>
-                                            <span className="text-sm text-text-dim font-bold font-mono">~:~~</span>
-                                        </div>
-                                        <div className="flex flex-col gap-8">
-                                            <div>
-                                                <h4 className="text-xl font-bold text-text-primary leading-none tracking-tight">{getWilayaName(trip.from_wilaya_id)}</h4>
-                                                <p className="text-sm text-text-muted mt-2 font-medium flex items-center gap-1">
-                                                    <span className="material-symbols-outlined text-xs">near_me</span> {trip.from_city || 'Wilaya Centre'}
-                                                </p>
-                                            </div>
-                                            <div>
-                                                <h4 className="text-xl font-bold text-text-primary leading-none tracking-tight">{getWilayaName(trip.to_wilaya_id)}</h4>
-                                                <p className="text-sm text-text-muted mt-2 font-medium flex items-center gap-1">
-                                                    <span className="material-symbols-outlined text-xs text-accent-teal">near_me</span> {trip.to_city || 'Wilaya Centre'}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
 
-                                    <div className="flex items-center gap-4 bg-night-900/50 p-4 rounded-2xl border border-border w-full md:w-auto">
-                                        <div className="relative">
-                                            <img
-                                                src={`https://ui-avatars.com/api/?name=${trip.driver_name || (trip.driver_first_name ? `${trip.driver_first_name}+${trip.driver_last_name}` : 'C')}&background=d4a855&color=0a0b0e&bold=true`}
-                                                className="w-12 h-12 rounded-xl object-cover ring-2 ring-sand-300/20"
-                                                alt="Driver"
-                                            />
-                                            <div className="absolute -bottom-1 -right-1 bg-sand-300 rounded-full p-0.5 border-2 border-night-900">
-                                                <span className="material-symbols-outlined text-[10px] text-night-900 font-black">check</span>
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-text-primary">
-                                                {trip.driver_name || (trip.driver_first_name ? `${trip.driver_first_name} ${trip.driver_last_name}` : 'Conducteur Pro')}
-                                            </p>
-                                            <div className="flex items-center gap-2 mt-1">
-                                                <div className="flex text-sand-300">
-                                                    <span className="material-symbols-outlined text-sm fill-1">star</span>
+                        {isLoading ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                {[1, 2, 3, 4].map(i => <div key={i} className="h-64 bg-slate-50 animate-pulse rounded-[2.5rem] border border-slate-100"></div>)}
+                            </div>
+                        ) : tripsData?.length > 0 ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                {tripsData.map((trip: any) => (
+                                    <Card key={trip.id} hover className="overflow-hidden border-slate-100 shadow-soft group">
+                                        <CardContent className="p-8">
+                                            <div className="flex justify-between items-start mb-8">
+                                                <div className="flex items-center gap-4">
+                                                    <div className="relative">
+                                                        <img
+                                                            src={trip.driver?.avatar_url || `https://ui-avatars.com/api/?name=${trip.driver?.first_name}+${trip.driver?.last_name}&background=random`}
+                                                            className="w-14 h-14 rounded-2xl object-cover ring-4 ring-white shadow-md transition-transform group-hover:scale-105"
+                                                            alt="Driver"
+                                                        />
+                                                        <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-brand-green rounded-full border-2 border-white flex items-center justify-center">
+                                                            <span className="material-symbols-outlined text-white text-[10px] font-bold">verified</span>
+                                                        </div>
+                                                    </div>
+                                                    <div>
+                                                        <p className="font-bold text-slate-900 text-lg">{trip.driver?.first_name} {trip.driver?.last_name?.[0]}.</p>
+                                                        <div className="flex items-center gap-1 mt-1">
+                                                            <div className="flex">
+                                                                {[1, 2, 3, 4, 5].map((s) => (
+                                                                    <span key={s} className="material-symbols-outlined text-orange-400 text-[14px] fill-1">star</span>
+                                                                ))}
+                                                            </div>
+                                                            <span className="text-[10px] font-black text-slate-400 uppercase ml-1">4.8 • Top Chauffeur</span>
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                                <span className="text-xs font-bold text-text-dim">
-                                                    {trip.driver_rating || '4.9'} • {trip.driver_trips_count || '45'} trajets
-                                                </span>
+                                                <div className="text-right">
+                                                    <p className="text-3xl font-black text-brand-green leading-none">{trip.price} <span className="text-xs uppercase tracking-widest font-bold">DZD</span></p>
+                                                    <Badge variant="gray" className="mt-2 bg-slate-100/50 text-slate-500 border-none font-black text-[9px] uppercase tracking-widest">
+                                                        {trip.available_seats} places libres
+                                                    </Badge>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </div>
 
-                                    <div className="flex flex-row md:flex-col justify-between items-end gap-4 w-full md:w-auto md:min-w-[150px] md:border-l border-border md:pl-10">
-                                        <div className="text-right">
-                                            <p className={`text-3xl font-display tracking-tight ${trip.available_seats === 0 ? 'text-accent-red' : 'text-sand-300'}`}>{trip.price_per_seat}<span className="text-sm ml-1 font-sans opacity-60">DZD</span></p>
-                                            <p className="text-[10px] text-text-dim font-mono font-bold uppercase tracking-[0.2em] mt-1">
-                                                {trip.available_seats === 0 ? 'COMPLET' : 'PAR SIÈGE'}
-                                            </p>
-                                        </div>
-                                        <button
-                                            disabled={trip.available_seats === 0}
-                                            onClick={() => navigate(`/passenger/trips/${trip.id}`)}
-                                            className={`font-bold px-8 py-3 rounded-xl text-sm shadow-lg transition-all ${trip.available_seats === 0 ? 'bg-night-700 text-text-dim cursor-not-allowed' : 'btn btn-primary hover:scale-105'}`}
-                                        >
-                                            {trip.available_seats === 0 ? 'Complet' : 'Réserver'}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                ) : (
-                    !isLoading && (
-                        <div className="text-center py-24 bg-night-800/40 backdrop-blur-sm rounded-3xl border border-dashed border-border group hover:border-sand-300/30 transition-colors">
-                            <div className="w-20 h-20 bg-night-800 rounded-2xl flex items-center justify-center mx-auto mb-8 shadow-glow border border-border">
-                                <span className="material-symbols-outlined text-sand-300 text-4xl">rocket_launch</span>
-                            </div>
-                            <h3 className="font-display text-3xl text-text-primary mb-4 tracking-wide">PRÊT POUR L'AVENTURE ?</h3>
-                            <p className="text-text-muted max-w-md mx-auto mb-12 text-lg leading-relaxed">
-                                Saisissez votre destination pour découvrir les meilleurs trajets disponibles au meilleur prix.
-                            </p>
-                            <div className="flex justify-center gap-4 flex-wrap">
-                                {['Alger → Oran', 'Alger → Constantine', 'Annaba → Alger'].map(route => (
-                                    <button
-                                        key={route}
-                                        onClick={() => {
-                                            const [from, to] = route.split(' → ');
-                                            const fromW = wilayas?.find((w: any) => w.name.includes(from))?.code || '16';
-                                            const toW = wilayas?.find((w: any) => w.name.includes(to))?.code || '31';
-                                            setSearchFilters({ ...searchFilters, fromWilayaId: fromW.toString(), toWilayaId: toW.toString() });
-                                        }}
-                                        className="px-6 py-3 bg-night-800 border border-border rounded-xl text-sm font-bold text-text-muted hover:border-sand-300 hover:text-sand-300 transition-all shadow-sm active:scale-95"
-                                    >
-                                        {route}
-                                    </button>
+                                            <div className="flex items-center gap-8 mb-10 relative">
+                                                <div className="absolute left-[50%] top-6 bottom-6 w-px bg-slate-100 border-l border-dashed border-slate-200"></div>
+
+                                                <div className="flex-1 space-y-4">
+                                                    <div className="flex items-start gap-4">
+                                                        <div className="w-2 h-2 rounded-full border-2 border-brand-green mt-1 bg-white relative z-10"></div>
+                                                        <div>
+                                                            <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1">Départ</p>
+                                                            <h4 className="text-base font-bold text-slate-900 leading-tight">{trip.from_city}</h4>
+                                                            <p className="text-xs font-bold text-brand-green/70 mt-1">{format(new Date(trip.departure_time), 'HH:mm')}</p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-start gap-4">
+                                                        <div className="w-2 h-2 rounded-full bg-brand-green mt-1 relative z-10"></div>
+                                                        <div>
+                                                            <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest mb-1">Arrivée</p>
+                                                            <h4 className="text-base font-bold text-slate-900 leading-tight">{trip.to_city}</h4>
+                                                            <p className="text-xs font-bold text-slate-400 mt-1">Arrivée estimée</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex flex-col items-center justify-center gap-1 group-hover:bg-brand-green/5 transition-colors">
+                                                    <span className="material-symbols-outlined text-brand-green text-2xl font-black">electric_car</span>
+                                                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Express</span>
+                                                </div>
+                                            </div>
+
+                                            <button
+                                                onClick={() => navigate(`/passenger/trips/${trip.id}`)}
+                                                className="w-full bg-slate-900 text-white py-5 rounded-2xl font-black uppercase text-[10px] tracking-[0.2em] shadow-xl hover:bg-slate-800 hover:-translate-y-1 transition-all flex items-center justify-center gap-3 group/btn"
+                                            >
+                                                Réserver ma place
+                                                <span className="material-symbols-outlined text-sm group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
+                                            </button>
+                                        </CardContent>
+                                    </Card>
                                 ))}
                             </div>
+                        ) : (
+                            <div className="py-24 bg-slate-50 rounded-[3rem] border border-dashed border-slate-200 text-center flex flex-col items-center p-12">
+                                <div className="w-24 h-24 rounded-[2rem] bg-white flex items-center justify-center text-slate-200 shadow-sm mb-8">
+                                    <span className="material-symbols-outlined text-6xl">commute</span>
+                                </div>
+                                <h3 className="text-3xl font-black text-slate-900 mb-3 tracking-tight">Pas encore de trajets...</h3>
+                                <p className="text-slate-500 max-w-sm font-medium leading-relaxed">
+                                    Nous n'avons trouvé aucun trajet pour ces critères. Essayez d'élargir votre recherche ou de changer de date !
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    <div className="animate-fade-in-up">
+                        {/* Empty Search Suggestion */}
+                        <div className="py-20 text-center flex flex-col items-center">
+                            <div className="w-32 h-32 rounded-[2.5rem] bg-slate-50 flex items-center justify-center text-brand-green mb-8 shadow-inner border border-slate-100/50">
+                                <span className="material-symbols-outlined text-6xl font-black !leading-none">rocket_launch</span>
+                            </div>
+                            <h2 className="text-4xl font-black text-slate-900 mb-4 tracking-tight">Prêt pour l'aventure ?</h2>
+                            <p className="text-slate-500 text-lg font-medium max-w-md mx-auto leading-relaxed mb-12">
+                                Saisissez votre destination pour découvrir les meilleurs trajets disponibles au meilleur prix.
+                            </p>
                         </div>
-                    )
+
+                        {/* Recent / Popular Quick Tags */}
+                        <div className="flex flex-wrap items-center justify-center gap-4 max-w-3xl mx-auto">
+                            {['Alger', 'Oran', 'Constantine', 'Tlemcen', 'Annaba', 'Béjaïa'].map(city => (
+                                <button
+                                    key={city}
+                                    onClick={() => {
+                                        setTo(city);
+                                        setFrom('Alger');
+                                    }}
+                                    className="px-6 py-3 bg-white border border-slate-100 rounded-2xl text-xs font-black uppercase tracking-widest text-slate-400 hover:border-brand-green hover:text-brand-green hover:shadow-md transition-all active:scale-95"
+                                >
+                                    {city}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
                 )}
             </div>
         </div>

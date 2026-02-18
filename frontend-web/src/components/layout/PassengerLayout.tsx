@@ -1,42 +1,41 @@
-import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import {
-    LayoutDashboard,
-    Search,
-    History,
-    MessageSquare,
-    Settings,
-    LogOut,
-    Bell,
-    Star,
-    Heart,
-    Map,
-    Wallet
-} from 'lucide-react';
+import React, { useState } from 'react';
+import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 
-interface PassengerLayoutProps {
-    children: React.ReactNode;
-    fullContent?: boolean;
-}
-
-const PassengerLayout: React.FC<PassengerLayoutProps> = ({ children, fullContent = false }) => {
+const PassengerLayout: React.FC = () => {
     const { user, logout } = useAuthStore();
-    const location = useLocation();
     const navigate = useNavigate();
+    const location = useLocation();
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [sidebarHovered, setSidebarHovered] = useState(false);
 
-    // Use name from auth store if available, otherwise fallback to Houcine Matallah for demo
-    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : "Houcine Matallah";
+    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : "Passager";
+
+    // Collapse sidebar on search page for maximum content space
+    const isSearchPage = location.pathname === '/passenger/search' || location.pathname === '/passenger';
+    const isCollapsed = isSearchPage && !sidebarHovered;
+
+    const getActiveTab = (): string => {
+        const path = location.pathname;
+        if (path.includes('/search') || path.includes('/trips')) return 'search';
+        if (path.includes('/past-trips')) return 'past-trips';
+        if (path.includes('/booking')) return 'bookings';
+        if (path.includes('/bookings')) return 'bookings';
+        if (path.includes('/payments')) return 'payments';
+        if (path.includes('/messages')) return 'messages';
+        if (path.includes('/profile')) return 'profile';
+        return 'bookings';
+    };
+
+    const activeTab = getActiveTab();
 
     const menuItems = [
-        { icon: <LayoutDashboard size={20} />, label: 'Tableau de bord', path: '/passenger/dashboard' },
-        { icon: <Search size={20} />, label: 'Trouver un trajet', path: '/trips/search' },
-        { icon: <History size={20} />, label: 'Mes Réservations', path: '/passenger/bookings' },
-        { icon: <Heart size={20} />, label: 'Mes Favoris', path: '/passenger/favorites' },
-        { icon: <Star size={20} />, label: 'Avis & Reputation', path: '/passenger/reviews' },
-        { icon: <Wallet size={20} />, label: 'Dépenses', path: '/passenger/spending' },
-        { icon: <MessageSquare size={20} />, label: 'Messages', path: '/chat' },
-        { icon: <Settings size={20} />, label: 'Paramètres', path: '/passenger/profile' },
+        { id: 'search', path: '/passenger/search', icon: 'search', label: 'Trouver un trajet' },
+        { id: 'bookings', path: '/passenger/bookings', icon: 'confirmation_number', label: 'Mes Réservations' },
+        { id: 'past-trips', path: '/passenger/past-trips', icon: 'history', label: 'Trajets Passés' },
+        { id: 'payments', path: '/passenger/payments', icon: 'account_balance_wallet', label: 'Paiements' },
+        { id: 'messages', path: '/passenger/messages', icon: 'forum', label: 'Messages' },
+        { id: 'profile', path: '/passenger/profile', icon: 'person', label: 'Mon Profil' },
     ];
 
     const handleLogout = () => {
@@ -45,123 +44,151 @@ const PassengerLayout: React.FC<PassengerLayoutProps> = ({ children, fullContent
     };
 
     return (
-        <div className="flex h-screen overflow-hidden bg-[#f8fafc] dark:bg-[#0f172a]">
-            {/* Sidebar Navigation */}
-            <aside className="w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 z-20">
-                <div className="p-8">
-                    <div className="flex items-center gap-2 mb-10">
-                        <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                            <Map className="text-white" size={24} />
+        <div className="min-h-screen flex font-sans text-slate-800 relative bg-slate-50/50">
+            {/* Sidebar — collapses to icon rail on search page */}
+            <aside
+                className={`bg-white/95 backdrop-blur-xl border-r border-slate-100 fixed h-full z-30 hidden lg:flex flex-col shadow-sm
+                    ${isCollapsed ? 'w-[72px]' : 'w-[220px]'}
+                    transition-all duration-300 ease-in-out`}
+                onMouseEnter={() => isSearchPage && setSidebarHovered(true)}
+                onMouseLeave={() => isSearchPage && setSidebarHovered(false)}
+            >
+                <div className={`h-full flex flex-col ${isCollapsed ? 'p-3' : 'p-5'} transition-all duration-300`}>
+                    {/* Logo */}
+                    <div
+                        className={`flex items-center gap-3 cursor-pointer group ${isCollapsed ? 'justify-center mb-6' : 'mb-8'}`}
+                        onClick={() => navigate('/')}
+                    >
+                        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-sm flex-shrink-0 transform group-hover:rotate-6 transition-transform">
+                            <span className="material-symbols-outlined text-xl">commute</span>
                         </div>
-                        <span className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                            RohWin<span className="text-blue-600">Bghit</span>
-                        </span>
+                        {!isCollapsed && (
+                            <span className="font-extrabold text-lg tracking-tight text-slate-900 whitespace-nowrap">
+                                Roh<span className="text-brand-green">Win</span>Bghit
+                            </span>
+                        )}
                     </div>
 
-                    <nav className="space-y-1.5">
+                    {/* Nav */}
+                    <nav className="flex-1 space-y-1">
+                        {!isCollapsed && (
+                            <p className="font-bold text-[9px] text-slate-400 uppercase tracking-widest mb-3 ml-3">Menu</p>
+                        )}
                         {menuItems.map((item) => {
-                            const isActive = location.pathname === item.path;
+                            const isActive = activeTab === item.id;
                             return (
-                                <Link
-                                    key={item.path}
-                                    to={item.path}
-                                    className={`flex items-center gap-3 px-5 py-3 rounded-2xl font-bold text-sm transition-all group ${isActive
-                                        ? 'text-white bg-blue-600 shadow-xl shadow-blue-600/20'
-                                        : 'text-slate-500 dark:text-slate-400 hover:text-blue-600 hover:bg-blue-600/10'
+                                <button
+                                    key={item.id}
+                                    onClick={() => navigate(item.path)}
+                                    title={isCollapsed ? item.label : undefined}
+                                    className={`w-full flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all group relative
+                                        ${isCollapsed ? 'justify-center p-3' : 'px-3 py-2.5'}
+                                        ${isActive
+                                            ? 'bg-brand-green/10 text-brand-green'
+                                            : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
                                         }`}
                                 >
-                                    <span className={`${isActive ? 'text-white' : 'text-slate-400 group-hover:text-blue-600'} transition-colors`}>
+                                    <span className={`material-symbols-outlined text-[20px] flex-shrink-0 ${isActive ? 'text-brand-green' : 'text-slate-400 group-hover:text-brand-green/60 transition-colors'}`}>
                                         {item.icon}
                                     </span>
-                                    {item.label}
-                                </Link>
+                                    {!isCollapsed && <span className="whitespace-nowrap">{item.label}</span>}
+                                </button>
                             );
                         })}
                     </nav>
-                </div>
 
-                <div className="mt-auto p-8 border-t border-slate-100 dark:border-slate-800">
-                    <button
-                        onClick={handleLogout}
-                        className="flex items-center gap-3 px-5 py-3 w-full text-slate-500 dark:text-slate-400 hover:text-red-500 rounded-2xl font-bold text-sm transition-all group text-left"
-                    >
-                        <LogOut size={20} />
-                        Déconnexion
-                    </button>
+                    {/* Bottom — only show on expanded */}
+                    {!isCollapsed && (
+                        <div className="pt-4 border-t border-slate-100">
+                            <button
+                                onClick={handleLogout}
+                                className="w-full flex items-center gap-3 px-3 py-2.5 text-[13px] text-slate-400 font-medium hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                            >
+                                <span className="material-symbols-outlined text-[20px]">logout</span>
+                                <span>Déconnexion</span>
+                            </button>
+                        </div>
+                    )}
                 </div>
             </aside>
 
-            {/* Main Content Area */}
-            <main className="flex-1 overflow-y-auto relative flex flex-col">
-                {/* Header */}
-                <header className="sticky top-0 z-10 bg-white/80 dark:bg-[#0f172a]/80 backdrop-blur-xl px-8 py-6 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
-                    <div>
-                        <h1 className="text-2xl font-black text-slate-900 dark:text-white leading-tight tracking-tight">
-                            Bonjour, {user?.firstName || "Houcine"} 👋
-                        </h1>
-                        <p className="text-slate-500 dark:text-slate-400 text-sm font-medium">Où souhaitez-vous aller aujourd'hui ?</p>
+            {/* Main Content */}
+            <main className={`flex-1 transition-all duration-300 relative z-10
+                ${isCollapsed ? 'lg:ml-[72px]' : 'lg:ml-[220px]'}`}
+            >
+                {/* Compact Header */}
+                <header className="h-16 bg-white/90 backdrop-blur-md border-b border-slate-100 sticky top-0 z-50 px-5 lg:px-8 flex items-center justify-between">
+                    {/* Mobile Logo */}
+                    <div className="lg:hidden flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
+                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-sm">
+                            <span className="material-symbols-outlined text-lg">commute</span>
+                        </div>
+                        <span className="font-extrabold text-lg tracking-tight text-slate-900">Roh<span className="text-brand-green">Win</span>Bghit</span>
                     </div>
 
-                    <div className="flex items-center gap-5">
-                        <button
-                            onClick={() => navigate('/trips/search')}
-                            className="flex items-center gap-2 bg-blue-600 text-white px-6 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest hover:shadow-2xl hover:shadow-blue-600/30 transition-all transform hover:-translate-y-0.5 active:scale-95"
-                        >
-                            <Search size={18} />
-                            Rechercher un trajet
+                    {/* Desktop — breadcrumb-style location */}
+                    <div className="hidden lg:flex items-center gap-2 text-sm">
+                        <span className="text-slate-400 font-medium">Passager</span>
+                        <span className="text-slate-300">/</span>
+                        <span className="text-slate-700 font-semibold capitalize">
+                            {menuItems.find(m => m.id === activeTab)?.label || 'Rechercher'}
+                        </span>
+                    </div>
+
+                    {/* Right Actions */}
+                    <div className="flex items-center gap-3">
+                        <button className="p-2 text-slate-400 hover:text-brand-green hover:bg-green-50 rounded-xl transition-all relative">
+                            <span className="material-symbols-outlined text-[22px]">notifications</span>
+                            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
+                        </button>
+                        <button onClick={() => navigate('/passenger/messages')} className="p-2 text-slate-400 hover:text-brand-green hover:bg-green-50 rounded-xl transition-all">
+                            <span className="material-symbols-outlined text-[22px]">mail</span>
                         </button>
 
-                        <div className="w-[1px] h-8 bg-slate-200 dark:bg-slate-700 mx-1"></div>
+                        <div className="h-6 w-px bg-slate-100"></div>
 
-                        <button className="w-12 h-12 flex items-center justify-center rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 relative hover:bg-white dark:hover:bg-slate-700 transition-colors">
-                            <Bell size={20} />
-                            <span className="absolute top-3 right-3 w-2.5 h-2.5 bg-red-500 border-2 border-white dark:border-slate-800 rounded-full"></span>
-                        </button>
-
-                        <div className="flex items-center gap-4 pl-2">
-                            <div className="text-right hidden sm:block">
-                                <p className="text-sm font-black text-slate-900 dark:text-white leading-none">
-                                    {displayName}
-                                </p>
-                                <div className="flex items-center gap-1 justify-end mt-1">
-                                    <div className="bg-amber-100 dark:bg-amber-900/30 px-2 py-0.5 rounded flex items-center gap-1">
-                                        <Star size={10} className="text-amber-500 fill-amber-500" />
-                                        <p className="text-[10px] uppercase tracking-tighter font-black text-amber-600 dark:text-amber-400">Passager Vérifié</p>
-                                    </div>
+                        <div className="relative">
+                            <button
+                                onClick={() => setIsProfileOpen(!isProfileOpen)}
+                                className="flex items-center gap-2.5 hover:opacity-80 transition-opacity"
+                            >
+                                <div className="text-right hidden sm:block">
+                                    <p className="text-sm font-semibold text-slate-800 leading-none">{displayName}</p>
                                 </div>
-                            </div>
-                            <img
-                                src={user?.avatarUrl || "https://ui-avatars.com/api/?name=Houcine+Matallah&background=2563eb&color=fff"}
-                                alt="Profil"
-                                className="w-12 h-12 rounded-2xl object-cover ring-2 ring-blue-600/20"
-                            />
+                                <div className="w-9 h-9 rounded-full p-0.5 bg-gradient-to-br from-brand-green to-brand-dark shadow-sm ring-2 ring-white">
+                                    <img
+                                        alt="Profile"
+                                        className="w-full h-full rounded-full object-cover border-2 border-white"
+                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName || 'U'}&background=random`}
+                                    />
+                                </div>
+                            </button>
+
+                            {isProfileOpen && (
+                                <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-slate-100 rounded-2xl shadow-xl p-2 animate-fade-in origin-top-right z-50">
+                                    <div className="px-3 py-3 border-b border-slate-50 mb-1">
+                                        <p className="text-slate-900 font-semibold text-sm">{displayName}</p>
+                                        <p className="text-xs text-slate-500 truncate mt-0.5">{user?.email || 'email'}</p>
+                                    </div>
+                                    <button onClick={() => navigate('/passenger/profile')} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-600 font-medium hover:bg-slate-50 rounded-xl transition-colors">
+                                        <span className="material-symbols-outlined text-[18px] text-slate-400">person</span> Mon Profil
+                                    </button>
+                                    <button onClick={() => navigate('/passenger/payments')} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-600 font-medium hover:bg-slate-50 rounded-xl transition-colors">
+                                        <span className="material-symbols-outlined text-[18px] text-slate-400">account_balance_wallet</span> Paiements
+                                    </button>
+                                    <div className="my-1 border-t border-slate-50"></div>
+                                    <button onClick={handleLogout} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-500 font-medium hover:bg-red-50 rounded-xl transition-colors">
+                                        <span className="material-symbols-outlined text-[18px]">logout</span> Déconnexion
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </header>
 
-                {/* Content Container */}
-                <div className={`flex-1 ${fullContent ? '' : 'p-10 pt-6'}`}>
-                    {children}
+                <div className="p-5 lg:p-8 min-h-[calc(100vh-4rem)]">
+                    <Outlet />
                 </div>
-
-                {/* Footer - Only show if not fullContent */}
-                {!fullContent && (
-                    <footer className="px-10 py-10 border-t border-slate-100 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50">
-                        <div className="flex flex-col md:flex-row items-center justify-between gap-6">
-                            <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 bg-blue-600 rounded flex items-center justify-center">
-                                    <Map className="text-white" size={14} />
-                                </div>
-                                <p className="text-slate-400 text-xs font-bold">© 2024 RohWinBghit. Algérie 🇩🇿</p>
-                            </div>
-                            <div className="flex gap-8">
-                                <Link to="/support" className="text-slate-400 hover:text-blue-600 text-[10px] font-black uppercase tracking-widest transition-colors">Aide</Link>
-                                <Link to="/terms" className="text-slate-400 hover:text-blue-600 text-[10px] font-black uppercase tracking-widest transition-colors">Conditions</Link>
-                                <Link to="/privacy" className="text-slate-400 hover:text-blue-600 text-[10px] font-black uppercase tracking-widest transition-colors">Sécurité</Link>
-                            </div>
-                        </div>
-                    </footer>
-                )}
             </main>
         </div>
     );

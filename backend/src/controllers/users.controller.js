@@ -1,0 +1,114 @@
+/**
+ * Users Controller
+ */
+const ResponseUtil = require('../utils/response.util');
+const pickAllowedFields = require('../utils/pick-fields.util');
+
+const PROFILE_UPDATE_FIELDS = ['first_name', 'last_name', 'phone', 'date_of_birth', 'gender'];
+
+class UsersController {
+    constructor({ db, userModel }) {
+        this.db = db;
+        this.userModel = userModel;
+    }
+
+    updateProfile = async (req, res) => {
+        try {
+            // Map camelCase from validator to snake_case for model
+            const mapped = {};
+            if (req.body.firstName !== undefined) mapped.first_name = req.body.firstName;
+            if (req.body.lastName !== undefined) mapped.last_name = req.body.lastName;
+            if (req.body.phone !== undefined) mapped.phone = req.body.phone;
+            if (req.body.dateOfBirth !== undefined) mapped.date_of_birth = req.body.dateOfBirth;
+            if (req.body.gender !== undefined) mapped.gender = req.body.gender;
+
+            const safeData = pickAllowedFields(mapped, PROFILE_UPDATE_FIELDS);
+            const user = await this.userModel.update(req.user.userId, safeData);
+            ResponseUtil.success(res, { user }, 'Profile updated successfully');
+        } catch (error) {
+            ResponseUtil.error(res, 'Failed to update profile: ' + error.message);
+        }
+    };
+
+    uploadAvatar = async (req, res) => {
+        try {
+            // TODO: implement real avatar upload with multer + sharp
+            ResponseUtil.success(res, { avatarUrl: '/uploads/default-avatar.png' }, 'Avatar uploaded');
+        } catch (error) {
+            ResponseUtil.error(res, 'Failed to upload avatar');
+        }
+    };
+
+    changePassword = async (req, res) => {
+        try {
+            const { currentPassword, newPassword } = req.body;
+
+            const rawUser = await this.db('users').where({ id: req.user.userId }).first();
+            const isValid = await this.userModel.comparePassword(currentPassword, rawUser.password);
+
+            if (!isValid) {
+                return ResponseUtil.badRequest(res, 'Current password is incorrect');
+            }
+
+            await this.userModel.update(req.user.userId, { password: newPassword });
+            ResponseUtil.success(res, null, 'Password changed successfully');
+        } catch (error) {
+            ResponseUtil.error(res, 'Failed to change password: ' + error.message);
+        }
+    };
+
+    getNotifications = async (req, res) => {
+        try {
+            // TODO: implement real notifications — currently stubbed
+            ResponseUtil.success(res, [], 'Notifications retrieved');
+        } catch (error) {
+            ResponseUtil.error(res, 'Failed to get notifications');
+        }
+    };
+
+    markNotificationRead = async (req, res) => {
+        try {
+            // TODO: implement real notification read
+            ResponseUtil.success(res, null, 'Notification marked as read');
+        } catch (error) {
+            ResponseUtil.error(res, 'Failed to mark notification as read');
+        }
+    };
+
+    submitVerification = async (req, res) => {
+        try {
+            const { identityCardFrontUrl, identityCardBackUrl, licenseFrontUrl, licenseBackUrl } = req.body;
+
+            const user = await this.userModel.update(req.user.userId, {
+                identity_card_front_url: identityCardFrontUrl,
+                identity_card_back_url: identityCardBackUrl,
+                license_front_url: licenseFrontUrl,
+                license_back_url: licenseBackUrl,
+                verification_status: 'pending',
+                updated_at: new Date(),
+            });
+
+            ResponseUtil.success(res, { user }, 'Verification documents submitted successfully');
+        } catch (error) {
+            console.error('Submit verification error:', error);
+            ResponseUtil.error(res, 'Failed to submit verification: ' + error.message);
+        }
+    };
+
+    uploadDocs = async (req, res) => {
+        try {
+            const urls = {};
+            if (req.files['identity_front']) urls.identityCardFrontUrl = `/uploads/verifications/${req.files['identity_front'][0].filename}`;
+            if (req.files['identity_back']) urls.identityCardBackUrl = `/uploads/verifications/${req.files['identity_back'][0].filename}`;
+            if (req.files['license_front']) urls.licenseFrontUrl = `/uploads/verifications/${req.files['license_front'][0].filename}`;
+            if (req.files['license_back']) urls.licenseBackUrl = `/uploads/verifications/${req.files['license_back'][0].filename}`;
+
+            ResponseUtil.success(res, urls, 'Documents uploaded successfully');
+        } catch (error) {
+            console.error('Upload docs error:', error);
+            ResponseUtil.error(res, 'Failed to upload documents: ' + error.message);
+        }
+    };
+}
+
+module.exports = UsersController;

@@ -108,7 +108,9 @@ class TripModel {
   async search(filters, options = {}) {
     const {
       fromWilayaId,
+      fromCity,
       toWilayaId,
+      toCity,
       date,
       seats = 1,
       minPrice,
@@ -130,8 +132,16 @@ class TripModel {
       query = query.where('from_wilaya_id', fromWilayaId);
     }
 
+    if (fromCity) {
+      query = query.where('from_city', 'ILIKE', `%${fromCity}%`);
+    }
+
     if (toWilayaId) {
       query = query.where('to_wilaya_id', toWilayaId);
+    }
+
+    if (toCity) {
+      query = query.where('to_city', 'ILIKE', `%${toCity}%`);
     }
 
     if (date) {

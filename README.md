@@ -1,110 +1,159 @@
 # RohWinBghit - Multi-Platform Ecosystem
 
-![RohWinBghit Logo](https://via.placeholder.com/150x150/10b981/ffffff?text=RWB)
+<p align="center">
+  <strong>🇩🇿 روح وين بغيت - Go Where You Want 🇩🇿</strong>
+</p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![React](https://img.shields.io/badge/React-18.2-blue)](https://reactjs.org/)
-[![React Native](https://img.shields.io/badge/React%20Native-0.72-blue)](https://reactnative.dev/)
+[![React Native](https://img.shields.io/badge/React%20Native-0.81-blue)](https://reactnative.dev/)
+[![Expo](https://img.shields.io/badge/Expo-SDK%2054-purple)](https://expo.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-green)](https://nodejs.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14+-blue)](https://www.postgresql.org/)
 
-**RohWinBghit** (روح وين بغيت - "Go Where You Want" in Algerian dialect) is the first comprehensive carpooling and transportation platform built specifically for the Algerian market.
+**RohWinBghit** (روح وين بغيت — "Go Where You Want" in Algerian dialect) is the first comprehensive carpooling and transportation platform built specifically for the **Algerian market**. It connects passengers with drivers across all 58 wilayas through a modern web app and a native mobile app, backed by a robust Node.js API.
+
+---
 
 ## 🚀 Features
 
 ### Core Functionality
-- 🚗 **Multi-Modal Booking**: Covoiturage (carpooling), Bus, and Train reservations
-- 🔐 **Biometric Security**: Face ID verification for drivers
-- 💰 **Dynamic Pricing**: AI-powered surge pricing based on demand/supply
-- 💳 **Multiple Payment Methods**: CIB, Edahabia, Cash, Stripe, PayPal
-- 💬 **Real-time Chat**: WebSocket-based messaging between passengers and drivers
-- 📍 **Live Tracking**: GPS tracking for trips
-- 🎫 **QR Code Tickets**: Digital tickets with QR verification
+- 🚗 **Carpooling & Transportation** — Publish, search, and book intercity rides
+- 🔐 **Biometric Security** — Face ID verification for drivers
+- 💰 **Dynamic Pricing** — AI-powered surge pricing based on demand/supply
+- 💳 **Multiple Payment Methods** — CIB, Edahabia, Cash, Stripe, PayPal
+- 💬 **Real-time Chat** — WebSocket-based messaging between passengers and drivers
+- 📍 **Live Tracking** — GPS tracking for trips in progress
+- 🎫 **QR Code Tickets** — Digital tickets with QR verification
 
 ### Security & Compliance
-- AES-256-GCM encryption for sensitive data
+- AES-256-GCM encryption for sensitive data (license plates, PII)
 - JWT authentication with refresh tokens
 - GDPR-compliant data handling
 - PCI-DSS ready payment processing
+
+---
 
 ## 📁 Project Structure
 
 ```
 rohwinbghit/
-├── 📂 backend/                    # 🖥️ Backend API (Node.js/Express)
+├── backend/                        # Node.js / Express API
 │   ├── src/
-│   │   ├── config/               # Database & app configuration
-│   │   ├── controllers/          # MVC Controllers
-│   │   ├── middleware/           # Auth, validation, error handling
-│   │   ├── models/               # Database models
-│   │   ├── routes/               # API routes
-│   │   ├── services/             # Business logic
-│   │   │   └── patterns/         # Design patterns
-│   │   │       ├── pricing/      # Pricing strategies
-│   │   │       ├── payment/      # Payment strategies
-│   │   │       └── notification/ # Notification observers
-│   │   ├── utils/                # Utility functions
-│   │   └── validators/           # Input validation
-│   ├── migrations/               # Database migrations
-│   └── tests/                    # Test suites
+│   │   ├── config/                 # Database configuration (Knex)
+│   │   ├── models/                 # Data models (User, Trip, Booking, etc.)
+│   │   ├── services/               # Business logic & design patterns
+│   │   │   ├── email.service.js
+│   │   │   ├── encryption.service.js
+│   │   │   └── patterns/
+│   │   │       ├── pricing/        # Standard & dynamic pricing strategies
+│   │   │       ├── payment/        # CIB, Edahabia, Cash, Stripe, PayPal strategies
+│   │   │       └── notification/   # Email, Push, SMS observers
+│   │   ├── utils/                  # JWT, response helpers, date utils
+│   │   └── server.js               # Express app entry point (routes + middleware)
+│   ├── migrations/                 # Knex database migrations
+│   ├── seeds/                      # Seed data (wilayas)
+│   └── uploads/                    # User-uploaded files (vehicle images)
 │
-├── 📂 frontend-web/               # 🌐 React Web Application
+├── frontend-web/                   # React + Vite Web Application
 │   ├── src/
-│   │   ├── components/           # Reusable components
-│   │   ├── pages/                # Page components
-│   │   ├── hooks/                # Custom React hooks
-│   │   ├── services/             # API services
-│   │   ├── store/                # Zustand state management
-│   │   └── utils/                # Utilities
-│   └── public/                   # Static assets
+│   │   ├── components/             # Reusable UI components
+│   │   │   ├── admin/              # Admin-specific components
+│   │   │   ├── chat/               # Chat interface
+│   │   │   ├── common/             # Button, Card, Input, SearchForm, etc.
+│   │   │   ├── layout/             # Navbar, Footer, AdminLayout, DriverLayout
+│   │   │   └── trips/              # TripCard, TripMap
+│   │   ├── pages/                  # Page components
+│   │   │   ├── admin/              # Dashboard, UsersManagement, VehiclesVerification
+│   │   │   ├── auth/               # Login, Register, ForgotPassword, ResetPassword
+│   │   │   ├── booking/            # Checkout, Confirmation
+│   │   │   ├── chat/               # Chat, Inbox
+│   │   │   ├── driver/             # DriverDashboard, PublishTrip, MyVehicles, Wallet
+│   │   │   ├── passenger/          # PassengerDashboard, MyBookings, Profile, History
+│   │   │   └── trips/              # Search, Results, Details
+│   │   ├── services/api.ts         # Axios API client
+│   │   ├── store/authStore.ts      # Zustand auth state
+│   │   ├── constants/              # Design tokens, wilaya coordinates
+│   │   ├── types/                  # TypeScript type definitions
+│   │   └── utils/                  # Helpers (cn, dateUtil)
+│   └── public/                     # Static assets
 │
-└── 📂 frontend-mobile/            # 📱 React Native Mobile App
+└── frontend-mobile/                # React Native + Expo Mobile App
+    ├── App.tsx                     # App entry point
     ├── src/
-    │   ├── screens/              # Screen components
-    │   ├── navigation/           # Navigation configuration
-    │   ├── components/           # Reusable components
-    │   ├── store/                # State management
-    │   └── constants/            # Theme, colors, config
-    └── assets/                   # Images, fonts
+    │   ├── screens/                # Screen components
+    │   │   ├── auth/               # LoginScreen, RegisterScreen
+    │   │   ├── main/               # Home, Search, Trips, Messages, Profile
+    │   │   ├── passenger/          # BookingScreen, TicketScreen
+    │   │   └── driver/             # PublishTripScreen
+    │   ├── navigation/             # AppNavigator (React Navigation)
+    │   ├── services/api.ts         # Axios API client
+    │   ├── store/authStore.ts      # Zustand auth state
+    │   ├── constants/              # Theme, colors, config
+    │   └── types/                  # TypeScript type definitions
+    └── assets/                     # Images, fonts
 ```
+
+---
 
 ## 🛠️ Technology Stack
 
 ### Backend
-- **Runtime**: Node.js 18+
-- **Framework**: Express.js
-- **Database**: PostgreSQL with Knex.js ORM
-- **Authentication**: JWT + bcrypt
-- **Encryption**: AES-256-GCM
-- **Real-time**: Socket.io
-- **Payment**: Stripe, PayPal SDK
-- **Notifications**: Firebase Cloud Messaging, SendGrid, Twilio
+| Category | Technology |
+|----------|-----------|
+| Runtime | Node.js 18+ |
+| Framework | Express.js 4.18 |
+| Database | PostgreSQL 14+ with Knex.js 3.1 |
+| Authentication | JWT (jsonwebtoken) + bcryptjs |
+| Encryption | AES-256-GCM (custom service) |
+| Real-time | Socket.io 4.7 |
+| Payments | Stripe 14, PayPal SDK |
+| Notifications | Firebase Admin 12, SendGrid 8, Twilio 4 |
+| File Upload | Multer + Sharp |
+| Biometrics | face-api.js + TensorFlow.js |
+| Caching | ioredis (Redis) |
+| Logging | Winston + Morgan |
 
 ### Frontend Web
-- **Framework**: React 18 with TypeScript
-- **Build Tool**: Vite
-- **Styling**: Tailwind CSS
-- **State Management**: Zustand
-- **Data Fetching**: TanStack Query (React Query)
-- **Forms**: React Hook Form + Zod
-- **Maps**: Leaflet / React-Leaflet
-- **Animations**: Framer Motion
+| Category | Technology |
+|----------|-----------|
+| Framework | React 18.2 with TypeScript 5.2 |
+| Build Tool | Vite 5 |
+| Styling | Tailwind CSS 3.4 |
+| State Management | Zustand 4.4 |
+| Data Fetching | TanStack Query (React Query) 5 |
+| Forms | React Hook Form 7 + Zod 3 |
+| Maps | Leaflet / React-Leaflet + MapLibre GL |
+| Charts | Recharts 2.10 |
+| Animations | Framer Motion 10 |
+| Routing | React Router DOM 6 |
+| Payments | Stripe React 2.4 |
 
 ### Frontend Mobile
-- **Framework**: React Native with Expo
-- **Navigation**: React Navigation v6
-- **State Management**: Zustand
-- **UI Components**: React Native Paper
-- **Maps**: React Native Maps
-- **Storage**: AsyncStorage
+| Category | Technology |
+|----------|-----------|
+| Framework | React Native 0.81 with Expo SDK 54 |
+| Navigation | React Navigation 6 (native-stack + bottom-tabs) |
+| State Management | Zustand 4.4 |
+| UI Components | React Native Paper 5.11 |
+| Maps | React Native Maps 1.20 |
+| Storage | AsyncStorage + Expo SecureStore |
+| Biometrics | Expo Local Authentication |
+| Notifications | Expo Notifications |
+| QR Codes | react-native-qrcode-svg |
+| Real-time | Socket.io Client 4.7 |
+
+---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+ and npm/yarn
-- PostgreSQL 14+
-- Redis (optional, for caching)
+- **Node.js** 18+ and npm
+- **PostgreSQL** 14+
+- **Redis** (optional, for caching)
+- **Expo CLI** (for mobile development)
 
-### Backend Setup
+### 1. Backend Setup
 
 ```bash
 cd backend
@@ -119,14 +168,16 @@ cp .env.example .env
 # Run migrations
 npm run migrate
 
-# Seed data (optional)
+# Seed data (wilayas)
 npm run seed
 
 # Start development server
 npm run dev
 ```
 
-### Web Frontend Setup
+The API will be available at `http://localhost:3000/api`.
+
+### 2. Web Frontend Setup
 
 ```bash
 cd frontend-web
@@ -138,7 +189,9 @@ npm install
 npm run dev
 ```
 
-### Mobile App Setup
+The web app will be available at `http://localhost:5173`.
+
+### 3. Mobile App Setup
 
 ```bash
 cd frontend-mobile
@@ -156,18 +209,50 @@ npm run ios
 npm run android
 ```
 
-## 📊 Database Schema
+---
+
+## � API Endpoints
+
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| `POST` | `/api/auth/register` | Register a new user | ❌ |
+| `POST` | `/api/auth/login` | Login | ❌ |
+| `POST` | `/api/auth/refresh` | Refresh access token | ❌ |
+| `GET`  | `/api/auth/profile` | Get current user profile | ✅ |
+| `POST` | `/api/auth/logout` | Logout (blacklist token) | ✅ |
+| `POST` | `/api/auth/forgot-password` | Request password reset | ❌ |
+| `GET`  | `/api/trips/search` | Search available trips | ❌ |
+| `POST` | `/api/trips` | Publish a new trip | ✅ |
+| `GET`  | `/api/trips/:id` | Get trip details | ❌ |
+| `GET`  | `/api/trips/my-trips` | Get driver's own trips | ✅ |
+| `POST` | `/api/bookings` | Book a trip | ✅ |
+| `GET`  | `/api/bookings/my-bookings` | Get passenger's bookings | ✅ |
+| `GET`  | `/api/vehicles` | Get driver's vehicles | ✅ |
+| `POST` | `/api/vehicles` | Add a vehicle | ✅ |
+| `GET`  | `/api/wilayas` | List all 58 wilayas | ❌ |
+| `GET`  | `/api/reviews` | Get reviews | ✅ |
+| `POST` | `/api/reviews` | Submit a review | ✅ |
+| `GET`  | `/api/chats` | Get chat conversations | ✅ |
+| `POST` | `/api/chats` | Send a message | ✅ |
+
+---
+
+## �📊 Database Schema
 
 ### Core Tables
-- `users` - User accounts (passengers, drivers, admins)
-- `vehicles` - Driver vehicles with encrypted license plates
-- `trips` - Published trips/rides
-- `bookings` - Trip reservations
-- `reviews` - User ratings and reviews
-- `wilayas` - Algerian provinces with coordinates
-- `routes` - Popular routes with distance/duration
-- `payments` - Payment transactions
-- `chats` - Chat messages
+| Table | Description |
+|-------|-------------|
+| `users` | User accounts (passengers, drivers, admins) |
+| `vehicles` | Driver vehicles with encrypted license plates |
+| `trips` | Published trips/rides |
+| `bookings` | Trip reservations |
+| `reviews` | User ratings and reviews |
+| `wilayas` | All 58 Algerian provinces with coordinates |
+| `routes` | Popular routes with distance/duration |
+| `payments` | Payment transactions |
+| `chats` | Chat messages |
+
+---
 
 ## 🔐 Security Features
 
@@ -179,6 +264,7 @@ npm run android
 ### Authentication
 - JWT access tokens (15 min expiry)
 - Refresh tokens (7 day expiry)
+- Token blacklisting on logout
 - Password hashing with bcrypt (12 rounds)
 
 ### Payment Security
@@ -186,103 +272,110 @@ npm run android
 - 3D Secure for card payments
 - Webhook signature verification
 
-## 🎯 Design Patterns Implemented
+---
 
-### Backend Patterns
-1. **Repository Pattern** - Data access abstraction
-2. **Strategy Pattern** - Pricing and payment strategies
-3. **Factory Pattern** - Payment method creation
-4. **Observer Pattern** - Notification system
-5. **MVC Architecture** - Clean separation of concerns
+## 🎯 Design Patterns
 
-### Frontend Patterns
-1. **Component Composition** - Reusable UI components
-2. **Custom Hooks** - Logic reuse
-3. **State Management** - Zustand stores
-4. **Optimistic UI** - Immediate feedback
+### Backend
+1. **Strategy Pattern** — Pricing strategies (standard, dynamic) and payment strategies (CIB, Edahabia, Cash, Stripe, PayPal)
+2. **Factory Pattern** — Payment method creation via `payment.factory.js`
+3. **Observer Pattern** — Notification system (email, push, SMS observers)
+4. **MVC Architecture** — Models → Server routes → Response utilities
+
+### Frontend
+1. **Component Composition** — Reusable UI components (`Button`, `Card`, `Input`, `Badge`)
+2. **Custom Hooks** — Logic reuse via React hooks
+3. **Centralized State** — Zustand stores for auth state
+4. **API Layer** — Axios-based API services with TanStack Query caching
+
+---
 
 ## 🌍 Algerian Market Features
 
 ### Localized Payment Methods
-- **CIB** (Carte Interbancaire) - Algerian bank cards
-- **Edahabia** - Algerian postal service cards
-- **Cash** - Pay driver directly
-- **Stripe/PayPal** - International cards
+- **CIB** (Carte Interbancaire) — Algerian bank cards
+- **Edahabia** — Algerian postal service cards (Barid El Djazaïr)
+- **Cash** — Pay driver directly
+- **Stripe / PayPal** — International cards
 
 ### Geography
-- All 58 Algerian wilayas (provinces)
-- Coordinates for distance calculation
-- Popular routes database
+- All **58 Algerian wilayas** (provinces) with GPS coordinates
+- Popular routes database with distance and duration
+- Wilaya-based trip search
 
 ### Language Support
-- French (primary)
-- Arabic (secondary)
-- English (optional)
+- **French** (primary interface language)
+- **Arabic** (secondary)
+- **English** (optional)
 
-## 📱 Mobile App Features
+---
 
-### Native Capabilities
-- **Face ID / Touch ID** - Biometric authentication
-- **Push Notifications** - Trip updates, messages
-- **GPS Tracking** - Real-time location sharing
-- **Offline Support** - Cached trip data
-- **QR Code Scanning** - Ticket verification
+## 📱 Mobile App Capabilities
+
+- **Biometric Auth** — Face ID / Touch ID via Expo Local Authentication
+- **Push Notifications** — Trip updates, messages via Expo Notifications
+- **GPS Location** — Real-time location sharing via Expo Location
+- **Camera Access** — Vehicle photos via Expo Image Picker
+- **Secure Storage** — Tokens stored in Expo SecureStore
+- **QR Code Tickets** — Digital tickets with QR verification
+
+---
 
 ## 🧪 Testing
 
 ```bash
-# Backend tests
-npm test
+# Backend tests (Jest + Supertest)
+cd backend && npm test
 
-# Web frontend tests
-npm run test
+# Web frontend (lint check)
+cd frontend-web && npm run lint
 
 # Mobile tests
-npm run test
+cd frontend-mobile && npm test
 ```
+
+---
 
 ## 📈 Performance Optimization
 
 ### Backend
 - Database query optimization with indexes
 - Redis caching for frequently accessed data
-- Rate limiting to prevent abuse
-- Compression middleware
+- Rate limiting (100 requests / 15 min window)
+- Response compression middleware
+- 10MB request body limit
 
 ### Frontend
 - Code splitting and lazy loading
 - Image optimization
-- Service worker for offline support
 - Debounced search inputs
+- TanStack Query caching + stale-while-revalidate
+
+---
 
 ## 🚀 Deployment
 
 ### Backend (Production)
 ```bash
-# Build
-npm run build
-
-# Start production server
-npm start
+cd backend
+npm start    # Starts node src/server.js
 ```
 
-### Web (Vercel/Netlify)
+### Web (Vercel / Netlify)
 ```bash
-# Build
-npm run build
-
-# Deploy dist/ folder
+cd frontend-web
+npm run build    # Outputs to dist/
+# Deploy the dist/ folder
 ```
 
-### Mobile (App Stores)
+### Mobile (EAS Build)
 ```bash
-# Build for production
-expo build:android
-expo build:ios
-
-# Or use EAS
+cd frontend-mobile
 eas build --platform all
+eas submit --platform all
 ```
+
+---
 
 ## 🤝 Contributing
 
@@ -292,22 +385,19 @@ eas build --platform all
 4. Push to branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
 
+---
+
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+
+---
 
 ## 🙏 Acknowledgments
 
 - Algerian tech community for feedback and support
 - Open source contributors
 - Beta testers across all 58 wilayas
-
-## 📞 Contact
-
-- **Email**: contact@rohwinbghit.com
-- **Website**: https://rohwinbghit.com
-- **Twitter**: [@RohWinBghit](https://twitter.com/rohwinbghit)
-- **Facebook**: [RohWinBghit](https://facebook.com/rohwinbghit)
 
 ---
 
@@ -317,10 +407,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 <p align="center">
   🇩🇿 روح وين بغيت - Go Where You Want 🇩🇿
 </p>
-
-
-```# RohWinBghit
-
 ```
 rohwinbghit
 ├─ README.md
@@ -338,7 +424,8 @@ rohwinbghit
 │  │  ├─ 20260212151851_create_chat_tables.js
 │  │  ├─ 20260213174613_update_trip_and_user_statuses.js
 │  │  ├─ 20260213180115_drop_trip_status_constraint.js
-│  │  └─ 20260213180634_drop_booking_status_constraint.js
+│  │  ├─ 20260213180634_drop_booking_status_constraint.js
+│  │  └─ 20260217220000_add_reset_token_to_users.js
 │  ├─ package-lock.json
 │  ├─ package.json
 │  ├─ seeds
@@ -346,6 +433,22 @@ rohwinbghit
 │  ├─ src
 │  │  ├─ config
 │  │  │  └─ database.js
+│  │  ├─ controllers
+│  │  │  ├─ admin.controller.js
+│  │  │  ├─ auth.controller.js
+│  │  │  ├─ bookings.controller.js
+│  │  │  ├─ chats.controller.js
+│  │  │  ├─ driver.controller.js
+│  │  │  ├─ payments.controller.js
+│  │  │  ├─ reviews.controller.js
+│  │  │  ├─ trips.controller.js
+│  │  │  ├─ users.controller.js
+│  │  │  ├─ vehicles.controller.js
+│  │  │  └─ wilayas.controller.js
+│  │  ├─ middlewares
+│  │  │  ├─ auth.middleware.js
+│  │  │  ├─ error.middleware.js
+│  │  │  └─ validate.middleware.js
 │  │  ├─ models
 │  │  │  ├─ Booking.model.js
 │  │  │  ├─ Chat.model.js
@@ -355,6 +458,18 @@ rohwinbghit
 │  │  │  ├─ User.model.js
 │  │  │  ├─ Vehicle.model.js
 │  │  │  └─ Wilaya.model.js
+│  │  ├─ routes
+│  │  │  ├─ admin.routes.js
+│  │  │  ├─ auth.routes.js
+│  │  │  ├─ bookings.routes.js
+│  │  │  ├─ chats.routes.js
+│  │  │  ├─ driver.routes.js
+│  │  │  ├─ payments.routes.js
+│  │  │  ├─ reviews.routes.js
+│  │  │  ├─ trips.routes.js
+│  │  │  ├─ users.routes.js
+│  │  │  ├─ vehicles.routes.js
+│  │  │  └─ wilayas.routes.js
 │  │  ├─ server.js
 │  │  ├─ services
 │  │  │  ├─ email.service.js
@@ -375,11 +490,20 @@ rohwinbghit
 │  │  │        ├─ dynamic.pricing.js
 │  │  │        ├─ index.js
 │  │  │        └─ standard.pricing.js
-│  │  └─ utils
-│  │     ├─ date.util.js
-│  │     ├─ jwt.util.js
-│  │     ├─ response.util.js
-│  │     └─ token-blacklist.js
+│  │  ├─ utils
+│  │  │  ├─ date.util.js
+│  │  │  ├─ jwt.util.js
+│  │  │  ├─ pick-fields.util.js
+│  │  │  ├─ response.util.js
+│  │  │  ├─ token-blacklist.js
+│  │  │  └─ trip-state-machine.js
+│  │  └─ validators
+│  │     ├─ auth.validator.js
+│  │     ├─ booking.validator.js
+│  │     ├─ review.validator.js
+│  │     ├─ trip.validator.js
+│  │     ├─ user.validator.js
+│  │     └─ vehicle.validator.js
 │  ├─ update_admin.js
 │  └─ uploads
 │     └─ vehicles
@@ -394,6 +518,17 @@ rohwinbghit
 │  ├─ package-lock.json
 │  ├─ package.json
 │  ├─ src
+│  │  ├─ Image
+│  │  │  ├─ .localized
+│  │  │  ├─ full_page_zellige_background_image.png
+│  │  │  ├─ screen.png
+│  │  │  ├─ screen0.png
+│  │  │  ├─ screen1.png
+│  │  │  ├─ screen3.png
+│  │  │  ├─ screen5.png
+│  │  │  ├─ screen6.png
+│  │  │  ├─ screen7.png
+│  │  │  └─ zellige_background_image.png
 │  │  ├─ constants
 │  │  │  ├─ config.ts
 │  │  │  └─ theme.ts
@@ -426,12 +561,29 @@ rohwinbghit
 │  │     └─ index.ts
 │  └─ tsconfig.json
 └─ frontend-web
+   ├─ design_completion_report.md
+   ├─ design_migration_report.md
    ├─ index.html
    ├─ package-lock.json
    ├─ package.json
    ├─ postcss.config.js
+   ├─ public
    ├─ src
    │  ├─ App.tsx
+   │  ├─ Image
+   │  │  ├─ .localized
+   │  │  ├─ full_page_zellige_background_image.png
+   │  │  ├─ maqam_echahid_zellige_pattern.png
+   │  │  ├─ screen.png
+   │  │  ├─ screen0.png
+   │  │  ├─ screen1.png
+   │  │  ├─ screen2.png
+   │  │  ├─ screen3.png
+   │  │  ├─ screen5.png
+   │  │  ├─ screen6.png
+   │  │  ├─ screen7.png
+   │  │  ├─ soft_zellige_pattern_only.png
+   │  │  └─ zellige_background_image.png
    │  ├─ components
    │  │  ├─ admin
    │  │  │  └─ AdminComponents.tsx
@@ -468,6 +620,7 @@ rohwinbghit
    │  ├─ main.tsx
    │  ├─ pages
    │  │  ├─ Home.tsx
+   │  │  ├─ MapSearch.tsx
    │  │  ├─ NotFound.tsx
    │  │  ├─ admin
    │  │  │  ├─ Dashboard.tsx
@@ -475,9 +628,8 @@ rohwinbghit
    │  │  │  ├─ UsersManagement.tsx
    │  │  │  └─ VehiclesVerification.tsx
    │  │  ├─ auth
+   │  │  │  ├─ Auth.tsx
    │  │  │  ├─ ForgotPassword.tsx
-   │  │  │  ├─ Login.tsx
-   │  │  │  ├─ Register.tsx
    │  │  │  └─ ResetPassword.tsx
    │  │  ├─ booking
    │  │  │  ├─ Checkout.tsx

@@ -1,358 +1,423 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { wilayasApi } from '../services/api';
-// @ts-ignore
-import DatePicker, { registerLocale } from 'react-datepicker';
-import { fr } from 'date-fns/locale/fr';
+import { useNavigate, Link } from 'react-router-dom';
 import { format } from 'date-fns';
 
-registerLocale('fr', fr);
+// Import Assets directly
+import heroBg from '../Image/screen5.png';
+import mainBg from '../Image/maqam_echahid_zellige_pattern.png';
+// Using a random screen as placeholder if Aicha is missing, or Aicha if copied.
+// safest is to use the pattern or handle the import safely but standard import assumes it exists.
+import securityImg from '../Image/screen.png';
 
 const Home = () => {
   const navigate = useNavigate();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [startDate, setStartDate] = useState<Date | null>(null);
+  const [date, setDate] = useState('');
   const [seats, setSeats] = useState(1);
 
-  // Fetch Wilayas
-  const { data: wilayas } = useQuery({
-    queryKey: ['wilayas'],
-    queryFn: async () => {
-      const response = await wilayasApi.getAll();
-      return response.data.data || response.data;
-    }
-  });
+  const wilayas = [
+    "Adrar", "Chlef", "Laghouat", "Oum El Bouaghi", "Batna", "Béjaïa", "Biskra", "Béchar", "Blida", "Bouira",
+    "Tamanrasset", "Tébessa", "Tlemcen", "Tiaret", "Tizi Ouzou", "Alger", "Djelfa", "Jijel", "Sétif", "Saïda",
+    "Skikda", "Sidi Bel Abbès", "Annaba", "Guelma", "Constantine", "Médéa", "Mostaganem", "M'Sila", "Mascara",
+    "Ouargla", "Oran", "El Bayadh", "Illizi", "Bordj Bou Arréridj", "Boumerdès", "El Tarf", "Tindouf", "Tissemsilt",
+    "El Oued", "Khenchela", "Souk Ahras", "Tipaza", "Mila", "Aïn Defla", "Naâma", "Aïn Témouchent", "Ghardaïa",
+    "Relizane", "Timimoun", "Bordj Badji Mokhtar", "Ouled Djellal", "Béni Abbès", "In Salah", "In Guezzam",
+    "Touggourt", "Djanet", "El M'Ghair", "El Meniaa"
+  ];
 
-  const handleSearch = () => {
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
     const params = new URLSearchParams();
     if (from) params.append('from', from);
     if (to) params.append('to', to);
-    if (startDate) params.append('date', format(startDate, 'yyyy-MM-dd'));
+    if (date) params.append('date', date);
     params.append('seats', seats.toString());
     navigate(`/trips/search?${params.toString()}`);
   };
 
   return (
-    <div className="font-sans antialiased text-slate-800 dark:text-slate-100 bg-background-light dark:bg-background-dark transition-colors duration-300">
-      {/* HERO SECTION */}
-      <section className="relative h-[80vh] flex flex-col items-center justify-center px-6 overflow-hidden">
-        {/* ... (Hero Image & Content - Unchanged) ... */}
-        <img
-          alt="Algerian Desert Landscape"
-          className="absolute inset-0 w-full h-full object-cover"
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuBYGckyaVLE6nw2nGTIpoTG4OzP1h_6QVFsuzusghIchfrYuwAGGeMg_l_KqZZNnxlCiNeqOm3HDuAMJ9NSFMYYQSiyby3Kyp_lEJd3Av4JVhj0gUCR2MhvnyhOyRYMg3HKvMCibsdGjt_ltFDjeSWUddhLW1zEkU01PGobBxikA37YiYq-28XdfALeTu6jh13e9aIzOyUKBRijL2yDfl6kACAikp-CulLlJqpgmDp8WWEt09tcRwb9NIygsIOjeO4RgaTX8IuLuF9_"
-        />
-        <div className="absolute inset-0 hero-gradient"></div>
+    <div className="font-sans antialiased text-slate-800 min-h-screen flex flex-col relative bg-white zellige-pattern">
 
-        <div className="relative z-10 text-center max-w-4xl mb-12 animate-fade-up">
-          <h2 className="text-6xl md:text-8xl font-display text-white mb-4 tracking-tight drop-shadow-lg">
-            VOTRE DESTINATION, <span className="text-primary">NOTRE PASSION.</span>
-          </h2>
-          <p className="text-xl text-slate-200 font-light max-w-2xl mx-auto drop-shadow-md">
-            Explorez l'Algérie avec élégance. Le premier réseau de transport haut de gamme inter-wilayas.
-          </p>
-        </div>
 
-        <div className="relative z-20 w-full max-w-[95vw] lg:max-w-7xl animate-fade-up flex flex-col gap-4 mt-24" style={{ animationDelay: '0.2s' }}>
-          {/* SEARCH TABS */}
-          <div className="flex items-center gap-6 px-4">
-            <button className="bg-white text-slate-900 font-bold text-base px-6 py-2 rounded-t-xl flex items-center gap-2 shadow-lg">
-              <span className="material-icons-round text-primary">directions_car</span>
-              Covoiturage
-            </button>
-            <button className="bg-white/10 hover:bg-white text-slate-200 hover:text-slate-900 font-medium text-base px-6 py-2 rounded-t-xl flex items-center gap-2 transition-all">
-              <span className="material-icons-round">directions_bus</span>
-              Bus
-            </button>
-            <button className="bg-white/10 hover:bg-white text-slate-200 hover:text-slate-900 font-medium text-base px-6 py-2 rounded-t-xl flex items-center gap-2 transition-all">
-              <span className="material-icons-round">train</span>
-              Train
-            </button>
-          </div>
-
-          {/* MAIN SEARCH BAR - LONG STRIP */}
-          <div className="bg-white rounded-[20px] shadow-2xl p-2 flex flex-col lg:flex-row items-center divide-y lg:divide-y-0 lg:divide-x divide-slate-100 min-h-[80px]">
-
-            {/* DEPARTURE */}
-            <div className="flex-1 w-full lg:w-auto flex items-center px-4 py-3 hover:bg-slate-50 transition-colors rounded-xl group relative">
-              <span className="material-icons-round text-slate-400 group-hover:text-primary transition-colors text-2xl mr-3">radio_button_unchecked</span>
-              <div className="flex flex-col w-full">
-                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Départ</label>
-                <select
-                  className="w-full bg-transparent border-none p-0 text-slate-900 font-bold text-lg cursor-pointer focus:ring-0 outline-none leading-tight truncate appearance-none"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                >
-                  <option value="" className="text-slate-300">D'où partez-vous ?</option>
-                  {wilayas?.map((w: any) => (
-                    <option key={w.code} value={w.code}>{w.code} - {w.name}</option>
-                  ))}
-                </select>
+      {/* No extra overlay needed if opacity is set directly on the image vs white bg */}
+      {/* HEADER */}
+      <header className="bg-white/10 backdrop-blur-md sticky top-0 z-50 border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-20">
+            <Link to="/" className="flex items-center gap-3 cursor-pointer">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-glow transform rotate-3">
+                <span className="material-symbols-outlined text-2xl">commute</span>
               </div>
-            </div>
+              <span className="text-2xl font-extrabold text-slate-900 tracking-tight">Roh<span className="text-brand-green">Win</span>Bghit</span>
+            </Link>
 
-            {/* DESTINATION */}
-            <div className="flex-1 w-full lg:w-auto flex items-center px-4 py-3 hover:bg-slate-50 transition-colors rounded-xl group relative">
-              <span className="material-icons-round text-slate-400 group-hover:text-primary transition-colors text-2xl mr-3">radio_button_unchecked</span>
-              <div className="flex flex-col w-full">
-                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Destination</label>
-                <select
-                  className="w-full bg-transparent border-none p-0 text-slate-900 font-bold text-lg cursor-pointer focus:ring-0 outline-none leading-tight truncate appearance-none"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                >
-                  <option value="" className="text-slate-300">Où allez-vous ?</option>
-                  {wilayas?.map((w: any) => (
-                    <option key={w.code} value={w.code}>{w.code} - {w.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* DATE */}
-            <div className="w-full lg:w-[220px] flex items-center px-4 py-3 hover:bg-slate-50 transition-colors rounded-xl group relative">
-              <span className="material-icons-round text-slate-400 group-hover:text-primary transition-colors text-2xl mr-3">calendar_today</span>
-              <div className="flex flex-col w-full">
-                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Date</label>
-                <DatePicker
-                  selected={startDate}
-                  onChange={(date: Date | null) => setStartDate(date)}
-                  placeholderText="Aujourd'hui"
-                  locale="fr"
-                  dateFormat="dd MMM yyyy"
-                  minDate={new Date()}
-                  className="bg-transparent border-none focus:ring-0 w-full p-0 text-slate-900 font-bold text-lg placeholder-slate-900 cursor-pointer outline-none active:outline-none"
-                  calendarClassName="font-sans border-0 rounded-2xl shadow-2xl overflow-hidden bg-white text-slate-800"
-                  popperPlacement="bottom-start"
-                />
-              </div>
-            </div>
-
-            {/* PASSENGERS */}
-            <div className="w-full lg:w-[180px] flex items-center px-4 py-3 hover:bg-slate-50 transition-colors rounded-xl group relative">
-              <span className="material-icons-round text-slate-400 group-hover:text-primary transition-colors text-2xl mr-3">person_outline</span>
-              <div className="flex flex-col w-full">
-                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Passagers</label>
-                <select
-                  className="w-full bg-transparent border-none p-0 text-slate-900 font-bold text-lg cursor-pointer focus:ring-0 outline-none leading-tight appearance-none"
-                  value={seats}
-                  onChange={(e) => setSeats(Number(e.target.value))}
-                >
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map(num => (
-                    <option key={num} value={num}>{num} Passager{num > 1 ? 's' : ''}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* BUTTON */}
-            <div className="p-2 w-full lg:w-auto">
-              <button
-                onClick={handleSearch}
-                className="w-full lg:w-auto h-full bg-[#00AFF5] hover:bg-[#0099d6] text-white font-bold text-lg px-8 py-4 rounded-xl transition-all shadow-lg hover:shadow-xl active:scale-95 flex items-center justify-center min-w-[140px]"
-              >
+            <nav className="hidden md:flex items-center gap-10">
+              <Link to="/trips/search" className="flex items-center gap-2 text-slate-600 hover:text-brand-green transition-colors font-semibold text-sm uppercase tracking-wide">
+                <span className="material-symbols-outlined text-xl">search</span>
                 Rechercher
+              </Link>
+              <Link to="/driver/publish" className="flex items-center gap-2 text-slate-600 hover:text-brand-green transition-colors font-semibold text-sm uppercase tracking-wide">
+                <span className="material-symbols-outlined text-xl">add_circle</span>
+                Publier un trajet
+              </Link>
+            </nav>
+
+            <div className="hidden md:flex items-center gap-4">
+              <Link to="/login" className="text-slate-600 hover:text-brand-green font-bold text-sm">Connexion</Link>
+              <Link to="/register" className="bg-white text-brand-green border-2 border-brand-green px-6 py-2.5 rounded-full font-bold text-sm hover:bg-brand-green hover:text-white transition-all shadow-sm">
+                Inscription
+              </Link>
+            </div>
+
+            <div className="md:hidden flex items-center">
+              <button className="text-slate-600 hover:text-brand-green">
+                <span className="material-symbols-outlined text-3xl">menu</span>
               </button>
             </div>
           </div>
         </div>
+      </header>
+
+      {/* HERO SECTION */}
+      <section className="relative w-full h-[650px] flex items-center justify-center overflow-hidden bg-slate-900">
+        <div className="absolute inset-0 z-0">
+          <div
+            className="w-full h-full bg-cover bg-center"
+            style={{ backgroundImage: `url(${heroBg})` }}
+          ></div>
+          <div className="absolute inset-0 bg-gradient-to-r from-slate-900/80 to-brand-dark/40 mix-blend-multiply"></div>
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent"></div>
+          {/* Pattern Overlay */}
+          <div
+            className="absolute inset-0 z-0 opacity-20 bg-cover bg-center mix-blend-overlay"
+            style={{ backgroundImage: `url(${mainBg})` }}
+          ></div>
+        </div>
+
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 flex flex-col items-center gap-10 mt-6">
+          <div className="text-center">
+            <h1 className="text-4xl md:text-7xl font-extrabold text-white text-center drop-shadow-lg tracking-tight leading-none mb-4">
+              Voyagez en Algérie, <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-orange to-yellow-400">Ensemble.</span>
+            </h1>
+            <p className="text-slate-200 text-lg md:text-xl max-w-2xl mx-auto font-medium drop-shadow-md">
+              La communauté de covoiturage la plus fiable reliant Alger, Oran, Constantine et au-delà. Économisez, rencontrez, voyagez.
+            </p>
+          </div>
+
+          <div className="w-full max-w-6xl bg-white rounded-2xl shadow-xl p-3 mt-8 transform transition-all hover:scale-[1.01]">
+            <form onSubmit={handleSearch} className="flex flex-col lg:flex-row items-stretch divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+              <div className="flex-1 px-6 py-4 lg:py-3 hover:bg-green-50 transition-colors rounded-xl group search-input-group flex items-center gap-4">
+                <span className="material-symbols-outlined text-slate-400 group-focus-within:text-brand-green text-2xl">my_location</span>
+                <div className="flex flex-col w-full">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Départ</label>
+                  <select
+                    className="w-full bg-transparent border-none p-0 text-slate-900 focus:ring-0 font-bold text-lg leading-tight outline-none appearance-none cursor-pointer"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                  >
+                    <option value="" disabled className="text-slate-400">Wilaya de départ</option>
+                    {wilayas.map((wilaya) => (
+                      <option key={wilaya} value={wilaya}>{wilaya}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="flex-1 px-6 py-4 lg:py-3 hover:bg-green-50 transition-colors rounded-xl group search-input-group flex items-center gap-4">
+                <span className="material-symbols-outlined text-slate-400 group-focus-within:text-brand-green text-2xl">location_on</span>
+                <div className="flex flex-col w-full">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Destination</label>
+                  <select
+                    className="w-full bg-transparent border-none p-0 text-slate-900 focus:ring-0 font-bold text-lg leading-tight outline-none appearance-none cursor-pointer"
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                  >
+                    <option value="" disabled className="text-slate-400">Wilaya d'arrivée</option>
+                    {wilayas.map((wilaya) => (
+                      <option key={wilaya} value={wilaya}>{wilaya}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="flex-[0.6] px-6 py-4 lg:py-3 hover:bg-green-50 transition-colors rounded-xl group search-input-group flex items-center gap-4">
+                <span className="material-symbols-outlined text-slate-400 group-focus-within:text-brand-green text-2xl">calendar_month</span>
+                <div className="flex flex-col w-full">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Date</label>
+                  <input
+                    className="w-full bg-transparent border-none p-0 text-slate-900 placeholder-slate-400 focus:ring-0 font-bold text-lg leading-tight outline-none"
+                    onFocus={(e) => (e.target.type = 'date')}
+                    onBlur={(e) => (e.target.type = 'text')}
+                    placeholder="Aujourd'hui"
+                    type="text"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="flex-[0.4] px-6 py-4 lg:py-3 hover:bg-green-50 transition-colors rounded-xl group search-input-group flex items-center gap-4">
+                <span className="material-symbols-outlined text-slate-400 group-focus-within:text-brand-green text-2xl">group</span>
+                <div className="flex flex-col w-full">
+                  <label className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-0.5">Passagers</label>
+                  <input
+                    className="w-full bg-transparent border-none p-0 text-slate-900 placeholder-slate-400 focus:ring-0 font-bold text-lg leading-tight outline-none"
+                    min="1"
+                    type="number"
+                    value={seats}
+                    onChange={(e) => setSeats(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+              <div className="p-2 lg:pl-4 flex items-center">
+                <button
+                  type="submit"
+                  className="w-full lg:w-auto h-full px-10 bg-brand-green hover:bg-brand-dark text-white rounded-xl font-bold text-lg shadow-lg shadow-brand-green/30 transition-all flex items-center justify-center gap-2"
+                >
+                  Rechercher
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       </section>
 
-      {/* FEATURES GRID */}
-      <section className="max-w-7xl mx-auto px-6 relative z-30 pb-20 pt-10">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white/5 backdrop-blur-md p-8 rounded-3xl shadow-lg hover:-translate-y-2 transition-all duration-300 border border-white/10 hover:border-primary/30 group">
-            <div className="h-16 w-16 bg-white/10 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-primary group-hover:text-background-dark transition-colors">
-              <span className="material-icons-round text-slate-900 dark:text-white text-3xl group-hover:text-inherit">directions_car</span>
+      {/* STATS SECTION */}
+      <section className="py-12 bg-white/60 backdrop-blur-md relative z-10 -mt-10 mx-4 max-w-6xl lg:mx-auto rounded-3xl shadow-xl border border-white/20">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-100">
+          <div className="p-6 flex flex-col items-center text-center">
+            <div className="w-16 h-16 rounded-full bg-brand-light flex items-center justify-center mb-4 text-brand-green">
+              <span className="material-symbols-outlined text-4xl">group</span>
             </div>
-            <h3 className="text-2xl font-bold mb-3 text-slate-900 dark:text-white">Covoiturage</h3>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Partagez vos trajets avec des voyageurs raffinés partout en Algérie.</p>
-            <div onClick={() => navigate('/trips/search')} className="flex items-center text-primary font-bold cursor-pointer hover:underline decoration-primary underline-offset-4">
-              En savoir plus <span className="material-icons-round ml-2 group-hover:translate-x-1 transition-transform">arrow_forward</span>
-            </div>
+            <h3 className="text-3xl font-extrabold text-slate-900">2M+</h3>
+            <p className="text-slate-500 font-medium mt-1">Membres de confiance</p>
           </div>
-          <div className="bg-white/5 backdrop-blur-md p-8 rounded-3xl shadow-lg hover:-translate-y-2 transition-all duration-300 border border-white/10 hover:border-[#00AFF5]/30 group">
-            <div className="h-16 w-16 bg-white/10 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-[#00AFF5] group-hover:text-white transition-colors">
-              <span className="material-icons-round text-slate-900 dark:text-white text-3xl group-hover:text-inherit">directions_bus</span>
+          <div className="p-6 flex flex-col items-center text-center">
+            <div className="w-16 h-16 rounded-full bg-brand-light flex items-center justify-center mb-4 text-brand-green">
+              <span className="material-symbols-outlined text-4xl">savings</span>
             </div>
-            <h3 className="text-2xl font-bold mb-3 text-slate-900 dark:text-white">Bus Premium</h3>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Plus de 48 wilayas desservies dans un confort absolu dès 1200 DA.</p>
-            <div className="flex items-center text-[#00AFF5] font-bold cursor-pointer hover:underline decoration-[#00AFF5] underline-offset-4">
-              Réserver <span className="material-icons-round ml-2 group-hover:translate-x-1 transition-transform">arrow_forward</span>
-            </div>
+            <h3 className="text-3xl font-extrabold text-slate-900">40%</h3>
+            <p className="text-slate-500 font-medium mt-1">D'économies</p>
           </div>
-          <div className="bg-white/5 backdrop-blur-md p-8 rounded-3xl shadow-lg hover:-translate-y-2 transition-all duration-300 border border-white/10 hover:border-primary/30 group">
-            <div className="h-16 w-16 bg-white/10 rounded-2xl flex items-center justify-center mb-6 group-hover:bg-primary group-hover:text-background-dark transition-colors">
-              <span className="material-icons-round text-slate-900 dark:text-white text-3xl group-hover:text-inherit">train</span>
+          <div className="p-6 flex flex-col items-center text-center">
+            <div className="w-16 h-16 rounded-full bg-brand-light flex items-center justify-center mb-4 text-brand-green">
+              <span className="material-symbols-outlined text-4xl">eco</span>
             </div>
-            <h3 className="text-2xl font-bold mb-3 text-slate-900 dark:text-white">Train SNTF</h3>
-            <p className="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Billets sans frais supplémentaires. Le voyage iconique par excellence.</p>
-            <div className="flex items-center text-primary font-bold cursor-pointer hover:underline decoration-primary underline-offset-4">
-              Horaires <span className="material-icons-round ml-2 group-hover:translate-x-1 transition-transform">arrow_forward</span>
-            </div>
+            <h3 className="text-3xl font-extrabold text-slate-900">100%</h3>
+            <p className="text-slate-500 font-medium mt-1">Voyage Éco-responsable</p>
           </div>
         </div>
       </section>
 
       {/* POPULAR DESTINATIONS */}
-      <section className="py-20 bg-slate-50 dark:bg-transparent berber-pattern">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex justify-between items-end mb-12">
+      <section className="py-24 relative z-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-4">
             <div>
-              <h2 className="text-4xl md:text-5xl font-display tracking-wide mb-2 text-slate-900 dark:text-white">LE MEILLEUR D'ALGÉRIE</h2>
-              <p className="text-slate-500 dark:text-slate-400 font-light">Explorez nos joyaux nationaux à des tarifs exceptionnels.</p>
+              <span className="text-brand-orange font-bold tracking-wider uppercase text-sm mb-2 block">Découvrir l'Algérie</span>
+              <h2 className="text-4xl font-extrabold text-slate-900">Destinations Populaires</h2>
+              <p className="text-slate-500 mt-3 text-lg">Trajets quotidiens vers les plus grandes villes.</p>
             </div>
-            <button className="hidden md:flex items-center gap-2 font-bold text-primary hover:underline underline-offset-4 transition-all">
-              Voir tout <span className="material-icons-round">east</span>
-            </button>
+            <Link to="/trips/search" className="hidden md:inline-flex items-center text-brand-green font-bold text-lg hover:text-brand-dark transition-colors border-b-2 border-transparent hover:border-brand-green">
+              Voir tous les trajets <span className="material-symbols-outlined ml-2">arrow_forward</span>
+            </Link>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Alger Card */}
-            <div onClick={() => navigate('/trips/search?to=16')} className="group bg-white dark:bg-accent rounded-xl overflow-hidden shadow-lg border border-slate-100 dark:border-white/5 transition-transform hover:scale-[1.02] cursor-pointer">
-              <div className="h-48 relative overflow-hidden">
-                <img alt="Alger" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" src="https://source.unsplash.com/1600x900/?Algiers,skyline,sunset" />
-                <div className="absolute top-4 right-4 bg-background-dark/80 backdrop-blur-md px-3 py-1 rounded-full text-primary font-bold text-xs ring-1 ring-primary/20">POPULAIRE</div>
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-2 text-slate-400 mb-2">
-                  <span className="material-icons-round text-sm">route</span>
-                  <span className="text-xs font-bold uppercase tracking-widest">Oran → Alger</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h4 className="text-xl font-bold text-slate-900 dark:text-white">Alger la Blanche</h4>
-                    <p className="text-slate-500 text-sm">À partir de <span className="text-primary font-bold">1,500 DA</span></p>
-                  </div>
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background-dark transition-all">
-                    <span className="material-icons-round">chevron_right</span>
-                  </div>
-                </div>
-              </div>
-            </div>
 
-            {/* Constantine Card */}
-            <div onClick={() => navigate('/trips/search?to=25')} className="group bg-white dark:bg-accent rounded-xl overflow-hidden shadow-lg border border-slate-100 dark:border-white/5 transition-transform hover:scale-[1.02] cursor-pointer">
-              <div className="h-48 relative overflow-hidden">
-                <img alt="Constantine" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" src="https://source.unsplash.com/1600x900/?Constantine,Algeria,bridge" />
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-2 text-slate-400 mb-2">
-                  <span className="material-icons-round text-sm">route</span>
-                  <span className="text-xs font-bold uppercase tracking-widest">Alger → Constantine</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h4 className="text-xl font-bold text-slate-900 dark:text-white">Constantine</h4>
-                    <p className="text-slate-500 text-sm">À partir de <span className="text-primary font-bold">1,800 DA</span></p>
-                  </div>
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background-dark transition-all">
-                    <span className="material-icons-round">chevron_right</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {/* Cards with generic patterns/colors instead of external images */}
+            {[
+              { from: 'Oran', to: 'Alger', price: '1,200 DA', time: '4h 30m' },
+              { from: 'Constantine', to: 'Annaba', price: '600 DA', time: '2h 15m' },
+              { from: 'Tlemcen', to: 'Oran', price: '450 DA', time: '1h 45m' },
+              { from: 'Sétif', to: 'Alger', price: '900 DA', time: '3h 10m' },
+              { from: 'Ghardaia', to: 'Alger', price: '1,800 DA', time: '7h 00m' },
+              { from: 'Béjaïa', to: 'Alger', price: '800 DA', time: '3h 45m' }
+            ].map((trip, idx) => (
+              <Link to={`/trips/search?to=${trip.to}`} key={idx} className="group bg-white/40 backdrop-blur-md rounded-2xl p-6 border border-white/30 shadow-lg card-3d relative overflow-hidden transition-all hover:-translate-y-1 hover:shadow-2xl hover:bg-white/60">
+                <div className="absolute top-0 right-0 w-32 h-32 bg-brand-light rounded-bl-full -mr-16 -mt-16 z-0 transition-transform group-hover:scale-150 duration-500"></div>
 
-            {/* Oran Card */}
-            <div onClick={() => navigate('/trips/search?to=31')} className="group bg-white dark:bg-accent rounded-xl overflow-hidden shadow-lg border border-slate-100 dark:border-white/5 transition-transform hover:scale-[1.02] cursor-pointer">
-              <div className="h-48 relative overflow-hidden">
-                src="https://source.unsplash.com/1600x900/?Oran,Algeria,sunset"
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-2 text-slate-400 mb-2">
-                  <span className="material-icons-round text-sm">route</span>
-                  <span className="text-xs font-bold uppercase tracking-widest">Tlemcen → Oran</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h4 className="text-xl font-bold text-slate-900 dark:text-white">Oran El Bahia</h4>
-                    <p className="text-slate-500 text-sm">À partir de <span className="text-primary font-bold">1,200 DA</span></p>
-                  </div>
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background-dark transition-all">
-                    <span className="material-icons-round">chevron_right</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+                {/* Visual Pattern overlay instead of photo */}
+                <div
+                  className="absolute bottom-0 left-0 right-0 h-1/2 opacity-10 bg-cover pointer-events-none"
+                  style={{ backgroundImage: `url(${mainBg})` }}
+                ></div>
 
-            {/* Ghardaia Card */}
-            <div onClick={() => navigate('/trips/search?to=47')} className="group bg-white dark:bg-accent rounded-xl overflow-hidden shadow-lg border border-slate-100 dark:border-white/5 transition-transform hover:scale-[1.02] cursor-pointer">
-              <div className="h-48 relative overflow-hidden">
-                <img alt="Ghardaia" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" src="https://source.unsplash.com/1600x900/?Ghardaia,Mzab,valley" />
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-2 text-slate-400 mb-2">
-                  <span className="material-icons-round text-sm">route</span>
-                  <span className="text-xs font-bold uppercase tracking-widest">Alger → Ghardaia</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h4 className="text-xl font-bold text-slate-900 dark:text-white">Ghardaia</h4>
-                    <p className="text-slate-500 text-sm">À partir de <span className="text-primary font-bold">2,500 DA</span></p>
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-3">
+                      <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs uppercase tracking-wide">Route</span>
+                      <span className="text-brand-green font-bold text-sm flex items-center gap-1">
+                        <span className="material-symbols-outlined text-sm">schedule</span> {trip.time}
+                      </span>
+                    </div>
+                    <div className="bg-brand-orange text-white px-4 py-1.5 rounded-full font-bold shadow-lg shadow-brand-orange/30">
+                      {trip.price}
+                    </div>
                   </div>
-                  <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background-dark transition-all">
-                    <span className="material-icons-round">chevron_right</span>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-start gap-4">
+                      <div className="flex flex-col items-center gap-1 mt-1">
+                        <div className="w-3 h-3 rounded-full bg-slate-900 ring-4 ring-slate-100"></div>
+                        <div className="w-0.5 h-10 bg-slate-200 border-l border-dashed border-slate-300"></div>
+                        <div className="w-3 h-3 rounded-full border-2 border-brand-orange bg-white"></div>
+                      </div>
+                      <div className="flex flex-col h-full justify-between gap-6">
+                        <div>
+                          <h4 className="text-xl font-bold text-slate-900">{trip.from}</h4>
+                        </div>
+                        <div>
+                          <h4 className="text-xl font-bold text-slate-900">{trip.to}</h4>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div className="flex -space-x-2">
+                      {/* Abstract Avatars */}
+                      <div className="w-8 h-8 rounded-full border-2 border-white bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-500">A</div>
+                      <div className="w-8 h-8 rounded-full border-2 border-white bg-slate-300 flex items-center justify-center text-xs font-bold text-slate-500">K</div>
+                      <div className="w-8 h-8 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500">+3</div>
+                    </div>
+                    <span className="text-slate-400 group-hover:text-brand-green transition-colors material-symbols-outlined text-3xl">arrow_circle_right</span>
                   </div>
                 </div>
-              </div>
-            </div>
-
+              </Link>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* SECURITY/INFO SECTION */}
-      <section className="py-24 max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
-        <div className="relative">
-          <div className="aspect-square rounded-3xl overflow-hidden border-2 border-primary/20 shadow-2xl relative z-10">
-            <img
-              alt="Security Illustration"
-              className="w-full h-full object-cover"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuBDvEwsnh3UOwMcQ9OMT6BzK0fIk_qo5a6R9RQf8oalPOkJdhESfZ0CzGHHi_oKIHidCrBQzYlKPYWxVsDsPatM3cHWjvCnpeitELcEcRHKb1oMHJNgkqB25fT8xjDecvICSpdwRf2B_SwT2CEnYwY6KmsmVooIulwepEQzqPbn1YqMm6yZKH84DgB1Q2yehmUEv3mNWjiM0SMWnKBNcwftqCLZgSNw2avabx7L1a_YWxYM9wLLdC9RQyv8btzK4x8nKJdX4vRGKXRX"
-              onError={(e) => { e.currentTarget.src = "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?q=80&w=2070&auto=format&fit=crop" }}
-            />
-            <div className="absolute inset-0 bg-primary/10 mix-blend-multiply"></div>
-          </div>
-          <div className="absolute -top-10 -left-10 w-40 h-40 border-8 border-primary/20 rounded-full z-0"></div>
-          <div className="absolute -bottom-10 -right-10 w-60 h-60 berber-pattern opacity-50 z-0"></div>
-        </div>
-        <div>
-          <h2 className="text-5xl font-display mb-8 leading-tight text-white">VOTRE SÉCURITÉ EST <span className="text-teal">NOTRE PRIORITÉ</span></h2>
-          <div className="space-y-8">
-            <div className="flex gap-6 group">
-              <div className="shrink-0 h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background-dark transition-colors">
-                <span className="material-icons-round">verified_user</span>
-              </div>
-              <div>
-                <h4 className="text-xl font-bold mb-2 text-white">Identités vérifiées</h4>
-                <p className="text-slate-500 dark:text-slate-400">Chaque membre est vérifié pour garantir une communauté de confiance et de respect mutuel.</p>
-              </div>
+      {/* SECURITY / INFO */}
+      <section className="py-24 bg-brand-light/30 backdrop-blur-sm relative overflow-hidden">
+        <div className="absolute -right-40 top-20 w-96 h-96 bg-brand-green/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="absolute -left-40 bottom-20 w-80 h-80 bg-brand-orange/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center gap-16 relative z-10">
+          <div className="w-full md:w-1/2 relative">
+            <div className="absolute -inset-4 bg-brand-green/20 rounded-[2rem] transform -rotate-3 blur-sm"></div>
+            {/* Use generic placeholder or local image if present. Trying aicha.jpg or pattern */}
+            <div className="relative rounded-[1.5rem] shadow-2xl w-full h-[500px] overflow-hidden bg-white">
+              <div
+                className="absolute inset-0 bg-cover bg-center"
+                style={{ backgroundImage: `url(${securityImg})` }}
+              ></div>
+              {/* Fallback pattern overlay if image is small or specific */}
+              <div className="absolute inset-0 bg-brand-green/10 mix-blend-multiply"></div>
             </div>
-            <div className="flex gap-6 group">
-              <div className="shrink-0 h-12 w-12 rounded-full bg-teal/10 flex items-center justify-center text-teal group-hover:bg-teal group-hover:text-background-dark transition-colors">
-                <span className="material-icons-round">support_agent</span>
+
+            <div className="absolute -bottom-6 -right-6 bg-white/80 backdrop-blur-md p-6 rounded-2xl shadow-xl flex items-center gap-4 border border-white/40">
+              <div className="w-12 h-12 rounded-full bg-green-100/80 flex items-center justify-center text-brand-green">
+                <span className="material-symbols-outlined text-2xl">verified</span>
               </div>
               <div>
-                <h4 className="text-xl font-bold mb-2 text-white">Assistance 24/7</h4>
-                <p className="text-slate-500 dark:text-slate-400">Une équipe locale dédiée pour vous accompagner durant tout votre voyage, partout en Algérie.</p>
-              </div>
-            </div>
-            <div className="flex gap-6 group">
-              <div className="shrink-0 h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-background-dark transition-colors">
-                <span className="material-icons-round">security</span>
-              </div>
-              <div>
-                <h4 className="text-xl font-bold mb-2 text-white">Paiement Sécurisé</h4>
-                <p className="text-slate-500 dark:text-slate-400">Des transactions transparentes et sécurisées via BaridiMob et carte CIB.</p>
+                <div className="text-slate-900 font-bold text-lg">Conducteurs Vérifiés</div>
+                <div className="text-slate-500 text-sm">Identité contrôlée</div>
               </div>
             </div>
           </div>
-          <button className="mt-12 bg-background-dark dark:bg-white text-white dark:text-background-dark px-8 py-4 rounded-xl font-bold hover:bg-primary dark:hover:bg-primary transition-all flex items-center gap-3">
-            EN SAVOIR PLUS <span className="material-icons-round text-sm">arrow_forward</span>
-          </button>
+
+          <div className="w-full md:w-1/2 space-y-10">
+            <div>
+              <span className="text-brand-orange font-bold tracking-wider uppercase text-sm mb-2 block">Sécurité Avant Tout</span>
+              <h2 className="text-4xl font-extrabold text-slate-900 mb-4">La confiance est notre devise</h2>
+              <p className="text-slate-600 text-lg leading-relaxed">
+                Nous avons construit une communauté basée sur la confiance. De la vérification d'identité à notre équipe de support 24/7, nous vous accompagnons à chaque kilomètre.
+              </p>
+            </div>
+
+            <div className="grid gap-8">
+              <div className="flex items-start gap-5">
+                <div className="w-14 h-14 bg-white/60 backdrop-blur-md rounded-xl shadow-md flex items-center justify-center text-brand-green border border-white/40 flex-shrink-0">
+                  <span className="material-symbols-outlined text-3xl">badge</span>
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-xl mb-1">Vérification Stricte</h4>
+                  <p className="text-slate-600 text-sm leading-relaxed">Chaque profil est vérifié. Les avis vous aident à choisir le compagnon de voyage idéal.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-5">
+                <div className="w-14 h-14 bg-white rounded-xl shadow-md flex items-center justify-center text-brand-green border border-brand-light flex-shrink-0">
+                  <span className="material-symbols-outlined text-3xl">encrypted</span>
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-xl mb-1">Paiements Sécurisés</h4>
+                  <p className="text-slate-600 text-sm leading-relaxed">Payez en ligne ou en espèces. Notre système garantit l'équité pour tous.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-5">
+                <div className="w-14 h-14 bg-white rounded-xl shadow-md flex items-center justify-center text-brand-green border border-brand-light flex-shrink-0">
+                  <span className="material-symbols-outlined text-3xl">headset_mic</span>
+                </div>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-xl mb-1">Support Local</h4>
+                  <p className="text-slate-600 text-sm leading-relaxed">Notre équipe algérienne est disponible 7j/7 pour vous aider en Arabe, Français ou Anglais.</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
+
+      {/* CTA SECTION */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <div className="bg-white/30 backdrop-blur-xl rounded-3xl p-10 md:p-20 text-center relative overflow-hidden shadow-2xl border border-white/40">
+          <div className="relative z-10">
+            <h2 className="text-3xl md:text-5xl font-extrabold text-slate-900 mb-6">Vous prenez la route bientôt ?</h2>
+            <p className="text-slate-800 text-lg md:text-xl max-w-2xl mx-auto mb-10">Partagez vos sièges vides, couvrez vos frais d'essence et faites de nouvelles rencontres.</p>
+            <Link to="/driver/publish" className="inline-block bg-brand-green text-white font-bold py-4 px-10 rounded-full shadow-lg hover:shadow-glow hover:bg-green-500 transition-all transform hover:-translate-y-1 text-lg">
+              Publier un trajet
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* FOOTER */}
+      <footer className="bg-white/80 backdrop-blur-md border-t border-white/20 pt-16 pb-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-10 mb-16">
+            <div>
+              <div className="flex items-center gap-2 mb-6">
+                <div className="w-8 h-8 rounded-lg bg-brand-green flex items-center justify-center text-white">
+                  <span className="material-symbols-outlined text-lg">commute</span>
+                </div>
+                <span className="text-xl font-bold text-slate-900">RohWinBghit</span>
+              </div>
+              <p className="text-sm text-slate-500 mb-6">Connecter les Algériens à travers des expériences de covoiturage sûres et conviviales.</p>
+            </div>
+            <div>
+              <h4 className="font-bold text-slate-900 mb-4 text-lg">Top Trajets</h4>
+              <ul className="space-y-3 text-sm text-slate-500 font-medium">
+                <li><Link to="/trips/search?to=Alger" className="hover:text-brand-green transition-colors">Alger → Oran</Link></li>
+                <li><Link to="/trips/search?to=Annaba" className="hover:text-brand-green transition-colors">Constantine → Annaba</Link></li>
+                <li><Link to="/trips/search?to=Alger" className="hover:text-brand-green transition-colors">Setif → Alger</Link></li>
+                <li><Link to="/trips/search?to=Alger" className="hover:text-brand-green transition-colors">Ghardaia → Alger</Link></li>
+              </ul>
+            </div>
+            {/* ... Other footer columns ... */}
+            <div>
+              <h4 className="font-bold text-slate-900 mb-4 text-lg">Entreprise</h4>
+              <ul className="space-y-3 text-sm text-slate-500 font-medium">
+                <li><a href="#" className="hover:text-brand-green transition-colors">À propos</a></li>
+                <li><a href="#" className="hover:text-brand-green transition-colors">Comment ça marche</a></li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-bold text-slate-900 mb-4 text-lg">Support</h4>
+              <ul className="space-y-3 text-sm text-slate-500 font-medium">
+                <li><a href="#" className="hover:text-brand-green transition-colors">Centre d'aide</a></li>
+                <li className="flex items-center gap-2 mt-4">
+                  <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                  <span className="text-green-600">Systèmes opérationnels</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div className="border-t border-slate-100 pt-8 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div className="text-sm text-slate-400 font-medium">
+              © 2026 RohWinBghit Inc. Fait avec ❤️ en Algérie.
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };

@@ -1,12 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 
-interface AdminLayoutProps {
-    children: React.ReactNode;
-}
-
-const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
+const AdminLayout: React.FC = () => {
     const { user, logout } = useAuthStore();
     const navigate = useNavigate();
     const location = useLocation();
@@ -15,8 +11,11 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     const menuItems = [
         { id: 'dashboard', path: '/admin/dashboard', icon: 'grid_view', label: 'Tableau de bord' },
         { id: 'users', path: '/admin/users', icon: 'group', label: 'Utilisateurs' },
-        { id: 'vehicles', path: '/admin/vehicles', icon: 'minor_crash', label: 'Vérifications' },
-        { id: 'trips', path: '/admin/trips', icon: 'map', label: 'Surveillance Trajets' },
+        { id: 'drivers', path: '/admin/drivers', icon: 'badge', label: 'Conducteurs' },
+        { id: 'vehicles', path: '/admin/vehicles', icon: 'minor_crash', label: 'Véhicules' },
+        { id: 'trips', path: '/admin/trips', icon: 'map', label: 'Trajets' },
+        { id: 'bookings', path: '/admin/bookings', icon: 'confirmation_number', label: 'Réservations' },
+        { id: 'payments', path: '/admin/payments', icon: 'payments', label: 'Paiements' },
         { id: 'settings', path: '/admin/settings', icon: 'settings', label: 'Configuration' },
     ];
 
@@ -28,54 +27,47 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     };
 
     return (
-        <div className="flex min-h-screen font-body text-text-primary">
+        <div className="bg-slate-50 min-h-screen flex font-sans text-slate-800 relative">
+            <div className="fixed inset-0 z-0 pointer-events-none zellige-pattern opacity-100 h-full w-full"></div>
+
             {/* Premium Admin Sidebar */}
-            <aside className="w-72 bg-night-900/90 backdrop-blur-xl border-r border-border fixed h-full z-30 flex flex-col hidden lg:flex">
-                <div className="p-8 h-full flex flex-col">
+            <aside className="w-64 bg-white border-r border-slate-100 fixed h-full z-30 flex flex-col hidden lg:flex shadow-sm">
+                <div className="p-6 h-full flex flex-col">
                     {/* Logo */}
-                    <div className="flex items-center gap-3 mb-10 px-2 cursor-pointer group" onClick={() => navigate('/admin/dashboard')}>
-                        <div className="w-10 h-10 bg-gradient-to-br from-accent-blue to-night-600 rounded-lg flex items-center justify-center shadow-glow group-hover:rotate-12 transition-all">
-                            <span className="text-xl">🛡️</span>
+                    <div className="flex items-center gap-3 mb-8 px-2 cursor-pointer group" onClick={() => navigate('/admin/dashboard')}>
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-slate-800 flex items-center justify-center text-white shadow-soft transform group-hover:rotate-6 transition-transform">
+                            <span className="material-symbols-outlined text-xl">admin_panel_settings</span>
                         </div>
                         <div className="flex flex-col">
-                            <span className="font-display text-2xl tracking-wide bg-gradient-to-r from-accent-blue to-sand-100 bg-clip-text text-transparent">ROHWIN</span>
-                            <span className="font-mono text-[10px] text-accent-blue uppercase tracking-[2px]">ADMIN</span>
+                            <span className="font-extrabold text-lg tracking-tight text-slate-900 leading-none">Roh<span className="text-brand-green">Win</span>Bghit</span>
+                            <span className="font-bold text-[9px] text-blue-600 uppercase tracking-widest mt-1">ADMIN CONTROL</span>
                         </div>
                     </div>
 
-                    <nav className="flex-1 space-y-2">
-                        <p className="font-mono text-[10px] text-accent-blue uppercase tracking-widest mb-4 ml-4 opacity-70">// SYSTÈME</p>
+                    <nav className="flex-1 space-y-1">
+                        <p className="font-bold text-[10px] text-slate-400 uppercase tracking-widest mb-4 ml-4">System Console</p>
                         {menuItems.map((item) => {
                             const isActive = activeItem === item.id;
                             return (
                                 <Link
                                     key={item.id}
                                     to={item.path}
-                                    className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg text-sm font-bold transition-all group relative overflow-hidden ${isActive
-                                        ? 'bg-gradient-to-r from-accent-blue/10 to-transparent text-accent-blue border-l-2 border-accent-blue'
-                                        : 'text-text-muted hover:text-text-primary hover:bg-white/5'
+                                    className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all group relative overflow-hidden ${isActive
+                                        ? 'bg-blue-50 text-blue-600 shadow-sm'
+                                        : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
                                         }`}
                                 >
-                                    <span className={`material-symbols-outlined text-[20px] ${isActive ? 'text-accent-blue' : 'text-text-muted group-hover:text-accent-blue transition-colors'}`}>{item.icon}</span>
+                                    <span className={`material-symbols-outlined text-[20px] ${isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-blue-600 transition-colors'}`}>{item.icon}</span>
                                     <span>{item.label}</span>
-                                    {isActive && <div className="absolute inset-0 bg-accent-blue/5 pointer-events-none"></div>}
                                 </Link>
                             );
                         })}
                     </nav>
 
-                    <div className="mt-8 pt-8 border-t border-border">
-                        <div className="bg-night-800 p-4 rounded-xl border border-border/50 relative overflow-hidden group mb-4">
-                            <div className="flex items-center gap-3 relative z-10">
-                                <span className="w-2 h-2 rounded-full bg-accent-teal animate-pulse"></span>
-                                <p className="font-mono text-[10px] text-text-muted font-bold uppercase tracking-wider">Système Opérationnel</p>
-                            </div>
-                            <div className="absolute top-0 right-0 w-16 h-16 bg-accent-blue/10 blur-xl rounded-full"></div>
-                        </div>
-
+                    <div className="mt-8 pt-8 border-t border-slate-50">
                         <button
                             onClick={handleLogout}
-                            className="w-full flex items-center gap-4 px-4 py-3 text-accent-red hover:bg-accent-red/10 rounded-lg text-sm font-bold transition-all group"
+                            className="w-full flex items-center gap-3 px-4 py-2.5 text-red-500 hover:bg-red-50 rounded-xl text-sm font-semibold transition-all group"
                         >
                             <span className="material-symbols-outlined text-[20px] group-hover:translate-x-1 transition-transform">logout</span>
                             <span>Déconnexion</span>
@@ -85,34 +77,28 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
             </aside>
 
             {/* Main Content Area */}
-            <main className="flex-1 lg:ml-72 min-h-screen relative flex flex-col">
+            <main className="flex-1 lg:ml-64 min-h-screen relative flex flex-col">
                 {/* Header Section */}
-                <header className="h-20 bg-night-900/60 backdrop-blur-md border-b border-border sticky top-0 z-20 px-6 lg:px-10 flex items-center justify-between">
-                    <div>
-                        <h2 className="font-display text-xl text-text-primary tracking-wide hidden sm:block">PANNEAU DE CONTRÔLE</h2>
-                        <p className="font-mono text-[10px] text-text-dim uppercase tracking-widest hidden sm:block">
-                            {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
-                        </p>
-
-                        {/* Mobile Logo */}
-                        <div className="lg:hidden flex items-center gap-2 sm:hidden">
-                            <span className="text-2xl">🛡️</span>
-                            <span className="font-display text-xl tracking-wide text-accent-blue">ADMIN</span>
+                <header className="h-16 bg-white/90 backdrop-blur-md border-b border-slate-100 sticky top-0 z-50 px-6 lg:px-10 flex items-center justify-between shadow-sm">
+                    <div className="flex items-center gap-4">
+                        <h2 className="font-extrabold text-lg text-slate-900 tracking-tight hidden sm:block">Panneau de Contrôle</h2>
+                        <div className="hidden lg:flex items-center gap-2 text-xs text-slate-400 font-medium">
+                            <span className="text-slate-300">/</span>
+                            <span className="text-blue-600 font-bold capitalize">
+                                {menuItems.find(m => m.id === activeItem)?.label || 'Dashboard'}
+                            </span>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-6">
+                    <div className="flex items-center gap-4">
                         <div className="flex items-center gap-2">
-                            <button className="p-2 text-text-muted hover:text-accent-blue hover:bg-white/5 rounded-lg transition-all relative">
-                                <span className="material-symbols-outlined">notifications</span>
-                                <span className="absolute top-2 right-2 w-2 h-2 bg-accent-red rounded-full border-2 border-night-900"></span>
-                            </button>
-                            <button className="p-2 text-text-muted hover:text-accent-blue hover:bg-white/5 rounded-lg transition-all">
-                                <span className="material-symbols-outlined">terminal</span>
+                            <button className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all relative">
+                                <span className="material-symbols-outlined text-[20px]">notifications</span>
+                                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full border-2 border-white"></span>
                             </button>
                         </div>
 
-                        <div className="h-8 w-[1px] bg-border hidden md:block"></div>
+                        <div className="h-8 w-px bg-slate-100"></div>
 
                         <div className="relative group">
                             <button
@@ -120,27 +106,27 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                                 className="flex items-center gap-3 hover:opacity-80 transition-opacity"
                             >
                                 <div className="text-right hidden sm:block">
-                                    <p className="text-sm font-bold text-text-primary leading-none">{user?.firstName}</p>
-                                    <p className="text-[10px] text-accent-blue uppercase tracking-widest mt-1 font-mono">Super Admin</p>
+                                    <p className="text-xs font-bold text-slate-900 leading-none">{user?.firstName}</p>
+                                    <p className="text-[10px] text-blue-600 uppercase tracking-widest mt-1 font-bold">Super Admin</p>
                                 </div>
-                                <div className="w-10 h-10 rounded-full p-0.5 bg-gradient-to-br from-accent-blue to-night-600 shadow-glow">
+                                <div className="w-9 h-9 rounded-full p-0.5 bg-gradient-to-br from-blue-600 to-slate-800 shadow-md ring-2 ring-white">
                                     <img
-                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=4a9eff&color=0a0b0e&bold=true`}
+                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=random`}
                                         alt="Admin"
-                                        className="w-full h-full rounded-full object-cover border-2 border-night-900"
+                                        className="w-full h-full rounded-full object-cover border-2 border-white bg-slate-100"
                                     />
                                 </div>
                             </button>
 
                             {isProfileOpen && (
-                                <div className="absolute top-full right-0 mt-3 w-56 bg-night-800 border border-border rounded-lg shadow-card p-2 animate-fade-up origin-top-right z-50">
-                                    <div className="px-3 py-2 border-b border-border/50 mb-2">
-                                        <p className="text-xs text-text-muted font-mono uppercase tracking-wider">Administration</p>
+                                <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-slate-50 rounded-2xl shadow-xl p-2 animate-fade-in origin-top-right z-50">
+                                    <div className="px-4 py-3 border-b border-slate-50 mb-1">
+                                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Administration</p>
                                     </div>
-                                    <button onClick={() => navigate('/admin/settings')} className="w-full flex items-center gap-3 px-3 py-2 text-sm text-text-primary hover:bg-white/5 rounded-md transition-colors">
-                                        <span className="material-symbols-outlined text-[18px]">settings</span> Configuration
+                                    <button onClick={() => navigate('/admin/settings')} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-slate-700 font-semibold hover:bg-slate-50 rounded-xl transition-colors">
+                                        <span className="material-symbols-outlined text-[18px] text-slate-400">settings</span> Configuration
                                     </button>
-                                    <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2 text-sm text-accent-red hover:bg-white/5 rounded-md transition-colors mt-1">
+                                    <button onClick={handleLogout} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-500 font-semibold hover:bg-red-50 rounded-xl transition-colors mt-1">
                                         <span className="material-symbols-outlined text-[18px]">logout</span> Déconnexion
                                     </button>
                                 </div>
@@ -149,8 +135,8 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
                     </div>
                 </header>
 
-                <div className="p-6 lg:p-10 flex-1 relative z-10">
-                    {children}
+                <div className="p-6 lg:p-8 flex-1 relative z-10">
+                    <Outlet />
                 </div>
             </main>
         </div>
@@ -158,3 +144,4 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
 };
 
 export default AdminLayout;
+

@@ -10,13 +10,17 @@ export default {
       colors: {
         primary: "#e8b84b", // Gold
         teal: "#0ddba8",
+        "brand-green": "#16a34a",
+        "brand-orange": "#F97316",
+        "brand-light": "#f0fdf4",
+        "brand-dark": "#14532d",
         "background-light": "#f8f9fa",
         "background-dark": "#060709",
         accent: "#1a1c20",
       },
       fontFamily: {
-        display: ["Bebas Neue", "sans-serif"],
-        sans: ["Almarai", "sans-serif"],
+        display: ["Plus Jakarta Sans", "sans-serif"],
+        sans: ["Plus Jakarta Sans", "sans-serif"],
       },
       borderRadius: {
         DEFAULT: "12px",

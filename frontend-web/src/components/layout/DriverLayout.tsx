@@ -1,163 +1,149 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+import { cn } from '@/utils/cn';
 
-interface DriverLayoutProps {
-    children: React.ReactNode;
-    fullContent?: boolean;
-}
-
-const DriverLayout: React.FC<DriverLayoutProps> = ({ children, fullContent = false }) => {
+const DriverLayout: React.FC = () => {
     const { user, logout } = useAuthStore();
-    const location = useLocation();
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const navigate = useNavigate();
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const location = useLocation();
 
     const menuItems = [
-        { icon: 'grid_view', label: 'Tableau de bord', path: '/driver/dashboard' },
-        { icon: 'add_circle', label: 'Publier un trajet', path: '/driver/publish' },
-        { icon: 'directions_car', label: 'Mes véhicules', path: '/driver/vehicles' },
-        { icon: 'history', label: 'Mes trajets', path: '/driver/my-trips' },
-        { icon: 'account_balance_wallet', label: 'Portefeuille', path: '/driver/wallet' },
-        { icon: 'forum', label: 'Messages', path: '/driver/messages' },
-        { icon: 'verified_user', label: 'Vérification', path: '/driver/verification' },
-        { icon: 'settings', label: 'Paramètres', path: '/driver/settings' },
+        { path: '/driver/dashboard', icon: 'dashboard', label: 'Tableau de bord' },
+        { path: '/driver/publish', icon: 'add_circle', label: 'Publier un trajet' },
+        { path: '/driver/my-trips', icon: 'calendar_month', label: 'Mes Trajets' },
+        { path: '/driver/messages', icon: 'chat', label: 'Messages' },
+        { path: '/driver/wallet', icon: 'account_balance_wallet', label: 'Paiements & Portefeuille' },
+        { path: '/driver/vehicles', icon: 'directions_car', label: 'Véhicules' },
+        { path: '/driver/verification', icon: 'verified', label: 'Vérification Profil' },
     ];
 
-    const handleLogout = () => {
-        logout();
-        navigate('/login');
-    };
-
     return (
-        <div className="flex min-h-screen font-body text-text-primary relative">
-            <div className="page-bg" />
+        <div className="bg-white min-h-screen flex relative font-sans text-slate-900 overflow-hidden">
+            {/* Background Pattern */}
+            <div className="fixed inset-0 z-0 zellige-pattern opacity-[0.03] pointer-events-none"></div>
 
-            {/* Premium Sidebar */}
-            <aside className="w-72 bg-night-800/80 backdrop-blur-xl border-r border-border fixed h-full z-30 transition-all duration-300 hidden lg:flex flex-col">
-                <div className="p-8 h-full flex flex-col">
-                    {/* Logo Area */}
-                    <div className="flex items-center gap-3 mb-10 cursor-pointer group" onClick={() => navigate('/driver/dashboard')}>
-                        <div className="w-10 h-10 bg-gradient-to-br from-accent-teal to-night-500 rounded-lg flex items-center justify-center shadow-glow group-hover:rotate-12 transition-all">
-                            <span className="text-xl">⚡</span>
+            {/* Sidebar */}
+            <aside className={`w-72 bg-white/70 backdrop-blur-xl border-r border-slate-100 z-40 flex flex-col h-screen fixed left-0 top-0 transition-all duration-500 shadow-2xl shadow-slate-200/50 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+                <div className="h-24 flex items-center px-8">
+                    <div className="flex items-center gap-3 cursor-pointer group" onClick={() => navigate('/')}>
+                        <div className="w-10 h-10 rounded-2xl bg-brand-green flex items-center justify-center text-white shadow-lg shadow-brand-green/20 group-hover:scale-110 transition-transform">
+                            <span className="material-symbols-outlined text-xl font-bold">commute</span>
                         </div>
-                        <div className="flex flex-col">
-                            <span className="font-display text-2xl tracking-wide bg-gradient-to-r from-accent-teal to-sand-100 bg-clip-text text-transparent">ROHWIN</span>
-                            <span className="font-mono text-[10px] text-sand-300 uppercase tracking-[2px]">DRIVER</span>
-                        </div>
+                        <span className="text-xl font-bold text-slate-900 tracking-tight">Roh<span className="text-brand-green">Win</span>Bghit</span>
                     </div>
+                </div>
 
-                    <nav className="flex-1 space-y-2">
-                        <p className="font-mono text-[10px] text-accent-teal uppercase tracking-widest mb-4 ml-4 opacity-70">// ESPACE PILOTE</p>
-                        {menuItems.map((item) => {
-                            const isActive = location.pathname === item.path;
-                            return (
-                                <Link
-                                    key={item.path}
-                                    to={item.path}
-                                    className={`w-full flex items-center gap-4 px-4 py-3 rounded-lg text-sm font-bold transition-all group relative overflow-hidden ${isActive
-                                        ? 'bg-gradient-to-r from-accent-teal/10 to-transparent text-accent-teal border-l-2 border-accent-teal'
-                                        : 'text-text-muted hover:text-text-primary hover:bg-white/5'
-                                        }`}
-                                >
-                                    <span className={`material-symbols-outlined text-[20px] ${isActive ? 'text-accent-teal' : 'text-text-muted group-hover:text-accent-teal transition-colors'}`}>{item.icon}</span>
-                                    <span>{item.label}</span>
-                                    {isActive && <div className="absolute inset-0 bg-accent-teal/5 pointer-events-none"></div>}
-                                </Link>
-                            );
-                        })}
-                    </nav>
+                <nav className="flex-1 py-4 px-6 space-y-2 overflow-y-auto custom-scrollbar">
+                    <p className="px-4 text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mb-6">Menu Conducteur</p>
+                    {menuItems.map((item) => {
+                        const isActive = location.pathname === item.path;
+                        return (
+                            <Link
+                                key={item.path}
+                                to={item.path}
+                                className={cn(
+                                    "flex items-center gap-4 px-4 py-3.5 text-sm font-bold rounded-2xl transition-all duration-300 group",
+                                    isActive
+                                        ? "bg-brand-green text-white shadow-xl shadow-brand-green/20 scale-[1.02]"
+                                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                                )}
+                            >
+                                <span className={cn(
+                                    "material-symbols-outlined text-xl transition-colors",
+                                    isActive ? "text-white" : "text-slate-400 group-hover:text-brand-green"
+                                )}>
+                                    {item.icon}
+                                </span>
+                                <span className="tracking-tight">{item.label}</span>
+                            </Link>
+                        );
+                    })}
+                </nav>
 
-                    <div className="mt-8 pt-8 border-t border-border">
-                        <button
-                            onClick={handleLogout}
-                            className="w-full flex items-center gap-4 px-4 py-3 text-accent-red hover:bg-accent-red/10 rounded-lg text-sm font-bold transition-all group"
-                        >
-                            <span className="material-symbols-outlined text-[20px] group-hover:translate-x-1 transition-transform">logout</span>
-                            <span>Déconnexion</span>
-                        </button>
-                    </div>
+                <div className="p-6 space-y-2 mt-auto">
+                    <Link
+                        to="/driver/settings"
+                        className={cn(
+                            "flex items-center gap-4 px-4 py-3.5 text-sm font-bold rounded-2xl transition-all group",
+                            location.pathname === '/driver/settings'
+                                ? "bg-slate-900 text-white shadow-xl shadow-slate-900/10"
+                                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                        )}
+                    >
+                        <span className="material-symbols-outlined text-xl">settings</span>
+                        <span>Paramètres</span>
+                    </Link>
+                    <button
+                        onClick={logout}
+                        className="w-full flex items-center gap-4 px-4 py-3.5 text-sm font-bold text-red-500 hover:bg-red-50 rounded-2xl transition-all group mt-2"
+                    >
+                        <span className="material-symbols-outlined text-xl">logout</span>
+                        <span>Déconnexion</span>
+                    </button>
                 </div>
             </aside>
 
-            {/* Main Content Area */}
-            <main className="flex-1 lg:ml-72 transition-all duration-300 relative z-10 flex flex-col min-h-screen">
-                {/* Premium Header */}
-                <header className="h-20 bg-night-900/60 backdrop-blur-md border-b border-border sticky top-0 z-20 px-6 lg:px-10 flex items-center justify-between">
-                    <div>
-                        <h2 className="font-display text-2xl text-text-primary tracking-wide hidden sm:block">BONJOUR, <span className="text-sand-300">{user?.firstName}</span></h2>
-                        <p className="font-mono text-[10px] text-text-dim uppercase tracking-widest hidden sm:block">Prêt à conduire ?</p>
+            {/* Overlay for mobile */}
+            {isMobileMenuOpen && (
+                <div
+                    className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden backdrop-blur-md transition-opacity duration-300"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                ></div>
+            )}
 
-                        {/* Mobile Logo */}
-                        <div className="lg:hidden flex items-center gap-2 sm:hidden">
-                            <span className="text-2xl">⚡</span>
-                            <span className="font-display text-xl tracking-wide text-accent-teal">DRIVER</span>
+            <main className="flex-1 lg:ml-72 relative z-10 min-h-screen flex flex-col">
+                <header className="bg-white/60 backdrop-blur-xl sticky top-0 z-30 border-b border-slate-100/50 px-8 h-24 flex items-center justify-between transition-all">
+                    <div className="flex items-center gap-4">
+                        <button
+                            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                            className="lg:hidden w-10 h-10 flex items-center justify-center text-slate-600 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors"
+                        >
+                            <span className="material-symbols-outlined">menu</span>
+                        </button>
+
+                        <div className="hidden lg:flex items-center gap-3 text-xs font-black uppercase tracking-widest">
+                            <span className="text-slate-400">Conducteur</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-200"></span>
+                            <span className="text-brand-green">
+                                {menuItems.find(m => m.path === location.pathname)?.label || 'Tableau de bord'}
+                            </span>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-6">
-                        <button
-                            onClick={() => navigate('/driver/publish')}
-                            className="hidden md:flex btn btn-primary btn-sm rounded-full px-6 shadow-glow"
-                        >
-                            <span className="material-symbols-outlined text-lg">add_circle</span>
-                            Publier un trajet
+                        <button className="relative w-11 h-11 rounded-2xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 hover:text-brand-green transition-all shadow-sm group">
+                            <span className="material-symbols-outlined text-xl group-hover:scale-110 transition-transform">notifications</span>
+                            <span className="absolute top-2 right-2 w-2 h-2 bg-brand-green rounded-full border-2 border-white"></span>
                         </button>
 
-                        <div className="h-8 w-px bg-border hidden md:block"></div>
-
-                        <div className="flex items-center gap-4 cursor-pointer hover:opacity-80 transition-opacity" onClick={() => navigate('/driver/settings')}>
+                        <div className="flex items-center gap-4 pl-6 border-l border-slate-100">
                             <div className="text-right hidden sm:block">
-                                <p className="text-sm font-bold text-text-primary leading-none">{user?.firstName}</p>
-                                <p className="text-[10px] text-accent-teal uppercase tracking-widest mt-1 font-mono">Conducteur Pro</p>
+                                <div className="text-sm font-black text-slate-900 tracking-tight leading-none mb-1">{user?.firstName} {user?.lastName}</div>
+                                <div className={cn(
+                                    "text-[10px] font-black uppercase tracking-[0.2em]",
+                                    user?.verificationStatus === 'verified' ? "text-brand-green" :
+                                        user?.verificationStatus === 'pending' ? "text-amber-500" : "text-slate-400"
+                                )}>
+                                    {user?.verificationStatus === 'verified' ? 'Chauffeur Vérifié' :
+                                        user?.verificationStatus === 'pending' ? 'Vérification en cours' : 'Profil non vérifié'}
+                                </div>
                             </div>
-                            <div className="w-10 h-10 rounded-full p-0.5 bg-gradient-to-br from-accent-teal to-night-600 shadow-glow">
+                            <div className="relative group cursor-pointer" onClick={() => navigate('/driver/settings')}>
                                 <img
-                                    src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=1adfb8&color=0a0b0e&bold=true`}
-                                    alt="Profil"
-                                    className="w-full h-full rounded-full object-cover border-2 border-night-900"
+                                    alt="Profile"
+                                    className="w-12 h-12 rounded-2xl border-2 border-white shadow-xl shadow-slate-200 object-cover bg-slate-100 group-hover:scale-105 transition-transform"
+                                    src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=random`}
                                 />
+                                <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-brand-green border-2 border-white rounded-full"></div>
                             </div>
                         </div>
-
-                        {/* Mobile Menu Toggle */}
-                        <button
-                            onClick={() => setIsMenuOpen(!isMenuOpen)}
-                            className="lg:hidden p-2 text-text-primary"
-                        >
-                            <span className="material-symbols-outlined">menu</span>
-                        </button>
                     </div>
                 </header>
 
-                {/* Mobile Menu Overlay */}
-                {isMenuOpen && (
-                    <div className="lg:hidden fixed inset-0 z-50 bg-night-900/95 backdrop-blur-xl p-6 animate-fade-in">
-                        <div className="flex justify-between items-center mb-8">
-                            <span className="font-display text-2xl text-accent-teal">MENU</span>
-                            <button onClick={() => setIsMenuOpen(false)} className="p-2"><span className="material-symbols-outlined">close</span></button>
-                        </div>
-                        <nav className="flex flex-col gap-4">
-                            {menuItems.map((item) => (
-                                <Link
-                                    key={item.path}
-                                    to={item.path}
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex items-center gap-4 text-lg font-bold text-text-primary p-4 bg-night-800 rounded-xl"
-                                >
-                                    <span className="material-symbols-outlined text-accent-teal">{item.icon}</span>
-                                    {item.label}
-                                </Link>
-                            ))}
-                            <button onClick={handleLogout} className="flex items-center gap-4 text-lg font-bold text-accent-red p-4 mt-4">
-                                <span className="material-symbols-outlined">logout</span> Déconnexion
-                            </button>
-                        </nav>
-                    </div>
-                )}
-
-                <div className={`p-6 lg:p-10 flex-1 ${fullContent ? 'p-0' : ''}`}>
-                    {children}
+                <div className="p-8 lg:p-12 max-w-7xl mx-auto w-full relative z-10">
+                    <Outlet />
                 </div>
             </main>
         </div>
@@ -165,3 +151,4 @@ const DriverLayout: React.FC<DriverLayoutProps> = ({ children, fullContent = fal
 };
 
 export default DriverLayout;
+

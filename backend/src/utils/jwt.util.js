@@ -140,10 +140,10 @@ class JWTUtil {
    * Blacklist a token (for logout)
    * @param {string} token - JWT token to blacklist
    */
-  static blacklist(token) {
+  static async blacklist(token) {
     const expirySeconds = this.getTimeUntilExpiration(token) / 1000;
     if (expirySeconds > 0) {
-      tokenBlacklist.add(token, expirySeconds);
+      await tokenBlacklist.add(token, expirySeconds);
     }
   }
 
@@ -152,8 +152,8 @@ class JWTUtil {
    * @param {string} token - JWT token to check
    * @returns {boolean} True if token is blacklisted
    */
-  static isBlacklisted(token) {
-    return tokenBlacklist.has(token);
+  static async isBlacklisted(token) {
+    return await tokenBlacklist.has(token);
   }
 }
 

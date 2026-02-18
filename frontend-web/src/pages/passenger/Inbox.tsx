@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { chatApi } from '../../services/api';
 import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import { useAuthStore } from '../../store/authStore';
+import { cn } from '@/utils/cn';
 
 const Inbox: React.FC = () => {
     const { user: authUser } = useAuthStore();
@@ -41,137 +43,204 @@ const Inbox: React.FC = () => {
         }
     };
 
-    if (isLoading) return <div className="flex items-center justify-center p-20 animate-pulse">Chargement de vos messages...</div>;
+    if (isLoading) return (
+        <div className="flex flex-col items-center justify-center p-20 gap-6 h-[calc(100vh-12rem)] animate-fade-in">
+            <div className="w-16 h-16 border-4 border-brand-green/20 border-t-brand-green rounded-full animate-spin"></div>
+            <p className="text-brand-green font-black uppercase tracking-[0.2em] text-[10px] animate-pulse">Chargement des conversations...</p>
+        </div>
+    );
 
     return (
-        <div className="flex h-[calc(100vh-12rem)] bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl rounded-[2.5rem] border border-white dark:border-slate-800 shadow-elevated overflow-hidden">
+        <div className="flex h-[calc(100vh-12rem)] bg-white rounded-[2.5rem] border border-slate-100 shadow-soft overflow-hidden font-sans relative">
             {/* Sidebar: Conversations List */}
-            <div className="w-96 border-r border-slate-100 dark:border-slate-800 flex flex-col">
-                <div className="p-8 border-b border-slate-100 dark:border-slate-800">
-                    <h2 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-3">
-                        <span className="material-symbols-outlined text-primary">forum</span>
-                        Messages
-                    </h2>
+            <div className="w-full md:w-96 border-r border-slate-50 flex flex-col bg-white overflow-hidden relative z-10">
+                <div className="p-8 border-b border-slate-50 flex items-center justify-between">
+                    <h2 className="text-2xl font-black text-slate-900 tracking-tight">Messages</h2>
+                    <div className="w-8 h-8 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400">
+                        <span className="material-symbols-outlined text-xl">edit_square</span>
+                    </div>
                 </div>
-                <div className="flex-1 overflow-y-auto p-4 space-y-2">
-                    {chats?.map((chat: any) => (
-                        <button
-                            key={chat.id}
-                            onClick={() => setSelectedChat(chat)}
-                            className={`w-full p-6 rounded-3xl flex items-center gap-4 transition-all ${selectedChat?.id === chat.id
-                                ? 'bg-primary text-slate-900 shadow-lg shadow-primary/20'
-                                : 'hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
-                                }`}
-                        >
-                            <img
-                                src={chat.participant?.avatar_url || `https://ui-avatars.com/api/?name=${chat.participant?.first_name}+${chat.participant?.last_name}&background=13ec6d&color=fff&bold=true`}
-                                className="w-14 h-14 rounded-2xl object-cover ring-2 ring-white/20"
-                                alt="User"
-                            />
-                            <div className="flex-1 text-left overflow-hidden">
-                                <div className="flex justify-between items-center mb-1">
-                                    <p className={`font-black text-sm truncate ${selectedChat?.id === chat.id ? 'text-slate-900' : 'text-slate-900 dark:text-white'}`}>
-                                        {chat.participant?.first_name} {chat.participant?.last_name}
-                                    </p>
-                                    <span className="text-[9px] font-bold opacity-60">12:45</span>
+
+                {/* Search in Sidebar */}
+                <div className="p-4 border-b border-slate-50">
+                    <div className="relative">
+                        <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
+                        <input
+                            type="text"
+                            placeholder="Rechercher..."
+                            className="w-full pl-11 pr-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-medium focus:ring-2 focus:ring-brand-green/10 transition-all"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-4 space-y-2 custom-scrollbar">
+                    {chats?.length > 0 ? (
+                        chats?.map((chat: any) => (
+                            <button
+                                key={chat.id}
+                                onClick={() => setSelectedChat(chat)}
+                                className={cn(
+                                    "w-full p-4 rounded-[2rem] flex items-center gap-4 transition-all group",
+                                    selectedChat?.id === chat.id
+                                        ? "bg-slate-900 text-white shadow-xl shadow-slate-200"
+                                        : "hover:bg-slate-50 text-slate-600"
+                                )}
+                            >
+                                <div className="relative">
+                                    <img
+                                        src={chat.participant?.avatar_url || `https://ui-avatars.com/api/?name=${chat.participant?.first_name}+${chat.participant?.last_name}&background=random&bold=true`}
+                                        className="w-14 h-14 rounded-2xl object-cover"
+                                        alt="User"
+                                    />
+                                    <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-brand-green border-2 border-white rounded-full"></span>
                                 </div>
-                                <p className="text-xs truncate opacity-70 font-medium">C'est parfait...</p>
+                                <div className="flex-1 text-left overflow-hidden">
+                                    <div className="flex justify-between items-center mb-1">
+                                        <p className={cn(
+                                            "font-black text-sm truncate tracking-tight",
+                                            selectedChat?.id === chat.id ? "text-white" : "text-slate-900"
+                                        )}>
+                                            {chat.participant?.first_name} {chat.participant?.last_name}
+                                        </p>
+                                        <span className={cn(
+                                            "text-[9px] font-black uppercase tracking-tighter",
+                                            selectedChat?.id === chat.id ? "text-white/50" : "text-slate-400"
+                                        )}>12:45</span>
+                                    </div>
+                                    <p className={cn(
+                                        "text-[10px] truncate font-bold uppercase tracking-widest",
+                                        selectedChat?.id === chat.id ? "text-white/40" : "text-slate-400"
+                                    )}>
+                                        Tap pour discuter...
+                                    </p>
+                                </div>
+                            </button>
+                        ))
+                    ) : (
+                        <div className="flex flex-col items-center justify-center h-40 opacity-40 gap-4 text-center p-8">
+                            <div className="w-16 h-16 rounded-[2rem] bg-slate-50 flex items-center justify-center mb-2 border border-slate-100">
+                                <span className="material-symbols-outlined text-3xl">chat_bubble</span>
                             </div>
-                        </button>
-                    ))}
-                    {!chats?.length && (
-                        <div className="text-center p-10 opacity-50 italic text-sm">Aucune discussion en cours</div>
+                            <p className="text-[10px] font-black uppercase tracking-widest leading-relaxed">Aucune discussion<br />Active pour le moment</p>
+                        </div>
                     )}
                 </div>
             </div>
 
             {/* Main: Chat View */}
-            <div className="flex-1 flex flex-col bg-white/20 dark:bg-slate-950/20">
+            <div className="flex-1 hidden md:flex flex-col bg-white relative overflow-hidden">
+                <div className="absolute inset-0 z-0 zellige-pattern opacity-[0.02] pointer-events-none"></div>
+
                 {selectedChat ? (
-                    <>
+                    <div className="relative z-10 flex flex-col h-full">
                         {/* Chat Header */}
-                        <div className="p-8 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <div className="p-6 border-b border-slate-50 flex items-center justify-between bg-white/80 backdrop-blur-md">
                             <div className="flex items-center gap-4">
-                                <img
-                                    src={selectedChat.participant?.avatar_url || `https://ui-avatars.com/api/?name=${selectedChat.participant?.first_name}&background=2bee6c&color=fff&bold=true`}
-                                    className="w-12 h-12 rounded-xl object-cover"
-                                    alt="User"
-                                />
+                                <div className="relative">
+                                    <img
+                                        src={selectedChat.participant?.avatar_url || `https://ui-avatars.com/api/?name=${selectedChat.participant?.first_name}&background=random&bold=true`}
+                                        className="w-12 h-12 rounded-2xl object-cover shadow-sm"
+                                        alt="User"
+                                    />
+                                    <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-brand-green border-2 border-white rounded-full animate-pulse"></span>
+                                </div>
                                 <div>
-                                    <h3 className="text-lg font-black text-slate-900 dark:text-white leading-none">
+                                    <h3 className="text-base font-black text-slate-900 tracking-tight">
                                         {selectedChat.participant?.first_name} {selectedChat.participant?.last_name}
                                     </h3>
-                                    <p className="text-[10px] text-primary font-black uppercase tracking-widest mt-1.5 flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse"></span>
-                                        EN LIGNE
-                                    </p>
+                                    <p className="text-[10px] text-brand-green font-black uppercase tracking-widest mt-0.5">En ligne</p>
                                 </div>
                             </div>
                             <div className="flex gap-2">
-                                <button className="p-3 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all text-slate-400">
-                                    <span className="material-symbols-outlined">call</span>
+                                <button className="w-10 h-10 flex items-center justify-center hover:bg-slate-50 rounded-xl transition-all text-slate-400 hover:text-brand-green border border-transparent hover:border-slate-100">
+                                    <span className="material-symbols-outlined text-xl">call</span>
                                 </button>
-                                <button className="p-3 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all text-slate-400">
-                                    <span className="material-symbols-outlined">more_vert</span>
+                                <button className="w-10 h-10 flex items-center justify-center hover:bg-slate-50 rounded-xl transition-all text-slate-400 hover:text-slate-900 border border-transparent hover:border-slate-100">
+                                    <span className="material-symbols-outlined text-xl">info</span>
+                                </button>
+                                <button className="w-10 h-10 flex items-center justify-center hover:bg-slate-50 rounded-xl transition-all text-slate-400 hover:text-red-500 border border-transparent hover:border-slate-100">
+                                    <span className="material-symbols-outlined text-xl">delete</span>
                                 </button>
                             </div>
                         </div>
 
                         {/* Messages Area */}
-                        <div className="flex-1 overflow-y-auto p-8 space-y-6">
+                        <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar bg-slate-50/20">
                             {messages?.map((msg: any) => {
                                 const isMe = msg.sender_id === authUser?.id;
                                 return (
-                                    <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                        <div className={`max-w-[70%] p-6 rounded-[2rem] shadow-sm ${isMe
-                                            ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-tr-none'
-                                            : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-100 dark:border-slate-700 rounded-tl-none'
-                                            }`}>
+                                    <div key={msg.id} className={cn(
+                                        "flex",
+                                        isMe ? "justify-end" : "justify-start"
+                                    )}>
+                                        <div className={cn(
+                                            "max-w-[75%] px-6 py-4 rounded-[1.75rem] shadow-soft relative",
+                                            isMe
+                                                ? "bg-slate-900 text-white rounded-tr-none"
+                                                : "bg-white text-slate-800 border border-slate-50 rounded-tl-none"
+                                        )}>
                                             <p className="text-sm font-medium leading-relaxed">{msg.content}</p>
-                                            <p className="text-[9px] font-black mt-2 opacity-40 text-right uppercase tracking-[0.2em]">
-                                                {format(new Date(msg.created_at || Date.now()), 'HH:mm')}
-                                            </p>
+                                            <div className={cn(
+                                                "flex items-center gap-1.5 mt-2",
+                                                isMe ? "justify-end" : "justify-start"
+                                            )}>
+                                                <p className={cn(
+                                                    "text-[8px] font-black uppercase tracking-widest",
+                                                    isMe ? "text-white/40" : "text-slate-400"
+                                                )}>
+                                                    {format(new Date(msg.created_at || Date.now()), 'HH:mm')}
+                                                </p>
+                                                {isMe && <span className="material-symbols-outlined text-[10px] text-brand-green">done_all</span>}
+                                            </div>
                                         </div>
                                     </div>
                                 );
                             })}
                             {!messages?.length && (
-                                <div className="text-center py-20 opacity-30">
-                                    <span className="material-symbols-outlined text-6xl mb-4">chat_bubble</span>
-                                    <p className="text-sm font-black uppercase tracking-widest">Commencez la discussion</p>
+                                <div className="flex flex-col items-center justify-center h-full opacity-30 gap-4">
+                                    <div className="w-20 h-20 rounded-[2.5rem] bg-white flex items-center justify-center border border-slate-100 shadow-sm">
+                                        <span className="material-symbols-outlined text-4xl text-slate-300">chat_bubble</span>
+                                    </div>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Dites Bonjour ! 👋</p>
                                 </div>
                             )}
                         </div>
 
                         {/* Input Area */}
-                        <div className="p-8 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border-t border-slate-100 dark:border-slate-800">
-                            <form onSubmit={handleSendMessage} className="flex gap-4">
+                        <div className="p-6 bg-white border-t border-slate-50">
+                            <form onSubmit={handleSendMessage} className="flex gap-4 items-center max-w-4xl mx-auto">
                                 <div className="relative flex-1 group">
-                                    <span className="material-symbols-outlined absolute left-6 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">sentiment_satisfied</span>
+                                    <button type="button" className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-green transition-colors">
+                                        <span className="material-symbols-outlined text-xl">add_circle</span>
+                                    </button>
                                     <input
                                         type="text"
                                         value={message}
                                         onChange={(e) => setMessage(e.target.value)}
-                                        placeholder="Votre message ici..."
-                                        className="w-full pl-16 pr-8 py-5 bg-white dark:bg-slate-800 border-2 border-transparent focus:border-primary/20 rounded-[1.75rem] outline-none transition-all font-medium text-sm text-slate-900 dark:text-white shadow-soft"
+                                        placeholder="Écrire un message..."
+                                        className="w-full pl-14 pr-14 py-4 bg-slate-50/50 border-none rounded-[1.75rem] outline-none transition-all font-medium text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:ring-4 focus:ring-brand-green/5"
                                     />
-                                    <button className="absolute right-6 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
-                                        <span className="material-symbols-outlined">attach_file</span>
+                                    <button type="button" className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-green transition-all">
+                                        <span className="material-symbols-outlined text-xl">sentiment_satisfied</span>
                                     </button>
                                 </div>
-                                <button className="w-16 h-16 bg-primary text-slate-900 rounded-[1.5rem] flex items-center justify-center shadow-lg shadow-primary/20 hover:scale-105 active:scale-95 transition-all">
+                                <button
+                                    type="submit"
+                                    disabled={!message.trim()}
+                                    className="w-14 h-14 bg-brand-green text-white rounded-2xl flex items-center justify-center shadow-lg shadow-brand-green/20 hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:grayscale"
+                                >
                                     <span className="material-symbols-outlined font-black">send</span>
                                 </button>
                             </form>
                         </div>
-                    </>
+                    </div>
                 ) : (
-                    <div className="flex-1 flex flex-col items-center justify-center p-20 opacity-30 text-center italic">
-                        <div className="w-32 h-32 bg-slate-100 dark:bg-slate-800 rounded-[3rem] flex items-center justify-center mb-10">
-                            <span className="material-symbols-outlined text-6xl">forum</span>
+                    <div className="flex-1 flex flex-col items-center justify-center p-20 text-center relative h-full">
+                        <div className="w-40 h-40 bg-slate-50 rounded-[4rem] flex items-center justify-center mb-12 border border-slate-100 shadow-sm relative z-10">
+                            <span className="material-symbols-outlined text-7xl text-slate-200">forum</span>
                         </div>
-                        <h3 className="text-2xl font-black text-slate-900 dark:text-white uppercase tracking-widest mb-4">RohWin Chat</h3>
-                        <p className="max-w-xs mx-auto">Séléctionnez une discussion pour commencer à échanger.</p>
+                        <h3 className="text-3xl font-black text-slate-900 tracking-tight mb-4 z-10">Sélectionnez une discussion</h3>
+                        <p className="max-w-xs mx-auto text-slate-500 font-medium z-10 leading-relaxed text-sm">Échangez avec vos covoitureurs en toute sécurité sur notre plateforme.</p>
                     </div>
                 )}
             </div>
