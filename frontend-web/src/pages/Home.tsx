@@ -7,7 +7,7 @@ import heroBg from '../Image/screen5.png';
 import mainBg from '../Image/maqam_echahid_zellige_pattern.png';
 // Using a random screen as placeholder if Aicha is missing, or Aicha if copied.
 // safest is to use the pattern or handle the import safely but standard import assumes it exists.
-import securityImg from '../Image/screen.png';
+import securityImg from '../Image/screen6.png';
 
 const Home = () => {
   const navigate = useNavigate();
