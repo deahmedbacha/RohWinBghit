@@ -2,8 +2,8 @@
  * Wilayas Seed Data (Algeria - 58 Wilayas)
  */
 exports.seed = async function (knex) {
-  // Deletes ALL existing entries
-  await knex('wilayas').del();
+  // No del() to avoid FK constraint issues with existing trips
+  // We use .onConflict('code').merge() to upsert existing data
 
   // Inserts seed entries
   await knex('wilayas').insert([
@@ -64,6 +64,17 @@ exports.seed = async function (knex) {
     { code: 55, name: 'Bordj Badji Mokhtar', name_fr: 'Bordj Badji Mokhtar', name_ar: 'برج باجي مختار' },
     { code: 56, name: 'Ouled Djellal', name_fr: 'Ouled Djellal', name_ar: 'أولاد جلال' },
     { code: 57, name: 'Béni Abbès', name_fr: 'Béni Abbès', name_ar: 'بني عباس' },
-    { code: 58, name: 'In Salah', name_fr: 'In Salah', name_ar: 'إن صالح' }
-  ]);
+    { code: 58, name: 'In Salah', name_fr: 'In Salah', name_ar: 'إن صالح' },
+    { code: 59, name: 'Aflou', name_fr: 'Aflou', name_ar: 'أفلو' },
+    { code: 60, name: 'El Abiodh Sidi Cheikh', name_fr: 'El Abiodh Sidi Cheikh', name_ar: 'الأبيض سيدي الشيخ' },
+    { code: 61, name: 'El Aricha', name_fr: 'El Aricha', name_ar: 'العريشة' },
+    { code: 62, name: 'El Kantara', name_fr: 'El Kantara', name_ar: 'القنطرة' },
+    { code: 63, name: 'Barika', name_fr: 'Barika', name_ar: 'بريكة' },
+    { code: 64, name: 'Bou Saâda', name_fr: 'Bou Saâda', name_ar: 'بوسعادة' },
+    { code: 65, name: 'Bir El Ater', name_fr: 'Bir El Ater', name_ar: 'بئر العاتر' },
+    { code: 66, name: 'Ksar El Boukhari', name_fr: 'Ksar El Boukhari', name_ar: 'قصر البخاري' },
+    { code: 67, name: 'Ksar Chellala', name_fr: 'Ksar Chellala', name_ar: 'قصر الشلالة' },
+    { code: 68, name: 'Aïn Oussara', name_fr: 'Aïn Oussara', name_ar: 'عين وسارة' },
+    { code: 69, name: 'Messaad', name_fr: 'Messaad', name_ar: 'مسعد' }
+  ]).onConflict('code').merge();
 };
