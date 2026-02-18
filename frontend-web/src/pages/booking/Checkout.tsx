@@ -5,11 +5,19 @@ import DateUtil from '../../utils/dateUtil'
 import toast from 'react-hot-toast'
 import { useState } from 'react'
 
+type PaymentMethodType = 'cash' | 'cib' | 'edahabia'
+
+const PAYMENT_METHODS: { id: PaymentMethodType; label: string; desc: string; icon: string; badge?: string }[] = [
+    { id: 'cash', label: 'Espèces', desc: 'Paiement direct au conducteur', icon: 'payments' },
+    { id: 'cib', label: 'Carte CIB', desc: 'Carte interbancaire algérienne', icon: 'credit_card', badge: 'CIB' },
+    { id: 'edahabia', label: 'Edahabia', desc: 'Carte Edahabia — Algérie Poste', icon: 'account_balance', badge: 'الذهبية' },
+]
+
 const BookingCheckout = () => {
     const [searchParams] = useSearchParams()
     const navigate = useNavigate()
     const [isSubmitting, setIsSubmitting] = useState(false)
-    const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash')
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('cash')
 
     const tripId = searchParams.get('tripId')
     const seats = Number(searchParams.get('seats') || '1')
@@ -36,11 +44,14 @@ const BookingCheckout = () => {
         return wilayas?.find((w: any) => w.code === parseInt(code.toString()))?.name || code
     }
 
+    const platformFee = Math.round(trip ? trip.price_per_seat * seats * 0.05 : 0)
+    const totalPrice = trip ? trip.price_per_seat * seats : 0
+
     const handleConfirmBooking = async () => {
         if (!trip) return;
         setIsSubmitting(true)
 
-        if (paymentMethod === 'card') {
+        if (paymentMethod !== 'cash') {
             const loadingToast = toast.loading('Traitement du paiement sécurisé...')
             await new Promise(resolve => setTimeout(resolve, 2000))
 
@@ -54,14 +65,26 @@ const BookingCheckout = () => {
         }
 
         try {
-            await bookingsApi.create({
+            const response = await bookingsApi.create({
                 trip_id: trip.id,
                 num_seats: seats,
-                total_price: trip.price_per_seat * seats,
+                total_price: totalPrice,
                 payment_method: paymentMethod
             })
+            const bookingData = response.data?.data || response.data
             toast.success('Réservation confirmée !')
-            navigate('/passenger/bookings')
+            navigate('/passenger/booking/confirmation', {
+                state: {
+                    booking: bookingData,
+                    trip,
+                    seats,
+                    paymentMethod,
+                    totalPrice,
+                    platformFee,
+                    fromCity: getWilayaName(trip.from_wilaya_id),
+                    toCity: getWilayaName(trip.to_wilaya_id),
+                }
+            })
         } catch (error: any) {
             toast.error(error.response?.data?.message || 'Erreur lors de la réservation')
         } finally {
@@ -154,48 +177,42 @@ const BookingCheckout = () => {
                                 <div>
                                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">PRIX TOTAL</p>
                                     <div className="flex items-center gap-3">
-                                        <span className="text-3xl font-extrabold text-brand-orange italic tracking-tighter">{(trip.price_per_seat * seats).toLocaleString()} DZD</span>
+                                        <span className="text-3xl font-extrabold text-brand-orange italic tracking-tighter">{totalPrice.toLocaleString()} DZD</span>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Payment - Premium Selector */}
+                    {/* Payment Methods - Algerian Branded */}
                     <div className="bg-white rounded-[3rem] border border-slate-100 p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
                         <h3 className="text-lg font-extrabold text-slate-900 mb-8 italic uppercase tracking-tight">Mode de <span className="text-brand-orange">paiement</span></h3>
-                        <div className="grid sm:grid-cols-2 gap-4">
-                            <button
-                                onClick={() => setPaymentMethod('cash')}
-                                className={`flex flex-col gap-4 p-8 rounded-[2rem] border-2 transition-all text-left relative overflow-hidden group ${paymentMethod === 'cash'
-                                    ? 'bg-brand-orange border-brand-orange'
-                                    : 'bg-slate-50 border-transparent hover:border-slate-200'}`}
-                            >
-                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${paymentMethod === 'cash' ? 'bg-white text-brand-orange' : 'bg-white text-slate-400 border border-slate-100'}`}>
-                                    <span className="material-symbols-outlined font-black">payments</span>
-                                </div>
-                                <div>
-                                    <p className={`font-black uppercase text-[11px] tracking-widest ${paymentMethod === 'cash' ? 'text-white' : 'text-slate-900'}`}>Espèces</p>
-                                    <p className={`text-[10px] font-bold mt-1 ${paymentMethod === 'cash' ? 'text-white/80' : 'text-slate-500'}`}>Directement au conducteur</p>
-                                </div>
-                                {paymentMethod === 'cash' && <span className="material-symbols-outlined absolute top-4 right-4 text-white font-black">check_circle</span>}
-                            </button>
-
-                            <button
-                                onClick={() => setPaymentMethod('card')}
-                                className={`flex flex-col gap-4 p-8 rounded-[2rem] border-2 transition-all text-left relative overflow-hidden group ${paymentMethod === 'card'
-                                    ? 'bg-brand-orange border-brand-orange'
-                                    : 'bg-slate-50 border-transparent hover:border-slate-200'}`}
-                            >
-                                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${paymentMethod === 'card' ? 'bg-white text-brand-orange' : 'bg-white text-slate-400 border border-slate-100'}`}>
-                                    <span className="material-symbols-outlined font-black">bolt</span>
-                                </div>
-                                <div>
-                                    <p className={`font-black uppercase text-[11px] tracking-widest ${paymentMethod === 'card' ? 'text-white' : 'text-slate-900'}`}>Carte Bancaire</p>
-                                    <p className={`text-[10px] font-bold mt-1 ${paymentMethod === 'card' ? 'text-white/80' : 'text-slate-500'}`}>CIB / Dahabia (Simulation)</p>
-                                </div>
-                                {paymentMethod === 'card' && <span className="material-symbols-outlined absolute top-4 right-4 text-white font-black">check_circle</span>}
-                            </button>
+                        <div className="grid gap-4">
+                            {PAYMENT_METHODS.map((method) => (
+                                <button
+                                    key={method.id}
+                                    onClick={() => setPaymentMethod(method.id)}
+                                    className={`flex items-center gap-5 p-6 rounded-[2rem] border-2 transition-all text-left relative overflow-hidden group ${paymentMethod === method.id
+                                        ? 'bg-brand-orange border-brand-orange'
+                                        : 'bg-slate-50 border-transparent hover:border-slate-200'}`}
+                                >
+                                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all shrink-0 ${paymentMethod === method.id ? 'bg-white text-brand-orange' : 'bg-white text-slate-400 border border-slate-100'}`}>
+                                        <span className="material-symbols-outlined font-black">{method.icon}</span>
+                                    </div>
+                                    <div className="flex-1">
+                                        <div className="flex items-center gap-2">
+                                            <p className={`font-black uppercase text-[11px] tracking-widest ${paymentMethod === method.id ? 'text-white' : 'text-slate-900'}`}>{method.label}</p>
+                                            {method.badge && (
+                                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider ${paymentMethod === method.id ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}`}>
+                                                    {method.badge}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className={`text-[10px] font-bold mt-1 ${paymentMethod === method.id ? 'text-white/80' : 'text-slate-500'}`}>{method.desc}</p>
+                                    </div>
+                                    {paymentMethod === method.id && <span className="material-symbols-outlined text-white font-black shrink-0">check_circle</span>}
+                                </button>
+                            ))}
                         </div>
                     </div>
                 </div>
@@ -204,18 +221,26 @@ const BookingCheckout = () => {
                     <div className="bg-slate-900 rounded-[2.5rem] p-8 border border-slate-800 shadow-2xl relative overflow-hidden">
                         <div className="absolute top-0 left-0 w-full h-1.5 bg-brand-orange"></div>
 
-                        <div className="space-y-6 mb-10">
+                        <div className="space-y-5 mb-10">
                             <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-[0.2em]">
                                 <span className="text-slate-400">Prix unitaire</span>
                                 <span className="text-white">{trip.price_per_seat.toLocaleString()} DZD</span>
                             </div>
                             <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-[0.2em]">
                                 <span className="text-slate-400">Quantité</span>
-                                <span className="text-white">x {seats}</span>
+                                <span className="text-white">× {seats}</span>
+                            </div>
+                            <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-[0.2em]">
+                                <span className="text-slate-400">Sous-total</span>
+                                <span className="text-white">{(trip.price_per_seat * seats).toLocaleString()} DZD</span>
+                            </div>
+                            <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-[0.2em]">
+                                <span className="text-slate-400">Frais de service (5%)</span>
+                                <span className="text-slate-400">{platformFee.toLocaleString()} DZD</span>
                             </div>
                             <div className="pt-6 border-t border-slate-800 flex flex-col">
                                 <span className="text-[10px] font-bold text-brand-orange uppercase tracking-[0.3em] mb-2">TOTAL À PAYER</span>
-                                <span className="text-4xl font-extrabold text-white italic tracking-tighter">{(trip.price_per_seat * seats).toLocaleString()} <span className="text-sm text-brand-orange uppercase tracking-widest not-italic font-bold">DZD</span></span>
+                                <span className="text-4xl font-extrabold text-white italic tracking-tighter">{totalPrice.toLocaleString()} <span className="text-sm text-brand-orange uppercase tracking-widest not-italic font-bold">DZD</span></span>
                             </div>
                         </div>
 
@@ -228,6 +253,7 @@ const BookingCheckout = () => {
                         </button>
                     </div>
 
+                    {/* Payment security badge */}
                     <div className="bg-green-50 rounded-[2rem] p-6 border border-green-100">
                         <div className="flex items-start gap-4">
                             <div className="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center shrink-0">
@@ -237,6 +263,21 @@ const BookingCheckout = () => {
                                 <p className="text-[10px] font-bold text-green-700 uppercase tracking-[0.2em] mb-1">Protection RohWinBghit</p>
                                 <p className="text-[10px] text-green-600/70 font-bold leading-relaxed">
                                     Vos fonds sont sécurisés jusqu'à la fin du voyage. Service client disponible 24/7.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Payment method info */}
+                    <div className="bg-blue-50 rounded-[2rem] p-6 border border-blue-100">
+                        <div className="flex items-start gap-4">
+                            <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center shrink-0">
+                                <span className="material-symbols-outlined text-blue-600 font-black">info</span>
+                            </div>
+                            <div>
+                                <p className="text-[10px] font-bold text-blue-700 uppercase tracking-[0.2em] mb-1">Moyens de paiement acceptés</p>
+                                <p className="text-[10px] text-blue-600/70 font-bold leading-relaxed">
+                                    Espèces (remise en main propre), Carte CIB, et Carte Edahabia (Algérie Poste).
                                 </p>
                             </div>
                         </div>

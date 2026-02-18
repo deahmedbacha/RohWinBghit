@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import DriverLayout from '../../components/layout/DriverLayout';
 import {
     Search,
     Download,

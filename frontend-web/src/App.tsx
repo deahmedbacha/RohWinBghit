@@ -114,8 +114,6 @@ function App() {
               <Route path="search" element={<SearchTrips />} />
               <Route path="trips/results" element={<TripResults />} />
               <Route path="trips/:id" element={<TripDetails />} />
-              <Route path="booking/:bookingId/checkout" element={<BookingCheckout />} />
-              <Route path="booking/:bookingId/confirmation" element={<BookingConfirmation />} />
               <Route path="booking/checkout" element={<BookingCheckout />} />
               <Route path="booking/confirmation" element={<BookingConfirmation />} />
               <Route path="bookings" element={<MyBookings />} />

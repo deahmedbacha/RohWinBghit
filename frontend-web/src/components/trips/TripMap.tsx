@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect } from 'react';
 import { WILAYA_COORDS } from '../../constants/wilayaCoords';
+import { cn } from '@/utils/cn';
 
 // Fix for default marker icons in Leaflet with React
 // @ts-ignore
@@ -16,30 +17,36 @@ L.Icon.Default.mergeOptions({
 // Custom markers for Start and End - Updated to use Teal/Sand colors
 const startIcon = L.divIcon({
     html: `<div class="relative">
-            <div class="absolute inset-0 w-8 h-8 -translate-x-1/2 -translate-y-1/2 bg-brand-green/20 rounded-full animate-ping"></div>
-            <div class="w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-brand-green border-4 border-white rounded-full shadow-lg flex items-center justify-center">
-                <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
+            <div class="absolute inset-0 w-12 h-12 -translate-x-1/2 -translate-y-1/2 bg-brand-green/20 rounded-full animate-ping"></div>
+            <div class="w-8 h-8 -translate-x-1/2 -translate-y-1/2 bg-brand-green border-4 border-white rounded-full shadow-2xl flex items-center justify-center">
+                <div class="w-2 h-2 bg-white rounded-full"></div>
             </div>
           </div>`,
     className: 'custom-div-icon',
-    iconSize: [0, 0],
+    iconSize: [32, 32],
     iconAnchor: [0, 0],
 });
 
 const endIcon = L.divIcon({
-    html: `<div class="w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-brand-orange border-4 border-white rounded-full shadow-lg flex items-center justify-center">
-            <div class="w-1.5 h-1.5 bg-white rounded-full"></div>
+    html: `<div class="w-8 h-8 -translate-x-1/2 -translate-y-1/2 bg-brand-orange border-4 border-white rounded-full shadow-2xl flex items-center justify-center">
+            <div class="w-2 h-2 bg-white rounded-full"></div>
           </div>`,
     className: 'custom-div-icon',
-    iconSize: [0, 0],
+    iconSize: [32, 32],
     iconAnchor: [0, 0],
 });
 
 interface TripMapProps {
     fromWilayaId?: number;
     toWilayaId?: number;
+    departureDate?: string;
     departureTime?: string;
+    availableSeats?: number;
+    pricePerSeat?: number;
+    vehicleName?: string;
+    currentStep?: number;
     darkMode?: boolean;
+    onMetricsChange?: (metrics: { distance: number | null; arrivalTime: string | null; duration: number | null }) => void;
 }
 
 // Haversine formula to calculate distance between two points
@@ -56,7 +63,7 @@ const calculateDistance = (coords1: [number, number], coords2: [number, number])
     return Math.round(distance * 1.25); // Factor for road distance approximation
 };
 
-// Component to handle map centering and bounds
+// Component to handle map centering, bounds and resizing
 const MapBoundsHandler = ({ points }: { points: [number, number][] }) => {
     const map = useMap();
 
@@ -69,12 +76,27 @@ const MapBoundsHandler = ({ points }: { points: [number, number][] }) => {
                 map.fitBounds(bounds, { padding: [50, 50], animate: true });
             }
         }
+        // Fix for grey tiles or hidden map sections
+        setTimeout(() => {
+            map.invalidateSize();
+        }, 300);
     }, [points, map]);
 
     return null;
 };
 
-const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTime, darkMode = false }) => {
+const TripMap: React.FC<TripMapProps> = ({
+    fromWilayaId,
+    toWilayaId,
+    departureDate,
+    departureTime,
+    availableSeats,
+    pricePerSeat,
+    vehicleName,
+    currentStep = 1,
+    darkMode = false,
+    onMetricsChange
+}) => {
     const fromCoords = fromWilayaId ? WILAYA_COORDS[fromWilayaId] : null;
     const toCoords = toWilayaId ? WILAYA_COORDS[toWilayaId] : null;
 
@@ -92,6 +114,27 @@ const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTi
 
     const arrivalTime = getArrivalTime();
 
+    // Improved duration calculation (h and m)
+    const getDurationMetrics = () => {
+        if (!distance) return { h: 0, m: 0 };
+        const totalMinutes = (distance / 80) * 60;
+        return {
+            h: Math.floor(totalMinutes / 60),
+            m: Math.round(totalMinutes % 60)
+        };
+    };
+    const durationMetrics = getDurationMetrics();
+
+    useEffect(() => {
+        if (onMetricsChange) {
+            onMetricsChange({
+                distance,
+                arrivalTime: arrivalTime === '--:--' ? null : arrivalTime,
+                duration: durationMetrics.h || null
+            });
+        }
+    }, [distance, arrivalTime]);
+
     const points: [number, number][] = [];
     if (fromCoords) points.push(fromCoords);
     if (toCoords) points.push(toCoords);
@@ -108,7 +151,8 @@ const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTi
             <MapContainer
                 center={center}
                 zoom={6}
-                style={{ height: '100%', width: '100%', zIndex: 0, background: darkMode ? '#0a0b0e' : '#f8fafc' }}
+                scrollWheelZoom={false}
+                style={{ height: '100%', minHeight: '500px', width: '100%', zIndex: 0, background: darkMode ? '#0a0b0e' : '#f1f5f9' }}
                 zoomControl={false}
             >
                 <TileLayer
@@ -141,24 +185,39 @@ const TripMap: React.FC<TripMapProps> = ({ fromWilayaId, toWilayaId, departureTi
                 <ZoomControl position="topright" />
             </MapContainer>
 
-            {/* Floating Info Card */}
+            {/* Floating Info Card - Compact Premium Version */}
             {fromCoords && toCoords && (
-                <div className="absolute bottom-8 left-8 right-8 z-[400]">
-                    <div className={`${darkMode ? 'bg-slate-900/80 border-slate-700' : 'bg-white/90 border-slate-200'} backdrop-blur-xl p-6 rounded-[2rem] shadow-xl border`}>
-                        <div className="flex items-center gap-6">
-                            <div className="flex-1">
-                                <p className={`text-[9px] uppercase font-bold tracking-[0.2em] ${darkMode ? 'text-slate-400' : 'text-slate-500'} mb-1`}>Distance totale</p>
-                                <p className={`text-xl font-extrabold tracking-wide ${darkMode ? 'text-white' : 'text-slate-900'}`}>{distance} km <span className="text-slate-400 font-bold text-xs ml-1">Est-Ouest</span></p>
+                <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[85%] z-[1000]">
+                    <div className={cn(
+                        "backdrop-blur-3xl px-6 py-4 rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] border flex items-center justify-between gap-4 transition-all duration-500",
+                        darkMode ? "bg-slate-950/90 border-white/5" : "bg-white/95 border-slate-100"
+                    )}>
+                        <div className="flex-1">
+                            <p className={cn("text-[7px] font-black uppercase tracking-[0.1em] mb-1", darkMode ? "text-slate-500" : "text-slate-400")}>DISTANCE TOTALE</p>
+                            <div className="flex items-baseline gap-1">
+                                <span className={cn("text-xl font-black tracking-tighter", darkMode ? "text-white" : "text-slate-900")}>{distance}</span>
+                                <span className={cn("text-sm font-black", darkMode ? "text-white" : "text-slate-900")}>km</span>
                             </div>
-                            <div className={`w-px h-10 ${darkMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
-                            <div className="flex-1 text-center">
-                                <p className={`text-[9px] uppercase font-bold tracking-[0.2em] ${darkMode ? 'text-slate-400' : 'text-slate-500'} mb-1`}>Arrivée prévue</p>
-                                <p className={`text-xl font-extrabold tracking-wide ${darkMode ? 'text-white' : 'text-slate-900'}`}>{arrivalTime}</p>
+                            <p className="text-[8px] font-bold text-slate-500/40 mt-1 opacity-50 px-0.5">Est-Ouest</p>
+                        </div>
+
+                        <div className="w-px h-10 self-center bg-slate-200/10"></div>
+
+                        <div className="flex-1 text-center">
+                            <p className={cn("text-[7px] font-black uppercase tracking-[0.1em] mb-1.5", darkMode ? "text-slate-500" : "text-slate-400")}>ARRIVÉE PRÉVUE</p>
+                            <div className="flex flex-col items-center">
+                                <p className={cn("text-lg font-black tracking-tighter", darkMode ? "text-white" : "text-slate-900")}>{arrivalTime}</p>
+                                <p className="text-base font-bold text-slate-500/40 mt-0.5">-</p>
                             </div>
-                            <div className={`w-px h-10 ${darkMode ? 'bg-slate-700' : 'bg-slate-200'}`}></div>
-                            <div className="flex-1 text-right">
-                                <p className={`text-[9px] uppercase font-bold tracking-[0.2em] ${darkMode ? 'text-slate-400' : 'text-slate-500'} mb-1`}>Durée approx.</p>
-                                <p className={`text-xl font-extrabold tracking-wide ${darkMode ? 'text-brand-green' : 'text-brand-orange'}`}>{distance ? Math.floor(distance / 80) : 0}h {distance ? Math.round(((distance / 80) % 1) * 60) : 0}m</p>
+                        </div>
+
+                        <div className="w-px h-10 self-center bg-slate-200/10"></div>
+
+                        <div className="flex-1 text-right">
+                            <p className={cn("text-[7px] font-black uppercase tracking-[0.15em] mb-1", darkMode ? "text-slate-500" : "text-slate-400")}>DURÉE APPROX.</p>
+                            <div className="flex flex-col items-end">
+                                <p className="text-xl font-black leading-none tracking-tighter text-brand-orange">{durationMetrics.h}h</p>
+                                <p className="text-lg font-black text-brand-orange mt-0.5">{durationMetrics.m}m</p>
                             </div>
                         </div>
                     </div>

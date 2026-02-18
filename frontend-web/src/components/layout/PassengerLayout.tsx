@@ -2,18 +2,19 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 
-const PassengerLayout: React.FC = () => {
+const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
     const { user, logout } = useAuthStore();
     const navigate = useNavigate();
     const location = useLocation();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [isPinned, setIsPinned] = useState(false);
+    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [sidebarHovered, setSidebarHovered] = useState(false);
 
     const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : "Passager";
 
-    // Collapse sidebar on search page for maximum content space
-    const isSearchPage = location.pathname === '/passenger/search' || location.pathname === '/passenger';
-    const isCollapsed = isSearchPage && !sidebarHovered;
+    // Sidebar is collapsed if not pinned and not hovered
+    const isCollapsed = !isPinned && !sidebarHovered;
 
     const getActiveTab = (): string => {
         const path = location.pathname;
@@ -45,19 +46,25 @@ const PassengerLayout: React.FC = () => {
 
     return (
         <div className="min-h-screen flex font-sans text-slate-800 relative bg-slate-50/50">
-            {/* Sidebar — collapses to icon rail on search page */}
+            {/* Sidebar — collapses to icon rail on all pages */}
             <aside
-                className={`bg-white/95 backdrop-blur-xl border-r border-slate-100 fixed h-full z-30 hidden lg:flex flex-col shadow-sm
-                    ${isCollapsed ? 'w-[72px]' : 'w-[220px]'}
-                    transition-all duration-300 ease-in-out`}
-                onMouseEnter={() => isSearchPage && setSidebarHovered(true)}
-                onMouseLeave={() => isSearchPage && setSidebarHovered(false)}
+                className={`bg-white/95 backdrop-blur-xl border-r border-slate-100 h-full z-[60] flex flex-col shadow-2xl transition-all duration-300 ease-in-out fixed left-0 top-0
+                    ${isCollapsed ? 'w-[72px]' : 'w-[240px]'}
+                    ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+                onMouseEnter={() => setSidebarHovered(true)}
+                onMouseLeave={() => setSidebarHovered(false)}
             >
                 <div className={`h-full flex flex-col ${isCollapsed ? 'p-3' : 'p-5'} transition-all duration-300`}>
                     {/* Logo */}
                     <div
-                        className={`flex items-center gap-3 cursor-pointer group ${isCollapsed ? 'justify-center mb-6' : 'mb-8'}`}
-                        onClick={() => navigate('/')}
+                        className={`flex items-center gap-3 cursor-pointer group ${isCollapsed ? 'justify-center mb-10' : 'mb-8'}`}
+                        onClick={() => {
+                            if (window.innerWidth >= 1024) {
+                                setIsPinned(!isPinned);
+                            } else {
+                                navigate('/');
+                            }
+                        }}
                     >
                         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-sm flex-shrink-0 transform group-hover:rotate-6 transition-transform">
                             <span className="material-symbols-outlined text-xl">commute</span>
@@ -79,10 +86,13 @@ const PassengerLayout: React.FC = () => {
                             return (
                                 <button
                                     key={item.id}
-                                    onClick={() => navigate(item.path)}
+                                    onClick={() => {
+                                        navigate(item.path);
+                                        setIsMobileMenuOpen(false);
+                                    }}
                                     title={isCollapsed ? item.label : undefined}
-                                    className={`w-full flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all group relative
-                                        ${isCollapsed ? 'justify-center p-3' : 'px-3 py-2.5'}
+                                    className={`w-full flex items-center gap-3 rounded-xl text-[13px] font-bold transition-all group relative
+                                        ${isCollapsed ? 'justify-center p-3.5' : 'px-4 py-3'}
                                         ${isActive
                                             ? 'bg-brand-green/10 text-brand-green'
                                             : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
@@ -99,10 +109,10 @@ const PassengerLayout: React.FC = () => {
 
                     {/* Bottom — only show on expanded */}
                     {!isCollapsed && (
-                        <div className="pt-4 border-t border-slate-100">
+                        <div className="pt-6 border-t border-slate-100 mt-auto">
                             <button
                                 onClick={handleLogout}
-                                className="w-full flex items-center gap-3 px-3 py-2.5 text-[13px] text-slate-400 font-medium hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                                className="w-full flex items-center gap-3 px-4 py-3 text-[13px] text-slate-400 font-bold hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
                             >
                                 <span className="material-symbols-outlined text-[20px]">logout</span>
                                 <span>Déconnexion</span>
@@ -112,18 +122,34 @@ const PassengerLayout: React.FC = () => {
                 </div>
             </aside>
 
+            {/* Mobile Overlay */}
+            {isMobileMenuOpen && (
+                <div
+                    className="fixed inset-0 bg-slate-900/40 z-[50] lg:hidden backdrop-blur-sm animate-fade-in"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                />
+            )}
+
             {/* Main Content */}
             <main className={`flex-1 transition-all duration-300 relative z-10
-                ${isCollapsed ? 'lg:ml-[72px]' : 'lg:ml-[220px]'}`}
+                ${isPinned ? 'lg:ml-[240px]' : 'lg:ml-[72px]'}`}
             >
                 {/* Compact Header */}
                 <header className="h-16 bg-white/90 backdrop-blur-md border-b border-slate-100 sticky top-0 z-50 px-5 lg:px-8 flex items-center justify-between">
-                    {/* Mobile Logo */}
-                    <div className="lg:hidden flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-sm">
-                            <span className="material-symbols-outlined text-lg">commute</span>
+                    {/* Mobile Menu Trigger & Logo */}
+                    <div className="lg:hidden flex items-center gap-4">
+                        <button
+                            onClick={() => setIsMobileMenuOpen(true)}
+                            className="w-10 h-10 flex items-center justify-center text-slate-500 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors"
+                        >
+                            <span className="material-symbols-outlined">menu</span>
+                        </button>
+                        <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
+                            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-sm">
+                                <span className="material-symbols-outlined text-lg">commute</span>
+                            </div>
+                            <span className="font-extrabold text-lg tracking-tight text-slate-900">Roh<span className="text-brand-green">Win</span>Bghit</span>
                         </div>
-                        <span className="font-extrabold text-lg tracking-tight text-slate-900">Roh<span className="text-brand-green">Win</span>Bghit</span>
                     </div>
 
                     {/* Desktop — breadcrumb-style location */}
@@ -187,7 +213,7 @@ const PassengerLayout: React.FC = () => {
                 </header>
 
                 <div className="p-5 lg:p-8 min-h-[calc(100vh-4rem)]">
-                    <Outlet />
+                    {children || <Outlet />}
                 </div>
             </main>
         </div>
