@@ -27,7 +27,18 @@ const cityCoords: { [key: string]: [number, number] } = {
     'Biskra': [5.73, 34.85],
     'Tiaret': [1.32, 35.37],
     'Adrar': [-0.29, 27.87],
-    'Ouargla': [5.33, 31.95]
+    'Ouargla': [5.33, 31.95],
+    'Aflou': [2.102, 34.113],
+    'El Abiodh Sidi Cheikh': [0.544, 32.889],
+    'El Aricha': [-1.385, 34.246],
+    'El Kantara': [5.705, 35.225],
+    'Barika': [5.365, 35.389],
+    'Bou Saâda': [4.180, 35.213],
+    'Bir El Ater': [8.061, 34.747],
+    'Ksar El Boukhari': [2.730, 35.889],
+    'Ksar Chellala': [2.316, 35.161],
+    'Aïn Oussara': [2.906, 35.451],
+    'Messaad': [3.504, 34.161]
 };
 
 const getCoords = (city: string) => {

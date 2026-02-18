@@ -61,4 +61,15 @@ export const WILAYA_COORDS: WilayaCoords = {
     56: [34.331, 5.061], // Ouled Djellal
     57: [30.133, -2.167], // Béni Abbès
     58: [27.193, 2.487], // In Salah
+    59: [34.113, 2.102], // Aflou
+    60: [32.889, 0.544], // El Abiodh Sidi Cheikh
+    61: [34.246, -1.385], // El Aricha
+    62: [35.225, 5.705], // El Kantara
+    63: [35.389, 5.365], // Barika
+    64: [35.213, 4.180], // Bou Saâda
+    65: [34.747, 8.061], // Bir El Ater
+    66: [35.889, 2.730], // Ksar El Boukhari
+    67: [35.161, 2.316], // Ksar Chellala
+    68: [35.451, 2.906], // Aïn Oussara
+    69: [34.161, 3.504], // Messaad
 };
