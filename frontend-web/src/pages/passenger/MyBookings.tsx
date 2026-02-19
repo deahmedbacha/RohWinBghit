@@ -33,6 +33,17 @@ const BookingCard = ({
     onCancel: () => void;
 }) => {
     const st = STATUS_CONFIG[booking.status] ?? STATUS_CONFIG.pending;
+
+    const safeFormat = (dateInput: any, formatStr: string, options?: any) => {
+        try {
+            const date = new Date(dateInput);
+            if (isNaN(date.getTime())) return '—';
+            return format(date, formatStr, options);
+        } catch (e) {
+            return '—';
+        }
+    };
+
     const depTime = new Date(booking.trip?.departure_time || Date.now());
     const driverName = `${booking.trip?.driver?.first_name || 'Conducteur'} ${booking.trip?.driver?.last_name?.[0] || ''}.`;
     const driverAvatar = booking.trip?.driver?.avatar_url
@@ -80,7 +91,7 @@ const BookingCard = ({
                             {st.label}
                         </span>
                         <p className="text-[10px] text-slate-400 font-medium uppercase tracking-widest">
-                            Réservé le {format(new Date(booking.created_at || Date.now()), 'dd MMM yyyy', { locale: fr })}
+                            Réservé le {safeFormat(booking.created_at, 'dd MMM yyyy', { locale: fr })}
                         </p>
                     </div>
                 </div>
@@ -91,7 +102,7 @@ const BookingCard = ({
                     <div className="inline-flex items-center gap-1.5 mb-4 px-3 py-1 bg-slate-50 rounded-full w-fit border border-slate-100">
                         <span className="material-symbols-outlined text-slate-400 text-sm">calendar_month</span>
                         <span className="text-xs font-semibold text-slate-500 capitalize">
-                            {format(depTime, 'EEEE d MMMM yyyy', { locale: fr })}
+                            {safeFormat(depTime, 'EEEE d MMMM yyyy', { locale: fr })}
                         </span>
                     </div>
 
@@ -99,8 +110,8 @@ const BookingCard = ({
                     <div className="flex items-center gap-3">
                         {/* Departure */}
                         <div className="text-center min-w-[56px]">
-                            <p className="text-2xl font-black text-slate-900 leading-none">{format(depTime, 'HH:mm')}</p>
-                            <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-tight">{booking.trip?.from_city}</p>
+                            <p className="text-2xl font-black text-slate-900 leading-none">{safeFormat(depTime, 'HH:mm')}</p>
+                            <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-tight">{booking.trip?.from_city || '—'}</p>
                         </div>
 
                         {/* Line */}

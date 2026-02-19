@@ -1,248 +1,215 @@
-import { View, Text, StyleSheet, Dimensions, TouchableOpacity } from 'react-native'
-import { useState, useRef } from 'react'
-import Animated, { 
-  useAnimatedScrollHandler, 
-  useSharedValue,
-  useAnimatedStyle,
-  interpolate,
-  Extrapolate 
-} from 'react-native-reanimated'
-import { useNavigation } from '@react-navigation/native'
-import { useAuthStore } from '../store/authStore'
-import { colors, spacing } from '../constants/theme'
+import React, { useState, useRef } from 'react';
+import {
+  StyleSheet,
+  View,
+  FlatList,
+  Dimensions,
+  TouchableOpacity,
+  Animated,
+  SafeAreaView
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
+import { useAuthStore } from '../store/authStore';
+import { colors, spacing, radius } from '../constants/theme';
+import { Typography } from '../components/common/Typography';
+import { Button } from '../components/common/Button';
 
-const { width } = Dimensions.get('window')
+const { width } = Dimensions.get('window');
 
 const slides = [
   {
-    id: 1,
-    title: 'Voyagez économique',
-    description: 'Économisez jusqu\'à 70% sur vos trajets en partageant les frais avec d\'autres passagers.',
-    icon: '💰',
-    color: colors.primary[500],
+    id: '1',
+    title: 'Voyagez malin',
+    description: 'Économisez sur vos trajets quotidiens en partageant vos frais de route.',
+    icon: 'car-sport' as const,
+    color: colors.primary,
   },
   {
-    id: 2,
+    id: '2',
     title: 'Sécurité garantie',
-    description: 'Conducteurs vérifiés, suivi GPS en temps réel et assistance 24/7 pour votre tranquillité.',
-    icon: '🛡️',
-    color: colors.secondary[500],
+    description: 'Conducteurs vérifiés et communauté de confiance pour des trajets sereins.',
+    icon: 'shield-checkmark' as const,
+    color: '#6366f1',
   },
   {
-    id: 3,
-    title: 'Paiement flexible',
-    description: 'Payez en espèces, par CIB, Edahabia ou carte internationale. Le choix vous appartient.',
-    icon: '💳',
-    color: colors.primary[600],
+    id: '3',
+    title: "C'est parti !",
+    description: "Rejoignez des milliers d'utilisateurs et trouvez votre prochain trajet en Algérie.",
+    icon: 'rocket' as const,
+    color: '#f59e0b',
   },
-  {
-    id: 4,
-    title: 'Prêt à commencer?',
-    description: 'Rejoignez des milliers d\'Algériens qui voyagent ensemble chaque jour.',
-    icon: '🚀',
-    color: colors.secondary[600],
-  },
-]
+];
 
 const OnboardingScreen = () => {
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const scrollX = useSharedValue(0)
-  const scrollRef = useRef<Animated.ScrollView>(null)
-  const navigation = useNavigation()
-  const setHasSeenOnboarding = useAuthStore((state) => state.setHasSeenOnboarding)
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const slidesRef = useRef<FlatList>(null);
+  const setHasSeenOnboarding = useAuthStore((state) => state.setHasSeenOnboarding);
 
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      scrollX.value = event.contentOffset.x
-    },
-  })
-
-  const onScrollEnd = (event: any) => {
-    const index = Math.round(event.nativeEvent.contentOffset.x / width)
-    setCurrentIndex(index)
-  }
-
-  const handleNext = () => {
-    if (currentIndex < slides.length - 1) {
-      scrollRef.current?.scrollTo({
-        x: width * (currentIndex + 1),
-        animated: true,
-      })
-    } else {
-      setHasSeenOnboarding(true)
+  const viewableItemsChanged = useRef(({ viewableItems }: any) => {
+    if (viewableItems && viewableItems.length > 0) {
+      setCurrentIndex(viewableItems[0].index);
     }
-  }
+  }).current;
 
-  const handleSkip = () => {
-    setHasSeenOnboarding(true)
-  }
+  const viewConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
+
+  const scrollTo = () => {
+    if (currentIndex < slides.length - 1) {
+      slidesRef.current?.scrollToIndex({ index: currentIndex + 1 });
+    } else {
+      setHasSeenOnboarding(true);
+    }
+  };
+
+  const renderItem = ({ item }: { item: any }) => (
+    <View style={styles.slide}>
+      <View style={[styles.iconContainer, { backgroundColor: item.color + '15' }]}>
+        <Ionicons name={item.icon} size={100} color={item.color} />
+      </View>
+      <View style={styles.textContainer}>
+        <Typography variant="hero" style={styles.title}>{item.title}</Typography>
+        <Typography variant="body" color={colors.textSecondary} style={styles.description}>{item.description}</Typography>
+      </View>
+    </View>
+  );
 
   return (
-    <View style={styles.container}>
-      {/* Skip button */}
-      <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-        <Text style={styles.skipText}>Passer</Text>
-      </TouchableOpacity>
-
-      {/* Slides */}
-      <Animated.ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={scrollHandler}
-        onMomentumScrollEnd={onScrollEnd}
-        scrollEventThrottle={16}
-      >
-        {slides.map((slide, index) => (
-          <Slide key={slide.id} slide={slide} index={index} scrollX={scrollX} />
-        ))}
-      </Animated.ScrollView>
-
-      {/* Pagination */}
-      <View style={styles.pagination}>
-        {slides.map((_, index) => (
-          <View
-            key={index}
-            style={[
-              styles.dot,
-              currentIndex === index && styles.activeDot,
-            ]}
-          />
-        ))}
+    <SafeAreaView style={styles.container}>
+      <View style={{ flex: 3 }}>
+        <FlatList
+          data={slides}
+          renderItem={renderItem}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          pagingEnabled
+          bounces={false}
+          keyExtractor={(item, index) => (item?.id || index).toString()}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
+            useNativeDriver: false,
+          })}
+          onViewableItemsChanged={viewableItemsChanged}
+          viewabilityConfig={viewConfig}
+          ref={slidesRef}
+        />
       </View>
 
-      {/* Next button */}
-      <TouchableOpacity
-        style={[styles.nextButton, { backgroundColor: slides[currentIndex].color }]}
-        onPress={handleNext}
-      >
-        <Text style={styles.nextButtonText}>
-          {currentIndex === slides.length - 1 ? 'Commencer' : 'Suivant'}
-        </Text>
-      </TouchableOpacity>
-    </View>
-  )
-}
-
-interface SlideProps {
-  slide: typeof slides[0]
-  index: number
-  scrollX: Animated.SharedValue<number>
-}
-
-const Slide = ({ slide, index, scrollX }: SlideProps) => {
-  const inputRange = [(index - 1) * width, index * width, (index + 1) * width]
-
-  const animatedStyle = useAnimatedStyle(() => {
-    const opacity = interpolate(
-      scrollX.value,
-      inputRange,
-      [0, 1, 0],
-      Extrapolate.CLAMP
-    )
-    const translateY = interpolate(
-      scrollX.value,
-      inputRange,
-      [50, 0, 50],
-      Extrapolate.CLAMP
-    )
-    return {
-      opacity,
-      transform: [{ translateY }],
-    }
-  })
-
-  return (
-    <View style={styles.slide}>
-      <Animated.View style={[styles.slideContent, animatedStyle]}>
-        <View style={[styles.iconContainer, { backgroundColor: `${slide.color}20` }]}>
-          <Text style={styles.icon}>{slide.icon}</Text>
+      <View style={styles.footer}>
+        <View style={styles.indicatorContainer}>
+          {slides.map((_, i) => {
+            const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+            const dotWidth = scrollX.interpolate({
+              inputRange,
+              outputRange: [10, 24, 10],
+              extrapolate: 'clamp',
+            });
+            const opacity = scrollX.interpolate({
+              inputRange,
+              outputRange: [0.3, 1, 0.3],
+              extrapolate: 'clamp',
+            });
+            return (
+              <Animated.View
+                key={i.toString()}
+                style={[styles.dot, { width: dotWidth, opacity, backgroundColor: colors.primary }]}
+              />
+            );
+          })}
         </View>
-        <Text style={styles.title}>{slide.title}</Text>
-        <Text style={styles.description}>{slide.description}</Text>
-      </Animated.View>
-    </View>
-  )
-}
+
+        <View style={styles.buttonContainer}>
+          {currentIndex === slides.length - 1 ? (
+            <Button
+              title="Commencer"
+              onPress={() => setHasSeenOnboarding(true)}
+            />
+          ) : (
+            <View style={styles.row}>
+              <TouchableOpacity onPress={() => setHasSeenOnboarding(true)}>
+                <Typography variant="captionBold" style={styles.skip}>Passer</Typography>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.nextBtn} onPress={scrollTo}>
+                <Ionicons name="arrow-forward" size={24} color={colors.textWhite} />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'white',
-  },
-  skipButton: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
-    zIndex: 10,
-  },
-  skipText: {
-    fontSize: 16,
-    color: colors.dark[500],
+    backgroundColor: colors.backgroundCard,
   },
   slide: {
     width,
-    flex: 1,
     alignItems: 'center',
+    padding: spacing.xl,
     justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  slideContent: {
-    alignItems: 'center',
   },
   iconContainer: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    alignItems: 'center',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
     justifyContent: 'center',
-    marginBottom: spacing.xl,
+    alignItems: 'center',
+    marginBottom: spacing.xxl,
   },
-  icon: {
-    fontSize: 70,
+  textContainer: {
+    alignItems: 'center',
   },
   title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: colors.dark[900],
     textAlign: 'center',
     marginBottom: spacing.md,
   },
   description: {
-    fontSize: 16,
-    color: colors.dark[500],
     textAlign: 'center',
-    lineHeight: 24,
+    paddingHorizontal: spacing.xl,
   },
-  pagination: {
+  footer: {
+    padding: spacing.xl,
+    justifyContent: 'space-between',
+  },
+  indicatorContainer: {
     flexDirection: 'row',
+    height: 10,
     justifyContent: 'center',
     marginBottom: spacing.xl,
   },
   dot: {
-    width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colors.dark[200],
-    marginHorizontal: 5,
+    marginHorizontal: 4,
   },
-  activeDot: {
-    backgroundColor: colors.primary[500],
-    width: 24,
+  buttonContainer: {
+    height: 60,
+    justifyContent: 'center',
   },
-  nextButton: {
-    marginHorizontal: spacing.xl,
-    marginBottom: 40,
-    paddingVertical: spacing.md,
-    borderRadius: 12,
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  nextButtonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '600',
+  skip: {
+    fontWeight: '700',
   },
-})
+  nextBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+});
 
-export default OnboardingScreen
+export default OnboardingScreen;

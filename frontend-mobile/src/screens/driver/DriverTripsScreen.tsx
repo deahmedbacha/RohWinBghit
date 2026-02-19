@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react'
 import {
     View, Text, ScrollView, TouchableOpacity, RefreshControl,
-    StyleSheet, ActivityIndicator
+    StyleSheet, ActivityIndicator, Platform
 } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
@@ -150,13 +150,25 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8fafc' },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12 },
     title: { fontSize: 28, fontWeight: '800', color: '#0f172a', letterSpacing: -0.5 },
-    addBtn: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center', shadowColor: '#10b981', shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
+    addBtn: {
+        width: 44, height: 44, borderRadius: 16, backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center',
+        ...Platform.select({
+            web: { boxShadow: '0px 4px 8px rgba(16, 185, 129, 0.3)' },
+            default: { shadowColor: '#10b981', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }
+        })
+    },
     filterRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 8, marginBottom: 16 },
     filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0' },
     filterActive: { backgroundColor: '#10b981', borderColor: '#10b981' },
     filterText: { fontSize: 13, fontWeight: '700', color: '#64748b' },
     filterTextActive: { color: '#fff' },
-    tripCard: { marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 20, padding: 20, marginBottom: 10, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, elevation: 1 },
+    tripCard: {
+        marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 20, padding: 20, marginBottom: 10,
+        ...Platform.select({
+            web: { boxShadow: '0px 0px 8px rgba(0, 0, 0, 0.03)' },
+            default: { shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 1 }
+        })
+    },
     tripHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
     statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
     statusDot: { width: 6, height: 6, borderRadius: 3 },

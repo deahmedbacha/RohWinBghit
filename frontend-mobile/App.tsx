@@ -66,7 +66,7 @@ export default function App() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <PaperProvider theme={theme}>
-          <NavigationContainer>
+          <NavigationContainer linking={{ enabled: false } as any}>
             <AppNavigator />
             <StatusBar style="auto" />
           </NavigationContainer>

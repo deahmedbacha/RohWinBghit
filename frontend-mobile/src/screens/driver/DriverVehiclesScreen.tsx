@@ -1,13 +1,15 @@
 import React, { useState, useCallback } from 'react'
 import {
     View, Text, ScrollView, TouchableOpacity, RefreshControl,
-    StyleSheet, ActivityIndicator, Alert
+    StyleSheet, ActivityIndicator, Alert, Platform
 } from 'react-native'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { vehiclesApi } from '../../services/api'
+import { useNavigation } from '@react-navigation/native'
 
 export default function DriverVehiclesScreen() {
+    const navigation = useNavigation<any>()
     const [refreshing, setRefreshing] = useState(false)
     const queryClient = useQueryClient()
 
@@ -57,7 +59,7 @@ export default function DriverVehiclesScreen() {
             {/* Header */}
             <View style={styles.header}>
                 <Text style={styles.title}>Mes Véhicules</Text>
-                <TouchableOpacity style={styles.addBtn}>
+                <TouchableOpacity style={styles.addBtn} onPress={() => navigation.navigate('AddVehicle')}>
                     <Ionicons name="add" size={24} color="#fff" />
                 </TouchableOpacity>
             </View>
@@ -123,7 +125,7 @@ export default function DriverVehiclesScreen() {
                         <Ionicons name="car-outline" size={56} color="#cbd5e1" />
                         <Text style={styles.emptyTitle}>Aucun véhicule</Text>
                         <Text style={styles.emptySubtext}>Ajoutez votre véhicule pour commencer à publier des trajets</Text>
-                        <TouchableOpacity style={styles.emptyBtn}>
+                        <TouchableOpacity style={styles.emptyBtn} onPress={() => navigation.navigate('AddVehicle')}>
                             <Text style={styles.emptyBtnText}>Ajouter un véhicule</Text>
                         </TouchableOpacity>
                     </View>
@@ -138,8 +140,20 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8fafc' },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12 },
     title: { fontSize: 28, fontWeight: '800', color: '#0f172a', letterSpacing: -0.5 },
-    addBtn: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center', shadowColor: '#10b981', shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
-    vehicleCard: { marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 22, padding: 20, marginBottom: 12, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, elevation: 1 },
+    addBtn: {
+        width: 44, height: 44, borderRadius: 16, backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center',
+        ...Platform.select({
+            web: { boxShadow: '0px 4px 8px rgba(16, 185, 129, 0.3)' },
+            default: { shadowColor: '#10b981', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }
+        })
+    },
+    vehicleCard: {
+        marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 22, padding: 20, marginBottom: 12,
+        ...Platform.select({
+            web: { boxShadow: '0px 0px 8px rgba(0, 0, 0, 0.03)' },
+            default: { shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 1 }
+        })
+    },
     vehicleHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     vehicleIconWrap: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#10b98115', alignItems: 'center', justifyContent: 'center' },
     vehicleName: { fontSize: 16, fontWeight: '800', color: '#0f172a' },

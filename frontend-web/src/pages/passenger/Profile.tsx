@@ -37,16 +37,19 @@ const Profile: React.FC = () => {
         }
     };
 
-    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : "Utilisateur";
+    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : (user?.fullName || "Utilisateur");
 
     const menuItems = [
         { id: 'personal', icon: 'person', label: 'Compte' },
-        { id: 'security', icon: 'verified_user', label: 'Sécurité' },
+        { id: 'security', icon: 'lock', label: 'Sécurité' },
+        { id: 'documents', icon: 'description', label: 'Assurance & Docs' },
         { id: 'preferences', icon: 'tune', label: 'Réglages' },
     ];
 
+    const activeLabel = menuItems.find(i => i.id === activeSection)?.label || 'Détails';
+
     return (
-        <div className="min-h-screen bg-white relative overflow-hidden font-sans text-slate-900 pb-20">
+        <div className="min-h-screen bg-slate-50/50 relative overflow-hidden font-sans text-slate-900 pb-20">
             {/* Background Pattern */}
             <div className="absolute inset-0 z-0 pointer-events-none zellige-pattern opacity-[0.03] h-full w-full"></div>
 
@@ -70,7 +73,7 @@ const Profile: React.FC = () => {
                             <div className="relative z-10 flex flex-col items-center">
                                 <div className="relative group/avatar mb-8">
                                     <img
-                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=random&bold=true`}
+                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${displayName}&background=16a34a&color=fff&bold=true`}
                                         alt="Avatar"
                                         className="w-40 h-40 rounded-[2.5rem] object-cover border-4 border-slate-50 shadow-xl transition-all group-hover/avatar:scale-105"
                                     />
@@ -80,9 +83,11 @@ const Profile: React.FC = () => {
                                 </div>
                                 <h2 className="text-2xl font-black text-slate-900 tracking-tight mb-1 flex items-center gap-2">
                                     {displayName}
-                                    <span className="material-symbols-outlined text-brand-green text-xl fill-1">verified</span>
+                                    {user?.isVerified && <span className="material-symbols-outlined text-brand-green text-xl fill-1">verified</span>}
                                 </h2>
-                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-8">Passager Vérifié</p>
+                                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-8">
+                                    {user?.role === 'driver' ? 'Conducteur Vérifié' : 'Passager Vérifié'}
+                                </p>
 
                                 <div className="grid grid-cols-2 gap-4 w-full">
                                     <div className="bg-slate-50 p-4 rounded-2xl">
@@ -102,7 +107,10 @@ const Profile: React.FC = () => {
                             {menuItems.map((item) => (
                                 <button
                                     key={item.id}
-                                    onClick={() => setActiveSection(item.id)}
+                                    onClick={() => {
+                                        setActiveSection(item.id);
+                                        setIsEditing(false);
+                                    }}
                                     className={cn(
                                         "w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all",
                                         activeSection === item.id
@@ -121,32 +129,34 @@ const Profile: React.FC = () => {
                     <div className="lg:col-span-8">
                         <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-soft p-10 min-h-[600px]">
                             <div className="flex items-center justify-between mb-12">
-                                <h3 className="text-2xl font-black text-slate-900 tracking-tight">
-                                    {menuItems.find(i => i.id === activeSection)?.label} Detials
+                                <h3 className="text-2xl font-black text-slate-900 tracking-tight capitalize">
+                                    {activeLabel}
                                 </h3>
-                                <button
-                                    onClick={() => {
-                                        if (isEditing) {
-                                            setFormData({
-                                                firstName: user?.firstName || '',
-                                                lastName: user?.lastName || '',
-                                                email: user?.email || '',
-                                                phone: user?.phone || '',
-                                                bio: user?.bio || ''
-                                            });
-                                        }
-                                        setIsEditing(!isEditing);
-                                    }}
-                                    className={cn(
-                                        "px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center gap-2",
-                                        isEditing
-                                            ? "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                                            : "bg-brand-green/10 text-brand-green hover:bg-brand-green hover:text-white"
-                                    )}
-                                >
-                                    <span className="material-symbols-outlined text-sm font-black">{isEditing ? 'close' : 'edit'}</span>
-                                    {isEditing ? 'Annuler' : 'Modifier'}
-                                </button>
+                                {activeSection === 'personal' && (
+                                    <button
+                                        onClick={() => {
+                                            if (isEditing) {
+                                                setFormData({
+                                                    firstName: user?.firstName || '',
+                                                    lastName: user?.lastName || '',
+                                                    email: user?.email || '',
+                                                    phone: user?.phone || '',
+                                                    bio: user?.bio || ''
+                                                });
+                                            }
+                                            setIsEditing(!isEditing);
+                                        }}
+                                        className={cn(
+                                            "px-6 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all flex items-center gap-2",
+                                            isEditing
+                                                ? "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                                                : "bg-brand-green/10 text-brand-green hover:bg-brand-green hover:text-white"
+                                        )}
+                                    >
+                                        <span className="material-symbols-outlined text-sm font-black">{isEditing ? 'close' : 'edit'}</span>
+                                        {isEditing ? 'Annuler' : 'Modifier'}
+                                    </button>
+                                )}
                             </div>
 
                             {activeSection === 'personal' && (
@@ -246,6 +256,48 @@ const Profile: React.FC = () => {
                                     <button className="bg-slate-900 text-white font-black py-4 px-10 rounded-2xl transition-all shadow-xl uppercase tracking-widest text-[9px] hover:bg-slate-800">
                                         Mettre à jour la sécurité
                                     </button>
+                                </div>
+                            )}
+
+                            {activeSection === 'documents' && (
+                                <div className="space-y-8">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                                        <div className="bg-slate-50 p-8 rounded-[2rem] border-2 border-dashed border-slate-200 hover:border-brand-green/30 transition-all flex flex-col items-center justify-center text-center group">
+                                            <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-brand-green transition-all shadow-sm mb-4">
+                                                <span className="material-symbols-outlined text-3xl">shield</span>
+                                            </div>
+                                            <h4 className="text-sm font-black text-slate-900 mb-2 uppercase tracking-tight">Assurance</h4>
+                                            <p className="text-[10px] text-slate-400 font-bold mb-6">Attestation d'assurance en cours de validité.</p>
+                                            <button className="text-[9px] font-black uppercase tracking-widest text-brand-green border-b-2 border-brand-green/20 hover:border-brand-green transition-all pb-1">Téléverser</button>
+                                        </div>
+
+                                        <div className="bg-slate-50 p-8 rounded-[2rem] border-2 border-dashed border-slate-200 hover:border-brand-green/30 transition-all flex flex-col items-center justify-center text-center group">
+                                            <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-brand-green transition-all shadow-sm mb-4">
+                                                <span className="material-symbols-outlined text-3xl">badge</span>
+                                            </div>
+                                            <h4 className="text-sm font-black text-slate-900 mb-2 uppercase tracking-tight">Carte Grise</h4>
+                                            <p className="text-[10px] text-slate-400 font-bold mb-6">Document d'immatriculation du véhicule.</p>
+                                            <button className="text-[9px] font-black uppercase tracking-widest text-brand-green border-b-2 border-brand-green/20 hover:border-brand-green transition-all pb-1">Téléverser</button>
+                                        </div>
+
+                                        <div className="bg-slate-50 p-8 rounded-[2rem] border-2 border-dashed border-slate-200 hover:border-brand-green/30 transition-all flex flex-col items-center justify-center text-center group">
+                                            <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-brand-green transition-all shadow-sm mb-4">
+                                                <span className="material-symbols-outlined text-3xl">credit_card</span>
+                                            </div>
+                                            <h4 className="text-sm font-black text-slate-900 mb-2 uppercase tracking-tight">Permis de Conduire</h4>
+                                            <p className="text-[10px] text-slate-400 font-bold mb-6">Recto et verso lisibles.</p>
+                                            <button className="text-[9px] font-black uppercase tracking-widest text-brand-green border-b-2 border-brand-green/20 hover:border-brand-green transition-all pb-1">Téléverser</button>
+                                        </div>
+
+                                        <div className="bg-slate-50 p-8 rounded-[2rem] border-2 border-dashed border-slate-200 hover:border-brand-green/30 transition-all flex flex-col items-center justify-center text-center group">
+                                            <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-400 group-hover:text-brand-green transition-all shadow-sm mb-4">
+                                                <span className="material-symbols-outlined text-3xl">check_circle</span>
+                                            </div>
+                                            <h4 className="text-sm font-black text-slate-900 mb-2 uppercase tracking-tight">Contrôle Technique</h4>
+                                            <p className="text-[10px] text-slate-400 font-bold mb-6">Pour les véhicules de plus de 2 ans.</p>
+                                            <button className="text-[9px] font-black uppercase tracking-widest text-brand-green border-b-2 border-brand-green/20 hover:border-brand-green transition-all pb-1">Téléverser</button>
+                                        </div>
+                                    </div>
                                 </div>
                             )}
 

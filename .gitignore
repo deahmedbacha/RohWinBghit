@@ -6,4 +6,6 @@ coverage/
 .vscode/
 frontend-web/dist/
 frontend-mobile/dist/
+frontend-mobile/.expo/
 backend/uploads/
+*.log

@@ -1,0 +1,248 @@
+import React, { useRef } from 'react';
+import {
+    TouchableOpacity,
+    Text,
+    StyleSheet,
+    ActivityIndicator,
+    View,
+    Animated,
+    ViewStyle,
+    TextStyle,
+    Pressable,
+    Platform,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, spacing, radius, shadows, typography } from '../../constants/theme';
+
+interface ButtonProps {
+    title: string;
+    onPress: () => void;
+    variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+    size?: 'sm' | 'md' | 'lg';
+    loading?: boolean;
+    disabled?: boolean;
+    leftIcon?: React.ReactNode;
+    rightIcon?: React.ReactNode;
+    style?: ViewStyle;
+    textStyle?: TextStyle;
+}
+
+export const Button: React.FC<ButtonProps> = ({
+    title,
+    onPress,
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    disabled = false,
+    leftIcon,
+    rightIcon,
+    style,
+    textStyle,
+}) => {
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+
+    const handlePressIn = () => {
+        Animated.spring(scaleAnim, {
+            toValue: 0.96,
+            useNativeDriver: Platform.OS !== 'web',
+            tension: 100,
+            friction: 10,
+        }).start();
+    };
+
+    const handlePressOut = () => {
+        Animated.spring(scaleAnim, {
+            toValue: 1,
+            useNativeDriver: Platform.OS !== 'web',
+            tension: 100,
+            friction: 10,
+        }).start();
+    };
+
+    const getVariantStyles = () => {
+        switch (variant) {
+            case 'primary':
+                return {
+                    container: [styles.primary, shadows.green],
+                    text: styles.textWhite,
+                    loaderColor: colors.textWhite,
+                };
+            case 'secondary':
+                return {
+                    container: styles.secondary,
+                    text: styles.textPrimary,
+                    loaderColor: colors.primary,
+                };
+            case 'outline':
+                return {
+                    container: styles.outline,
+                    text: styles.textPrimary,
+                    loaderColor: colors.primary,
+                };
+            case 'ghost':
+                return {
+                    container: styles.ghost,
+                    text: styles.textPrimary,
+                    loaderColor: colors.primary,
+                };
+            case 'danger':
+                return {
+                    container: styles.danger,
+                    text: styles.textWhite,
+                    loaderColor: colors.textWhite,
+                };
+            default:
+                return {
+                    container: styles.primary,
+                    text: styles.textWhite,
+                    loaderColor: colors.textWhite,
+                };
+        }
+    };
+
+    const getSizeStyles = () => {
+        switch (size) {
+            case 'sm':
+                return {
+                    container: styles.sizeSm,
+                    text: typography.captionBold,
+                };
+            case 'lg':
+                return {
+                    container: styles.sizeLg,
+                    text: typography.bodyMedium,
+                };
+            default:
+                return {
+                    container: styles.sizeMd,
+                    text: typography.bodyMedium,
+                };
+        }
+    };
+
+    const variantStyles = getVariantStyles();
+    const sizeStyles = getSizeStyles();
+
+    const renderContent = () => (
+        <View style={styles.content}>
+            {loading ? (
+                <ActivityIndicator color={variantStyles.loaderColor} />
+            ) : (
+                <>
+                    {leftIcon && <View style={styles.iconLeft}>{leftIcon}</View>}
+                    <Text style={[sizeStyles.text, variantStyles.text, textStyle]}>
+                        {title}
+                    </Text>
+                    {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
+                </>
+            )}
+        </View>
+    );
+
+    const ButtonTarget = disabled || loading ? View : Pressable;
+
+    return (
+        <Animated.View
+            style={[
+                { transform: [{ scale: scaleAnim }] },
+                styles.base,
+                sizeStyles.container,
+                disabled && styles.disabled,
+                style,
+            ]}
+        >
+            <Pressable
+                onPress={onPress}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                disabled={disabled || loading}
+                style={({ pressed }) => [
+                    styles.pressable,
+                    variant !== 'primary' && variantStyles.container,
+                    pressed && { opacity: 0.9 },
+                ]}
+            >
+                {variant === 'primary' ? (
+                    <LinearGradient
+                        colors={colors.primaryGradient as [string, string]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={[styles.gradient, sizeStyles.container]}
+                    >
+                        {renderContent()}
+                    </LinearGradient>
+                ) : (
+                    renderContent()
+                )}
+            </Pressable>
+        </Animated.View>
+    );
+};
+
+const styles = StyleSheet.create({
+    base: {
+        borderRadius: radius.full,
+        overflow: 'hidden',
+    },
+    pressable: {
+        width: '100%',
+        height: '100%',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    content: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    gradient: {
+        width: '100%',
+        height: '100%',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    sizeSm: {
+        height: 36,
+        paddingHorizontal: spacing.md,
+    },
+    sizeMd: {
+        height: 48,
+        paddingHorizontal: spacing.xl,
+    },
+    sizeLg: {
+        height: 56,
+        paddingHorizontal: spacing.xxl,
+    },
+    primary: {
+        // Gradient handles background
+    },
+    secondary: {
+        backgroundColor: '#F1F5F9', // Light gray background for secondary
+    },
+    outline: {
+        backgroundColor: 'transparent',
+        borderWidth: 1.5,
+        borderColor: colors.border,
+    },
+    ghost: {
+        backgroundColor: 'transparent',
+    },
+    danger: {
+        backgroundColor: colors.danger,
+    },
+    textWhite: {
+        color: colors.textWhite,
+    },
+    textPrimary: {
+        color: colors.textPrimary,
+    },
+    iconLeft: {
+        marginRight: spacing.sm,
+    },
+    iconRight: {
+        marginLeft: spacing.sm,
+    },
+    disabled: {
+        opacity: 0.5,
+    },
+});

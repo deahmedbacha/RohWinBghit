@@ -1,251 +1,407 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native'
-import { useState } from 'react'
-import { useRoute, useNavigation } from '@react-navigation/native'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { bookingsApi } from '../../services/api'
-import { colors, spacing } from '../../constants/theme'
-import { Ionicons } from '@expo/vector-icons'
+import React, { useState, useRef, useEffect } from 'react';
+import {
+    View,
+    StyleSheet,
+    TouchableOpacity,
+    Animated,
+    Dimensions,
+    Image,
+    Platform,
+} from 'react-native';
+import { useRoute, useNavigation } from '@react-navigation/native';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+    CheckCircle2,
+    CreditCard,
+    Banknote,
+    Smartphone,
+    ArrowRight,
+    MapPin,
+    MessageSquare,
+    Ticket
+} from 'lucide-react-native';
+import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
+import { Typography } from '../../components/common/Typography';
+import { Button } from '../../components/common/Button';
+import { Container } from '../../components/common/Container';
+import { bookingsApi } from '../../services/api';
+
+const { width } = Dimensions.get('window');
 
 const BookingScreen = () => {
-    const route = useRoute()
-    const navigation = useNavigation<any>()
-    const { trip, seats } = route.params as any || {}
-    const [selectedPayment, setSelectedPayment] = useState('cash')
-    const queryClient = useQueryClient()
+    const route = useRoute();
+    const navigation = useNavigation<any>();
+    const { trip, seats = 1 } = route.params as any || {};
+    const [step, setStep] = useState(1);
+    const [paymentMethod, setPaymentMethod] = useState('cash');
+    const [bookingId, setBookingId] = useState<string | null>(null);
+    const queryClient = useQueryClient();
+
+    const slideAnim = useRef(new Animated.Value(0)).current;
+    const progressAnim = useRef(new Animated.Value(0.33)).current;
+    const successScale = useRef(new Animated.Value(0)).current;
+
+    useEffect(() => {
+        Animated.spring(progressAnim, {
+            toValue: step / 3,
+            useNativeDriver: false,
+        }).start();
+
+        Animated.spring(slideAnim, {
+            toValue: -(step - 1) * width,
+            useNativeDriver: Platform.OS !== 'web',
+            tension: 50,
+            friction: 10,
+        }).start();
+
+        if (step === 3) {
+            Animated.spring(successScale, {
+                toValue: 1,
+                tension: 50,
+                friction: 5,
+                useNativeDriver: Platform.OS !== 'web',
+            }).start();
+        }
+    }, [step]);
 
     const createBookingMutation = useMutation({
         mutationFn: bookingsApi.create,
         onSuccess: (data) => {
-            queryClient.invalidateQueries({ queryKey: ['my-bookings'] })
-            Alert.alert(
-                'Succès',
-                'Votre réservation a été confirmée !',
-                [
-                    {
-                        text: 'Voir mon billet',
-                        onPress: () => navigation.navigate('Ticket', { bookingId: data.data.data.id }),
-                    }
-                ]
-            )
+            setBookingId(data.data.data.id);
+            queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+            setStep(3);
         },
-        onError: (error: any) => {
-            Alert.alert('Erreur', error.response?.data?.message || 'Une erreur est survenue lors de la réservation.')
-        },
-    })
+    });
 
     const handleConfirm = () => {
-        if (!trip) return
-
         createBookingMutation.mutate({
-            tripId: trip.id,
-            seats: seats || 1,
-            payment: {
-                method: selectedPayment,
-            }
-        })
-    }
+            trip_id: trip.id,
+            num_seats: seats,
+            payment_method: paymentMethod
+        });
+    };
 
-    if (!trip) return <View style={styles.container}><Text>Erreur: Trajet manquant</Text></View>
-
-    return (
-        <View style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Résumé de la réservation</Text>
-                    <View style={styles.card}>
-                        <View style={styles.row}>
-                            <Text style={styles.label}>Trajet</Text>
-                            <Text style={styles.value}>{trip.from?.city} → {trip.to?.city}</Text>
-                        </View>
-                        <View style={styles.divider} />
-                        <View style={styles.row}>
-                            <Text style={styles.label}>Date</Text>
-                            <Text style={styles.value}>{trip.departure?.date} à {trip.departure?.time}</Text>
-                        </View>
-                        <View style={styles.divider} />
-                        <View style={styles.row}>
-                            <Text style={styles.label}>Places</Text>
-                            <Text style={styles.value}>{seats} passager{seats > 1 ? 's' : ''}</Text>
-                        </View>
-                        <View style={styles.divider} />
-                        <View style={styles.row}>
-                            <Text style={styles.label}>Prix total</Text>
-                            <Text style={[styles.value, styles.price]}>{trip.pricing?.perSeat * seats} DZD</Text>
-                        </View>
+    const renderSummary = () => (
+        <View style={styles.stepPage}>
+            <Typography variant="sectionTitle" style={styles.pageTitle}>Résumé de réservation</Typography>
+            <View style={styles.summaryCard}>
+                <View style={styles.summaryRow}>
+                    <MapPin size={20} color={colors.primary} />
+                    <View style={styles.summaryText}>
+                        <Typography variant="bodyMedium">{trip.from?.city} → {trip.to?.city}</Typography>
+                        <Typography variant="caption" color={colors.textSecondary}>Départ à {trip.departure?.time}</Typography>
                     </View>
                 </View>
-
-                <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Moyen de paiement</Text>
-
-                    <TouchableOpacity
-                        style={[styles.paymentOption, selectedPayment === 'cash' && styles.paymentOptionSelected]}
-                        onPress={() => setSelectedPayment('cash')}
-                    >
-                        <View style={styles.paymentInfo}>
-                            <Ionicons name="cash-outline" size={24} color={colors.primary[600]} />
-                            <Text style={styles.paymentText}>Espèces (au conducteur)</Text>
-                        </View>
-                        {selectedPayment === 'cash' && (
-                            <Ionicons name="checkmark-circle" size={24} color={colors.primary[500]} />
-                        )}
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.paymentOption, selectedPayment === 'cib' && styles.paymentOptionSelected]}
-                        onPress={() => setSelectedPayment('cib')}
-                    >
-                        <View style={styles.paymentInfo}>
-                            <Ionicons name="card-outline" size={24} color={colors.secondary[600]} />
-                            <Text style={styles.paymentText}>Carte CIB / Edahabia</Text>
-                        </View>
-                        {selectedPayment === 'cib' && (
-                            <Ionicons name="checkmark-circle" size={24} color={colors.primary[500]} />
-                        )}
-                    </TouchableOpacity>
+                <View style={styles.summaryDivider} />
+                <View style={styles.summaryRow}>
+                    <View style={styles.summaryDetail}>
+                        <Typography variant="caption" color={colors.textSecondary}>Passager(s)</Typography>
+                        <Typography variant="bodyMedium">{seats} places</Typography>
+                    </View>
+                    <View style={styles.summaryDetail}>
+                        <Typography variant="caption" color={colors.textSecondary}>Total</Typography>
+                        <Typography variant="bodyMedium" color={colors.primary}>{trip.pricing?.perSeat * seats} DZD</Typography>
+                    </View>
                 </View>
-            </ScrollView>
+            </View>
+            <Button
+                title="Continuer au paiement"
+                onPress={() => setStep(2)}
+                style={styles.nextBtn}
+                rightIcon={<ArrowRight size={20} color={colors.textWhite} />}
+            />
+        </View>
+    );
 
-            <View style={styles.footer}>
-                <View style={styles.totalContainer}>
-                    <Text style={styles.totalLabel}>Total à payer</Text>
-                    <Text style={styles.totalValue}>{trip.pricing?.perSeat * seats} DZD</Text>
+    const renderPayment = () => (
+        <View style={styles.stepPage}>
+            <Typography variant="sectionTitle" style={styles.pageTitle}>Moyen de paiement</Typography>
+
+            <TouchableOpacity
+                style={[styles.payCard, paymentMethod === 'cash' && styles.payCardActive]}
+                onPress={() => setPaymentMethod('cash')}
+            >
+                <View style={styles.payIconBox}>
+                    <Banknote size={24} color={paymentMethod === 'cash' ? colors.primary : colors.textMuted} />
                 </View>
-                <TouchableOpacity
-                    style={styles.confirmButton}
+                <View style={styles.payInfo}>
+                    <Typography variant="bodyMedium">En espèces</Typography>
+                    <Typography variant="caption" color={colors.textSecondary}>Payer directement au chauffeur</Typography>
+                </View>
+                {paymentMethod === 'cash' && <CheckCircle2 size={24} color={colors.primary} />}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+                style={[styles.payCard, paymentMethod === 'cib' && styles.payCardActive]}
+                onPress={() => setPaymentMethod('cib')}
+            >
+                <View style={styles.payIconBox}>
+                    <CreditCard size={24} color={paymentMethod === 'cib' ? colors.primary : colors.textMuted} />
+                </View>
+                <View style={styles.payInfo}>
+                    <Typography variant="bodyMedium">Carte CIB</Typography>
+                    <Typography variant="caption" color={colors.textSecondary}>Paiement sécurisé en ligne</Typography>
+                </View>
+                {paymentMethod === 'cib' && <CheckCircle2 size={24} color={colors.primary} />}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+                style={[styles.payCard, paymentMethod === 'edahabia' && styles.payCardActive]}
+                onPress={() => setPaymentMethod('edahabia')}
+            >
+                <View style={styles.payIconBox}>
+                    <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textMuted} />
+                </View>
+                <View style={styles.payInfo}>
+                    <Typography variant="bodyMedium">Edahabia</Typography>
+                    <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob</Typography>
+                </View>
+                {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
+            </TouchableOpacity>
+
+            <View style={styles.buttonRow}>
+                <Button title="Retour" onPress={() => setStep(1)} variant="outline" style={styles.flex1} />
+                <View style={{ width: 12 }} />
+                <Button
+                    title="Confirmer"
                     onPress={handleConfirm}
-                    disabled={createBookingMutation.isPending}
-                >
-                    {createBookingMutation.isPending ? (
-                        <ActivityIndicator color="white" />
-                    ) : (
-                        <>
-                            <Text style={styles.confirmButtonText}>Confirmer</Text>
-                            <Ionicons name="arrow-forward" size={20} color="white" />
-                        </>
-                    )}
+                    loading={createBookingMutation.isPending}
+                    style={styles.flex2}
+                />
+            </View>
+        </View>
+    );
+
+    const renderConfirmation = () => (
+        <View style={styles.stepPage}>
+            <View style={styles.successContainer}>
+                <Animated.View style={{ transform: [{ scale: successScale }] }}>
+                    <View style={styles.successCircle}>
+                        <CheckCircle2 size={64} color={colors.textWhite} strokeWidth={3} />
+                    </View>
+                </Animated.View>
+
+                <Typography variant="sectionTitle" style={styles.successTitle}>Réservation confirmée !</Typography>
+                <Typography variant="body" color={colors.textSecondary} align="center" style={styles.successDesc}>
+                    Votre voyage est réservé. Préparez vos bagages et profitez de la route !
+                </Typography>
+
+                <View style={styles.refCard}>
+                    <Typography variant="caption" color={colors.textMuted}>Référence de réservation</Typography>
+                    <Typography variant="cardTitle" color={colors.primary}>#RW-{bookingId?.slice(-6).toUpperCase() || '12345'}</Typography>
+                </View>
+
+                <View style={styles.actionsContainer}>
+                    <Button
+                        title="Contacter le chauffeur"
+                        onPress={() => navigation.navigate('ChatDetail', { otherUser: trip.driver })}
+                        variant="outline"
+                        leftIcon={<MessageSquare size={20} color={colors.primary} />}
+                        style={styles.actionBtn}
+                    />
+                    <Button
+                        title="Voir mon billet"
+                        onPress={() => navigation.navigate('Ticket', { bookingId })}
+                        leftIcon={<Ticket size={20} color={colors.textWhite} />}
+                        style={styles.actionBtn}
+                    />
+                </View>
+
+                <TouchableOpacity style={styles.homeLink} onPress={() => navigation.navigate('Home')}>
+                    <Typography variant="bodyMedium" color={colors.textSecondary}>Retour à l'accueil</Typography>
                 </TouchableOpacity>
             </View>
         </View>
-    )
-}
+    );
+
+    const renderHeader = () => (
+        <View style={styles.header}>
+            <View style={styles.progressContainer}>
+                <View style={styles.progressBarBg}>
+                    <Animated.View
+                        style={[
+                            styles.progressBarFill,
+                            { width: progressAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }
+                        ]}
+                    />
+                </View>
+                <View style={styles.stepIndicators}>
+                    {[1, 2, 3].map((s) => (
+                        <View key={s} style={[styles.stepDot, step >= s && styles.stepDotActive]} />
+                    ))}
+                </View>
+            </View>
+        </View>
+    );
+
+    return (
+        <View style={styles.container}>
+            {renderHeader()}
+            <Animated.View
+                style={[
+                    styles.pagesContainer,
+                    { transform: [{ translateX: slideAnim }] }
+                ]}
+            >
+                {renderSummary()}
+                {renderPayment()}
+                {renderConfirmation()}
+            </Animated.View>
+        </View>
+    );
+};
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.background,
+        backgroundColor: colors.backgroundLight,
     },
-    scrollContent: {
-        padding: spacing.lg,
-        paddingBottom: 100,
+    header: {
+        paddingTop: 60,
+        backgroundColor: colors.backgroundCard,
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.lg,
     },
-    section: {
-        marginBottom: spacing.xl,
+    progressContainer: {
+        paddingVertical: spacing.md,
     },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: colors.dark[900],
-        marginBottom: spacing.md,
+    progressBarBg: {
+        height: 4,
+        backgroundColor: '#F1F5F9',
+        borderRadius: 2,
     },
-    card: {
-        backgroundColor: 'white',
-        borderRadius: 16,
-        padding: spacing.lg,
-        elevation: 2,
-        shadowColor: '#000',
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
+    progressBarFill: {
+        height: '100%',
+        backgroundColor: colors.primary,
+        borderRadius: 2,
     },
-    row: {
+    stepIndicators: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        alignItems: 'center',
-        marginVertical: spacing.xs,
+        marginTop: -6,
     },
-    label: {
-        fontSize: 14,
-        color: colors.dark[500],
+    stepDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#E2E8F0',
+        borderWidth: 2,
+        borderColor: colors.backgroundCard,
     },
-    value: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: colors.dark[900],
+    stepDotActive: {
+        backgroundColor: colors.primary,
     },
-    price: {
-        color: colors.primary[600],
-        fontWeight: 'bold',
-        fontSize: 18,
-    },
-    divider: {
-        height: 1,
-        backgroundColor: colors.dark[100],
-        marginVertical: spacing.sm,
-    },
-    paymentOption: {
+    pagesContainer: {
         flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: 'white',
-        padding: spacing.lg,
-        borderRadius: 12,
-        marginBottom: spacing.sm,
-        borderWidth: 1,
-        borderColor: 'transparent',
-    },
-    paymentOptionSelected: {
-        borderColor: colors.primary[500],
-        backgroundColor: colors.primary[50],
-    },
-    paymentInfo: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.md,
-    },
-    paymentText: {
-        fontSize: 16,
-        color: colors.dark[900],
-    },
-    footer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: 'white',
-        padding: spacing.lg,
-        paddingBottom: 30,
-        borderTopWidth: 1,
-        borderTopColor: colors.dark[100],
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    },
-    totalContainer: {
+        width: width * 3,
         flex: 1,
     },
-    totalLabel: {
-        fontSize: 12,
-        color: colors.dark[500],
+    stepPage: {
+        width: width,
+        padding: spacing.xl,
+        flex: 1,
     },
-    totalValue: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: colors.primary[600],
+    pageTitle: {
+        marginBottom: spacing.xl,
     },
-    confirmButton: {
-        backgroundColor: colors.primary[500],
-        paddingHorizontal: spacing.xl,
-        paddingVertical: 14,
-        borderRadius: 12,
+    summaryCard: {
+        backgroundColor: colors.backgroundCard,
+        borderRadius: radius.xxl,
+        padding: spacing.xl,
+        ...shadows.md,
+    },
+    summaryRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
     },
-    confirmButtonText: {
-        color: 'white',
-        fontWeight: 'bold',
-        fontSize: 16,
+    summaryText: {
+        marginLeft: spacing.lg,
     },
-})
+    summaryDivider: {
+        height: 1,
+        backgroundColor: '#F1F5F9',
+        marginVertical: spacing.lg,
+    },
+    summaryDetail: {
+        flex: 1,
+    },
+    nextBtn: {
+        marginTop: spacing.xxl,
+    },
+    payCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.backgroundCard,
+        borderRadius: radius.xl,
+        padding: spacing.lg,
+        marginBottom: spacing.md,
+        borderWidth: 2,
+        borderColor: 'transparent',
+        ...shadows.sm,
+    },
+    payCardActive: {
+        borderColor: colors.primary,
+        backgroundColor: '#F0FDF4',
+    },
+    payIconBox: {
+        width: 48,
+        height: 48,
+        borderRadius: radius.md,
+        backgroundColor: '#F8FAFC',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    payInfo: {
+        flex: 1,
+        marginLeft: spacing.lg,
+    },
+    buttonRow: {
+        flexDirection: 'row',
+        marginTop: spacing.xl,
+    },
+    flex1: { flex: 1 },
+    flex2: { flex: 2 },
+    successContainer: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingBottom: 60,
+    },
+    successCircle: {
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: colors.success,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.green,
+        marginBottom: spacing.xxl,
+    },
+    successTitle: {
+        marginBottom: spacing.md,
+    },
+    successDesc: {
+        marginBottom: spacing.xxxl,
+        paddingHorizontal: spacing.lg,
+    },
+    refCard: {
+        backgroundColor: '#F8FAFC',
+        borderRadius: radius.xl,
+        padding: spacing.lg,
+        alignItems: 'center',
+        width: '100%',
+        marginBottom: spacing.xxxl,
+    },
+    actionsContainer: {
+        width: '100%',
+        gap: spacing.md,
+    },
+    actionBtn: {
+        width: '100%',
+    },
+    homeLink: {
+        marginTop: spacing.xxl,
+    },
+});
 
-export default BookingScreen
+export default BookingScreen;

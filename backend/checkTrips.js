@@ -14,8 +14,12 @@ const db = knex({
 
 async function checkTrips() {
     try {
+        const users = await db('users').select('id', 'first_name', 'last_name', 'email', 'role', 'is_active');
+        console.log('--- All Users ---');
+        console.table(users);
+
         const trips = await db('trips').select('*');
-        console.log('--- All Trips ---');
+        console.log('\n--- All Trips ---');
         console.log(JSON.stringify(trips, null, 2));
 
         const count = await db('trips').count('* as count').first();

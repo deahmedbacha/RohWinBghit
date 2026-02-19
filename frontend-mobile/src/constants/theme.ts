@@ -1,104 +1,82 @@
-import { MD3LightTheme as DefaultTheme } from 'react-native-paper'
-
-export const theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    primary: '#10b981',
-    primaryContainer: '#d1fae5',
-    secondary: '#3b82f6',
-    secondaryContainer: '#dbeafe',
-    tertiary: '#f97316',
-    error: '#ef4444',
-    background: '#f8fafc',
-    surface: '#ffffff',
-    surfaceVariant: '#f1f5f9',
-    outline: '#cbd5e1',
-    outlineVariant: '#e2e8f0',
-    elevation: {
-      level0: 'transparent',
-      level1: '#f8fafc',
-      level2: '#f1f5f9',
-      level3: '#e2e8f0',
-      level4: '#cbd5e1',
-      level5: '#94a3b8',
-    },
-  },
-  fonts: {
-    ...DefaultTheme.fonts,
-    regular: {
-      fontFamily: 'Inter-Regular',
-      fontWeight: '400' as const,
-    },
-    medium: {
-      fontFamily: 'Inter-Medium',
-      fontWeight: '500' as const,
-    },
-    bold: {
-      fontFamily: 'Inter-Bold',
-      fontWeight: '700' as const,
-    },
-  },
-}
+import { Platform } from 'react-native';
 
 export const colors = {
-  primary: {
-    50: '#ecfdf5',
-    100: '#d1fae5',
-    200: '#a7f3d0',
-    300: '#6ee7b7',
-    400: '#34d399',
-    500: '#10b981',
-    600: '#059669',
-    700: '#047857',
-    800: '#065f46',
-    900: '#064e3b',
-  },
-  secondary: {
-    50: '#eff6ff',
-    100: '#dbeafe',
-    200: '#bfdbfe',
-    300: '#93c5fd',
-    400: '#60a5fa',
-    500: '#3b82f6',
-    600: '#2563eb',
-    700: '#1d4ed8',
-    800: '#1e40af',
-    900: '#1e3a8a',
-  },
-  dark: {
-    50: '#f8fafc',
-    100: '#f1f5f9',
-    200: '#e2e8f0',
-    300: '#cbd5e1',
-    400: '#94a3b8',
-    500: '#64748b',
-    600: '#475569',
-    700: '#334155',
-    800: '#1e293b',
-    900: '#0f172a',
-  },
-  error: '#ef4444',
-  warning: '#f59e0b',
-  success: '#10b981',
-  info: '#3b82f6',
-  background: '#f8fafc',
-}
+  primary: '#16A34A',
+  primaryLight: '#22C55E',
+  primaryDark: '#15803D',
+  primaryGradient: ['#16A34A', '#22C55E'],
+
+  dark: '#0F172A',
+  darkSecondary: '#1E293B',
+  darkTertiary: '#334155',
+
+  backgroundLight: '#F8FAFC',
+  backgroundCard: '#FFFFFF',
+  backgroundDark: '#0B1220',
+
+  textPrimary: '#0F172A',
+  textSecondary: '#64748B',
+  textMuted: '#94A3B8',
+  textWhite: '#FFFFFF',
+
+  danger: '#EF4444',
+  warning: '#F97316',
+  success: '#10B981',
+  info: '#3B82F6',
+
+  border: '#E2E8F0',
+  borderDark: '#334155',
+  overlay: 'rgba(15,23,42,0.6)',
+};
 
 export const spacing = {
-  xs: 4,
-  sm: 8,
-  md: 16,
-  lg: 24,
-  xl: 32,
-  xxl: 48,
-}
+  xs: 4, sm: 8, md: 12, lg: 16,
+  xl: 20, xxl: 24, xxxl: 32, huge: 48,
+};
 
-export const borderRadius = {
-  sm: 4,
-  md: 8,
-  lg: 12,
-  xl: 16,
-  xxl: 24,
-  full: 9999,
-}
+export const radius = {
+  sm: 8, md: 12, lg: 16, xl: 20,
+  xxl: 28, full: 999,
+};
+
+export const shadows = {
+  sm: Platform.select({
+    web: { boxShadow: '0px 1px 4px rgba(15, 23, 42, 0.06)' },
+    default: {
+      shadowColor: '#0F172A', shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
+    }
+  }),
+  md: Platform.select({
+    web: { boxShadow: '0px 4px 12px rgba(15, 23, 42, 0.10)' },
+    default: {
+      shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.10, shadowRadius: 12, elevation: 6,
+    }
+  }),
+  lg: Platform.select({
+    web: { boxShadow: '0px 8px 24px rgba(15, 23, 42, 0.15)' },
+    default: {
+      shadowColor: '#0F172A', shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.15, shadowRadius: 24, elevation: 12,
+    }
+  }),
+  green: Platform.select({
+    web: { boxShadow: '0px 4px 12px rgba(22, 163, 74, 0.30)' },
+    default: {
+      shadowColor: '#16A34A', shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.30, shadowRadius: 12, elevation: 8,
+    }
+  }),
+};
+
+export const typography = {
+  hero: { fontSize: 28, fontWeight: '700' as const, lineHeight: 36 },
+  sectionTitle: { fontSize: 22, fontWeight: '700' as const, lineHeight: 30 },
+  cardTitle: { fontSize: 18, fontWeight: '600' as const, lineHeight: 26 },
+  body: { fontSize: 16, fontWeight: '400' as const, lineHeight: 24 },
+  bodyMedium: { fontSize: 16, fontWeight: '500' as const, lineHeight: 24 },
+  caption: { fontSize: 13, fontWeight: '400' as const, lineHeight: 18 },
+  captionBold: { fontSize: 13, fontWeight: '600' as const, lineHeight: 18 },
+  micro: { fontSize: 11, fontWeight: '500' as const, lineHeight: 16 },
+};

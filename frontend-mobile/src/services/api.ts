@@ -39,10 +39,10 @@ api.interceptors.response.use(
         if (error.response?.status === 401 && !originalRequest._retry) {
             originalRequest._retry = true
 
-            try {
-                const { refreshToken } = useAuthStore.getState()
+            const { refreshToken, logout } = useAuthStore.getState()
 
-                if (refreshToken) {
+            if (refreshToken) {
+                try {
                     // Try to refresh token
                     const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
                         refreshToken,
@@ -58,12 +58,15 @@ api.interceptors.response.use(
                     }
 
                     return api(originalRequest)
+                } catch (refreshError) {
+                    // Refresh failed, logout user
+                    logout()
+                    return Promise.reject(refreshError)
                 }
-            } catch (refreshError) {
-                // Refresh failed, logout user
-                // The store listener in AppNavigator should handle the navigation to Login
-                useAuthStore.getState().logout()
-                return Promise.reject(refreshError)
+            } else {
+                // No refresh token available, logout user
+                logout()
+                return Promise.reject(error)
             }
         }
 

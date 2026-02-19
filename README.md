@@ -407,6 +407,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 <p align="center">
   🇩🇿 روح وين بغيت - Go Where You Want 🇩🇿
 </p>
+
 ```
 rohwinbghit
 ├─ README.md
@@ -514,52 +515,83 @@ rohwinbghit
 │  │  ├─ README.md
 │  │  └─ devices.json
 │  ├─ App.tsx
+│  ├─ app.json
+│  ├─ assets
 │  ├─ babel.config.js
+│  ├─ metro.config.js
 │  ├─ package-lock.json
 │  ├─ package.json
 │  ├─ src
 │  │  ├─ Image
 │  │  │  ├─ .localized
 │  │  │  ├─ full_page_zellige_background_image.png
-│  │  │  ├─ screen.png
 │  │  │  ├─ screen0.png
 │  │  │  ├─ screen1.png
-│  │  │  ├─ screen3.png
 │  │  │  ├─ screen5.png
-│  │  │  ├─ screen6.png
-│  │  │  ├─ screen7.png
-│  │  │  └─ zellige_background_image.png
+│  │  │  └─ screen6.png
+│  │  ├─ components
+│  │  │  ├─ common
+│  │  │  │  ├─ Button.tsx
+│  │  │  │  ├─ Container.tsx
+│  │  │  │  ├─ States.tsx
+│  │  │  │  └─ Typography.tsx
+│  │  │  └─ trips
+│  │  │     └─ TripCard.tsx
 │  │  ├─ constants
 │  │  │  ├─ config.ts
 │  │  │  └─ theme.ts
 │  │  ├─ navigation
-│  │  │  └─ AppNavigator.tsx
+│  │  │  ├─ AdminTabs.tsx
+│  │  │  ├─ AppNavigator.tsx
+│  │  │  ├─ AuthStack.tsx
+│  │  │  ├─ DriverTabs.tsx
+│  │  │  └─ PassengerTabs.tsx
 │  │  ├─ screens
+│  │  │  ├─ ChatDetailScreen.tsx
 │  │  │  ├─ OnboardingScreen.tsx
 │  │  │  ├─ SplashScreen.tsx
+│  │  │  ├─ UnauthorizedScreen.tsx
+│  │  │  ├─ admin
+│  │  │  │  ├─ AdminDashboardScreen.tsx
+│  │  │  │  ├─ AdminSettingsScreen.tsx
+│  │  │  │  ├─ ProfileScreen.tsx
+│  │  │  │  ├─ TripsMonitoringScreen.tsx
+│  │  │  │  ├─ UsersManagementScreen.tsx
+│  │  │  │  └─ VehiclesVerificationScreen.tsx
 │  │  │  ├─ auth
 │  │  │  │  ├─ LoginScreen.tsx
 │  │  │  │  └─ RegisterScreen.tsx
 │  │  │  ├─ driver
-│  │  │  │  └─ PublishTripScreen.tsx
-│  │  │  ├─ main
-│  │  │  │  ├─ HomeScreen.tsx
+│  │  │  │  ├─ AddVehicleScreen.tsx
+│  │  │  │  ├─ DriverDashboardScreen.tsx
+│  │  │  │  ├─ DriverDocumentsScreen.tsx
+│  │  │  │  ├─ DriverTripsScreen.tsx
+│  │  │  │  ├─ DriverVehiclesScreen.tsx
+│  │  │  │  ├─ DriverWalletScreen.tsx
 │  │  │  │  ├─ MessagesScreen.tsx
 │  │  │  │  ├─ ProfileScreen.tsx
-│  │  │  │  ├─ SearchResultsScreen.tsx
-│  │  │  │  ├─ SearchScreen.tsx
-│  │  │  │  ├─ TripDetailsScreen.tsx
-│  │  │  │  └─ TripsScreen.tsx
+│  │  │  │  ├─ PublishTripScreen.tsx
+│  │  │  │  ├─ TechnicalVerificationScreen.tsx
+│  │  │  │  └─ TripManageScreen.tsx
 │  │  │  └─ passenger
 │  │  │     ├─ BookingScreen.tsx
-│  │  │     └─ TicketScreen.tsx
+│  │  │     ├─ HomeScreen.tsx
+│  │  │     ├─ MessagesScreen.tsx
+│  │  │     ├─ ProfileScreen.tsx
+│  │  │     ├─ SearchResultsScreen.tsx
+│  │  │     ├─ SearchScreen.tsx
+│  │  │     ├─ TicketScreen.tsx
+│  │  │     ├─ TripDetailsScreen.tsx
+│  │  │     └─ TripsScreen.tsx
 │  │  ├─ services
 │  │  │  └─ api.ts
 │  │  ├─ store
 │  │  │  └─ authStore.ts
 │  │  └─ types
 │  │     └─ index.ts
-│  └─ tsconfig.json
+│  ├─ tsconfig.json
+│  └─ web
+│     └─ index.html
 └─ frontend-web
    ├─ design_completion_report.md
    ├─ design_migration_report.md
@@ -574,16 +606,10 @@ rohwinbghit
    │  │  ├─ .localized
    │  │  ├─ full_page_zellige_background_image.png
    │  │  ├─ maqam_echahid_zellige_pattern.png
-   │  │  ├─ screen.png
    │  │  ├─ screen0.png
    │  │  ├─ screen1.png
-   │  │  ├─ screen2.png
-   │  │  ├─ screen3.png
    │  │  ├─ screen5.png
-   │  │  ├─ screen6.png
-   │  │  ├─ screen7.png
-   │  │  ├─ soft_zellige_pattern_only.png
-   │  │  └─ zellige_background_image.png
+   │  │  └─ screen6.png
    │  ├─ components
    │  │  ├─ admin
    │  │  │  └─ AdminComponents.tsx
@@ -594,28 +620,28 @@ rohwinbghit
    │  │  │  ├─ Badge.tsx
    │  │  │  ├─ Button.tsx
    │  │  │  ├─ Card.tsx
+   │  │  │  ├─ ConfirmModal.tsx
+   │  │  │  ├─ EmptyState.tsx
+   │  │  │  ├─ ErrorState.tsx
    │  │  │  ├─ FiltersSidebar.tsx
    │  │  │  ├─ Input.tsx
    │  │  │  ├─ LoadingSpinner.tsx
    │  │  │  ├─ ProtectedRoute.tsx
+   │  │  │  ├─ ReviewModal.tsx
    │  │  │  ├─ SearchForm.tsx
+   │  │  │  ├─ Skeleton.tsx
    │  │  │  └─ TrustBadges.tsx
    │  │  ├─ layout
    │  │  │  ├─ AdminLayout.tsx
    │  │  │  ├─ DriverLayout.tsx
-   │  │  │  ├─ Footer.tsx
-   │  │  │  ├─ Hero.tsx
-   │  │  │  ├─ Layout.tsx
-   │  │  │  ├─ MobileNav.tsx
-   │  │  │  ├─ Navbar.tsx
-   │  │  │  ├─ PassengerLayout.tsx
-   │  │  │  └─ PassengerSpaceLayout.tsx
+   │  │  │  └─ PassengerLayout.tsx
    │  │  └─ trips
    │  │     ├─ TripCard.tsx
    │  │     └─ TripMap.tsx
    │  ├─ constants
    │  │  ├─ designTokens.ts
-   │  │  └─ wilayaCoords.ts
+   │  │  ├─ wilayaCoords.ts
+   │  │  └─ wilayas.ts
    │  ├─ index.css
    │  ├─ main.tsx
    │  ├─ pages
@@ -623,7 +649,11 @@ rohwinbghit
    │  │  ├─ MapSearch.tsx
    │  │  ├─ NotFound.tsx
    │  │  ├─ admin
+   │  │  │  ├─ AdminSettings.tsx
+   │  │  │  ├─ BookingsManagement.tsx
    │  │  │  ├─ Dashboard.tsx
+   │  │  │  ├─ DriversManagement.tsx
+   │  │  │  ├─ PaymentsManagement.tsx
    │  │  │  ├─ TripsMonitoring.tsx
    │  │  │  ├─ UsersManagement.tsx
    │  │  │  └─ VehiclesVerification.tsx
@@ -648,16 +678,11 @@ rohwinbghit
    │  │  │  ├─ Verification.tsx
    │  │  │  └─ Wallet.tsx
    │  │  ├─ passenger
-   │  │  │  ├─ Favorites.tsx
-   │  │  │  ├─ History.tsx
-   │  │  │  ├─ Inbox.tsx
    │  │  │  ├─ MyBookings.tsx
-   │  │  │  ├─ PassengerDashboard.tsx
-   │  │  │  ├─ PassengerSpace.tsx
+   │  │  │  ├─ PastTrips.tsx
+   │  │  │  ├─ Payments.tsx
    │  │  │  ├─ Profile.tsx
-   │  │  │  ├─ Reviews.tsx
-   │  │  │  ├─ SearchTrips.tsx
-   │  │  │  └─ Spending.tsx
+   │  │  │  └─ SearchTrips.tsx
    │  │  └─ trips
    │  │     ├─ Details.tsx
    │  │     ├─ Results.tsx

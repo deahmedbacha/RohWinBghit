@@ -1,315 +1,307 @@
-import { View, Text, StyleSheet, TouchableOpacity, Share } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
-import { Ionicons } from '@expo/vector-icons'
-import QRCode from 'react-native-qrcode-svg'
-import { colors, spacing } from '../../constants/theme'
+import React from 'react';
+import { View, StyleSheet, TouchableOpacity, Share, Image } from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
+import QRCode from 'react-native-qrcode-svg';
+import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { Container } from '../../components/common/Container';
+import { Typography } from '../../components/common/Typography';
+import { Button } from '../../components/common/Button';
 
 const TicketScreen = () => {
-  const navigation = useNavigation()
+  const navigation = useNavigation<any>();
+  const route = useRoute();
+  const { bookingId } = route.params as any || {};
 
   const handleShare = async () => {
     try {
       await Share.share({
-        message: 'Mon billet RohWinBghit - Trajet Alger vers Oran le 15/01/2024',
-      })
+        message: `Mon billet RohWinBghit - Réservation ${bookingId || 'BK-12345'}`,
+      });
     } catch (error) {
-      console.error(error)
+      console.error(error);
     }
-  }
+  };
+
+  const statusColor = colors.success;
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={colors.dark[700]} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Mon billet</Text>
-        <TouchableOpacity onPress={handleShare}>
-          <Ionicons name="share-outline" size={24} color={colors.dark[700]} />
-        </TouchableOpacity>
-      </View>
+    <View style={styles.wrapper}>
+      <Container scrollable padding={0} style={styles.container}>
+        {/* Custom Header */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+            <Ionicons name="close" size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Typography variant="cardTitle">Confirmation</Typography>
+          <TouchableOpacity onPress={handleShare} style={styles.iconBtn}>
+            <Ionicons name="share-social-outline" size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+        </View>
 
-      {/* Ticket Card */}
-      <View style={styles.ticketContainer}>
-        <View style={styles.ticket}>
-          {/* Ticket Header */}
-          <View style={styles.ticketHeader}>
-            <View style={styles.logoContainer}>
-              <Text style={styles.logoIcon}>🚗</Text>
-              <Text style={styles.logoText}>RohWinBghit</Text>
-            </View>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>Confirmé</Text>
-            </View>
-          </View>
-
-          {/* Route Info */}
-          <View style={styles.routeSection}>
-            <View style={styles.routeInfo}>
-              <Text style={styles.city}>Alger</Text>
-              <Text style={styles.time}>08:00</Text>
-            </View>
-            <View style={styles.routeLine}>
-              <View style={styles.dot} />
-              <View style={styles.line} />
-              <Ionicons name="car" size={20} color={colors.primary[600]} />
-              <View style={styles.line} />
-              <View style={styles.dot} />
-            </View>
-            <View style={styles.routeInfo}>
-              <Text style={styles.city}>Oran</Text>
-              <Text style={styles.time}>12:30</Text>
-            </View>
-          </View>
-
-          {/* Divider */}
-          <View style={styles.divider}>
-            <View style={styles.cutoutLeft} />
-            <View style={styles.dashedLine} />
-            <View style={styles.cutoutRight} />
-          </View>
-
-          {/* Details */}
-          <View style={styles.detailsSection}>
-            <View style={styles.detailRow}>
-              <View style={styles.detail}>
-                <Text style={styles.detailLabel}>Date</Text>
-                <Text style={styles.detailValue}>15 Jan 2024</Text>
+        {/* Ticket Container */}
+        <View style={styles.ticketWrapper}>
+          <View style={styles.ticket}>
+            {/* Status Section */}
+            <View style={[styles.ticketHeader, { backgroundColor: statusColor }]}>
+              <View style={styles.logoRow}>
+                <Ionicons name="car" size={24} color={colors.textWhite} />
+                <Typography variant="cardTitle" color={colors.textWhite}>RohWinBghit</Typography>
               </View>
-              <View style={styles.detail}>
-                <Text style={styles.detailLabel}>Passagers</Text>
-                <Text style={styles.detailValue}>2 places</Text>
+              <View style={styles.statusBadge}>
+                <Typography variant="micro" color={statusColor} style={{ fontWeight: 'bold' }}>CONFIRMÉ</Typography>
               </View>
             </View>
-            <View style={styles.detailRow}>
-              <View style={styles.detail}>
-                <Text style={styles.detailLabel}>Conducteur</Text>
-                <Text style={styles.detailValue}>Ahmed B.</Text>
+
+            <View style={styles.ticketContent}>
+              {/* Route */}
+              <View style={styles.routeRow}>
+                <View style={{ flex: 1 }}>
+                  <Typography variant="caption" color={colors.textMuted}>DÉPART</Typography>
+                  <Typography variant="sectionTitle">Alger</Typography>
+                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>08:00</Typography>
+                </View>
+                <View style={styles.routeIcon}>
+                  <Ionicons name="arrow-forward" size={20} color={colors.textMuted} />
+                </View>
+                <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                  <Typography variant="caption" color={colors.textMuted}>ARRIVÉE</Typography>
+                  <Typography variant="sectionTitle">Oran</Typography>
+                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>12:30</Typography>
+                </View>
               </View>
-              <View style={styles.detail}>
-                <Text style={styles.detailLabel}>Prix</Text>
-                <Text style={styles.detailValue}>1,600 DZD</Text>
+
+              {/* Perforation Divider */}
+              <View style={styles.perforation}>
+                <View style={styles.cutoutLeft} />
+                <View style={styles.dashedLine} />
+                <View style={styles.cutoutRight} />
+              </View>
+
+              {/* Details Grid */}
+              <View style={styles.detailsGrid}>
+                <View style={styles.detailItem}>
+                  <Typography variant="caption" color={colors.textMuted}>DATE</Typography>
+                  <Typography variant="bodyMedium">15 Jan 2024</Typography>
+                </View>
+                <View style={styles.detailItem}>
+                  <Typography variant="caption" color={colors.textMuted}>PASSAGERS</Typography>
+                  <Typography variant="bodyMedium">2 Places</Typography>
+                </View>
+                <View style={styles.detailItem}>
+                  <Typography variant="caption" color={colors.textMuted}>CONDUCTEUR</Typography>
+                  <Typography variant="bodyMedium">Ahmed B.</Typography>
+                </View>
+                <View style={styles.detailItem}>
+                  <Typography variant="caption" color={colors.textMuted}>PRIX TOTAL</Typography>
+                  <Typography variant="bodyMedium" style={{ color: colors.primary }}>1,600 DZD</Typography>
+                </View>
+              </View>
+
+              {/* QR Section */}
+              <View style={styles.qrContainer}>
+                <View style={styles.qrBg}>
+                  <QRCode
+                    value={bookingId || "BOOKING_123456"}
+                    size={140}
+                    color={colors.dark}
+                    backgroundColor="white"
+                  />
+                </View>
+                <Typography variant="micro" color={colors.textMuted} style={styles.qrHint}>
+                  Présentez ce code au conducteur lors du départ
+                </Typography>
+                <Typography variant="cardTitle" style={styles.bookingId}>BK-{bookingId?.slice(-6).toUpperCase() || '123456'}</Typography>
               </View>
             </View>
-          </View>
-
-          {/* QR Code */}
-          <View style={styles.qrSection}>
-            <QRCode
-              value="BOOKING_123456"
-              size={150}
-              color={colors.dark[900]}
-              backgroundColor="white"
-            />
-            <Text style={styles.qrText}>Présentez ce QR code au conducteur</Text>
-            <Text style={styles.bookingId}>N° BK-123456</Text>
           </View>
         </View>
-      </View>
 
-      {/* Actions */}
-      <View style={styles.actions}>
-        <TouchableOpacity style={styles.actionButton}>
-          <Ionicons name="call-outline" size={24} color={colors.primary[600]} />
-          <Text style={styles.actionText}>Appeler</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.actionButton}>
-          <Ionicons name="chatbubble-outline" size={24} color={colors.primary[600]} />
-          <Text style={styles.actionText}>Message</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.actionButton, styles.cancelButton]}>
-          <Ionicons name="close-circle-outline" size={24} color={colors.error} />
-          <Text style={[styles.actionText, styles.cancelText]}>Annuler</Text>
-        </TouchableOpacity>
-      </View>
+        {/* Action Section */}
+        <View style={styles.actionSection}>
+          <Typography variant="cardTitle" style={{ marginBottom: spacing.md }}>Contacter le conducteur</Typography>
+          <View style={styles.actionGrid}>
+            <TouchableOpacity style={styles.actionCard}>
+              <View style={[styles.actionIcon, { backgroundColor: '#eff6ff' }]}>
+                <Ionicons name="call" size={22} color="#3b82f6" />
+              </View>
+              <Typography variant="caption">Appeler</Typography>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionCard}>
+              <View style={[styles.actionIcon, { backgroundColor: '#f0fdf4' }]}>
+                <Ionicons name="chatbubble" size={22} color="#22c55e" />
+              </View>
+              <Typography variant="caption">Message</Typography>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.actionCard}>
+              <View style={[styles.actionIcon, { backgroundColor: '#fef2f2' }]}>
+                <Ionicons name="alert-circle" size={22} color={colors.danger} />
+              </View>
+              <Typography variant="caption" color={colors.danger}>Aide</Typography>
+            </TouchableOpacity>
+          </View>
+          <Button
+            title="Retour à l'accueil"
+            onPress={() => navigation.navigate('Main')}
+            variant="outline"
+            style={{ marginTop: spacing.xl }}
+          />
+        </View>
+        <View style={{ height: 40 }} />
+      </Container>
     </View>
-  )
-}
+  );
+};
 
 const styles = StyleSheet.create({
-  container: {
+  wrapper: {
     flex: 1,
-    backgroundColor: colors.dark[50],
+    backgroundColor: colors.backgroundLight,
+  },
+  container: {
+    paddingHorizontal: spacing.lg,
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.lg,
-    paddingTop: 60,
-    backgroundColor: 'white',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    marginTop: 40,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: colors.dark[900],
+  iconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.backgroundCard,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...shadows.sm,
   },
-  ticketContainer: {
-    padding: spacing.lg,
+  ticketWrapper: {
+    shadowColor: colors.dark,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 10,
   },
   ticket: {
-    backgroundColor: 'white',
-    borderRadius: 20,
+    backgroundColor: colors.backgroundCard,
+    borderRadius: radius.xxl,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 8,
   },
   ticketHeader: {
+    padding: spacing.lg,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.lg,
-    backgroundColor: colors.primary[600],
   },
-  logoContainer: {
+  logoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  logoIcon: {
-    fontSize: 24,
-    marginRight: spacing.sm,
-  },
-  logoText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: 'bold',
+    gap: spacing.sm,
   },
   statusBadge: {
-    backgroundColor: 'white',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: 12,
+    backgroundColor: colors.backgroundCard,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.full,
   },
-  statusText: {
-    color: colors.primary[600],
-    fontWeight: '600',
-    fontSize: 12,
+  ticketContent: {
+    padding: spacing.lg,
   },
-  routeSection: {
+  routeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.lg,
+    paddingVertical: spacing.md,
   },
-  routeInfo: {
+  routeIcon: {
+    width: 40,
     alignItems: 'center',
   },
-  city: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: colors.dark[900],
-  },
-  time: {
-    fontSize: 14,
-    color: colors.dark[500],
-    marginTop: spacing.xs,
-  },
-  routeLine: {
-    flex: 1,
+  perforation: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: spacing.lg,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.primary[600],
-  },
-  line: {
-    flex: 1,
-    height: 2,
-    backgroundColor: colors.primary[200],
-  },
-  divider: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    marginVertical: spacing.md,
+    marginHorizontal: -spacing.lg,
     position: 'relative',
   },
   cutoutLeft: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.dark[50],
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.backgroundLight,
     position: 'absolute',
-    left: -10,
+    left: -12,
   },
   cutoutRight: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.dark[50],
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.backgroundLight,
     position: 'absolute',
-    right: -10,
+    right: -12,
   },
   dashedLine: {
     flex: 1,
-    height: 1,
-    borderStyle: 'dashed',
     borderWidth: 1,
-    borderColor: colors.dark[200],
-    marginHorizontal: spacing.lg,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    borderRadius: 1,
+    height: 0,
+    marginHorizontal: 20,
   },
-  detailsSection: {
-    padding: spacing.lg,
-  },
-  detailRow: {
+  detailsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginBottom: spacing.xl,
   },
-  detail: {
-    flex: 1,
+  detailItem: {
+    width: '45%',
   },
-  detailLabel: {
-    fontSize: 12,
-    color: colors.dark[400],
-    marginBottom: spacing.xs,
-  },
-  detailValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.dark[900],
-  },
-  qrSection: {
+  qrContainer: {
     alignItems: 'center',
-    padding: spacing.lg,
-    backgroundColor: colors.dark[50],
+    paddingTop: spacing.md,
   },
-  qrText: {
-    fontSize: 14,
-    color: colors.dark[500],
+  qrBg: {
+    padding: spacing.md,
+    backgroundColor: colors.backgroundCard,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  qrHint: {
     marginTop: spacing.md,
     textAlign: 'center',
   },
   bookingId: {
-    fontSize: 12,
-    color: colors.dark[400],
-    marginTop: spacing.xs,
+    marginTop: 8,
+    letterSpacing: 2,
   },
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    padding: spacing.lg,
-    backgroundColor: 'white',
-  },
-  actionButton: {
-    alignItems: 'center',
+  actionSection: {
+    marginTop: spacing.xl,
     padding: spacing.md,
+    backgroundColor: colors.backgroundCard,
+    borderRadius: radius.lg,
+    ...shadows.sm,
   },
-  actionText: {
-    marginTop: spacing.xs,
-    color: colors.primary[600],
-    fontWeight: '500',
+  actionGrid: {
+    flexDirection: 'row',
+    gap: spacing.md,
   },
-  cancelButton: {},
-  cancelText: {
-    color: colors.error,
+  actionCard: {
+    flex: 1,
+    alignItems: 'center',
+    gap: spacing.xs,
   },
-})
+  actionIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
 
-export default TicketScreen
+export default TicketScreen;

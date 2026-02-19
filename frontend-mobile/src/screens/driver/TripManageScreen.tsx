@@ -6,9 +6,23 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { tripsApi, bookingsApi } from '../../services/api'
+import { colors, spacing, borderRadius } from '../../constants/theme'
+import { Button } from '../../components/common/Button'
 
 export default function TripManageScreen({ route, navigation }: any) {
-    const { tripId } = route.params
+    const { tripId } = route.params || {}
+
+    if (!tripId) {
+        return (
+            <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+                <Text style={styles.errorText}>ID du trajet manquant</Text>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                    <Text style={{ color: colors.primary }}>Retour</Text>
+                </TouchableOpacity>
+            </View>
+        )
+    }
+
     const [refreshing, setRefreshing] = useState(false)
     const queryClient = useQueryClient()
 
@@ -85,7 +99,7 @@ export default function TripManageScreen({ route, navigation }: any) {
     if (tripLoading) {
         return (
             <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-                <ActivityIndicator size="large" color="#10b981" />
+                <ActivityIndicator size="large" color={colors.primary} />
             </View>
         )
     }
@@ -103,7 +117,7 @@ export default function TripManageScreen({ route, navigation }: any) {
         <View style={styles.container}>
             <ScrollView
                 style={{ flex: 1 }}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
                 showsVerticalScrollIndicator={false}
             >
                 {/* Header */}
@@ -252,6 +266,7 @@ export default function TripManageScreen({ route, navigation }: any) {
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#f8fafc' },
+    errorText: { fontSize: 16, color: '#ef4444', marginBottom: 16 },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12 },
     backBtn: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
     headerTitle: { fontSize: 18, fontWeight: '800', color: '#0f172a' },

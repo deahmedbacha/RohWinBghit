@@ -1,188 +1,286 @@
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native'
-import { useState } from 'react'
-import { useNavigation } from '@react-navigation/native'
-import { Ionicons } from '@expo/vector-icons'
-import { colors, spacing } from '../../constants/theme'
-import { authApi } from '../../services/api'
-import { useAuthStore } from '../../store/authStore'
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  StyleSheet,
+  View,
+  TextInput,
+  TouchableOpacity,
+  Animated,
+  Dimensions,
+  KeyboardAvoidingView,
+  Platform,
+  Alert,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Mail, Lock, Eye, EyeOff } from 'lucide-react-native';
+import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
+import { Typography } from '../../components/common/Typography';
+import { Button } from '../../components/common/Button';
+import { authApi } from '../../services/api';
+import { useAuthStore } from '../../store/authStore';
+
+const { height } = Dimensions.get('window');
 
 const LoginScreen = () => {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const navigation = useNavigation()
+  const navigation = useNavigation<any>();
+  const login = useAuthStore((state) => state.login);
 
-  const login = useAuthStore((state) => state.login)
-  const setTokens = useAuthStore((state) => state.setTokens)
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [focusedInput, setFocusedInput] = useState<string | null>(null);
+
+  const slideAnim = useRef(new Animated.Value(50)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 600,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start();
+  }, []);
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert('Erreur', 'Veuillez remplir tous les champs')
-      return
+      Alert.alert('Erreur', 'Veuillez remplir tous les champs');
+      return;
     }
 
-    setIsLoading(true)
+    setIsLoading(true);
     try {
-      // 1. Authenticate with backend
-      const response = await authApi.login(email, password)
-      const { user, accessToken, refreshToken } = response.data.data
-
-      // 2. Update store
-      login(user, accessToken, refreshToken)
-
+      const response = await authApi.login(email, password);
+      const { user, accessToken, refreshToken } = response.data.data;
+      login(user, accessToken, refreshToken);
     } catch (error: any) {
-      console.error(error)
-      const message = error.response?.data?.message || 'Erreur de connexion. Veuillez vérifier vos identifiants.'
-      Alert.alert('Erreur', message)
+      console.error(error);
+      const message = error.response?.data?.message || 'Identifiants incorrects';
+      Alert.alert('Erreur', message);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
-    >
-      <View style={styles.header}>
-        <Text style={styles.title}>Bienvenue!</Text>
-        <Text style={styles.subtitle}>Connectez-vous pour continuer</Text>
-      </View>
-
-      <View style={styles.form}>
-        <View style={styles.inputContainer}>
-          <Ionicons name="mail-outline" size={20} color={colors.dark[400]} style={styles.inputIcon} />
-          <TextInput
-            style={styles.input}
-            placeholder="Email"
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
+    <View style={styles.container}>
+      {/* Top Hero Section (35%) */}
+      <LinearGradient
+        colors={colors.primaryGradient as [string, string]}
+        style={styles.hero}
+      >
+        <View style={styles.heroContent}>
+          <Typography variant="hero" color={colors.textWhite} align="center">
+            RohWinBghit
+          </Typography>
+          <Typography variant="body" color={colors.textWhite} align="center" style={styles.tagline}>
+            Voyagez ensemble, vivez mieux 🇩🇿
+          </Typography>
         </View>
+      </LinearGradient>
 
-        <View style={styles.inputContainer}>
-          <Ionicons name="lock-closed-outline" size={20} color={colors.dark[400]} style={styles.inputIcon} />
-          <TextInput
-            style={styles.input}
-            placeholder="Mot de passe"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-          />
-          <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-            <Ionicons
-              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              size={20}
-              color={colors.dark[400]}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity style={styles.forgotPassword}>
-          <Text style={styles.forgotPasswordText}>Mot de passe oublié?</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.loginButton, isLoading && styles.loginButtonDisabled]}
-          onPress={handleLogin}
-          disabled={isLoading}
+      {/* Login Card Section (65%) */}
+      <Animated.View
+        style={[
+          styles.card,
+          {
+            opacity: opacityAnim,
+            transform: [{ translateY: slideAnim }],
+          },
+        ]}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.formContainer}
         >
-          <Text style={styles.loginButtonText}>
-            {isLoading ? 'Connexion...' : 'Se connecter'}
-          </Text>
-        </TouchableOpacity>
+          <Typography variant="sectionTitle" style={styles.welcomeText}>
+            Bon retour !
+          </Typography>
+          <Typography variant="body" color={colors.textSecondary} style={styles.subtitle}>
+            Connectez-vous à votre compte
+          </Typography>
 
-        <View style={styles.registerContainer}>
-          <Text style={styles.registerText}>Pas encore de compte? </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Register' as never)}>
-            <Text style={styles.registerLink}>S'inscrire</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </KeyboardAvoidingView>
-  )
-}
+          {/* Email Input */}
+          <View style={styles.inputGroup}>
+            <Typography variant="captionBold" color={colors.textSecondary} style={styles.label}>
+              Email
+            </Typography>
+            <View
+              style={[
+                styles.inputContainer,
+                focusedInput === 'email' && styles.inputContainerFocused,
+              ]}
+            >
+              <Mail size={20} color={focusedInput === 'email' ? colors.primary : colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                placeholder="votre@email.com"
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedInput('email')}
+                onBlur={() => setFocusedInput(null)}
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+            </View>
+          </View>
+
+          {/* Password Input */}
+          <View style={styles.inputGroup}>
+            <View style={styles.labelRow}>
+              <Typography variant="captionBold" color={colors.textSecondary} style={styles.label}>
+                Mot de passe
+              </Typography>
+              <TouchableOpacity onPress={() => {/* Handle forgot password */ }}>
+                <Typography variant="captionBold" color={colors.primary}>
+                  Oublié ?
+                </Typography>
+              </TouchableOpacity>
+            </View>
+            <View
+              style={[
+                styles.inputContainer,
+                focusedInput === 'password' && styles.inputContainerFocused,
+              ]}
+            >
+              <Lock size={20} color={focusedInput === 'password' ? colors.primary : colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                placeholder="••••••••"
+                value={password}
+                onChangeText={setPassword}
+                onFocus={() => setFocusedInput('password')}
+                onBlur={() => setFocusedInput(null)}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                {showPassword ? (
+                  <EyeOff size={20} color={colors.textMuted} />
+                ) : (
+                  <Eye size={20} color={colors.textMuted} />
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <Button
+            title="Se connecter"
+            onPress={handleLogin}
+            loading={isLoading}
+            style={styles.loginButton}
+          />
+
+          <View style={styles.dividerContainer}>
+            <View style={styles.dividerLine} />
+            <Typography variant="caption" color={colors.textMuted} style={styles.dividerText}>
+              ou
+            </Typography>
+            <View style={styles.dividerLine} />
+          </View>
+
+          <Button
+            title="Créer un compte"
+            onPress={() => navigation.navigate('Register')}
+            variant="ghost"
+          />
+        </KeyboardAvoidingView>
+      </Animated.View>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'white',
-    padding: spacing.xl,
+    backgroundColor: colors.backgroundLight,
   },
-  header: {
-    marginTop: 60,
-    marginBottom: 40,
+  hero: {
+    height: height * 0.4,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: colors.dark[900],
-    marginBottom: spacing.sm,
+  heroContent: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: 40,
+  },
+  tagline: {
+    marginTop: spacing.sm,
+    opacity: 0.9,
+  },
+  card: {
+    flex: 1,
+    marginTop: -40,
+    backgroundColor: colors.backgroundCard,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xxl,
+    ...shadows.lg,
+  },
+  formContainer: {
+    flex: 1,
+  },
+  welcomeText: {
+    marginBottom: spacing.xs,
   },
   subtitle: {
-    fontSize: 16,
-    color: colors.dark[500],
+    marginBottom: spacing.xxl,
   },
-  form: {
-    gap: spacing.md,
+  inputGroup: {
+    marginBottom: spacing.lg,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  label: {
+    marginBottom: spacing.xs,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.dark[200],
-    borderRadius: 12,
-    paddingHorizontal: spacing.md,
     height: 56,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: '#F8FAFC',
   },
-  inputIcon: {
-    marginRight: spacing.sm,
+  inputContainerFocused: {
+    borderColor: colors.primary,
+    backgroundColor: colors.backgroundCard,
   },
   input: {
     flex: 1,
+    marginLeft: spacing.md,
     fontSize: 16,
-    color: colors.dark[900],
-  },
-  forgotPassword: {
-    alignSelf: 'flex-end',
-  },
-  forgotPasswordText: {
-    color: colors.primary[600],
-    fontSize: 14,
+    color: colors.textPrimary,
   },
   loginButton: {
-    backgroundColor: colors.primary[600],
-    height: 56,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
   },
-  loginButtonDisabled: {
-    opacity: 0.7,
-  },
-  loginButtonText: {
-    color: 'white',
-    fontSize: 18,
-    fontWeight: '600',
-  },
-  registerContainer: {
+  dividerContainer: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: spacing.lg,
+    alignItems: 'center',
+    marginVertical: spacing.xl,
   },
-  registerText: {
-    color: colors.dark[500],
-    fontSize: 14,
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
   },
-  registerLink: {
-    color: colors.primary[600],
-    fontSize: 14,
-    fontWeight: '600',
+  dividerText: {
+    marginHorizontal: spacing.md,
   },
-})
+});
 
-export default LoginScreen
+export default LoginScreen;
