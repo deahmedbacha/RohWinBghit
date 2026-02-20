@@ -122,7 +122,7 @@ class BookingsController {
 
     getById = async (req, res) => {
         try {
-            const booking = await this.db('bookings').where({ id: req.params.id }).first();
+            const booking = await this.bookingModel.findByIdWithDetails(req.params.id);
             if (!booking) {
                 return ResponseUtil.notFound(res, 'Booking not found');
             }
@@ -212,18 +212,17 @@ class BookingsController {
                 const currentStatus = booking.status;
                 if (currentStatus === status) return booking;
 
-                // Seat management: moving TO confirmed — decrement
-                if (status === 'confirmed' && currentStatus !== 'confirmed') {
+                const isCurrentReserving = ['pending', 'confirmed'].includes(currentStatus);
+                const isNewReserving = ['pending', 'confirmed'].includes(status);
+
+                if (!isCurrentReserving && isNewReserving) {
                     if (booking.available_seats < booking.num_seats) {
                         throw new Error('OVERBOOKING');
                     }
                     await trx('trips')
                         .where({ id: booking.trip_id })
                         .decrement('available_seats', booking.num_seats);
-                }
-
-                // Seat management: moving AWAY from confirmed — increment
-                if (currentStatus === 'confirmed' && (status === 'rejected' || status === 'cancelled')) {
+                } else if (isCurrentReserving && !isNewReserving) {
                     const newAvailable = Math.min(booking.available_seats + booking.num_seats, booking.total_seats);
                     await trx('trips')
                         .where({ id: booking.trip_id })

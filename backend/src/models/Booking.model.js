@@ -77,23 +77,28 @@ class BookingModel {
 
     formatted.trip = {
       id: booking.trip_id,
-      departure_time: booking.departure_time,
-      from_city: booking.from_city,
-      to_city: booking.to_city,
-      driver_id: booking.driver_id,
+      departure: {
+        date: booking.departure_time,
+        time: booking.departure_time
+      },
+      from: { city: booking.from_city },
+      to: { city: booking.to_city },
+      driverId: booking.driver_id,
       driver: {
         id: booking.driver_id,
-        first_name: booking.driver_first_name,
-        last_name: booking.driver_last_name,
-        avatar_url: booking.driver_avatar
+        firstName: booking.driver_first_name,
+        lastName: booking.driver_last_name,
+        fullName: `${booking.driver_first_name} ${booking.driver_last_name}`,
+        avatarUrl: booking.driver_avatar
       }
     };
 
     formatted.passenger = {
       id: booking.passenger_id,
-      first_name: booking.passenger_first_name,
-      last_name: booking.passenger_last_name,
-      avatar_url: booking.passenger_avatar
+      firstName: booking.passenger_first_name,
+      lastName: booking.passenger_last_name,
+      fullName: `${booking.passenger_first_name} ${booking.passenger_last_name}`,
+      avatarUrl: booking.passenger_avatar
     };
 
     return formatted;
@@ -161,15 +166,23 @@ class BookingModel {
       const formatted = this.format(booking);
       formatted.trip = {
         id: booking.trip_id,
-        departure_time: booking.departure_time,
-        from_city: booking.from_city,
-        to_city: booking.to_city,
-        driver_id: booking.driver_id,
+        departure: {
+          date: booking.departure_time,
+          time: booking.departure_time
+        },
+        from: {
+          city: booking.from_city
+        },
+        to: {
+          city: booking.to_city
+        },
+        driverId: booking.driver_id,
         driver: {
           id: booking.driver_id,
-          first_name: booking.driver_first_name,
-          last_name: booking.driver_last_name,
-          avatar_url: booking.driver_avatar
+          firstName: booking.driver_first_name,
+          lastName: booking.driver_last_name,
+          fullName: `${booking.driver_first_name} ${booking.driver_last_name}`,
+          avatarUrl: booking.driver_avatar
         }
       };
       return formatted;
@@ -224,9 +237,10 @@ class BookingModel {
       const formatted = this.format(booking);
       formatted.passenger = {
         id: booking.passenger_id,
-        first_name: booking.passenger_first_name,
-        last_name: booking.passenger_last_name,
-        avatar_url: booking.passenger_avatar
+        firstName: booking.passenger_first_name,
+        lastName: booking.passenger_last_name,
+        fullName: `${booking.passenger_first_name} ${booking.passenger_last_name}`,
+        avatarUrl: booking.passenger_avatar
       };
       return formatted;
     });
@@ -261,16 +275,16 @@ class BookingModel {
 
     return {
       id: booking.id,
-      trip_id: booking.trip_id,
-      passenger_id: booking.passenger_id,
-      num_seats: booking.num_seats,
-      total_price: booking.total_price,
+      tripId: booking.trip_id,
+      passengerId: booking.passenger_id,
+      numSeats: booking.num_seats,
+      totalPrice: booking.total_price,
       status: booking.status,
-      payment_status: booking.payment_status,
-      payment_method: booking.payment_method,
-      cancel_reason: booking.cancel_reason,
-      created_at: booking.created_at,
-      updated_at: booking.updated_at
+      paymentStatus: booking.payment_status,
+      paymentMethod: booking.payment_method,
+      cancelReason: booking.cancel_reason,
+      createdAt: booking.created_at,
+      updatedAt: booking.updated_at
     };
   }
 }

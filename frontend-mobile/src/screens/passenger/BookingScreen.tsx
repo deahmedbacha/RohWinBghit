@@ -7,6 +7,7 @@ import {
     Dimensions,
     Image,
     Platform,
+    Alert,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -87,6 +88,12 @@ const BookingScreen = () => {
             setBookingId(data.data.data.id);
             queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
             setStep(3);
+        },
+        onError: (error: any) => {
+            Alert.alert(
+                'Erreur de réservation',
+                error?.response?.data?.message || 'Une erreur est survenue lors de la réservation. Veuillez réessayer.'
+            );
         },
     });
 
