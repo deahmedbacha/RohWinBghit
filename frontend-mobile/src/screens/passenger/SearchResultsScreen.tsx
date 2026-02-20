@@ -10,6 +10,8 @@ import {
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, SlidersHorizontal, ArrowUpDown } from 'lucide-react-native';
+import { format, isToday } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
@@ -80,7 +82,7 @@ const SearchResultsScreen = () => {
                     {params.from?.name || 'Départ'} → {params.to?.name || 'Destination'}
                 </Typography>
                 <Typography variant="caption" color={colors.textSecondary}>
-                    {params.seats || 1} passager(s) • Aujourd'hui
+                    {params.seats || 1} passager(s) • {params.date && isToday(new Date(params.date)) ? "Aujourd'hui" : (params.date ? format(new Date(params.date), 'd MMM yyyy', { locale: fr }) : "Aujourd'hui")}
                 </Typography>
             </View>
             <TouchableOpacity style={styles.filterBtn}>

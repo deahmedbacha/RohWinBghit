@@ -2,11 +2,11 @@ import React, { useRef } from 'react';
 import {
     StyleSheet,
     View,
-    Image,
     Animated,
     Pressable,
     Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Star, CheckCircle2, MapPin, ArrowRight, Car } from 'lucide-react-native';
 import { colors, spacing, radius, shadows, typography } from '../../constants/theme';
@@ -17,7 +17,7 @@ interface TripCardProps {
     onPress: () => void;
 }
 
-export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
+export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) => {
     const scaleAnim = useRef(new Animated.Value(1)).current;
 
     const handlePressIn = () => {
@@ -42,8 +42,17 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
         pricing,
         seats,
         vehicle,
-        duration = "3h 30min", // Fallback if not provided
+        distance
     } = trip;
+
+    const formatDuration = (minutes: number) => {
+        if (!minutes) return "Non précisé";
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        return m > 0 ? `${h}h ${m}min` : `${h}h`;
+    };
+
+    const duration = distance?.durationMinutes ? formatDuration(distance.durationMinutes) : "Non précisé";
 
     const totalSeats = seats?.total || 4;
     const availableSeats = seats?.available || 0;
@@ -74,7 +83,13 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
                         <View style={styles.driverSection}>
                             <View style={styles.avatarWrapper}>
                                 {driver?.avatar ? (
-                                    <Image source={{ uri: driver.avatar }} style={styles.avatar} />
+                                    <Image
+                                        source={{ uri: driver.avatar }}
+                                        style={styles.avatar}
+                                        cachePolicy="memory-disk"
+                                        contentFit="cover"
+                                        transition={200}
+                                    />
                                 ) : (
                                     <View style={[styles.avatar, styles.placeholderAvatar]}>
                                         <Typography variant="bodyMedium" color={colors.primary}>
@@ -92,7 +107,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
                                     <View style={styles.ratingBadge}>
                                         <Star size={12} color="#FBBF24" fill="#FBBF24" />
                                         <Typography variant="micro" color={colors.textSecondary} style={styles.ratingText}>
-                                            4.8
+                                            {driver?.rating ? driver.rating.toString() : 'Nouveau'}
                                         </Typography>
                                     </View>
                                     {driver?.isVerified && (
@@ -134,7 +149,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
                         <View style={styles.vehicleInfo}>
                             <Car size={16} color={colors.textSecondary} />
                             <Typography variant="caption" color={colors.textSecondary} style={styles.vehicleText}>
-                                {vehicle?.model || "Véhicule"}
+                                {vehicle?.make && vehicle?.model ? `${vehicle.make} ${vehicle.model}` : (vehicle?.model || "Véhicule")}
                             </Typography>
                             <View style={styles.seatsDots}>
                                 {[...Array(totalSeats)].map((_, i) => (
@@ -162,7 +177,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
             </Pressable>
         </Animated.View>
     );
-};
+});
 
 const styles = StyleSheet.create({
     container: {

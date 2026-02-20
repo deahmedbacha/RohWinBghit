@@ -69,7 +69,8 @@ const DriverDashboardScreen = () => {
         queryKey: ['driver-upcoming'],
         queryFn: async () => {
             const res = await tripsApi.getMyTrips({ status: 'active' });
-            return res.data.data?.trips || [];
+            // The backend returns an array directly in data: { data: [...] }
+            return Array.isArray(res.data.data) ? res.data.data : [];
         },
     });
 
@@ -118,6 +119,20 @@ const DriverDashboardScreen = () => {
                             <Typography variant="captionBold" color={colors.primary}>Retirer</Typography>
                         </TouchableOpacity>
                     </View>
+
+                    {/* Monthly Goal Progress */}
+                    <View style={styles.goalContainer}>
+                        <View style={styles.goalHeader}>
+                            <Typography variant="micro" color="rgba(255,255,255,0.7)">Objectif mensuel (50,000 DZD)</Typography>
+                            <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: 'bold' }}>
+                                {Math.min(100, Math.round(((stats?.totalRevenue || 12500) / 50000) * 100))}%
+                            </Typography>
+                        </View>
+                        <View style={styles.goalBarBg}>
+                            <View style={[styles.goalBarFill, { width: `${Math.min(100, ((stats?.totalRevenue || 12500) / 50000) * 100)}%` }]} />
+                        </View>
+                    </View>
+
                     <View style={styles.earningsFooter}>
                         <View style={styles.statMini}>
                             <TrendingUp size={16} color={colors.success} />
@@ -271,6 +286,25 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing.lg,
         paddingVertical: spacing.sm,
         borderRadius: radius.full,
+    },
+    goalContainer: {
+        marginBottom: spacing.lg,
+    },
+    goalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: spacing.xs,
+    },
+    goalBarBg: {
+        height: 6,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderRadius: 3,
+        overflow: 'hidden',
+    },
+    goalBarFill: {
+        height: '100%',
+        backgroundColor: colors.success,
+        borderRadius: 3,
     },
     earningsFooter: {
         flexDirection: 'row',

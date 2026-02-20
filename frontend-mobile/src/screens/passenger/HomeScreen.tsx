@@ -4,11 +4,11 @@ import {
   View,
   TouchableOpacity,
   ScrollView,
-  Image,
   Animated,
   Dimensions,
   Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Search, MapPin, Calendar, ArrowUpDown, ShieldCheck, CheckCircle2, CircleDollarSign, ChevronRight } from 'lucide-react-native';
@@ -25,7 +25,7 @@ const { width } = Dimensions.get('window');
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
-  const { user } = useAuthStore();
+  const user = useAuthStore(state => state.user);
 
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -76,7 +76,12 @@ const HomeScreen = () => {
         <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
           <View style={styles.avatarContainer}>
             {user?.avatarUrl ? (
-              <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
+              <Image
+                source={{ uri: user.avatarUrl }}
+                style={styles.avatar}
+                cachePolicy="memory-disk"
+                contentFit="cover"
+              />
             ) : (
               <View style={styles.placeholderAvatar}>
                 <Typography color={colors.primary}>{user?.firstName?.[0]}</Typography>

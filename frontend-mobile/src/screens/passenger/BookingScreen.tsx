@@ -8,6 +8,7 @@ import {
     Image,
     Platform,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -40,6 +41,7 @@ const BookingScreen = () => {
     const slideAnim = useRef(new Animated.Value(0)).current;
     const progressAnim = useRef(new Animated.Value(0.33)).current;
     const successScale = useRef(new Animated.Value(0)).current;
+    const pulseAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         Animated.spring(progressAnim, {
@@ -55,12 +57,27 @@ const BookingScreen = () => {
         }).start();
 
         if (step === 3) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             Animated.spring(successScale, {
                 toValue: 1,
                 tension: 50,
                 friction: 5,
                 useNativeDriver: Platform.OS !== 'web',
             }).start();
+            Animated.loop(
+                Animated.sequence([
+                    Animated.timing(pulseAnim, {
+                        toValue: 1,
+                        duration: 2000,
+                        useNativeDriver: Platform.OS !== 'web',
+                    }),
+                    Animated.timing(pulseAnim, {
+                        toValue: 0,
+                        duration: 0,
+                        useNativeDriver: Platform.OS !== 'web',
+                    })
+                ])
+            ).start();
         }
     }, [step]);
 
@@ -140,7 +157,7 @@ const BookingScreen = () => {
                 </View>
                 <View style={styles.payInfo}>
                     <Typography variant="bodyMedium">Carte CIB</Typography>
-                    <Typography variant="caption" color={colors.textSecondary}>Paiement sécurisé en ligne</Typography>
+                    <Typography variant="caption" color={colors.textSecondary}>Paiement 100% sécurisé via SATIM</Typography>
                 </View>
                 {paymentMethod === 'cib' && <CheckCircle2 size={24} color={colors.primary} />}
             </TouchableOpacity>
@@ -153,11 +170,17 @@ const BookingScreen = () => {
                     <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textMuted} />
                 </View>
                 <View style={styles.payInfo}>
-                    <Typography variant="bodyMedium">Edahabia</Typography>
-                    <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob</Typography>
+                    <Typography variant="bodyMedium">Carte Edahabia</Typography>
+                    <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob / ECCP</Typography>
                 </View>
                 {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
             </TouchableOpacity>
+
+            <View style={{ marginTop: spacing.xl, marginBottom: spacing.md, paddingHorizontal: spacing.md, backgroundColor: '#F8FAFC', padding: spacing.md, borderRadius: radius.md }}>
+                <Typography variant="caption" color={colors.textSecondary} align="center">
+                    🔒 Les paiements en ligne sont traités de manière sécurisée. Annulation gratuite et remboursement intégral jusqu'à 24h avant le départ.
+                </Typography>
+            </View>
 
             <View style={styles.buttonRow}>
                 <Button title="Retour" onPress={() => setStep(1)} variant="outline" style={styles.flex1} />
@@ -175,11 +198,34 @@ const BookingScreen = () => {
     const renderConfirmation = () => (
         <View style={styles.stepPage}>
             <View style={styles.successContainer}>
-                <Animated.View style={{ transform: [{ scale: successScale }] }}>
-                    <View style={styles.successCircle}>
-                        <CheckCircle2 size={64} color={colors.textWhite} strokeWidth={3} />
-                    </View>
-                </Animated.View>
+                <View style={{ alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xxl, height: 100, width: 100 }}>
+                    <Animated.View
+                        style={[
+                            StyleSheet.absoluteFillObject,
+                            {
+                                backgroundColor: colors.success,
+                                borderRadius: 100,
+                                transform: [
+                                    {
+                                        scale: pulseAnim.interpolate({
+                                            inputRange: [0, 1],
+                                            outputRange: [1, 2]
+                                        })
+                                    }
+                                ],
+                                opacity: pulseAnim.interpolate({
+                                    inputRange: [0, 1],
+                                    outputRange: [0.5, 0]
+                                })
+                            }
+                        ]}
+                    />
+                    <Animated.View style={{ transform: [{ scale: successScale }], zIndex: 10 }}>
+                        <View style={styles.successCircle}>
+                            <CheckCircle2 size={64} color={colors.textWhite} strokeWidth={3} />
+                        </View>
+                    </Animated.View>
+                </View>
 
                 <Typography variant="sectionTitle" style={styles.successTitle}>Réservation confirmée !</Typography>
                 <Typography variant="body" color={colors.textSecondary} align="center" style={styles.successDesc}>
@@ -375,7 +421,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.green,
-        marginBottom: spacing.xxl,
     },
     successTitle: {
         marginBottom: spacing.md,

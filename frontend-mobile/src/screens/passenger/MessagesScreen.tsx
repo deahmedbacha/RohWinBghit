@@ -4,10 +4,10 @@ import {
   StyleSheet,
   FlatList,
   TouchableOpacity,
-  Image,
   TextInput,
   ScrollView,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -26,7 +26,7 @@ import { chatApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 
 const MessagesScreen = () => {
-  const { user: currentUser } = useAuthStore();
+  const currentUser = useAuthStore(state => state.user);
   const navigation = useNavigation<any>();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -66,6 +66,7 @@ const MessagesScreen = () => {
           <Image
             source={{ uri: otherUser.avatarUrl || `https://ui-avatars.com/api/?name=${otherUser.firstName || 'U'}` }}
             style={styles.avatar}
+            cachePolicy="memory-disk"
           />
           <View style={styles.onlineDot} />
         </View>
@@ -100,6 +101,26 @@ const MessagesScreen = () => {
     );
   };
 
+  const renderHeader = () => (
+    <View style={styles.scrollContent}>
+      {/* Recents Section */}
+      {recentUsers.length > 0 && (
+        <View style={styles.recentsSection}>
+          <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>RÉCENTS</Typography>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentsList}>
+            {recentUsers.map((u, i) => (
+              <TouchableOpacity key={i} style={styles.recentUser}>
+                <Image source={{ uri: u.avatarUrl || `https://ui-avatars.com/api/?name=${u.firstName}` }} style={styles.recentAvatar} cachePolicy="memory-disk" />
+                <Typography variant="micro" style={{ marginTop: 4 }}>{u.firstName}</Typography>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+      <Typography variant="captionBold" color={colors.textMuted} style={[styles.sectionTitle, { marginTop: 10 }]}>CONVERSATIONS</Typography>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -122,42 +143,25 @@ const MessagesScreen = () => {
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* Recents Section */}
-        {recentUsers.length > 0 && (
-          <View style={styles.recentsSection}>
-            <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>RÉCENTS</Typography>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentsList}>
-              {recentUsers.map((u, i) => (
-                <TouchableOpacity key={i} style={styles.recentUser}>
-                  <Image source={{ uri: u.avatarUrl || `https://ui-avatars.com/api/?name=${u.firstName}` }} style={styles.recentAvatar} />
-                  <Typography variant="micro" style={{ marginTop: 4 }}>{u.firstName}</Typography>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+      <View style={styles.chatListSection}>
+        {isLoading ? (
+          <LoadingState />
+        ) : (
+          <FlatList
+            data={chats}
+            keyExtractor={(item, index) => (item?.id || index).toString()}
+            renderItem={renderChatItem}
+            ListHeaderComponent={renderHeader}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 100 }}
+            ListEmptyComponent={
+              <View style={{ marginTop: 40 }}>
+                <EmptyState title="Aucun message" subtitle="Vos conversations apparaîtront ici." />
+              </View>
+            }
+          />
         )}
-
-        {/* Chats List */}
-        <View style={styles.chatListSection}>
-          <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>CONVERSATIONS</Typography>
-          {isLoading ? (
-            <LoadingState />
-          ) : (
-            <FlatList
-              data={chats}
-              keyExtractor={(item, index) => (item?.id || index).toString()}
-              renderItem={renderChatItem}
-              scrollEnabled={false}
-              ListEmptyComponent={
-                <View style={{ marginTop: 40 }}>
-                  <EmptyState title="Aucun message" subtitle="Vos conversations apparaîtront ici." />
-                </View>
-              }
-            />
-          )}
-        </View>
-      </ScrollView>
+      </View>
     </View>
   );
 };

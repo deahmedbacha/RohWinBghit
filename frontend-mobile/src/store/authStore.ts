@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as SecureStore from 'expo-secure-store'
+
 
 export interface User {
   id: string
@@ -45,23 +47,35 @@ export const useAuthStore = create<AuthState>()(
 
       setUser: (user) => set({ user, isAuthenticated: !!user }),
 
-      setTokens: (accessToken, refreshToken) => set({ accessToken, refreshToken }),
+      setTokens: async (accessToken, refreshToken) => {
+        await SecureStore.setItemAsync('accessToken', accessToken)
+        await SecureStore.setItemAsync('refreshToken', refreshToken)
+        set({ accessToken, refreshToken })
+      },
 
-      login: (user, accessToken, refreshToken) => set({
-        user,
-        isAuthenticated: true,
-        accessToken,
-        refreshToken,
-        isLoading: false,
-      }),
+      login: async (user, accessToken, refreshToken) => {
+        await SecureStore.setItemAsync('accessToken', accessToken)
+        await SecureStore.setItemAsync('refreshToken', refreshToken)
+        set({
+          user,
+          isAuthenticated: true,
+          accessToken,
+          refreshToken,
+          isLoading: false,
+        })
+      },
 
-      logout: () => set({
-        user: null,
-        isAuthenticated: false,
-        accessToken: null,
-        refreshToken: null,
-        isLoading: false,
-      }),
+      logout: async () => {
+        await SecureStore.deleteItemAsync('accessToken')
+        await SecureStore.deleteItemAsync('refreshToken')
+        set({
+          user: null,
+          isAuthenticated: false,
+          accessToken: null,
+          refreshToken: null,
+          isLoading: false,
+        })
+      },
 
       updateUser: (updates) => set((state) => ({
         user: state.user ? { ...state.user, ...updates } : null,
@@ -72,14 +86,30 @@ export const useAuthStore = create<AuthState>()(
       setHasSeenOnboarding: (value) => set({ hasSeenOnboarding: value }),
 
       initializeAuth: async () => {
-        // Check stored auth state
-        const state = get()
-        if (state.accessToken && state.user) {
-          set({ isAuthenticated: true, isLoading: false })
-        } else {
-          set({ isLoading: false })
+        try {
+          // Check stored auth state
+          const state = get()
+
+          // Load tokens from SecureStore
+          const secureAccessToken = await SecureStore.getItemAsync('accessToken')
+          const secureRefreshToken = await SecureStore.getItemAsync('refreshToken')
+
+          if (secureAccessToken && secureRefreshToken) {
+            set({
+              accessToken: secureAccessToken,
+              refreshToken: secureRefreshToken,
+              isAuthenticated: !!state.user, // Only authenticated if user data is also present
+              isLoading: false
+            })
+          } else {
+            set({ isLoading: false, isAuthenticated: false })
+          }
+        } catch (error) {
+          console.error("Failed to initialize auth:", error)
+          set({ isLoading: false, isAuthenticated: false })
         }
       },
+
     }),
     {
       name: 'auth-storage',
@@ -93,11 +123,10 @@ export const useAuthStore = create<AuthState>()(
       },
       partialize: (state) => ({
         user: state.user,
-        isAuthenticated: state.isAuthenticated,
-        accessToken: state.accessToken,
-        refreshToken: state.refreshToken,
         hasSeenOnboarding: state.hasSeenOnboarding,
+        // DONT persist 'accessToken' and 'refreshToken' in AsyncStorage, they are in SecureStore
       }),
+
     }
   )
 )

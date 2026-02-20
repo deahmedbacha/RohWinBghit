@@ -1,0 +1,117 @@
+import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
+import { useAuthStore } from '../store/authStore'
+import { Platform } from 'react-native'
+
+// Replace with your actual backend URL or use environment variables
+// Since you are using Expo Go on a physical Android phone over Wi-Fi, we must use your computer's local network IP.
+const API_URL = 'http://192.168.1.3:8080/api';
+
+const API_BASE_URL = API_URL
+
+// Queue management for 401 token refresh race conditions
+let isRefreshing = false
+let failedQueue: any[] = []
+
+const processQueue = (error: any, token: string | null = null) => {
+    failedQueue.forEach(prom => {
+        if (error) {
+            prom.reject(error)
+        } else {
+            prom.resolve(token)
+        }
+    })
+    failedQueue = []
+}
+
+// Create axios instance
+const http: AxiosInstance = axios.create({
+    baseURL: API_BASE_URL,
+    headers: {
+        'Content-Type': 'application/json',
+    },
+    timeout: 30000,
+})
+
+// Request interceptor
+http.interceptors.request.use(
+    (config: InternalAxiosRequestConfig) => {
+        const token = useAuthStore.getState().accessToken
+        if (token && config.headers) {
+            config.headers.Authorization = `Bearer ${token}`
+        }
+        return config
+    },
+    (error) => {
+        return Promise.reject(error)
+    }
+)
+
+// Response interceptor
+http.interceptors.response.use(
+    (response) => response,
+    async (error: AxiosError) => {
+        const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+
+        // Handle 401 Unauthorized
+        if (error.response?.status === 401 && !originalRequest._retry) {
+
+            if (isRefreshing) {
+                // If already refreshing, queue this request
+                return new Promise(function (resolve, reject) {
+                    failedQueue.push({ resolve, reject })
+                })
+                    .then(token => {
+                        if (originalRequest.headers) {
+                            originalRequest.headers.Authorization = `Bearer ${token}`
+                        }
+                        return http(originalRequest)
+                    })
+                    .catch(err => Promise.reject(err))
+            }
+
+            originalRequest._retry = true
+            isRefreshing = true
+
+            const { refreshToken, logout, setTokens } = useAuthStore.getState()
+
+            if (refreshToken) {
+                try {
+                    // Try to refresh token
+                    const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+                        refreshToken,
+                    })
+
+                    const { accessToken, refreshToken: newRefreshToken } = response.data.data
+
+                    await setTokens(accessToken, newRefreshToken)
+
+                    // Process all queued requests
+                    processQueue(null, accessToken)
+
+                    // Retry original request
+                    if (originalRequest.headers) {
+                        originalRequest.headers.Authorization = `Bearer ${accessToken}`
+                    }
+
+                    return http(originalRequest)
+                } catch (refreshError) {
+                    // Refresh failed, logout user and empty queue
+                    processQueue(refreshError, null)
+                    logout()
+                    return Promise.reject(refreshError)
+                } finally {
+                    isRefreshing = false
+                }
+            } else {
+                // No refresh token available, logout user
+                isRefreshing = false
+                logout()
+                return Promise.reject(error)
+            }
+        }
+
+        return Promise.reject(error)
+    }
+)
+
+export default http

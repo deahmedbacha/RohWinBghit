@@ -40,8 +40,8 @@ const { width } = Dimensions.get('window');
 const TripDetailsScreen = () => {
     const route = useRoute();
     const navigation = useNavigation<any>();
-    const { isAuthenticated } = useAuthStore();
-    const { tripId } = route.params as { tripId: string } || {};
+    const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+    const { tripId } = (route.params as { tripId: string }) || {};
     const [seats, setSeats] = useState(1);
 
     const { data: trip, isLoading, isError, refetch } = useQuery({
@@ -71,6 +71,13 @@ const TripDetailsScreen = () => {
         } catch (e) {
             return 'Date invalide';
         }
+    };
+
+    const formatDuration = (minutes: number) => {
+        if (!minutes) return "Non précisé";
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        return m > 0 ? `${h}h ${m}min` : `${h}h`;
     };
 
     const handleBooking = () => {
@@ -132,10 +139,10 @@ const TripDetailsScreen = () => {
                                 <View style={styles.ratingRow}>
                                     <Star size={16} color="#FBBF24" fill="#FBBF24" />
                                     <Typography variant="bodyMedium" style={{ marginLeft: 4 }}>
-                                        {trip.driver?.rating || '4.8'}
+                                        {trip.driver?.rating ? trip.driver.rating.toString() : 'Nouveau'}
                                     </Typography>
                                     <Typography variant="body" color={colors.textSecondary} style={{ marginLeft: 4 }}>
-                                        ({reviews?.length || 12} avis)
+                                        ({reviews?.length || 0} avis)
                                     </Typography>
                                 </View>
                             </View>
@@ -159,7 +166,9 @@ const TripDetailsScreen = () => {
                                 <Car size={20} color={colors.primary} />
                                 <View style={styles.infoText}>
                                     <Typography variant="caption" color={colors.textSecondary}>Véhicule</Typography>
-                                    <Typography variant="bodyMedium">{trip.vehicle?.model}</Typography>
+                                    <Typography variant="bodyMedium">
+                                        {trip.vehicle?.make && trip.vehicle?.model ? `${trip.vehicle.make} ${trip.vehicle.model}` : (trip.vehicle?.model || "Véhicule")}
+                                    </Typography>
                                 </View>
                             </View>
                         </View>
@@ -175,7 +184,9 @@ const TripDetailsScreen = () => {
                                 <MapPin size={20} color={colors.primary} />
                                 <View style={styles.infoText}>
                                     <Typography variant="caption" color={colors.textSecondary}>Durée</Typography>
-                                    <Typography variant="bodyMedium">~3h 30min</Typography>
+                                    <Typography variant="bodyMedium">
+                                        {trip.distance?.durationMinutes ? formatDuration(trip.distance.durationMinutes) : 'Non précisé'}
+                                    </Typography>
                                 </View>
                             </View>
                         </View>

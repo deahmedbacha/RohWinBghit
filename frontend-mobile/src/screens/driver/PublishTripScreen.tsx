@@ -10,9 +10,11 @@ import {
     Switch,
     Modal,
     Platform,
+    Alert,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft,
     MapPin,
@@ -41,6 +43,7 @@ const { width } = Dimensions.get('window');
 
 const PublishTripScreen = () => {
     const navigation = useNavigation<any>();
+    const queryClient = useQueryClient();
     const [step, setStep] = useState(1);
 
     // Form State
@@ -101,8 +104,18 @@ const PublishTripScreen = () => {
     const publishMutation = useMutation({
         mutationFn: tripsApi.create,
         onSuccess: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            queryClient.invalidateQueries({ queryKey: ['driver-trips'] });
+            queryClient.invalidateQueries({ queryKey: ['driver-upcoming'] });
             navigation.navigate('Main', { screen: 'DriverTrips' });
         },
+        onError: (error: any) => {
+            console.warn('[PublishTrip Error]', error.response?.data || error.message);
+            Alert.alert(
+                'Erreur de publication',
+                error.response?.data?.message || 'Une erreur est survenue lors de la création du trajet. Vérifiez vos informations.'
+            );
+        }
     });
 
     const handleNext = () => setStep(s => Math.min(s + 1, 4));
@@ -322,17 +335,25 @@ const PublishTripScreen = () => {
 
             <Button
                 title="Publier mon trajet"
-                onPress={() => publishMutation.mutate({
-                    fromWilayaId: formData.from?.id,
-                    toWilayaId: formData.to?.id,
-                    departure: {
-                        date: format(formData.date, 'yyyy-MM-dd'),
-                        time: format(formData.time, 'HH:mm')
-                    },
-                    seats: formData.seats,
-                    price: parseInt(formData.price),
-                    vehicleId: formData.vehicleId
-                })}
+                onPress={() => {
+                    if (!formData.from || !formData.to) {
+                        return; // Prevent triggering if no cities are selected
+                    }
+                    publishMutation.mutate({
+                        fromWilayaId: parseInt(formData.from?.id || formData.from?.code),
+                        fromCity: formData.from?.name,
+                        toWilayaId: parseInt(formData.to?.id || formData.to?.code),
+                        toCity: formData.to?.name,
+                        departureDate: format(formData.date, 'yyyy-MM-dd'),
+                        departureTime: format(formData.time, 'HH:mm'),
+                        availableSeats: formData.seats,
+                        pricePerSeat: parseInt(formData.price || '0'),
+                        vehicleId: formData.vehicleId || undefined,
+                        smokingAllowed: formData.smoking,
+                        petsAllowed: formData.pets,
+                        luggageAllowed: formData.luggage
+                    });
+                }}
                 loading={publishMutation.isPending}
                 style={styles.footerBtn}
             />

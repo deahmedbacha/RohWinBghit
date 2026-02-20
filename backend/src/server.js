@@ -114,7 +114,7 @@ if (isProduction) {
     }
     corsOptions.origin = allowedOrigins.length > 0 ? allowedOrigins : false;
 } else {
-    corsOptions.origin = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:19006', 'http://localhost:8081', 'http://localhost:8082', 'http://localhost:8080'];
+    corsOptions.origin = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:19006', 'http://localhost:8081', 'http://localhost:8082', 'http://localhost:8080', 'http://10.0.2.2:8081', 'http://10.0.2.2:8080'];
 }
 app.use(cors(corsOptions));
 
@@ -252,7 +252,7 @@ const startTripStatusScheduler = () => {
 // =============================================
 const PORT = process.env.PORT || 5000;
 
-httpServer.listen(PORT, () => {
+httpServer.listen(PORT, '0.0.0.0', () => {
     startTripStatusScheduler();
     console.log(`
 ╔══════════════════════════════════════════════╗
@@ -260,7 +260,7 @@ httpServer.listen(PORT, () => {
 ║                                              ║
 ║  🌍 Environment: ${(process.env.NODE_ENV || 'development').padEnd(25)}║
 ║  🔗 Port:        ${String(PORT).padEnd(25)}║
-║  📡 API:         http://localhost:${PORT}/api${' '.repeat(6)}║
+║  📡 API:         http://0.0.0.0:${PORT}/api${' '.repeat(4)}║
 ║                                              ║
 ║  روح وين بغيت - Go Where You Want           ║
 ╚══════════════════════════════════════════════╝

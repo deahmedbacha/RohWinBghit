@@ -3,12 +3,12 @@ import {
     StyleSheet,
     View,
     TouchableOpacity,
-    Image,
     ScrollView,
     Switch,
     Alert,
     Platform,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import {
     User,
@@ -33,7 +33,8 @@ import { Container } from '../../components/common/Container';
 import { useAuthStore } from '../../store/authStore';
 
 const ProfileScreen = () => {
-    const { user, logout } = useAuthStore();
+    const user = useAuthStore(state => state.user);
+    const logout = useAuthStore(state => state.logout);
     const navigation = useNavigation<any>();
     const [notifications, setNotifications] = useState(true);
     const [darkMode, setDarkMode] = useState(false);
@@ -88,6 +89,9 @@ const ProfileScreen = () => {
                         <Image
                             source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}` }}
                             style={styles.avatar}
+                            cachePolicy="memory-disk"
+                            contentFit="cover"
+                            transition={200}
                         />
                         <TouchableOpacity style={styles.editAvatarBtn}>
                             <Camera size={16} color={colors.textWhite} />

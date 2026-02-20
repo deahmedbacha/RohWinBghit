@@ -31,12 +31,18 @@ class TripsController {
 
             let query = this.db('trips')
                 .join('users', 'trips.driver_id', 'users.id')
+                .leftJoin('vehicles', 'trips.vehicle_id', 'vehicles.id')
                 .select(
                     'trips.*',
-                    this.db.raw("users.first_name || ' ' || users.last_name as driver_name"),
+                    'users.first_name as driver_first_name',
+                    'users.last_name as driver_last_name',
                     'users.avatar_url',
                     'users.is_verified as driver_verified',
-                    'users.status as driver_status'
+                    'users.status as driver_status',
+                    'vehicles.make as vehicle_make',
+                    'vehicles.model as vehicle_model',
+                    'vehicles.color as vehicle_color',
+                    'vehicles.year as vehicle_year'
                 )
                 .where({
                     'trips.status': 'active',
@@ -49,7 +55,7 @@ class TripsController {
             if (toWilayaId) query = query.where('trips.to_wilaya_id', toWilayaId);
             if (from_city) query = query.where('trips.from_city', 'ILIKE', `%${from_city}%`);
             if (to_city) query = query.where('trips.to_city', 'ILIKE', `%${to_city}%`);
-            if (date) query = query.whereRaw('DATE(trips.departure_time) = ?', [date]);
+            if (date) query = query.whereRaw('DATE(trips.departure_time) = ?', [date.split('T')[0]]);
 
             const totalResult = await query.clone()
                 .clearSelect()
@@ -62,10 +68,29 @@ class TripsController {
                 .offset((parseInt(page) - 1) * parseInt(limit))
                 .orderBy('trips.departure_time', 'asc');
 
-            const enrichedTrips = trips.map((trip) => ({
-                ...trip,
-                displayStatus: trip.available_seats > 0 ? 'VISIBLE & BOOKABLE' : 'VISIBLE BUT FULL',
-            }));
+            const enrichedTrips = trips.map((trip) => {
+                const formatted = this.tripModel.format(trip);
+                formatted.displayStatus = trip.available_seats > 0 ? 'VISIBLE & BOOKABLE' : 'VISIBLE BUT FULL';
+                formatted.driver = {
+                    id: trip.driver_id,
+                    firstName: trip.driver_first_name,
+                    lastName: trip.driver_last_name,
+                    fullName: `${trip.driver_first_name} ${trip.driver_last_name}`,
+                    avatarUrl: trip.avatar_url,
+                    isVerified: trip.driver_verified,
+                    status: trip.driver_status
+                };
+                if (trip.vehicle_make || trip.vehicle_model) {
+                    formatted.vehicle = {
+                        id: trip.vehicle_id,
+                        make: trip.vehicle_make,
+                        model: trip.vehicle_model,
+                        color: trip.vehicle_color,
+                        year: trip.vehicle_year
+                    };
+                }
+                return formatted;
+            });
 
             ResponseUtil.paginated(res, enrichedTrips, {
                 page: parseInt(page),
@@ -89,7 +114,9 @@ class TripsController {
                 .offset((parseInt(page) - 1) * parseInt(limit))
                 .orderBy('created_at', 'desc');
 
-            ResponseUtil.success(res, trips, 'My trips retrieved');
+            const formattedTrips = trips.map(t => this.tripModel.format(t));
+
+            ResponseUtil.success(res, formattedTrips, 'My trips retrieved');
         } catch (error) {
             console.error('Get my trips error:', error);
             ResponseUtil.error(res, 'Failed to get trips');
@@ -98,17 +125,7 @@ class TripsController {
 
     getById = async (req, res) => {
         try {
-            const trip = await this.db('trips')
-                .select(
-                    'trips.*',
-                    this.db.raw("users.first_name || ' ' || users.last_name as driver_name"),
-                    'users.avatar_url',
-                    'users.phone as driver_phone',
-                    'users.is_verified as driver_verified'
-                )
-                .join('users', 'trips.driver_id', 'users.id')
-                .where({ 'trips.id': req.params.id })
-                .first();
+            const trip = await this.tripModel.findByIdWithDriver(req.params.id);
 
             if (!trip) {
                 return ResponseUtil.notFound(res, 'Trip not found');

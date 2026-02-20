@@ -6,7 +6,7 @@ import { useAuthStore } from '../store/authStore';
 import AuthStack from './AuthStack';
 import PassengerTabs from './PassengerTabs';
 import DriverTabs from './DriverTabs';
-import AdminTabs from './AdminTabs';
+
 
 // Shared/Common Screens (Organized by primary role)
 import SplashScreen from '../screens/SplashScreen';
@@ -47,8 +47,7 @@ const AppNavigator = () => {
   // Explicit Role-Based Switch Case
   const renderRoleStack = () => {
     switch (user.role) {
-      case 'admin':
-        return <Stack.Screen name="Main" component={AdminTabs} />;
+
       case 'driver':
         return <Stack.Screen name="Main" component={DriverTabs} />;
       case 'passenger':

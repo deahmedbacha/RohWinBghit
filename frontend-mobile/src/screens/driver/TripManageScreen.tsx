@@ -6,7 +6,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
 import { tripsApi, bookingsApi } from '../../services/api'
-import { colors, spacing, borderRadius } from '../../constants/theme'
+import { colors, spacing, radius } from '../../constants/theme'
 import { Button } from '../../components/common/Button'
 
 export default function TripManageScreen({ route, navigation }: any) {
@@ -265,41 +265,41 @@ export default function TripManageScreen({ route, navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8fafc' },
+    container: { flex: 1, backgroundColor: colors.backgroundLight },
     errorText: { fontSize: 16, color: '#ef4444', marginBottom: 16 },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12 },
-    backBtn: { width: 44, height: 44, borderRadius: 16, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
-    headerTitle: { fontSize: 18, fontWeight: '800', color: '#0f172a' },
-    tripCard: { marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 24, padding: 24, marginTop: 12, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 10, elevation: 2 },
+    backBtn: { width: 44, height: 44, borderRadius: radius.lg, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, elevation: 2 },
+    headerTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
+    tripCard: { marginHorizontal: spacing.xl, backgroundColor: '#fff', borderRadius: radius.xxl, padding: spacing.xxl, marginTop: spacing.md, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 10, elevation: 2 },
     tripStatus: { marginBottom: 16 },
-    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, alignSelf: 'flex-start' },
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: 10, alignSelf: 'flex-start' },
     statusDot: { width: 6, height: 6, borderRadius: 3 },
     statusLabel: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
     tripRoute: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     routeDots: { alignItems: 'center', gap: 4, height: 44, justifyContent: 'space-between' },
     dot: { width: 10, height: 10, borderRadius: 5 },
     dotLine: { width: 2, flex: 1, backgroundColor: '#e2e8f0' },
-    cityText: { fontSize: 17, fontWeight: '800', color: '#0f172a', marginVertical: 3 },
+    cityText: { fontSize: 17, fontWeight: '800', color: colors.textPrimary, marginVertical: 3 },
     tripMeta: { flexDirection: 'row', gap: 16, marginTop: 20, paddingTop: 20, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
     metaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    metaText: { fontSize: 13, fontWeight: '600', color: '#64748b' },
+    metaText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, marginTop: 28, marginBottom: 12 },
     sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
     countBadge: { backgroundColor: '#f59e0b15', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8 },
     countText: { fontSize: 12, fontWeight: '800', color: '#f59e0b' },
-    bookingCard: { marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 20, padding: 16, marginBottom: 8, borderWidth: 1, borderColor: '#f59e0b30' },
+    bookingCard: { marginHorizontal: spacing.xl, backgroundColor: '#fff', borderRadius: radius.xl, padding: spacing.lg, marginBottom: spacing.sm, borderWidth: 1, borderColor: '#f59e0b30' },
     bookingInfo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    avatarPlaceholder: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#f59e0b', alignItems: 'center', justifyContent: 'center' },
-    passengerName: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
-    bookingMeta: { fontSize: 12, fontWeight: '600', color: '#94a3b8', marginTop: 2 },
+    avatarPlaceholder: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: '#f59e0b', alignItems: 'center', justifyContent: 'center' },
+    passengerName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+    bookingMeta: { fontSize: 12, fontWeight: '600', color: colors.textMuted, marginTop: 2 },
     bookingActions: { flexDirection: 'row', gap: 8, marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-    confirmBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, backgroundColor: '#10b981', borderRadius: 14 },
+    confirmBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, backgroundColor: colors.success || '#10b981', borderRadius: radius.md },
     confirmText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-    rejectBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#ef444410', alignItems: 'center', justifyContent: 'center' },
-    confirmedCard: { marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 18, padding: 16, marginBottom: 8, borderWidth: 1, borderColor: '#10b98120' },
+    rejectBtn: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: '#ef444410', alignItems: 'center', justifyContent: 'center' },
+    confirmedCard: { marginHorizontal: spacing.xl, backgroundColor: '#fff', borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.sm, borderWidth: 1, borderColor: '#10b98120' },
     contactBtn: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#3b82f610', alignItems: 'center', justifyContent: 'center' },
     emptyBookings: { marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 16, padding: 20, alignItems: 'center' },
     emptyBookingsText: { fontSize: 13, fontWeight: '600', color: '#94a3b8' },
-    cancelTripBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: 20, marginTop: 24, paddingVertical: 14, backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: '#ef444430' },
+    cancelTripBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginHorizontal: spacing.xl, marginTop: spacing.xxl, paddingVertical: 14, backgroundColor: '#fff', borderRadius: radius.lg, borderWidth: 1, borderColor: '#ef444430' },
     cancelTripText: { fontSize: 14, fontWeight: '700', color: '#ef4444' },
 })

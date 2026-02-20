@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react'
 import {
-    View, Text, ScrollView, TouchableOpacity, RefreshControl,
-    StyleSheet, ActivityIndicator, Platform
+    View, Text, TouchableOpacity, RefreshControl,
+    StyleSheet, ActivityIndicator, Platform, FlatList, ScrollView
 } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { Ionicons } from '@expo/vector-icons'
@@ -17,7 +17,8 @@ export default function DriverTripsScreen({ navigation }: any) {
         queryKey: ['driver-trips', filter],
         queryFn: async () => {
             const res = await tripsApi.getMyTrips({ status: filter })
-            return res.data.data?.trips || []
+            // The backend returns an array directly in data: { data: [...] }
+            return Array.isArray(res.data.data) ? res.data.data : []
         },
     })
 
@@ -77,17 +78,20 @@ export default function DriverTripsScreen({ navigation }: any) {
             </View>
 
             {/* Trip List */}
-            <ScrollView
-                style={{ flex: 1 }}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />}
-                showsVerticalScrollIndicator={false}
-            >
-                {isLoading ? (
-                    <ActivityIndicator style={{ marginTop: 60 }} color="#10b981" />
-                ) : trips.length > 0 ? (
-                    trips.map((trip: any) => (
+            {isLoading ? (
+                <ActivityIndicator style={{ marginTop: 60 }} color="#10b981" />
+            ) : trips.length > 0 ? (
+                <FlatList
+                    data={trips}
+                    keyExtractor={(trip: any) => trip.id.toString()}
+                    style={{ flex: 1 }}
+                    showsVerticalScrollIndicator={false}
+                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />}
+                    initialNumToRender={10}
+                    windowSize={5}
+                    removeClippedSubviews={true}
+                    renderItem={({ item: trip }) => (
                         <TouchableOpacity
-                            key={trip.id}
                             style={styles.tripCard}
                             onPress={() => navigation.navigate('TripManage', { tripId: trip.id })}
                         >
@@ -99,7 +103,7 @@ export default function DriverTripsScreen({ navigation }: any) {
                                     </Text>
                                 </View>
                                 <Text style={styles.tripDate}>
-                                    {trip.departure_date ? new Date(trip.departure_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'}
+                                    {(trip.departure_date || trip.departure?.date) ? new Date(trip.departure_date || trip.departure?.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'}
                                 </Text>
                             </View>
 
@@ -110,8 +114,8 @@ export default function DriverTripsScreen({ navigation }: any) {
                                     <View style={[styles.dot, { backgroundColor: '#f59e0b' }]} />
                                 </View>
                                 <View style={{ flex: 1 }}>
-                                    <Text style={styles.cityText}>{trip.from_wilaya_name || trip.fromCity || '—'}</Text>
-                                    <Text style={styles.cityText}>{trip.to_wilaya_name || trip.toCity || '—'}</Text>
+                                    <Text style={styles.cityText}>{trip.from_wilaya_name || trip.fromCity || trip.from?.city || trip.from_city || '—'}</Text>
+                                    <Text style={styles.cityText}>{trip.to_wilaya_name || trip.toCity || trip.to?.city || trip.to_city || '—'}</Text>
                                 </View>
                             </View>
 
@@ -119,29 +123,29 @@ export default function DriverTripsScreen({ navigation }: any) {
                                 <View style={styles.footerItem}>
                                     <Ionicons name="people-outline" size={16} color="#64748b" />
                                     <Text style={styles.footerText}>
-                                        {trip.available_seats || 0}/{trip.total_seats || 0} places
+                                        {trip.available_seats ?? trip.seats?.available ?? 0}/{trip.total_seats ?? trip.seats?.total ?? 0} places
                                     </Text>
                                 </View>
-                                <Text style={styles.priceText}>{trip.price_per_seat || trip.price} DZD</Text>
+                                <Text style={styles.priceText}>{trip.price_per_seat || trip.pricing?.perSeat || trip.price} DZD</Text>
                             </View>
                         </TouchableOpacity>
-                    ))
-                ) : (
-                    <View style={styles.emptyState}>
-                        <Ionicons name="map-outline" size={48} color="#cbd5e1" />
-                        <Text style={styles.emptyTitle}>Aucun trajet {filter === 'active' ? 'actif' : filter === 'completed' ? 'terminé' : 'annulé'}</Text>
-                        {filter === 'active' && (
-                            <TouchableOpacity
-                                style={styles.emptyBtn}
-                                onPress={() => navigation.navigate('PublishTrip')}
-                            >
-                                <Text style={styles.emptyBtnText}>Publier un trajet</Text>
-                            </TouchableOpacity>
-                        )}
-                    </View>
-                )}
-                <View style={{ height: 100 }} />
-            </ScrollView>
+                    )}
+                    ListFooterComponent={<View style={{ height: 100 }} />}
+                />
+            ) : (
+                <View style={styles.emptyState}>
+                    <Ionicons name="map-outline" size={48} color="#cbd5e1" />
+                    <Text style={styles.emptyTitle}>Aucun trajet {filter === 'active' ? 'actif' : filter === 'completed' ? 'terminé' : 'annulé'}</Text>
+                    {filter === 'active' && (
+                        <TouchableOpacity
+                            style={styles.emptyBtn}
+                            onPress={() => navigation.navigate('PublishTrip')}
+                        >
+                            <Text style={styles.emptyBtnText}>Publier un trajet</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+            )}
         </View>
     )
 }

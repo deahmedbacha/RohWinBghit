@@ -1,8 +1,8 @@
-import React from 'react';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import { Typography } from './Typography';
 import { Button } from './Button';
-import { colors, spacing } from '../../constants/theme';
+import { colors, spacing, radius } from '../../constants/theme';
 import { AlertCircle, Inbox, Loader2 } from 'lucide-react-native';
 
 interface LoadingStateProps {
@@ -91,6 +91,47 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         )}
     </View>
 );
+
+export const SkeletonLoader: React.FC<{
+    width?: number | string;
+    height?: number | string;
+    borderRadius?: number;
+    style?: any;
+}> = ({ width = '100%', height = 20, borderRadius = radius.md, style }) => {
+    const fadeAnim = useRef(new Animated.Value(0.3)).current;
+
+    useEffect(() => {
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(fadeAnim, {
+                    toValue: 0.7,
+                    duration: 800,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(fadeAnim, {
+                    toValue: 0.3,
+                    duration: 800,
+                    useNativeDriver: true,
+                }),
+            ])
+        ).start();
+    }, []);
+
+    return (
+        <Animated.View
+            style={[
+                {
+                    width,
+                    height,
+                    borderRadius,
+                    backgroundColor: colors.border,
+                    opacity: fadeAnim,
+                },
+                style,
+            ]}
+        />
+    );
+};
 
 const styles = StyleSheet.create({
     container: {

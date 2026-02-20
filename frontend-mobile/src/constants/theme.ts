@@ -1,4 +1,6 @@
 import { Platform } from 'react-native';
+import { MD3LightTheme } from 'react-native-paper';
+
 
 export const colors = {
   primary: '#16A34A',
@@ -79,4 +81,36 @@ export const typography = {
   caption: { fontSize: 13, fontWeight: '400' as const, lineHeight: 18 },
   captionBold: { fontSize: 13, fontWeight: '600' as const, lineHeight: 18 },
   micro: { fontSize: 11, fontWeight: '500' as const, lineHeight: 16 },
+};
+
+export const theme = {
+  ...MD3LightTheme,
+  roundness: 3,
+  colors: {
+    ...MD3LightTheme.colors,
+    primary: colors.primary,
+    onPrimary: colors.textWhite,
+    primaryContainer: colors.primaryLight,
+    onPrimaryContainer: colors.textPrimary,
+    secondary: colors.primaryLight,
+    onSecondary: colors.textWhite,
+    secondaryContainer: colors.backgroundLight,
+    onSecondaryContainer: colors.textPrimary,
+    background: colors.backgroundLight,
+    onBackground: colors.textPrimary,
+    surface: colors.backgroundCard,
+    onSurface: colors.textPrimary,
+    surfaceVariant: colors.backgroundLight,
+    onSurfaceVariant: colors.textSecondary,
+    outline: colors.border,
+    error: colors.danger,
+    onError: colors.textWhite,
+    errorContainer: '#FEE2E2',
+    onErrorContainer: colors.danger,
+  },
+  // Custom tokens
+  spacing,
+  radius,
+  shadows,
+  customTypography: typography,
 };

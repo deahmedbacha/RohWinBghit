@@ -77,10 +77,16 @@ class TripModel {
         'users.first_name as driver_first_name',
         'users.last_name as driver_last_name',
         'users.avatar_url as driver_avatar',
-        'users.phone as driver_phone'
+        'users.phone as driver_phone',
+        'users.is_verified as driver_verified',
+        'vehicles.make as vehicle_make',
+        'vehicles.model as vehicle_model',
+        'vehicles.color as vehicle_color',
+        'vehicles.year as vehicle_year'
       )
       .from(this.tableName)
       .join('users', 'trips.driver_id', 'users.id')
+      .leftJoin('vehicles', 'trips.vehicle_id', 'vehicles.id')
       .where('trips.id', id)
       .first();
 
@@ -93,8 +99,19 @@ class TripModel {
       lastName: trip.driver_last_name,
       fullName: `${trip.driver_first_name} ${trip.driver_last_name}`,
       avatarUrl: trip.driver_avatar,
-      phone: trip.driver_phone
+      phone: trip.driver_phone,
+      isVerified: trip.driver_verified
     };
+
+    if (trip.vehicle_make || trip.vehicle_model) {
+      formatted.vehicle = {
+        id: trip.vehicle_id,
+        make: trip.vehicle_make,
+        model: trip.vehicle_model,
+        color: trip.vehicle_color,
+        year: trip.vehicle_year
+      };
+    }
 
     return formatted;
   }
