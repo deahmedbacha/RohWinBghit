@@ -256,7 +256,7 @@ const DriverDashboard: React.FC = () => {
                                                     <td className="px-8 py-8">
                                                         <div className="flex flex-col items-center gap-3">
                                                             <div className="flex -space-x-2.5">
-                                                                {[...Array(Math.min(3, trip.total_seats - trip.available_seats))].map((_, i) => (
+                                                                {[...Array(Math.max(0, Math.min(3, (trip.total_seats || trip.available_seats || 0) - (trip.available_seats || 0))))].map((_, i) => (
                                                                     <div key={i} className="w-10 h-10 rounded-full border-2 border-white shadow-xl overflow-hidden bg-slate-100">
                                                                         <img src={`https://ui-avatars.com/api/?name=P${i}&background=random`} alt="P" className="w-full h-full object-cover" />
                                                                     </div>
@@ -268,7 +268,7 @@ const DriverDashboard: React.FC = () => {
                                                                 )}
                                                             </div>
                                                             <div className="px-3 py-1 bg-slate-900 text-white rounded-full text-[9px] font-black uppercase tracking-widest tabular-nums">
-                                                                {trip.total_seats - trip.available_seats} / {trip.total_seats} Sièges
+                                                                {Math.max(0, (trip.total_seats || trip.available_seats || 0) - (trip.available_seats || 0))} / {trip.total_seats || trip.available_seats || 0} Sièges
                                                             </div>
                                                         </div>
                                                     </td>
