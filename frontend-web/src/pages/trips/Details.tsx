@@ -5,6 +5,7 @@ import { tripsApi, reviewsApi, bookingsApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { WILAYAS_STR } from '../../constants/wilayas';
 
 const TripDetails = () => {
     const { id } = useParams();
@@ -96,7 +97,7 @@ const TripDetails = () => {
                             Retour aux résultats
                         </button>
                         <span>›</span>
-                        <span className="text-gray-900 font-medium">{trip.from_city} → {trip.to_city}</span>
+                        <span className="text-gray-900 font-medium">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.from_wilaya_id))?.name || trip.from_city} → {WILAYAS_STR.find(w => Number(w.code) === Number(trip.to_wilaya_id))?.name || trip.to_city}</span>
                     </div>
                 </div>
             </div>
@@ -120,7 +121,8 @@ const TripDetails = () => {
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full border-2 border-blue-500 bg-white z-10" />
                                     <div>
                                         <p className="text-xl font-bold text-gray-900">{format(depTime, 'HH:mm')}</p>
-                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{trip.from_city}</p>
+                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.from_wilaya_id))?.name || trip.from_city}</p>
+                                        <p className="text-sm text-gray-500 mt-0.5">{trip.from_city}</p>
                                         {trip.pickup_address && (
                                             <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                                                 <span className="material-symbols-outlined text-sm text-gray-400">location_on</span>
@@ -145,8 +147,13 @@ const TripDetails = () => {
                                 <div className="relative flex gap-4">
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full border-2 border-gray-400 bg-white z-10" />
                                     <div>
-                                        <p className="text-xl font-bold text-gray-400">--:--</p>
-                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{trip.to_city}</p>
+                                        <p className="text-xl font-bold text-gray-900">
+                                            {trip.estimated_arrival 
+                                              ? format(new Date(trip.estimated_arrival), 'HH:mm') 
+                                              : format(new Date(new Date(trip.departure_time).getTime() + ((trip.duration || trip.est_duration || 150) * 60000)), 'HH:mm')}
+                                        </p>
+                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.to_wilaya_id))?.name || trip.to_city}</p>
+                                        <p className="text-sm text-gray-500 mt-0.5">{trip.to_city}</p>
                                         {trip.dropoff_address && (
                                             <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                                                 <span className="material-symbols-outlined text-sm text-gray-400">flag</span>
@@ -261,12 +268,18 @@ const TripDetails = () => {
                                         <div className="relative mb-4">
                                             <div className="absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-blue-500 bg-white" />
                                             <p className="text-sm font-bold text-gray-900">{format(depTime, 'HH:mm')}</p>
+                                            <p className="text-xs font-semibold text-gray-700">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.from_wilaya_id))?.name || trip.from_city}</p>
                                             <p className="text-xs text-gray-500">{trip.from_city}</p>
                                             {trip.pickup_address && <p className="text-xs text-gray-400 mt-0.5">{trip.pickup_address}</p>}
                                         </div>
                                         <div className="relative">
                                             <div className="absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-gray-400 bg-white" />
-                                            <p className="text-sm font-bold text-gray-400">--:--</p>
+                                            <p className="text-sm font-bold text-gray-900">
+                                                {trip.estimated_arrival 
+                                                  ? format(new Date(trip.estimated_arrival), 'HH:mm') 
+                                                  : format(new Date(new Date(trip.departure_time).getTime() + ((trip.duration || trip.est_duration || 150) * 60000)), 'HH:mm')}
+                                            </p>
+                                            <p className="text-xs font-semibold text-gray-700">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.to_wilaya_id))?.name || trip.to_city}</p>
                                             <p className="text-xs text-gray-500">{trip.to_city}</p>
                                             {trip.dropoff_address && <p className="text-xs text-gray-400 mt-0.5">{trip.dropoff_address}</p>}
                                         </div>
@@ -408,6 +421,57 @@ const TripDetails = () => {
                     )}
                 </div>
             </div>
+            
+            {/* FOOTER */}
+            <footer className="bg-white border-t border-gray-100 mt-8 pb-20 lg:pb-0">
+              <div className="max-w-6xl mx-auto px-4 py-8">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8 pb-8 border-b border-gray-100">
+                  <div className="space-y-4 md:col-span-1">
+                    <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-lg bg-brand-green flex items-center justify-center text-white">
+                            <span className="material-symbols-outlined text-lg">commute</span>
+                        </div>
+                        <span className="font-extrabold text-gray-900 text-lg">Roh<span className="text-brand-green">Win</span>Bghit</span>
+                    </div>
+                    <p className="text-xs text-gray-400 leading-relaxed">Covoiturage inter-wilayas en Algérie. Sûr, simple et économique.</p>
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-900 text-sm mb-3">Trajets populaires</h4>
+                    <ul className="space-y-2">
+                      {[{ from: 'Alger', to: 'Oran' }, { from: 'Alger', to: 'Constantine' }, { from: 'Oran', to: 'Alger' }, { from: 'Sétif', to: 'Alger' }].map(r => (
+                        <li key={`${r.from}-${r.to}`}><Link to={`/trips/search?from=${r.from}&to=${r.to}`} className="text-xs text-gray-500 hover:text-brand-green transition-colors">Covoiturage {r.from} → {r.to}</Link></li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-900 text-sm mb-3">Entreprise</h4>
+                    <ul className="space-y-2">
+                      {['À propos', 'Comment ça marche', 'Transparence'].map(l => (
+                        <li key={l}><a href="#" className="text-xs text-gray-500 hover:text-brand-green transition-colors">{l}</a></li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-gray-900 text-sm mb-3">Support</h4>
+                    <ul className="space-y-2">
+                      {["Centre d'aide", 'Informations légales', 'Paramètres des cookies'].map(l => (
+                        <li key={l}><a href="#" className="text-xs text-gray-500 hover:text-brand-green transition-colors">{l}</a></li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <p className="text-xs text-gray-400">© RohWinBghit, 2026</p>
+                  <div className="flex items-center gap-4">
+                    {['facebook', 'twitter', 'instagram'].map(s => (
+                      <a key={s} href="#" className="text-gray-400 hover:text-gray-600 transition-colors">
+                        <span className="material-symbols-outlined text-lg">{s === 'twitter' ? 'close' : s === 'facebook' ? 'group' : 'photo_camera'}</span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </footer>
         </div>
     );
 };

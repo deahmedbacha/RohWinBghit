@@ -1,7 +1,7 @@
 import { MapContainer, TileLayer, Marker, Polyline, useMap, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { WILAYA_COORDS } from '../../constants/wilayaCoords';
 import { cn } from '@/utils/cn';
 
@@ -37,8 +37,8 @@ const endIcon = L.divIcon({
 });
 
 interface TripMapProps {
-    fromWilayaId?: number;
-    toWilayaId?: number;
+    fromCoords?: [number, number] | null;
+    toCoords?: [number, number] | null;
     departureDate?: string;
     departureTime?: string;
     availableSeats?: number;
@@ -48,20 +48,6 @@ interface TripMapProps {
     darkMode?: boolean;
     onMetricsChange?: (metrics: { distance: number | null; arrivalTime: string | null; duration: number | null }) => void;
 }
-
-// Haversine formula to calculate distance between two points
-const calculateDistance = (coords1: [number, number], coords2: [number, number]) => {
-    const R = 6371; // Earth's radius in km
-    const dLat = (coords2[0] - coords1[0]) * Math.PI / 180;
-    const dLon = (coords2[1] - coords1[1]) * Math.PI / 180;
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(coords1[0] * Math.PI / 180) * Math.cos(coords2[0] * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    const distance = R * c;
-    return Math.round(distance * 1.25); // Factor for road distance approximation
-};
 
 // Component to handle map centering, bounds and resizing
 const MapBoundsHandler = ({ points }: { points: [number, number][] }) => {
@@ -86,8 +72,8 @@ const MapBoundsHandler = ({ points }: { points: [number, number][] }) => {
 };
 
 const TripMap: React.FC<TripMapProps> = ({
-    fromWilayaId,
-    toWilayaId,
+    fromCoords,
+    toCoords,
     departureDate,
     departureTime,
     availableSeats,
@@ -97,16 +83,50 @@ const TripMap: React.FC<TripMapProps> = ({
     darkMode = false,
     onMetricsChange
 }) => {
-    const fromCoords = fromWilayaId ? WILAYA_COORDS[fromWilayaId] : null;
-    const toCoords = toWilayaId ? WILAYA_COORDS[toWilayaId] : null;
+    const [routeGeometry, setRouteGeometry] = useState<[number, number][] | null>(null);
+    const [distance, setDistance] = useState<number | null>(null);
+    const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
 
-    const distance = fromCoords && toCoords ? calculateDistance(fromCoords, toCoords) : null;
+    useEffect(() => {
+        let isMounted = true;
+        if (fromCoords && toCoords) {
+            const fetchRoute = async () => {
+                try {
+                    // OSRM expects lng,lat
+                    const url = `https://router.project-osrm.org/route/v1/driving/${fromCoords[1]},${fromCoords[0]};${toCoords[1]},${toCoords[0]}?overview=full&geometries=geojson`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    
+                    if (data.code === 'Ok' && data.routes && data.routes.length > 0 && isMounted) {
+                        const route = data.routes[0];
+                        // OSRM returns coordinates in [lng, lat] form, Leaflet needs [lat, lng]
+                        const coords = route.geometry.coordinates.map((c: [number, number]) => [c[1], c[0]] as [number, number]);
+                        setRouteGeometry(coords);
+                        
+                        const distKm = Math.round(route.distance / 1000);
+                        const durMin = Math.round(route.duration / 60);
+                        setDistance(distKm);
+                        setDurationMinutes(durMin);
+                    }
+                } catch (err) {
+                    console.error("OSRM Route fetching error", err);
+                }
+            };
+            fetchRoute();
+        } else {
+            setRouteGeometry(null);
+            setDistance(null);
+            setDurationMinutes(null);
+        }
 
-    // Estimate arrival time (Avg speed 80km/h)
+        return () => { isMounted = false; };
+    }, [fromCoords, toCoords]);
+
+    // Estimate arrival time
     const getArrivalTime = () => {
-        if (!distance || !departureTime) return '--:--';
+        if (!durationMinutes || !departureTime) return '--:--';
         const [hours, minutes] = departureTime.split(':').map(Number);
-        const totalMinutes = hours * 60 + minutes + (distance / 80) * 60;
+        const totalMinutes = hours * 60 + minutes + durationMinutes;
         const arrivalHours = Math.floor(totalMinutes / 60) % 24;
         const arrivalMinutes = Math.round(totalMinutes % 60);
         return `${String(arrivalHours).padStart(2, '0')}:${String(arrivalMinutes).padStart(2, '0')}`;
@@ -114,16 +134,10 @@ const TripMap: React.FC<TripMapProps> = ({
 
     const arrivalTime = getArrivalTime();
 
-    // Improved duration calculation (h and m)
-    const getDurationMetrics = () => {
-        if (!distance) return { h: 0, m: 0 };
-        const totalMinutes = (distance / 80) * 60;
-        return {
-            h: Math.floor(totalMinutes / 60),
-            m: Math.round(totalMinutes % 60)
-        };
+    const durationMetrics = {
+        h: durationMinutes ? Math.floor(durationMinutes / 60) : 0,
+        m: durationMinutes ? durationMinutes % 60 : 0
     };
-    const durationMetrics = getDurationMetrics();
 
     useEffect(() => {
         if (onMetricsChange) {
@@ -135,10 +149,13 @@ const TripMap: React.FC<TripMapProps> = ({
         }
     }, [distance, arrivalTime]);
 
-    const points: [number, number][] = [];
-    if (fromCoords) points.push(fromCoords);
-    if (toCoords) points.push(toCoords);
+    const points: [number, number][] = routeGeometry || [];
+    if (points.length === 0) {
+        if (fromCoords) points.push(fromCoords);
+        if (toCoords) points.push(toCoords);
+    }
 
+        
     // Algeria bounds as default view
     const center: [number, number] = [36.7538, 3.0588]; // Algiers
 
@@ -168,7 +185,18 @@ const TripMap: React.FC<TripMapProps> = ({
                     <Marker position={toCoords} icon={endIcon} />
                 )}
 
-                {fromCoords && toCoords && (
+                {routeGeometry && (
+                    <Polyline
+                        positions={routeGeometry}
+                        pathOptions={{
+                            color: '#10b981', // brand-green
+                            weight: 5,
+                            lineCap: 'round',
+                            opacity: 0.8
+                        }}
+                    />
+                )}
+                {!routeGeometry && fromCoords && toCoords && (
                     <Polyline
                         positions={[fromCoords, toCoords]}
                         pathOptions={{
@@ -186,7 +214,7 @@ const TripMap: React.FC<TripMapProps> = ({
             </MapContainer>
 
             {/* Floating Info Card - Compact Premium Version */}
-            {fromCoords && toCoords && (
+            {fromCoords && toCoords && distance !== null && (
                 <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[85%] z-[1000]">
                     <div className={cn(
                         "backdrop-blur-3xl px-6 py-4 rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] border flex items-center justify-between gap-4 transition-all duration-500",
@@ -198,7 +226,7 @@ const TripMap: React.FC<TripMapProps> = ({
                                 <span className={cn("text-xl font-black tracking-tighter", darkMode ? "text-white" : "text-slate-900")}>{distance}</span>
                                 <span className={cn("text-sm font-black", darkMode ? "text-white" : "text-slate-900")}>km</span>
                             </div>
-                            <p className="text-[8px] font-bold text-slate-500/40 mt-1 opacity-50 px-0.5">Est-Ouest</p>
+                            <p className="text-[8px] font-bold text-slate-500/40 mt-1 opacity-50 px-0.5">ESTIMÉE OSRM</p>
                         </div>
 
                         <div className="w-px h-10 self-center bg-slate-200/10"></div>

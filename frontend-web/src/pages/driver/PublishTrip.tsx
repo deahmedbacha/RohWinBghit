@@ -209,6 +209,63 @@ const PublishTrip = () => {
 
   const formData = watch()
 
+  const [fromCoords, setFromCoords] = useState<[number, number] | null>(null);
+  const [toCoords, setToCoords] = useState<[number, number] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (formData.fromCity && formData.fromWilayaId && wilayas) {
+        const wilaya = wilayas.find((w: any) => w.code === formData.fromWilayaId);
+        if (wilaya) {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${formData.fromCity}, ${wilaya.name}, Algeria&format=json&limit=1`);
+            const data = await res.json();
+            if (active) {
+              if (data && data.length > 0) {
+                setFromCoords([parseFloat(data[0].lat), parseFloat(data[0].lon)]);
+              } else {
+                setFromCoords(WILAYA_COORDS[formData.fromWilayaId] || null);
+              }
+            }
+          } catch (e) {
+            if (active) setFromCoords(WILAYA_COORDS[formData.fromWilayaId] || null);
+          }
+        }
+      } else if (formData.fromWilayaId) {
+        setFromCoords(WILAYA_COORDS[formData.fromWilayaId] || null);
+      }
+    }, 800);
+    return () => { active = false; clearTimeout(timer); };
+  }, [formData.fromCity, formData.fromWilayaId, wilayas]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (formData.toCity && formData.toWilayaId && wilayas) {
+        const wilaya = wilayas.find((w: any) => w.code === formData.toWilayaId);
+        if (wilaya) {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${formData.toCity}, ${wilaya.name}, Algeria&format=json&limit=1`);
+            const data = await res.json();
+            if (active) {
+              if (data && data.length > 0) {
+                setToCoords([parseFloat(data[0].lat), parseFloat(data[0].lon)]);
+              } else {
+                setToCoords(WILAYA_COORDS[formData.toWilayaId] || null);
+              }
+            }
+          } catch (e) {
+            if (active) setToCoords(WILAYA_COORDS[formData.toWilayaId] || null);
+          }
+        }
+      } else if (formData.toWilayaId) {
+        setToCoords(WILAYA_COORDS[formData.toWilayaId] || null);
+      }
+    }, 800);
+    return () => { active = false; clearTimeout(timer); };
+  }, [formData.toCity, formData.toWilayaId, wilayas]);
+
   const onMetricsChange = (metrics: { distance: number | null, arrivalTime: string | null, duration: number | null }) => {
     setMapMetrics(metrics);
   };
@@ -228,14 +285,13 @@ const PublishTrip = () => {
   const onSubmit = async (data: TripFormData) => {
     setIsSubmitting(true)
     try {
-      const fromCoords = WILAYA_COORDS[data.fromWilayaId];
-      const toCoords = WILAYA_COORDS[data.toWilayaId];
+      const finalFromCoords = fromCoords || WILAYA_COORDS[data.fromWilayaId];
+      const finalToCoords = toCoords || WILAYA_COORDS[data.toWilayaId];
 
-      if (!fromCoords || !toCoords) {
-        throw new Error('Coordonnées de wilaya non trouvées');
+      if (!finalFromCoords || !finalToCoords) {
+        throw new Error("Coordonnées de départ ou d'arrivée non trouvées");
       }
 
-      // Calculate distance/duration for UI/Backend if needed, but tripsApi.create handles the save
       const payload: any = {
         fromWilayaId: data.fromWilayaId,
         toWilayaId: data.toWilayaId,
@@ -246,10 +302,10 @@ const PublishTrip = () => {
         availableSeats: data.availableSeats,
         pricePerSeat: data.pricePerSeat,
         vehicleId: data.vehicleId,
-        fromLatitude: fromCoords[0],
-        fromLongitude: fromCoords[1],
-        toLatitude: toCoords[0],
-        toLongitude: toCoords[1],
+        fromLatitude: finalFromCoords[0],
+        fromLongitude: finalFromCoords[1],
+        toLatitude: finalToCoords[0],
+        toLongitude: finalToCoords[1],
         description: data.description,
         luggageAllowed: data.luggageAllowed,
         smokingAllowed: data.smokingAllowed,
@@ -370,7 +426,7 @@ const PublishTrip = () => {
 
                         <div className="space-y-12 relative">
                           {/* FROM */}
-                          <div className="group space-y-6 bg-white/40 p-8 rounded-[2.5rem] border border-white/60 shadow-sm focus-within:bg-white focus-within:border-slate-900 focus-within:shadow-xl focus-within:shadow-slate-200/50 transition-all duration-500">
+                          <div className="group space-y-6 bg-white/40 p-8 rounded-[2.5rem] border border-white/60 shadow-sm focus-within:bg-white focus-within:border-slate-900 focus-within:shadow-xl focus-within:shadow-slate-200/50 transition-all duration-500 relative z-30">
                             <label className="flex items-center gap-3 text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] pl-1">
                               <span className="w-6 h-6 flex items-center justify-center bg-slate-100 rounded-lg text-slate-400 group-focus-within:bg-slate-900 group-focus-within:text-white transition-all duration-500">
                                 <span className="material-symbols-outlined text-sm">my_location</span>
@@ -404,7 +460,7 @@ const PublishTrip = () => {
                           </div>
 
                           {/* TO */}
-                          <div className="group space-y-4 bg-slate-50/50 p-6 rounded-2xl border border-slate-100/50 focus-within:bg-white focus-within:border-brand-green/30 transition-all hover:shadow-md">
+                          <div className="group space-y-4 bg-slate-50/50 p-6 rounded-2xl border border-slate-100/50 focus-within:bg-white focus-within:border-brand-green/30 transition-all hover:shadow-md relative z-20">
                             <label className="flex items-center gap-3 text-sm font-semibold text-slate-600 pl-2">
                               <span className="material-symbols-outlined text-sm">location_on</span> Destination finale
                             </label>
@@ -704,8 +760,8 @@ const PublishTrip = () => {
           <div className="bg-slate-900 rounded-3xl border border-slate-800 shadow-xl relative overflow-hidden flex-1 h-full min-h-[500px]">
             <TripMap
               currentStep={currentStep}
-              fromWilayaId={formData.fromWilayaId}
-              toWilayaId={formData.toWilayaId}
+              fromCoords={fromCoords}
+              toCoords={toCoords}
               departureDate={formData.departureDate}
               departureTime={formData.departureTime}
               availableSeats={formData.availableSeats}

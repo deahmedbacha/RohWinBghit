@@ -1,10 +1,23 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+
+  optimizeDeps: {
+    esbuildOptions: {
+      // Fix: maplibre-gl Web Workers don't support esbuild's __publicField helper.
+      // Setting target to es2022 prevents esbuild from downleveling class fields.
+      target: 'es2022',
+    },
+  },
+
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -20,6 +33,11 @@ export default defineConfig({
   server: {
     port: 3000,
     proxy: {
+      '/osrm': {
+        target: 'https://router.project-osrm.org',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/osrm/, ''),
+      },
       '/api': {
         target: 'http://localhost:5000',
         changeOrigin: true,
