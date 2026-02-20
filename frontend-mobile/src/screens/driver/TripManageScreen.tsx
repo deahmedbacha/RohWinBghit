@@ -49,6 +49,12 @@ export default function TripManageScreen({ route, navigation }: any) {
             queryClient.invalidateQueries({ queryKey: ['trip-bookings', tripId] })
             queryClient.invalidateQueries({ queryKey: ['trip-detail', tripId] })
         },
+        onError: (error: any) => {
+            Alert.alert(
+                'Erreur',
+                error?.response?.data?.message || 'Une erreur est survenue lors de la mise à jour'
+            );
+        }
     })
 
     const cancelTripMutation = useMutation({

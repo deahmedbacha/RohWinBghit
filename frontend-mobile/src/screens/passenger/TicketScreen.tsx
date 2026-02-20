@@ -1,29 +1,50 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Share, Image } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Share, Image, ActivityIndicator, Text } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
+import { useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import { colors, spacing, radius, shadows } from '../../constants/theme';
 import { Container } from '../../components/common/Container';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
+import { bookingsApi } from '../../services/api';
 
 const TicketScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute();
   const { bookingId } = route.params as any || {};
 
+  const { data: booking, isLoading } = useQuery({
+    queryKey: ['booking-detail', bookingId],
+    queryFn: async () => {
+      const res = await bookingsApi.getById(bookingId);
+      return res.data.data;
+    },
+    enabled: !!bookingId,
+  });
+
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `Mon billet RohWinBghit - Réservation ${bookingId || 'BK-12345'}`,
+        message: `Mon billet RohWinBghit - Réservation BK-${bookingId?.slice(-6).toUpperCase() || '12345'}`,
       });
     } catch (error) {
       console.error(error);
     }
   };
 
-  const statusColor = colors.success;
+  const statusColor = booking?.status === 'confirmed' ? colors.success : (booking?.status === 'pending' ? colors.warning : colors.danger);
+
+  if (isLoading || !booking) {
+    return (
+      <View style={[styles.wrapper, { justifyContent: 'center', alignItems: 'center' }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.wrapper}>
@@ -58,16 +79,21 @@ const TicketScreen = () => {
               <View style={styles.routeRow}>
                 <View style={{ flex: 1 }}>
                   <Typography variant="caption" color={colors.textMuted}>DÉPART</Typography>
-                  <Typography variant="sectionTitle">Alger</Typography>
-                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>08:00</Typography>
+                  <Typography variant="sectionTitle">{booking.trip?.from?.city || booking.trip?.from_city || "Ville"}</Typography>
+                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>
+                    {booking.trip?.departure?.time?.substring(0, 5) || "08:00"}
+                  </Typography>
                 </View>
                 <View style={styles.routeIcon}>
                   <Ionicons name="arrow-forward" size={20} color={colors.textMuted} />
                 </View>
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
                   <Typography variant="caption" color={colors.textMuted}>ARRIVÉE</Typography>
-                  <Typography variant="sectionTitle">Oran</Typography>
-                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>12:30</Typography>
+                  <Typography variant="sectionTitle">{booking.trip?.to?.city || booking.trip?.to_city || "Ville"}</Typography>
+                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>
+                    {/* No Arrival time natively yet, placeholder or null */}
+                    —
+                  </Typography>
                 </View>
               </View>
 
@@ -82,19 +108,21 @@ const TicketScreen = () => {
               <View style={styles.detailsGrid}>
                 <View style={styles.detailItem}>
                   <Typography variant="caption" color={colors.textMuted}>DATE</Typography>
-                  <Typography variant="bodyMedium">15 Jan 2024</Typography>
+                  <Typography variant="bodyMedium">
+                    {booking.trip?.departure?.date ? format(new Date(booking.trip.departure.date), 'd MMM yyyy', { locale: fr }) : '—'}
+                  </Typography>
                 </View>
                 <View style={styles.detailItem}>
                   <Typography variant="caption" color={colors.textMuted}>PASSAGERS</Typography>
-                  <Typography variant="bodyMedium">2 Places</Typography>
+                  <Typography variant="bodyMedium">{booking.numSeats || booking.num_seats} Place(s)</Typography>
                 </View>
                 <View style={styles.detailItem}>
                   <Typography variant="caption" color={colors.textMuted}>CONDUCTEUR</Typography>
-                  <Typography variant="bodyMedium">Ahmed B.</Typography>
+                  <Typography variant="bodyMedium">{booking.trip?.driver?.fullName || booking.trip?.driver?.firstName || "Chauffeur"}</Typography>
                 </View>
                 <View style={styles.detailItem}>
                   <Typography variant="caption" color={colors.textMuted}>PRIX TOTAL</Typography>
-                  <Typography variant="bodyMedium" style={{ color: colors.primary }}>1,600 DZD</Typography>
+                  <Typography variant="bodyMedium" style={{ color: colors.primary }}>{booking.totalPrice || booking.total_price} DZD</Typography>
                 </View>
               </View>
 
