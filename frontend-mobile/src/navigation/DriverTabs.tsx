@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, StyleSheet, Platform } from 'react-native';
 import { LayoutGrid, Map as MapIcon, Plus, Wallet, User, MessageCircle } from 'lucide-react-native';
 import { colors, spacing, radius, shadows } from '../constants/theme';
+import * as Haptics from 'expo-haptics';
 
 // Screens
 import DriverDashboardScreen from '../screens/driver/DriverDashboardScreen';
@@ -38,16 +39,23 @@ const DriverTabs = () => {
                 tabBarInactiveTintColor: colors.textMuted,
                 tabBarLabelStyle: {
                     fontSize: 10,
-                    fontWeight: '700',
+                    fontWeight: '800',
                     marginBottom: 4,
+                    letterSpacing: 0.2,
                 },
                 tabBarStyle: {
                     backgroundColor: colors.backgroundCard,
-                    borderTopWidth: 0,
-                    height: Platform.OS === 'ios' ? 88 : 68,
-                    paddingBottom: Platform.OS === 'ios' ? 28 : 12,
-                    paddingTop: 12,
-                    ...shadows.lg,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border + '20',
+                    height: Platform.OS === 'ios' ? 90 : 70,
+                    paddingBottom: Platform.OS === 'ios' ? 30 : 12,
+                    paddingTop: 10,
+                    ...shadows.xl,
+                },
+            }}
+            screenListeners={{
+                state: (e) => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 },
             }}
         >
@@ -104,15 +112,17 @@ const styles = StyleSheet.create({
         borderRadius: radius.md,
     },
     focusedIcon: {
-        backgroundColor: '#F0FDF4',
+        backgroundColor: colors.primary + '10',
     },
     mainIconContainer: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        width: 58,
+        height: 58,
+        borderRadius: 29,
         backgroundColor: colors.primary,
-        marginTop: -20,
-        ...shadows.green,
+        marginTop: -25,
+        ...shadows.bordeaux,
+        borderWidth: 4,
+        borderColor: colors.backgroundCard,
     },
 });
 

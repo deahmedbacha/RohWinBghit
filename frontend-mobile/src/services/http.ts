@@ -1,10 +1,6 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../store/authStore'
-import { Platform } from 'react-native'
-
-// Replace with your actual backend URL or use environment variables
-// Since you are using Expo Go on a physical Android phone over Wi-Fi, we must use your computer's local network IP.
-const API_URL = 'http://192.168.1.3:8080/api';
+import { API_URL } from '../constants/config'
 
 const API_BASE_URL = API_URL
 

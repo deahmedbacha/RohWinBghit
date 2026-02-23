@@ -5,10 +5,11 @@ import {
     TouchableOpacity,
     Animated,
     Dimensions,
-    Image,
     Platform,
     Alert,
 } from 'react-native';
+import { Image } from 'expo-image';
+import { ArrowLeft } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,12 +21,16 @@ import {
     ArrowRight,
     MapPin,
     MessageSquare,
-    Ticket
+    Ticket,
+    ChevronRight,
+    Lock
 } from 'lucide-react-native';
-import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { Container } from '../../components/common/Container';
+import { BlurView } from 'expo-blur';
 import { bookingsApi } from '../../services/api';
 
 const { width } = Dimensions.get('window');
@@ -171,13 +176,13 @@ const BookingScreen = () => {
 
             <TouchableOpacity
                 style={[styles.payCard, paymentMethod === 'edahabia' && styles.payCardActive]}
-                onPress={() => setPaymentMethod('edahabia')}
+                onPress={() => { setPaymentMethod('edahabia'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
             >
                 <View style={styles.payIconBox}>
                     <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textMuted} />
                 </View>
                 <View style={styles.payInfo}>
-                    <Typography variant="bodyMedium">Carte Edahabia</Typography>
+                    <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>Carte Edahabia</Typography>
                     <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob / ECCP</Typography>
                 </View>
                 {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
@@ -268,7 +273,15 @@ const BookingScreen = () => {
     );
 
     const renderHeader = () => (
-        <View style={styles.header}>
+        <View style={styles.headerWrapper}>
+            <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+            <View style={styles.headerTop}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                    <ArrowLeft size={22} color={colors.textPrimary} strokeWidth={2.5} />
+                </TouchableOpacity>
+                <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Réservation</Typography>
+                <View style={{ width: 44 }} />
+            </View>
             <View style={styles.progressContainer}>
                 <View style={styles.progressBarBg}>
                     <Animated.View
@@ -289,6 +302,11 @@ const BookingScreen = () => {
 
     return (
         <View style={styles.container}>
+            <Image
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
             {renderHeader()}
             <Animated.View
                 style={[
@@ -307,11 +325,14 @@ const BookingScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: '#FCFCFC',
     },
-    header: {
-        paddingTop: 60,
-        backgroundColor: colors.backgroundCard,
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        zIndex: 10,
+        overflow: 'hidden',
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border + '20',
         paddingHorizontal: spacing.xl,
         paddingBottom: spacing.lg,
     },
@@ -359,9 +380,12 @@ const styles = StyleSheet.create({
     },
     summaryCard: {
         backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xxl,
+        borderRadius: radius.xxxl,
         padding: spacing.xl,
-        ...shadows.md,
+        ...shadows.xl,
+        transform: [{ perspective: 1000 }, { rotateX: '2deg' }],
+        borderWidth: 1,
+        borderColor: colors.border + '40',
     },
     summaryRow: {
         flexDirection: 'row',
@@ -427,22 +451,25 @@ const styles = StyleSheet.create({
         backgroundColor: colors.success,
         justifyContent: 'center',
         alignItems: 'center',
-        ...shadows.green,
+        ...shadows.bordeaux,
     },
     successTitle: {
         marginBottom: spacing.md,
+        fontWeight: '800',
     },
     successDesc: {
         marginBottom: spacing.xxxl,
         paddingHorizontal: spacing.lg,
     },
     refCard: {
-        backgroundColor: '#F8FAFC',
+        backgroundColor: colors.primary + '05',
         borderRadius: radius.xl,
         padding: spacing.lg,
         alignItems: 'center',
         width: '100%',
         marginBottom: spacing.xxxl,
+        borderWidth: 1,
+        borderColor: colors.primary + '10',
     },
     actionsContainer: {
         width: '100%',
@@ -453,6 +480,20 @@ const styles = StyleSheet.create({
     },
     homeLink: {
         marginTop: spacing.xxl,
+    },
+    headerTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: spacing.lg,
+    },
+    backBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#F8FAFC',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });
 

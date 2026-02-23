@@ -1,12 +1,16 @@
 import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Share, Image, ActivityIndicator, Text } from 'react-native';
+import { Share, ActivityIndicator, View, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+import { ArrowLeft, Share2, Car, MapPin, Calendar, Users, QrCode, ShieldCheck, Phone, MessageSquare, Info, Sparkles, X } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import QRCode from 'react-native-qrcode-svg';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { colors, spacing, radius, shadows, typography } from '../../constants/theme';
 import { Container } from '../../components/common/Container';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
@@ -27,6 +31,7 @@ const TicketScreen = () => {
   });
 
   const handleShare = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       await Share.share({
         message: `Mon billet RohWinBghit - Réservation BK-${bookingId?.slice(-6).toUpperCase() || '12345'}`,
@@ -36,8 +41,6 @@ const TicketScreen = () => {
     }
   };
 
-  const statusColor = booking?.status === 'confirmed' ? colors.success : (booking?.status === 'pending' ? colors.warning : colors.danger);
-
   if (isLoading || !booking) {
     return (
       <View style={[styles.wrapper, { justifyContent: 'center', alignItems: 'center' }]}>
@@ -46,137 +49,182 @@ const TicketScreen = () => {
     );
   }
 
+  const { trip } = booking;
+  const bookingCode = `BK-${bookingId?.slice(-6).toUpperCase() || '123456'}`;
+
   return (
     <View style={styles.wrapper}>
-      <Container scrollable padding={0} style={styles.container}>
+      <LinearGradient
+        colors={['#0F172A', '#1E293B', '#334155']}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <Image
+        source={require('../../Image/full_page_zellige_background_image.png')}
+        style={[StyleSheet.absoluteFill, { opacity: 0.1 }]}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+      />
+
+      {/* Ambient Background Sparkles */}
+      <View style={styles.ambientOverlay}>
+        <Sparkles size={120} color={colors.primary + '10'} strokeWidth={0.5} style={styles.ambientIcon1} />
+        <Sparkles size={80} color={colors.secondary + '10'} strokeWidth={0.5} style={styles.ambientIcon2} />
+      </View>
+
+      <View style={styles.mainContainer}>
         {/* Custom Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-            <Ionicons name="close" size={24} color={colors.textPrimary} />
+        <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 60 : 40 }]}>
+          <TouchableOpacity
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              navigation.goBack();
+            }}
+            style={styles.headerBtn}
+          >
+            <X size={24} color={colors.textWhite} />
           </TouchableOpacity>
-          <Typography variant="cardTitle">Confirmation</Typography>
-          <TouchableOpacity onPress={handleShare} style={styles.iconBtn}>
-            <Ionicons name="share-social-outline" size={24} color={colors.textPrimary} />
+          <Typography variant="bodyMedium" color={colors.textWhite} style={{ fontWeight: '800' }}>VOTRE BILLET</Typography>
+          <TouchableOpacity onPress={handleShare} style={styles.headerBtn}>
+            <Share2 size={22} color={colors.textWhite} />
           </TouchableOpacity>
         </View>
 
-        {/* Ticket Container */}
-        <View style={styles.ticketWrapper}>
-          <View style={styles.ticket}>
-            {/* Status Section */}
-            <View style={[styles.ticketHeader, { backgroundColor: statusColor }]}>
-              <View style={styles.logoRow}>
-                <Ionicons name="car" size={24} color={colors.textWhite} />
-                <Typography variant="cardTitle" color={colors.textWhite}>RohWinBghit</Typography>
-              </View>
-              <View style={styles.statusBadge}>
-                <Typography variant="micro" color={statusColor} style={{ fontWeight: 'bold' }}>CONFIRMÉ</Typography>
-              </View>
-            </View>
-
-            <View style={styles.ticketContent}>
-              {/* Route */}
-              <View style={styles.routeRow}>
-                <View style={{ flex: 1 }}>
-                  <Typography variant="caption" color={colors.textMuted}>DÉPART</Typography>
-                  <Typography variant="sectionTitle">{booking.trip?.from?.city || booking.trip?.from_city || "Ville"}</Typography>
-                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>
-                    {booking.trip?.departure?.time?.substring(0, 5) || "08:00"}
-                  </Typography>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          {/* The Ticket Object */}
+          <View style={styles.ticketCard}>
+            {/* Upper Part */}
+            <View style={styles.ticketUpper}>
+              <View style={styles.brandRow}>
+                <View style={styles.logoBox}>
+                  <Car size={20} color={colors.textWhite} fill={colors.textWhite} />
                 </View>
-                <View style={styles.routeIcon}>
-                  <Ionicons name="arrow-forward" size={20} color={colors.textMuted} />
-                </View>
-                <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  <Typography variant="caption" color={colors.textMuted}>ARRIVÉE</Typography>
-                  <Typography variant="sectionTitle">{booking.trip?.to?.city || booking.trip?.to_city || "Ville"}</Typography>
-                  <Typography variant="body" color={colors.primary} style={{ fontWeight: 'bold' }}>
-                    {/* No Arrival time natively yet, placeholder or null */}
-                    —
-                  </Typography>
+                <Typography variant="bodyMedium" color={colors.textPrimary} style={{ fontWeight: '900', marginLeft: 10 }}>RohWinBghit</Typography>
+                <View style={styles.statusBadgePill}>
+                  <View style={styles.pulseDot} />
+                  <Typography variant="micro" color={colors.success} style={{ fontWeight: '800', marginLeft: 6 }}>CONFIRMÉ</Typography>
                 </View>
               </View>
 
-              {/* Perforation Divider */}
-              <View style={styles.perforation}>
-                <View style={styles.cutoutLeft} />
-                <View style={styles.dashedLine} />
-                <View style={styles.cutoutRight} />
+              <View style={styles.mainRouteRow}>
+                <View style={styles.cityBlock}>
+                  <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>DÉPART</Typography>
+                  <Typography variant="sectionTitle" style={styles.cityNameLarge}>{trip?.from?.city || 'Alger'}</Typography>
+                  <Typography variant="bodyMedium" color={colors.primary} style={{ fontWeight: '800' }}>{trip?.departure?.time || '08:00'}</Typography>
+                </View>
+
+                <View style={styles.planeIconBox}>
+                  <View style={styles.horizontalDashed} />
+                  <Car size={20} color={colors.primary} />
+                  <View style={styles.horizontalDashed} />
+                </View>
+
+                <View style={[styles.cityBlock, { alignItems: 'flex-end' }]}>
+                  <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>ARRIVÉE</Typography>
+                  <Typography variant="sectionTitle" style={styles.cityNameLarge}>{trip?.to?.city || 'Oran'}</Typography>
+                  <Typography variant="bodyMedium" color={colors.textMuted}>—:—</Typography>
+                </View>
               </View>
 
-              {/* Details Grid */}
               <View style={styles.detailsGrid}>
-                <View style={styles.detailItem}>
-                  <Typography variant="caption" color={colors.textMuted}>DATE</Typography>
-                  <Typography variant="bodyMedium">
-                    {booking.trip?.departure?.date ? format(new Date(booking.trip.departure.date), 'd MMM yyyy', { locale: fr }) : '—'}
+                <View style={styles.gridItem}>
+                  <Typography variant="micro" color={colors.textMuted}>DATE</Typography>
+                  <Typography variant="bodyMedium" style={styles.gridValue}>
+                    {trip?.departure?.date ? format(new Date(trip.departure.date), 'dd MMM yyyy', { locale: fr }) : '—'}
                   </Typography>
                 </View>
-                <View style={styles.detailItem}>
-                  <Typography variant="caption" color={colors.textMuted}>PASSAGERS</Typography>
-                  <Typography variant="bodyMedium">{booking.numSeats || booking.num_seats} Place(s)</Typography>
+                <View style={styles.gridItem}>
+                  <Typography variant="micro" color={colors.textMuted}>PLACE(S)</Typography>
+                  <Typography variant="bodyMedium" style={styles.gridValue}>{booking.numSeats || 1} Siège(s)</Typography>
                 </View>
-                <View style={styles.detailItem}>
-                  <Typography variant="caption" color={colors.textMuted}>CONDUCTEUR</Typography>
-                  <Typography variant="bodyMedium">{booking.trip?.driver?.fullName || booking.trip?.driver?.firstName || "Chauffeur"}</Typography>
+                <View style={styles.gridItem}>
+                  <Typography variant="micro" color={colors.textMuted}>CONDUCTEUR</Typography>
+                  <Typography variant="bodyMedium" style={styles.gridValue}>{trip?.driver?.firstName || 'Chauffeur'}</Typography>
                 </View>
-                <View style={styles.detailItem}>
-                  <Typography variant="caption" color={colors.textMuted}>PRIX TOTAL</Typography>
-                  <Typography variant="bodyMedium" style={{ color: colors.primary }}>{booking.totalPrice || booking.total_price} DZD</Typography>
+                <View style={styles.gridItem}>
+                  <Typography variant="micro" color={colors.textMuted}>PRIX</Typography>
+                  <Typography variant="bodyMedium" color={colors.primary} style={{ fontWeight: '900' }}>{booking.totalPrice || 0} DZD</Typography>
                 </View>
               </View>
+            </View>
 
-              {/* QR Section */}
-              <View style={styles.qrContainer}>
-                <View style={styles.qrBg}>
-                  <QRCode
-                    value={bookingId || "BOOKING_123456"}
-                    size={140}
-                    color={colors.dark}
-                    backgroundColor="white"
-                  />
-                </View>
-                <Typography variant="micro" color={colors.textMuted} style={styles.qrHint}>
-                  Présentez ce code au conducteur lors du départ
-                </Typography>
-                <Typography variant="cardTitle" style={styles.bookingId}>BK-{bookingId?.slice(-6).toUpperCase() || '123456'}</Typography>
+            {/* Perforation Ribbon */}
+            <View style={styles.perforationContainer}>
+              <View style={styles.holeLeft} />
+              <View style={styles.dashedRibbon} />
+              <View style={styles.holeRight} />
+            </View>
+
+            {/* Lower Part (QR) */}
+            <View style={styles.ticketLower}>
+              <View style={styles.qrShadowBox}>
+                <QRCode
+                  value={bookingId || 'TEST_CODE'}
+                  size={150}
+                  color="#000"
+                  backgroundColor="transparent"
+                />
+              </View>
+              <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 15 }}>
+                Scanner ce code au moment du départ
+              </Typography>
+              <View style={styles.idBadge}>
+                <Typography variant="cardTitle" style={styles.idText}>{bookingCode}</Typography>
               </View>
             </View>
           </View>
-        </View>
 
-        {/* Action Section */}
-        <View style={styles.actionSection}>
-          <Typography variant="cardTitle" style={{ marginBottom: spacing.md }}>Contacter le conducteur</Typography>
-          <View style={styles.actionGrid}>
-            <TouchableOpacity style={styles.actionCard}>
-              <View style={[styles.actionIcon, { backgroundColor: '#eff6ff' }]}>
-                <Ionicons name="call" size={22} color="#3b82f6" />
-              </View>
-              <Typography variant="caption">Appeler</Typography>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionCard}>
-              <View style={[styles.actionIcon, { backgroundColor: '#f0fdf4' }]}>
-                <Ionicons name="chatbubble" size={22} color="#22c55e" />
-              </View>
-              <Typography variant="caption">Message</Typography>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionCard}>
-              <View style={[styles.actionIcon, { backgroundColor: '#fef2f2' }]}>
-                <Ionicons name="alert-circle" size={22} color={colors.danger} />
-              </View>
-              <Typography variant="caption" color={colors.danger}>Aide</Typography>
-            </TouchableOpacity>
+          {/* Action Cards */}
+          <View style={styles.actionsContainer}>
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={styles.glassActionCard}
+                onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
+              >
+                <View style={[styles.actionBadge, { backgroundColor: '#3b82f620' }]}>
+                  <Phone size={22} color="#60a5fa" />
+                </View>
+                <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '700', marginTop: 8 }}>APPELER</Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.glassActionCard}
+                onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
+              >
+                <View style={[styles.actionBadge, { backgroundColor: '#10b98120' }]}>
+                  <MessageSquare size={22} color="#34d399" />
+                </View>
+                <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '700', marginTop: 8 }}>CHAT</Typography>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.glassActionCard}
+                onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
+              >
+                <View style={[styles.actionBadge, { backgroundColor: colors.danger + '20' }]}>
+                  <Info size={22} color={colors.danger} />
+                </View>
+                <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '700', marginTop: 8 }}>AIDE</Typography>
+              </TouchableOpacity>
+            </View>
+
+            <Button
+              title="Retour à l'Accueil"
+              variant="glass"
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                navigation.navigate('Main');
+              }}
+              style={{ marginTop: 20 }}
+            />
+
+            <View style={styles.secureBottom}>
+              <ShieldCheck size={14} color="#34d399" />
+              <Typography variant="micro" color="#94a3b8" style={{ marginLeft: 6 }}>Réservation protégée par RohWinBghit Security</Typography>
+            </View>
           </View>
-          <Button
-            title="Retour à l'accueil"
-            onPress={() => navigation.navigate('Main')}
-            variant="outline"
-            style={{ marginTop: spacing.xl }}
-          />
-        </View>
-        <View style={{ height: 40 }} />
-      </Container>
+        </ScrollView>
+      </View>
     </View>
   );
 };
@@ -184,151 +232,206 @@ const TicketScreen = () => {
 const styles = StyleSheet.create({
   wrapper: {
     flex: 1,
-    backgroundColor: colors.backgroundLight,
+    backgroundColor: '#0F172A',
   },
-  container: {
-    paddingHorizontal: spacing.lg,
+  ambientOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: 'hidden',
+  },
+  ambientIcon1: {
+    position: 'absolute',
+    top: -20,
+    right: -20,
+  },
+  ambientIcon2: {
+    position: 'absolute',
+    bottom: 100,
+    left: -20,
+  },
+  mainContainer: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.md,
-    marginTop: 40,
+    paddingHorizontal: spacing.xl,
+    zIndex: 10,
   },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.backgroundCard,
+  headerBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.1)',
     justifyContent: 'center',
     alignItems: 'center',
-    ...shadows.sm,
   },
-  ticketWrapper: {
-    shadowColor: colors.dark,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 10,
+  scrollContent: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: 60,
   },
-  ticket: {
-    backgroundColor: colors.backgroundCard,
-    borderRadius: radius.xxl,
+  ticketCard: {
+    backgroundColor: colors.textWhite,
+    borderRadius: 30,
     overflow: 'hidden',
+    ...shadows.xl,
   },
-  ticketHeader: {
-    padding: spacing.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  ticketUpper: {
+    padding: spacing.xl,
   },
-  logoRow: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    marginBottom: spacing.xl,
   },
-  statusBadge: {
-    backgroundColor: colors.backgroundCard,
+  logoBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statusBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.success + '15',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.full,
+    marginLeft: 'auto',
   },
-  ticketContent: {
-    padding: spacing.lg,
+  pulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.success,
   },
-  routeRow: {
+  mainRouteRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.md,
+    marginBottom: spacing.xl,
   },
-  routeIcon: {
-    width: 40,
-    alignItems: 'center',
+  cityBlock: {
+    flex: 1,
   },
-  perforation: {
+  cityNameLarge: {
+    fontSize: 26,
+    fontWeight: '900',
+    letterSpacing: -1,
+    marginVertical: 4,
+    color: colors.textPrimary,
+  },
+  planeIconBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginVertical: spacing.md,
-    marginHorizontal: -spacing.lg,
-    position: 'relative',
+    marginHorizontal: 10,
+    opacity: 0.4,
   },
-  cutoutLeft: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.backgroundLight,
-    position: 'absolute',
-    left: -12,
-  },
-  cutoutRight: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.backgroundLight,
-    position: 'absolute',
-    right: -12,
-  },
-  dashedLine: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderStyle: 'dashed',
-    borderRadius: 1,
-    height: 0,
-    marginHorizontal: 20,
+  horizontalDashed: {
+    width: 15,
+    height: 1,
+    backgroundColor: colors.primary,
+    marginHorizontal: 5,
   },
   detailsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.md,
-    marginBottom: spacing.xl,
+    gap: spacing.lg,
   },
-  detailItem: {
+  gridItem: {
     width: '45%',
   },
-  qrContainer: {
-    alignItems: 'center',
-    paddingTop: spacing.md,
+  gridValue: {
+    fontWeight: '800',
+    marginTop: 2,
   },
-  qrBg: {
-    padding: spacing.md,
-    backgroundColor: colors.backgroundCard,
-    borderRadius: radius.lg,
+  perforationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 30,
+    overflow: 'hidden',
+  },
+  holeLeft: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#0F172A', // Match screen background
+    marginLeft: -15,
+  },
+  holeRight: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#0F172A', // Match screen background
+    marginRight: -15,
+  },
+  dashedRibbon: {
+    flex: 1,
+    height: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    opacity: 0.5,
+  },
+  ticketLower: {
+    padding: spacing.xl,
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+  },
+  qrShadowBox: {
+    padding: 10,
+    backgroundColor: colors.textWhite,
+    borderRadius: 20,
+    ...shadows.md,
+  },
+  idBadge: {
+    marginTop: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#FFF',
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  qrHint: {
-    marginTop: spacing.md,
-    textAlign: 'center',
+  idText: {
+    letterSpacing: 4,
+    fontWeight: '900',
+    color: colors.textPrimary,
   },
-  bookingId: {
-    marginTop: 8,
-    letterSpacing: 2,
+  actionsContainer: {
+    marginTop: spacing.xxl,
   },
-  actionSection: {
-    marginTop: spacing.xl,
-    padding: spacing.md,
-    backgroundColor: colors.backgroundCard,
-    borderRadius: radius.lg,
-    ...shadows.sm,
-  },
-  actionGrid: {
+  actionRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     gap: spacing.md,
   },
-  actionCard: {
+  glassActionCard: {
     flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 20,
+    padding: 15,
     alignItems: 'center',
-    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
-  actionIcon: {
+  actionBadge: {
     width: 48,
     height: 48,
     borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  secureBottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 30,
+    opacity: 0.6,
   },
 });
 

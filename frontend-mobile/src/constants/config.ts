@@ -16,13 +16,9 @@ const getBaseUrl = () => {
         return 'http://localhost:8080/api'
     }
 
-    if (Platform.OS === 'android') {
-        // Change this if using a physical device
-        return 'http://10.0.2.2:8080/api'
-    }
-
-    // Default for iOS and others
-    return 'http://localhost:8080/api'
+    // Utilisation de l'adresse IP locale de ton Mac pour que ton vrai téléphone Android
+    // puisse communiquer avec ton serveur backend en Wi-Fi.
+    return 'http://192.168.1.3:8080/api'
 }
 
 export const API_URL = getBaseUrl()

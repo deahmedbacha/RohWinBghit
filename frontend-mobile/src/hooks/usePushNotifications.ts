@@ -9,16 +9,17 @@ export interface PushNotificationState {
     notification?: Notifications.Notification;
 }
 
+Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+        shouldPlaySound: true,
+        shouldShowAlert: true,
+        shouldSetBadge: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
+    }),
+});
+
 export const usePushNotifications = (): PushNotificationState => {
-    Notifications.setNotificationHandler({
-        handleNotification: async () => ({
-            shouldPlaySound: true,
-            shouldShowAlert: true,
-            shouldSetBadge: false,
-            shouldShowBanner: true,
-            shouldShowList: true,
-        }),
-    });
 
     const [expoPushToken, setExpoPushToken] = useState<
         Notifications.ExpoPushToken | undefined
@@ -27,8 +28,8 @@ export const usePushNotifications = (): PushNotificationState => {
         Notifications.Notification | undefined
     >(undefined);
 
-    const notificationListener = useRef<Notifications.EventSubscription>();
-    const responseListener = useRef<Notifications.EventSubscription>();
+    const notificationListener = useRef<Notifications.EventSubscription | null>(null);
+    const responseListener = useRef<Notifications.EventSubscription | null>(null);
 
     async function registerForPushNotificationsAsync() {
         let token;
@@ -47,22 +48,23 @@ export const usePushNotifications = (): PushNotificationState => {
             }
 
             try {
-                // TODO: Add Expo Project ID here when available from EAS
+                // Ensure we have a project ID for EAS
                 const projectId =
                     Constants?.expoConfig?.extra?.eas?.projectId ??
                     Constants?.easConfig?.projectId;
+
                 if (!projectId) {
-                    console.warn("EAS Project ID not found. Push notifications may only work locally.");
+                    console.warn('No "projectId" found. Push notifications will not work in some Expo environments.');
                 }
 
                 token = await Notifications.getExpoPushTokenAsync({
-                    projectId,
+                    projectId: projectId || undefined,
                 });
             } catch (e) {
-                console.warn(e);
+                console.warn('Error fetching push token:', e);
             }
         } else {
-            console.warn('Must use physical device for Push Notifications');
+            console.warn('Physical device required for push notifications');
         }
 
         if (Platform.OS === 'android') {

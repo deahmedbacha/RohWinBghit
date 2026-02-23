@@ -12,12 +12,13 @@ import {
     Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radius, shadows, typography } from '../../constants/theme';
+import { colors, spacing, radius, shadows, typography, glassmorphism } from '../../constants/theme';
+import * as Haptics from 'expo-haptics';
 
 interface ButtonProps {
     title: string;
     onPress: () => void;
-    variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+    variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'glass';
     size?: 'sm' | 'md' | 'lg';
     loading?: boolean;
     disabled?: boolean;
@@ -25,6 +26,7 @@ interface ButtonProps {
     rightIcon?: React.ReactNode;
     style?: ViewStyle;
     textStyle?: TextStyle;
+    haptic?: boolean;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -38,10 +40,12 @@ export const Button: React.FC<ButtonProps> = ({
     rightIcon,
     style,
     textStyle,
+    haptic = true,
 }) => {
     const scaleAnim = useRef(new Animated.Value(1)).current;
 
     const handlePressIn = () => {
+        if (haptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         Animated.spring(scaleAnim, {
             toValue: 0.96,
             useNativeDriver: Platform.OS !== 'web',
@@ -59,11 +63,16 @@ export const Button: React.FC<ButtonProps> = ({
         }).start();
     };
 
+    const handlePress = () => {
+        if (haptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        onPress();
+    };
+
     const getVariantStyles = () => {
         switch (variant) {
             case 'primary':
                 return {
-                    container: [styles.primary, shadows.green],
+                    container: [styles.primary, shadows.bordeaux],
                     text: styles.textWhite,
                     loaderColor: colors.textWhite,
                 };
@@ -90,6 +99,12 @@ export const Button: React.FC<ButtonProps> = ({
                     container: styles.danger,
                     text: styles.textWhite,
                     loaderColor: colors.textWhite,
+                };
+            case 'glass':
+                return {
+                    container: styles.glass,
+                    text: styles.textPrimary,
+                    loaderColor: colors.primary,
                 };
             default:
                 return {
@@ -152,14 +167,14 @@ export const Button: React.FC<ButtonProps> = ({
             ]}
         >
             <Pressable
-                onPress={onPress}
+                onPress={handlePress}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
                 disabled={disabled || loading}
                 style={({ pressed }) => [
                     styles.pressable,
                     variant !== 'primary' && variantStyles.container,
-                    pressed && { opacity: 0.9 },
+                    pressed && variant === 'ghost' && { backgroundColor: 'rgba(0,0,0,0.05)' },
                 ]}
             >
                 {variant === 'primary' ? (
@@ -229,6 +244,10 @@ const styles = StyleSheet.create({
     },
     danger: {
         backgroundColor: colors.danger,
+    },
+    glass: {
+        ...glassmorphism.light,
+        borderWidth: 1.5,
     },
     textWhite: {
         color: colors.textWhite,

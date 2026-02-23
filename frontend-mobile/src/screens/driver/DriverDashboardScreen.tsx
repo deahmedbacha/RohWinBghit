@@ -7,6 +7,8 @@ import {
     Animated,
     Dimensions,
     RefreshControl,
+    Platform,
+    Image,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
@@ -21,8 +23,13 @@ import {
     Bell,
     MapPin,
     Clock,
-    Users
+    Users,
+    Zap,
+    Navigation,
+    Shield
 } from 'lucide-react-native';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
@@ -56,6 +63,7 @@ const DriverDashboardScreen = () => {
     const navigation = useNavigation<any>();
     const { user } = useAuthStore();
     const [refreshing, setRefreshing] = useState(false);
+    const [isOnline, setIsOnline] = useState(true);
 
     const { data: stats, refetch: refetchStats } = useQuery({
         queryKey: ['driver-stats'],
@@ -69,106 +77,157 @@ const DriverDashboardScreen = () => {
         queryKey: ['driver-upcoming'],
         queryFn: async () => {
             const res = await tripsApi.getMyTrips({ status: 'active' });
-            // The backend returns an array directly in data: { data: [...] }
             return Array.isArray(res.data.data) ? res.data.data : [];
         },
     });
 
     const onRefresh = async () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setRefreshing(true);
         await Promise.all([refetchStats(), refetchTrips()]);
         setRefreshing(false);
     };
 
+    const toggleOnlineStatus = () => {
+        Haptics.notificationAsync(
+            isOnline ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success
+        );
+        setIsOnline(!isOnline);
+    };
+
     const nextTrip = upcomingTrips?.[0];
+
+    const renderHeader = () => (
+        <View style={styles.headerWrapper}>
+            <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
+            <View style={styles.header}>
+                <View style={styles.headerLeft}>
+                    <TouchableOpacity
+                        style={styles.avatarWrapper}
+                        onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+                    >
+                        {user?.avatarUrl ? (
+                            <Image source={{ uri: user.avatarUrl }} style={styles.avatar} />
+                        ) : (
+                            <View style={styles.avatarPlaceholder}>
+                                <Typography variant="bodyMedium" color={colors.primary}>{user?.firstName?.[0]}</Typography>
+                            </View>
+                        )}
+                        <View style={[styles.statusDot, { backgroundColor: isOnline ? colors.success : colors.danger }]} />
+                    </TouchableOpacity>
+                    <View style={styles.headerText}>
+                        <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '700' }}>VOTRE ESPACE</Typography>
+                        <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>{user?.firstName} {user?.lastName?.[0]}.</Typography>
+                    </View>
+                </View>
+                <View style={styles.headerRight}>
+                    <TouchableOpacity style={styles.iconBtn} onPress={toggleOnlineStatus}>
+                        <View style={[styles.statusBadge, { backgroundColor: isOnline ? colors.success + '15' : colors.danger + '15' }]}>
+                            <Zap size={12} color={isOnline ? colors.success : colors.danger} fill={isOnline ? colors.success : 'transparent'} />
+                            <Typography variant="micro" color={isOnline ? colors.success : colors.danger} style={{ fontWeight: '900', marginLeft: 4 }}>
+                                {isOnline ? 'ACTIF' : 'INACTIF'}
+                            </Typography>
+                        </View>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.iconBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
+                        <Bell size={22} color={colors.textPrimary} strokeWidth={2} />
+                        <View style={styles.notifBadge} />
+                    </TouchableOpacity>
+                </View>
+            </View>
+        </View>
+    );
+
+    const quickActions = [
+        { id: 'publish', label: 'Publier', icon: <Plus size={24} color={colors.primary} />, route: 'PublishTrip', color: '#F0FDF4' },
+        { id: 'trips', label: 'Mes trajets', icon: <Calendar size={24} color="#6366F1" />, route: 'DriverTrips', color: '#EEF2FF' },
+        { id: 'wallet', label: 'Portefeuille', icon: <Wallet size={24} color="#F59E0B" />, route: 'DriverWallet', color: '#FFFBEB' },
+        { id: 'docs', label: 'Documents', icon: <Users size={24} color="#EC4899" />, route: 'DriverDocuments', color: '#FDF2F8' },
+    ];
 
     return (
         <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
-                <View>
-                    <Typography variant="bodyMedium" color={colors.textSecondary}>Bonjour,</Typography>
-                    <Typography variant="sectionTitle">{user?.firstName} 👋</Typography>
-                </View>
-                <TouchableOpacity style={styles.notifBtn}>
-                    <Bell size={24} color={colors.textPrimary} />
-                    <View style={styles.badge} />
-                </TouchableOpacity>
-            </View>
+            {renderHeader()}
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             >
-                {/* Earnings Card */}
-                <LinearGradient
-                    colors={['#0F172A', '#1E293B']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.earningsCard}
-                >
-                    <View style={styles.earningsHeader}>
-                        <View>
-                            <Typography variant="caption" color="rgba(255,255,255,0.6)">Gains du mois</Typography>
-                            <Typography variant="hero" color={colors.textWhite} style={styles.earningsValue}>
-                                <AnimatedCounter value={stats?.totalRevenue || 12500} /> DZD
-                            </Typography>
+                {/* Earnings Visualization */}
+                <View style={styles.earningsSection}>
+                    <LinearGradient
+                        colors={['#0F172A', '#1E293B']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.earningsCard}
+                    >
+                        <View style={styles.earningsHeader}>
+                            <View>
+                                <Typography variant="caption" color="rgba(255,255,255,0.6)">Gains totaux</Typography>
+                                <Typography variant="hero" color={colors.textWhite} style={styles.earningsValue}>
+                                    <AnimatedCounter value={stats?.totalRevenue || 12500} /> <Typography color="rgba(255,255,255,0.7)" style={{ fontSize: 20 }}>DZD</Typography>
+                                </Typography>
+                            </View>
+                            <TouchableOpacity
+                                style={styles.withdrawBtn}
+                                onPress={() => {
+                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                    navigation.navigate('Wallet');
+                                }}
+                            >
+                                <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '900' }}>PORTFOLIO</Typography>
+                                <ChevronRight size={14} color={colors.textWhite} />
+                            </TouchableOpacity>
                         </View>
-                        <TouchableOpacity style={styles.withdrawBtn}>
-                            <Typography variant="captionBold" color={colors.primary}>Retirer</Typography>
-                        </TouchableOpacity>
-                    </View>
 
-                    {/* Monthly Goal Progress */}
-                    <View style={styles.goalContainer}>
-                        <View style={styles.goalHeader}>
-                            <Typography variant="micro" color="rgba(255,255,255,0.7)">Objectif mensuel (50,000 DZD)</Typography>
-                            <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: 'bold' }}>
-                                {Math.min(100, Math.round(((stats?.totalRevenue || 12500) / 50000) * 100))}%
-                            </Typography>
+                        <View style={styles.statsMiniRow}>
+                            <View style={styles.miniStat}>
+                                <Typography variant="micro" color="rgba(255,255,255,0.5)">TRAJETS</Typography>
+                                <Typography variant="bodyMedium" color={colors.textWhite} style={{ fontWeight: '700' }}>{stats?.totalTrips || 24}</Typography>
+                            </View>
+                            <View style={styles.statDivider} />
+                            <View style={styles.miniStat}>
+                                <Typography variant="micro" color="rgba(255,255,255,0.5)">NOTE</Typography>
+                                <View style={styles.ratingBox}>
+                                    <Star size={12} color={colors.warning} fill={colors.warning} />
+                                    <Typography variant="bodyMedium" color={colors.textWhite} style={{ fontWeight: '700', marginLeft: 4 }}>4.9</Typography>
+                                </View>
+                            </View>
+                            <View style={styles.statDivider} />
+                            <View style={styles.miniStat}>
+                                <Typography variant="micro" color="rgba(255,255,255,0.5)">AVIS</Typography>
+                                <Typography variant="bodyMedium" color={colors.textWhite} style={{ fontWeight: '700' }}>18</Typography>
+                            </View>
                         </View>
-                        <View style={styles.goalBarBg}>
-                            <View style={[styles.goalBarFill, { width: `${Math.min(100, ((stats?.totalRevenue || 12500) / 50000) * 100)}%` }]} />
-                        </View>
-                    </View>
+                    </LinearGradient>
+                </View>
 
-                    <View style={styles.earningsFooter}>
-                        <View style={styles.statMini}>
-                            <TrendingUp size={16} color={colors.success} />
-                            <Typography variant="caption" color={colors.success} style={{ marginLeft: 4 }}>+12% vs mois passé</Typography>
-                        </View>
-                        <TouchableOpacity onPress={() => navigation.navigate('DriverWallet')}>
-                            <Typography variant="caption" color="rgba(255,255,255,0.6)">Détails portefeuilles</Typography>
-                        </TouchableOpacity>
-                    </View>
-                </LinearGradient>
-
-                {/* Stats Row */}
-                <View style={styles.statsRow}>
-                    <View style={styles.statCard}>
-                        <Calendar size={20} color={colors.primary} />
-                        <Typography variant="cardTitle" style={styles.statCardVal}>{upcomingTrips?.length || 0}</Typography>
-                        <Typography variant="micro" color={colors.textSecondary}>Aujourd'hui</Typography>
-                    </View>
-                    <View style={styles.statCard}>
-                        <Star size={20} color={colors.warning} />
-                        <Typography variant="cardTitle" style={styles.statCardVal}>4.9</Typography>
-                        <Typography variant="micro" color={colors.textSecondary}>Note moy.</Typography>
-                    </View>
-                    <View style={styles.statCard}>
-                        <TrendingUp size={20} color={colors.success} />
-                        <Typography variant="cardTitle" style={styles.statCardVal}>98%</Typography>
-                        <Typography variant="micro" color={colors.textSecondary}>Complétion</Typography>
+                {/* Quick Actions Grid */}
+                <View style={styles.section}>
+                    <Typography variant="bodyMedium" style={styles.sectionTitle}>Actions rapides</Typography>
+                    <View style={styles.actionsGrid}>
+                        {quickActions.map((action) => (
+                            <TouchableOpacity
+                                key={action.id}
+                                style={styles.actionItem}
+                                onPress={() => navigation.navigate(action.route as any)}
+                            >
+                                <View style={[styles.actionIcon, { backgroundColor: action.color }]}>
+                                    {action.icon}
+                                </View>
+                                <Typography variant="micro" style={{ fontWeight: '600', marginTop: 8 }}>{action.label}</Typography>
+                            </TouchableOpacity>
+                        ))}
                     </View>
                 </View>
 
-                {/* Upcoming Trip Section */}
+                {/* Upcoming Trip */}
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <Typography variant="bodyMedium">Prochain trajet</Typography>
+                        <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>Prochain trajet</Typography>
                         <TouchableOpacity onPress={() => navigation.navigate('DriverTrips')}>
-                            <Typography variant="captionBold" color={colors.primary}>Voir tout</Typography>
+                            <Typography variant="captionBold" color={colors.primary}>Historique</Typography>
                         </TouchableOpacity>
                     </View>
 
@@ -177,50 +236,70 @@ const DriverDashboardScreen = () => {
                             style={styles.nextTripCard}
                             onPress={() => navigation.navigate('TripManage', { tripId: nextTrip.id })}
                         >
-                            <View style={styles.tripBadge}>
-                                <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '700' }}>DEMAIN</Typography>
-                            </View>
-                            <View style={styles.tripRoute}>
-                                <View style={styles.routeCol}>
-                                    <Typography variant="bodyMedium">{nextTrip.from?.city}</Typography>
-                                    <Typography variant="caption" color={colors.textSecondary}>{nextTrip.departure?.time}</Typography>
+                            <View style={styles.tripCardHeader}>
+                                <View style={styles.activeLabel}>
+                                    <View style={styles.activePulse} />
+                                    <Typography variant="micro" color={colors.primary} style={{ fontWeight: '700', marginLeft: 6 }}>TRAJET ACTIF</Typography>
                                 </View>
-                                <ChevronRight size={20} color={colors.border} />
-                                <View style={[styles.routeCol, { alignItems: 'flex-end' }]}>
-                                    <Typography variant="bodyMedium">{nextTrip.to?.city}</Typography>
-                                    <Typography variant="caption" color={colors.textSecondary}>Vers ~12:30</Typography>
+                                <Typography variant="captionBold">{nextTrip.pricing?.perSeat} DZD / place</Typography>
+                            </View>
+
+                            <View style={styles.routeContainer}>
+                                <View style={styles.timelineColumn}>
+                                    <View style={[styles.timelineDot, { backgroundColor: colors.primary }]} />
+                                    <View style={styles.timelineDashedLine} />
+                                    <View style={[styles.timelineDot, { backgroundColor: colors.secondary }]} />
+                                </View>
+                                <View style={styles.citiesColumn}>
+                                    <View style={styles.cityRow}>
+                                        <View>
+                                            <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>{nextTrip.from?.city}</Typography>
+                                            <Typography variant="micro" color={colors.textMuted}>{nextTrip.departure?.time || '--:--'}</Typography>
+                                        </View>
+                                    </View>
+                                    <View style={styles.cityRow}>
+                                        <View>
+                                            <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>{nextTrip.to?.city}</Typography>
+                                            <Typography variant="micro" color={colors.textMuted}>Arrivée estimée</Typography>
+                                        </View>
+                                    </View>
                                 </View>
                             </View>
-                            <View style={styles.tripFooter}>
-                                <View style={styles.tripStat}>
-                                    <Users size={16} color={colors.textMuted} />
+
+                            <View style={styles.tripCardFooter}>
+                                <View style={styles.seatSummary}>
+                                    <Users size={16} color={colors.textSecondary} />
                                     <Typography variant="caption" color={colors.textSecondary} style={{ marginLeft: 6 }}>
-                                        {nextTrip.seats?.total - nextTrip.seats?.available} passagers confirmés
+                                        {nextTrip.seats?.total - nextTrip.seats?.available} / {nextTrip.seats?.total} passagers
                                     </Typography>
                                 </View>
-                                <Typography variant="bodyMedium" color={colors.primary}>{nextTrip.pricing?.perSeat} DZD</Typography>
+                                <View style={styles.avatarRow}>
+                                    {[1, 2, 3].map((i) => (
+                                        <View key={i} style={[styles.miniAvatar, { marginLeft: i > 1 ? -10 : 0 }]} />
+                                    ))}
+                                </View>
                             </View>
                         </TouchableOpacity>
                     ) : (
-                        <View style={styles.emptyTrips}>
-                            <Typography color={colors.textMuted}>Aucun trajet à venir</Typography>
-                        </View>
+                        <TouchableOpacity
+                            style={styles.emptyCard}
+                            onPress={() => navigation.navigate('PublishTrip')}
+                        >
+                            <View style={styles.emptyIconBox}>
+                                <Calendar size={32} color={colors.textMuted} />
+                            </View>
+                            <Typography variant="bodyMedium" style={{ fontWeight: '600', marginBottom: 4 }}>Aucun trajet prévu</Typography>
+                            <Typography variant="caption" color={colors.textSecondary} align="center">
+                                Publiez votre premier trajet pour commencer à gagner de l'argent.
+                            </Typography>
+                        </TouchableOpacity>
                     )}
                 </View>
-
-                <View style={styles.footerPadding} />
             </ScrollView>
 
-            {/* FAB Quick Action */}
-            <TouchableOpacity
-                style={styles.fab}
-                onPress={() => navigation.navigate('PublishTrip')}
-            >
-                <LinearGradient
-                    colors={colors.primaryGradient as [string, string]}
-                    style={styles.fabGradient}
-                >
-                    <Plus size={32} color={colors.textWhite} />
+            <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('PublishTrip')}>
+                <LinearGradient colors={colors.primaryGradient as [string, string]} style={styles.fabGradient}>
+                    <Plus size={30} color={colors.textWhite} />
                 </LinearGradient>
             </TouchableOpacity>
         </View>
@@ -232,41 +311,89 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: colors.backgroundLight,
     },
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        height: Platform.OS === 'ios' ? 110 : 90,
+        zIndex: 10,
+        overflow: 'hidden',
+    },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: spacing.xl,
-        paddingTop: 60,
         paddingBottom: spacing.lg,
-        backgroundColor: colors.backgroundCard,
     },
-    notifBtn: {
+    headerLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    avatarWrapper: {
+        position: 'relative',
+    },
+    avatar: {
         width: 44,
         height: 44,
-        borderRadius: radius.md,
-        backgroundColor: '#F8FAFC',
+        borderRadius: radius.full,
+    },
+    avatarPlaceholder: {
+        width: 44,
+        height: 44,
+        borderRadius: radius.full,
+        backgroundColor: colors.primaryLight + '20',
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
     },
-    badge: {
+    statusDot: {
         position: 'absolute',
-        top: 12,
-        right: 12,
+        bottom: 0,
+        right: 0,
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        borderWidth: 2,
+        borderColor: colors.backgroundCard,
+    },
+    headerText: {
+        marginLeft: spacing.md,
+    },
+    headerRight: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+    },
+    statusBadge: {
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: radius.full,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    iconBtn: {
+        position: 'relative',
+        width: 40,
+        height: 40,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    notifBadge: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
         width: 8,
         height: 8,
         borderRadius: 4,
         backgroundColor: colors.danger,
-        borderWidth: 2,
+        borderWidth: 1.5,
         borderColor: colors.backgroundCard,
     },
     scrollContent: {
-        paddingBottom: 100,
+        paddingBottom: 120,
+    },
+    earningsSection: {
+        padding: spacing.xl,
     },
     earningsCard: {
-        margin: spacing.xl,
         padding: spacing.xl,
         borderRadius: radius.xxl,
         ...shadows.lg,
@@ -275,138 +402,204 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: spacing.xl,
+        marginBottom: spacing.xxl,
     },
     earningsValue: {
-        fontSize: 32,
+        fontSize: 36,
         marginTop: 4,
     },
     withdrawBtn: {
-        backgroundColor: colors.textWhite,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.sm,
-        borderRadius: radius.full,
-    },
-    goalContainer: {
-        marginBottom: spacing.lg,
-    },
-    goalHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: spacing.xs,
-    },
-    goalBarBg: {
-        height: 6,
         backgroundColor: 'rgba(255,255,255,0.1)',
-        borderRadius: 3,
-        overflow: 'hidden',
-    },
-    goalBarFill: {
-        height: '100%',
-        backgroundColor: colors.success,
-        borderRadius: 3,
-    },
-    earningsFooter: {
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: radius.xl,
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: spacing.lg,
+        gap: 6,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.1)',
+    },
+    statsMiniRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingTop: spacing.xl,
         borderTopWidth: 1,
         borderTopColor: 'rgba(255,255,255,0.1)',
     },
-    statMini: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    statsRow: {
-        flexDirection: 'row',
-        paddingHorizontal: spacing.xl,
-        gap: spacing.md,
-        marginBottom: spacing.xxl,
-    },
-    statCard: {
+    miniStat: {
         flex: 1,
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xl,
-        padding: spacing.lg,
         alignItems: 'center',
-        ...shadows.sm,
     },
-    statCardVal: {
-        marginVertical: 4,
+    statDivider: {
+        width: 1,
+        height: 24,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+    },
+    ratingBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
     },
     section: {
+        marginBottom: spacing.xxl,
         paddingHorizontal: spacing.xl,
+    },
+    sectionTitle: {
+        fontWeight: '700',
+        marginBottom: spacing.lg,
+    },
+    actionsGrid: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+    },
+    actionItem: {
+        width: (width - spacing.xl * 2 - spacing.md * 3) / 4,
+        alignItems: 'center',
+    },
+    actionIcon: {
+        width: 56,
+        height: 56,
+        borderRadius: radius.xl,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     sectionHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: spacing.md,
+        marginBottom: spacing.lg,
     },
     nextTripCard: {
         backgroundColor: colors.backgroundCard,
         borderRadius: radius.xxl,
         padding: spacing.xl,
-        ...shadows.md,
-        borderLeftWidth: 4,
-        borderLeftColor: colors.primary,
+        borderWidth: 1,
+        borderColor: colors.border,
+        ...shadows.sm,
     },
-    tripBadge: {
-        alignSelf: 'flex-start',
-        backgroundColor: colors.primary,
+    tripCardHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: spacing.lg,
+    },
+    activeLabel: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.primary + '10',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: radius.sm,
-        marginBottom: spacing.md,
     },
-    tripRoute: {
+    activePulse: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        backgroundColor: colors.primary,
+    },
+    routeContainer: {
         flexDirection: 'row',
+        gap: spacing.lg,
+        marginBottom: spacing.xl,
+    },
+    timelineColumn: {
+        width: 12,
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: spacing.lg,
+        paddingVertical: 6,
     },
-    routeCol: {
+    timelineDot: {
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        borderWidth: 2,
+        borderColor: colors.backgroundCard,
+        zIndex: 1,
+    },
+    timelineDashedLine: {
+        position: 'absolute',
+        top: 15,
+        bottom: 15,
+        width: 1.5,
+        backgroundColor: colors.border,
+        opacity: 0.5,
+    },
+    citiesColumn: {
         flex: 1,
+        gap: spacing.xl,
     },
-    tripFooter: {
+    cityRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+    },
+    routeText: {
+        flex: 1,
+        marginLeft: spacing.md,
+        gap: spacing.lg,
+    },
+    routeLevel: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: spacing.md,
-        borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
     },
-    tripStat: {
+    tripCardFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingTop: spacing.lg,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+    },
+    seatSummary: {
         flexDirection: 'row',
         alignItems: 'center',
     },
-    emptyTrips: {
+    avatarRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    miniAvatar: {
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: colors.border,
+        borderWidth: 2,
+        borderColor: colors.backgroundCard,
+    },
+    emptyCard: {
+        padding: spacing.xxxl,
         backgroundColor: colors.backgroundCard,
         borderRadius: radius.xxl,
-        padding: spacing.xxxl,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
         borderStyle: 'dashed',
         borderColor: colors.border,
     },
-    footerPadding: {
-        height: 40,
+    emptyIconBox: {
+        width: 64,
+        height: 64,
+        borderRadius: radius.full,
+        backgroundColor: colors.backgroundLight,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: spacing.md,
     },
     fab: {
         position: 'absolute',
         bottom: 30,
         right: 20,
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        ...shadows.green,
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        ...shadows.bordeaux,
     },
     fabGradient: {
         width: '100%',
         height: '100%',
-        borderRadius: 32,
+        borderRadius: 30,
         justifyContent: 'center',
         alignItems: 'center',
     },

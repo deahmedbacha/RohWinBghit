@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
@@ -14,8 +15,13 @@ import {
   Search,
   SquarePen,
   CheckCheck,
-  MoreVertical
+  MoreVertical,
+  Plus,
+  ArrowLeft
 } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
@@ -36,31 +42,41 @@ const MessagesScreen = () => {
       const response = await chatApi.getChats();
       return response.data.data;
     },
+    enabled: !!currentUser,
   });
 
-  const recentUsers = chats?.slice(0, 5).map((c: any) =>
-    c.participants?.find((p: any) => p.id !== currentUser?.id)
-  ).filter(Boolean) || [];
+  const recentUsers = useMemo(() => {
+    if (!chats) return [];
+    return chats.slice(0, 8).map((c: any) =>
+      c.participants?.find((p: any) => p.id !== currentUser?.id)
+    ).filter(Boolean);
+  }, [chats, currentUser]);
+
+  const onChatPress = (chatId: string, otherUser: any) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate('ChatDetail', { chatId, otherUser });
+  };
 
   const formatTime = (dateString: string) => {
     if (!dateString) return '';
     try {
       const date = new Date(dateString);
-      if (isNaN(date.getTime())) return '';
       return format(date, 'HH:mm', { locale: fr });
     } catch (e) {
       return '';
     }
   };
 
-  const renderChatItem = ({ item }: { item: any }) => {
+  const renderChatItem = ({ item, index }: { item: any, index: number }) => {
     const otherUser = item.participants?.find((p: any) => p.id !== currentUser?.id) || {};
     const lastMsg = item.lastMessage;
+    const isUnread = item.unreadCount > 0;
 
     return (
       <TouchableOpacity
         style={styles.chatCard}
-        onPress={() => navigation.navigate('ChatDetail', { chatId: item.id, otherUser })}
+        onPress={() => onChatPress(item.id, otherUser)}
+        activeOpacity={0.7}
       >
         <View style={styles.avatarWrapper}>
           <Image
@@ -68,13 +84,15 @@ const MessagesScreen = () => {
             style={styles.avatar}
             cachePolicy="memory-disk"
           />
-          <View style={styles.onlineDot} />
+          <View style={[styles.onlineDot, { backgroundColor: index % 3 === 0 ? colors.success : colors.textMuted }]} />
         </View>
 
         <View style={styles.chatInfo}>
           <View style={styles.chatHeader}>
-            <Typography variant="bodyMedium" numberOfLines={1}>{otherUser.firstName} {otherUser.lastName}</Typography>
-            <Typography variant="micro" color={colors.textMuted}>
+            <Typography variant="bodyMedium" style={{ fontWeight: isUnread ? '800' : '600' }} numberOfLines={1}>
+              {otherUser.firstName} {otherUser.lastName}
+            </Typography>
+            <Typography variant="micro" color={isUnread ? colors.primary : colors.textMuted} style={{ fontWeight: isUnread ? '700' : '500' }}>
               {formatTime(lastMsg?.createdAt)}
             </Typography>
           </View>
@@ -82,16 +100,16 @@ const MessagesScreen = () => {
           <View style={styles.chatFooter}>
             <Typography
               variant="body"
-              color={item.unreadCount > 0 ? colors.textPrimary : colors.textMuted}
+              color={isUnread ? colors.textPrimary : colors.textMuted}
               numberOfLines={1}
-              style={styles.lastMsgText}
+              style={[styles.lastMsgText, { fontWeight: isUnread ? '600' : '400' }]}
             >
-              {lastMsg?.content || 'Nouvelle conversation'}
+              {lastMsg?.senderId === currentUser?.id ? 'Vous: ' : ''}{lastMsg?.content || 'Nouvelle conversation'}
             </Typography>
-            {item.unreadCount > 0 ? (
-              <View style={styles.unreadPill}>
-                <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '700' }}>{item.unreadCount}</Typography>
-              </View>
+            {isUnread ? (
+              <LinearGradient colors={['#3B82F6', '#2563EB']} style={styles.unreadPill}>
+                <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '800' }}>{item.unreadCount}</Typography>
+              </LinearGradient>
             ) : (
               <CheckCheck size={16} color={colors.primary} />
             )}
@@ -102,44 +120,67 @@ const MessagesScreen = () => {
   };
 
   const renderHeader = () => (
-    <View style={styles.scrollContent}>
-      {/* Recents Section */}
+    <View style={styles.listHeader}>
       {recentUsers.length > 0 && (
         <View style={styles.recentsSection}>
-          <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>RÉCENTS</Typography>
+          <View style={styles.sectionHeader}>
+            <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>RÉCENTS</Typography>
+            <TouchableOpacity><Typography variant="micro" color={colors.primary} style={{ fontWeight: '700' }}>Voir tout</Typography></TouchableOpacity>
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentsList}>
+            <TouchableOpacity style={styles.addChatBtn}>
+              <View style={styles.addIconCircle}>
+                <Plus size={24} color={colors.primary} />
+              </View>
+              <Typography variant="micro" style={{ marginTop: 8, fontWeight: '600' }}>Nouveau</Typography>
+            </TouchableOpacity>
             {recentUsers.map((u, i) => (
-              <TouchableOpacity key={i} style={styles.recentUser}>
-                <Image source={{ uri: u.avatarUrl || `https://ui-avatars.com/api/?name=${u.firstName}` }} style={styles.recentAvatar} cachePolicy="memory-disk" />
-                <Typography variant="micro" style={{ marginTop: 4 }}>{u.firstName}</Typography>
+              <TouchableOpacity key={i} style={styles.recentUser} onPress={() => onChatPress('', u)}>
+                <View style={[styles.recentAvatarRing, { borderColor: i % 2 === 0 ? colors.primary : colors.border }]}>
+                  <Image source={{ uri: u.avatarUrl || `https://ui-avatars.com/api/?name=${u.firstName}` }} style={styles.recentAvatar} cachePolicy="memory-disk" />
+                </View>
+                <Typography variant="micro" style={{ marginTop: 6, fontWeight: '600' }}>{u.firstName}</Typography>
               </TouchableOpacity>
             ))}
           </ScrollView>
         </View>
       )}
-      <Typography variant="captionBold" color={colors.textMuted} style={[styles.sectionTitle, { marginTop: 10 }]}>CONVERSATIONS</Typography>
+      <Typography variant="captionBold" color={colors.textMuted} style={[styles.sectionTitle, { marginTop: spacing.md, marginBottom: spacing.sm }]}>CONVERSATIONS</Typography>
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <Typography variant="sectionTitle">Messages</Typography>
-          <TouchableOpacity style={styles.newBtn}>
-            <SquarePen size={22} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
+      <Image
+        source={require('../../Image/full_page_zellige_background_image.png')}
+        style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+        contentFit="cover"
+      />
 
-        <View style={styles.searchBar}>
-          <Search size={20} color={colors.textMuted} />
-          <TextInput
-            placeholder="Rechercher une conversation..."
-            placeholderTextColor={colors.textMuted}
-            style={styles.searchInput}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
+      <View style={styles.headerWrapper}>
+        <LinearGradient
+          colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.8)']}
+          style={StyleSheet.absoluteFill}
+        />
+        <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
+        <View style={styles.header}>
+          <View style={styles.headerTop}>
+            <Typography variant="hero" style={{ fontSize: 28 }}>Messages</Typography>
+            <TouchableOpacity style={styles.newBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}>
+              <SquarePen size={22} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.searchBar}>
+            <Search size={18} color={colors.textMuted} />
+            <TextInput
+              placeholder="Rechercher..."
+              placeholderTextColor={colors.textMuted}
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
         </View>
       </View>
 
@@ -153,10 +194,14 @@ const MessagesScreen = () => {
             renderItem={renderChatItem}
             ListHeaderComponent={renderHeader}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 100 }}
+            contentContainerStyle={{ paddingBottom: 120 }}
             ListEmptyComponent={
-              <View style={{ marginTop: 40 }}>
-                <EmptyState title="Aucun message" subtitle="Vos conversations apparaîtront ici." />
+              <View style={styles.emptyContainer}>
+                <EmptyState
+                  title="Aucune discussion"
+                  subtitle="Vos messages s'afficheront ici."
+                  actionLabel="Démarrer une conversation"
+                />
               </View>
             }
           />
@@ -169,70 +214,104 @@ const MessagesScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.backgroundLight,
+    backgroundColor: '#FAFAFA',
   },
-  header: {
-    paddingTop: 60,
-    paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.lg,
+  headerWrapper: {
+    paddingTop: Platform.OS === 'ios' ? 60 : 40,
     backgroundColor: colors.backgroundCard,
     ...shadows.sm,
+    zIndex: 10,
+  },
+  header: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.lg,
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xl,
   },
   newBtn: {
     width: 44,
     height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary + '15',
+    borderRadius: 22,
+    backgroundColor: colors.primary + '10',
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.primary + '20',
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.backgroundLight,
+    borderRadius: radius.xl,
+    paddingHorizontal: spacing.lg,
+    height: 46,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.lg,
-    paddingHorizontal: spacing.lg,
-    height: 48,
   },
   searchInput: {
     flex: 1,
     marginLeft: spacing.md,
     fontSize: 15,
     color: colors.textPrimary,
+    fontWeight: '500',
   },
-  scrollContent: {
-    paddingBottom: 100,
+  listHeader: {
+    backgroundColor: colors.backgroundLight,
   },
   recentsSection: {
-    paddingVertical: spacing.xl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.sm,
   },
-  sectionTitle: {
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.lg,
-    letterSpacing: 1,
+  },
+  sectionTitle: {
+    letterSpacing: 1.2,
   },
   recentsList: {
     paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.md,
+  },
+  addChatBtn: {
+    alignItems: 'center',
+    marginRight: spacing.xl,
+  },
+  addIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.backgroundCard,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
   },
   recentUser: {
     alignItems: 'center',
     marginRight: spacing.xl,
   },
-  recentAvatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+  recentAvatarRing: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     borderWidth: 2,
-    borderColor: colors.primary,
     padding: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  recentAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
   },
   chatListSection: {
     flex: 1,
@@ -240,26 +319,27 @@ const styles = StyleSheet.create({
   chatCard: {
     flexDirection: 'row',
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.xl,
     backgroundColor: colors.backgroundCard,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.border + '50',
   },
   avatarWrapper: {
     position: 'relative',
   },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.backgroundLight,
   },
   onlineDot: {
     position: 'absolute',
     bottom: 2,
     right: 2,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
     backgroundColor: colors.success,
     borderWidth: 3,
     borderColor: colors.backgroundCard,
@@ -273,7 +353,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   chatFooter: {
     flexDirection: 'row',
@@ -283,12 +363,19 @@ const styles = StyleSheet.create({
   lastMsgText: {
     flex: 1,
     marginRight: spacing.md,
+    fontSize: 14,
   },
   unreadPill: {
-    backgroundColor: colors.primary,
     paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.full,
+    paddingVertical: 3,
+    borderRadius: 10,
+    minWidth: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.sm,
+  },
+  emptyContainer: {
+    marginTop: 100,
   },
 });
 

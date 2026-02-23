@@ -16,6 +16,7 @@ import { Mail, Lock, Eye, EyeOff } from 'lucide-react-native';
 import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
+import * as Haptics from 'expo-haptics';
 import { authApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 
@@ -51,9 +52,11 @@ const LoginScreen = () => {
 
   const handleLogin = async () => {
     if (!email || !password) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Alert.alert('Erreur', 'Veuillez remplir tous les champs');
       return;
     }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
     setIsLoading(true);
     try {
@@ -61,6 +64,7 @@ const LoginScreen = () => {
       const { user, accessToken, refreshToken } = response.data.data;
       login(user, accessToken, refreshToken);
     } catch (error: any) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       console.error(error);
       const message = error.response?.data?.message || 'Identifiants incorrects';
       Alert.alert('Erreur', message);

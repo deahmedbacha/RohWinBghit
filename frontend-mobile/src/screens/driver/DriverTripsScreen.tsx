@@ -1,13 +1,20 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState } from 'react';
 import {
-    View, Text, TouchableOpacity, RefreshControl,
-    StyleSheet, ActivityIndicator, Platform, FlatList, ScrollView
-} from 'react-native'
-import { useQuery } from '@tanstack/react-query'
-import { Ionicons } from '@expo/vector-icons'
-import { tripsApi, bookingsApi } from '../../services/api'
+    View, TouchableOpacity, RefreshControl,
+    StyleSheet, ActivityIndicator, Platform, FlatList
+} from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { Plus, MapPin, Calendar, Clock, Users, ChevronRight, Filter, Car } from 'lucide-react-native';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { colors, spacing, radius, shadows, typography } from '../../constants/theme';
+import { Typography } from '../../components/common/Typography';
+import { EmptyState } from '../../components/common/States';
+import { tripsApi } from '../../services/api';
 
-type TripFilter = 'active' | 'completed' | 'cancelled'
+type TripFilter = 'active' | 'completed' | 'cancelled';
 
 export default function DriverTripsScreen({ navigation }: any) {
     const [filter, setFilter] = useState<TripFilter>('active')
@@ -22,19 +29,25 @@ export default function DriverTripsScreen({ navigation }: any) {
         },
     })
 
-    const trips = tripsData || []
+    const trips = tripsData || [];
 
-    const onRefresh = useCallback(async () => {
-        setRefreshing(true)
-        await refetch()
-        setRefreshing(false)
-    }, [])
+    const onRefresh = React.useCallback(async () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        setRefreshing(true);
+        await refetch();
+        setRefreshing(false);
+    }, []);
+
+    const handleFilterChange = (newFilter: TripFilter) => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        setFilter(newFilter);
+    };
 
     const filters: { id: TripFilter; label: string; icon: string }[] = [
         { id: 'active', label: 'Actifs', icon: 'radio-button-on' },
         { id: 'completed', label: 'Terminés', icon: 'checkmark-circle-outline' },
         { id: 'cancelled', label: 'Annulés', icon: 'close-circle-outline' },
-    ]
+    ];
 
     const statusColors: Record<string, string> = {
         active: '#10b981',
@@ -42,153 +55,269 @@ export default function DriverTripsScreen({ navigation }: any) {
         in_progress: '#f59e0b',
         completed: '#6b7280',
         cancelled: '#ef4444',
-    }
+    };
 
-    return (
-        <View style={styles.container}>
-            {/* Header */}
+    const renderHeader = () => (
+        <View style={styles.headerWrapper}>
+            <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
             <View style={styles.header}>
-                <Text style={styles.title}>Mes Trajets</Text>
+                <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Mes Trajets</Typography>
                 <TouchableOpacity
                     style={styles.addBtn}
-                    onPress={() => navigation.navigate('PublishTrip')}
+                    onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        navigation.navigate('PublishTrip');
+                    }}
                 >
-                    <Ionicons name="add" size={24} color="#fff" />
+                    <Plus size={24} color="#fff" />
                 </TouchableOpacity>
             </View>
 
-            {/* Filters */}
-            <View style={styles.filterRow}>
+            <View style={styles.filterBar}>
                 {filters.map(f => (
                     <TouchableOpacity
                         key={f.id}
-                        style={[styles.filterBtn, filter === f.id && styles.filterActive]}
-                        onPress={() => setFilter(f.id)}
+                        style={[styles.filterTab, filter === f.id && styles.activeFilterTab]}
+                        onPress={() => handleFilterChange(f.id)}
                     >
-                        <Ionicons
-                            name={f.icon as any}
-                            size={16}
-                            color={filter === f.id ? '#fff' : '#64748b'}
-                        />
-                        <Text style={[styles.filterText, filter === f.id && styles.filterTextActive]}>
-                            {f.label}
-                        </Text>
+                        <Typography
+                            variant="micro"
+                            color={filter === f.id ? colors.textWhite : colors.textSecondary}
+                            style={{ fontWeight: '800' }}
+                        >
+                            {f.label.toUpperCase()}
+                        </Typography>
                     </TouchableOpacity>
                 ))}
             </View>
+        </View>
+    );
 
-            {/* Trip List */}
+    return (
+        <View style={styles.container}>
+            {renderHeader()}
+
             {isLoading ? (
-                <ActivityIndicator style={{ marginTop: 60 }} color="#10b981" />
-            ) : trips.length > 0 ? (
+                <View style={styles.loadingBox}>
+                    <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+            ) : (
                 <FlatList
                     data={trips}
                     keyExtractor={(trip: any) => trip.id.toString()}
-                    style={{ flex: 1 }}
+                    contentContainerStyle={styles.listContent}
                     showsVerticalScrollIndicator={false}
-                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />}
-                    initialNumToRender={10}
-                    windowSize={5}
-                    removeClippedSubviews={true}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            tintColor={colors.primary}
+                        />
+                    }
                     renderItem={({ item: trip }) => (
                         <TouchableOpacity
                             style={styles.tripCard}
-                            onPress={() => navigation.navigate('TripManage', { tripId: trip.id })}
+                            onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                navigation.navigate('TripManage', { tripId: trip.id });
+                            }}
                         >
-                            <View style={styles.tripHeader}>
+                            <View style={styles.tripCardHeader}>
                                 <View style={[styles.statusBadge, { backgroundColor: (statusColors[trip.status] || '#6b7280') + '15' }]}>
                                     <View style={[styles.statusDot, { backgroundColor: statusColors[trip.status] || '#6b7280' }]} />
-                                    <Text style={[styles.statusText, { color: statusColors[trip.status] || '#6b7280' }]}>
-                                        {trip.status === 'active' ? 'Actif' : trip.status === 'completed' ? 'Terminé' : trip.status === 'cancelled' ? 'Annulé' : trip.status}
-                                    </Text>
+                                    <Typography
+                                        variant="micro"
+                                        color={statusColors[trip.status] || '#6b7280'}
+                                        style={{ fontWeight: '900' }}
+                                    >
+                                        {trip.status === 'active' ? 'ACTIF' : trip.status === 'completed' ? 'TERMINÉ' : trip.status === 'cancelled' ? 'ANNULÉ' : trip.status.toUpperCase()}
+                                    </Typography>
                                 </View>
-                                <Text style={styles.tripDate}>
-                                    {(trip.departure_date || trip.departure?.date) ? new Date(trip.departure_date || trip.departure?.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '—'}
-                                </Text>
+                                <Typography variant="captionBold" color={colors.textMuted}>
+                                    {trip.departure?.date ? format(new Date(trip.departure.date), 'dd MMM', { locale: fr }) : '—'}
+                                </Typography>
                             </View>
 
-                            <View style={styles.tripRoute}>
-                                <View style={styles.routeDots}>
-                                    <View style={[styles.dot, { backgroundColor: '#10b981' }]} />
-                                    <View style={styles.dotLine} />
-                                    <View style={[styles.dot, { backgroundColor: '#f59e0b' }]} />
+                            <View style={styles.routeContainer}>
+                                <View style={styles.timelineColumn}>
+                                    <View style={[styles.timelineDot, { backgroundColor: colors.primary }]} />
+                                    <View style={styles.timelineDashedLine} />
+                                    <View style={[styles.timelineDot, { backgroundColor: colors.secondary }]} />
                                 </View>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.cityText}>{trip.from_wilaya_name || trip.fromCity || trip.from?.city || trip.from_city || '—'}</Text>
-                                    <Text style={styles.cityText}>{trip.to_wilaya_name || trip.toCity || trip.to?.city || trip.to_city || '—'}</Text>
+                                <View style={styles.citiesColumn}>
+                                    <View style={styles.cityRow}>
+                                        <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>{trip.from?.city || trip.from_city || '—'}</Typography>
+                                        <Typography variant="micro" color={colors.textMuted}>{trip.departure?.time || '--:--'}</Typography>
+                                    </View>
+                                    <View style={styles.cityRow}>
+                                        <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>{trip.to?.city || trip.to_city || '—'}</Typography>
+                                        <Typography variant="micro" color={colors.textMuted}>Arrivée</Typography>
+                                    </View>
                                 </View>
                             </View>
 
-                            <View style={styles.tripFooter}>
-                                <View style={styles.footerItem}>
-                                    <Ionicons name="people-outline" size={16} color="#64748b" />
-                                    <Text style={styles.footerText}>
-                                        {trip.available_seats ?? trip.seats?.available ?? 0}/{trip.total_seats ?? trip.seats?.total ?? 0} places
-                                    </Text>
+                            <View style={styles.tripCardFooter}>
+                                <View style={styles.footerInfo}>
+                                    <Users size={16} color={colors.textMuted} />
+                                    <Typography variant="caption" color={colors.textMuted} style={{ marginLeft: 6 }}>
+                                        {trip.seats?.available ?? 0}/{trip.seats?.total ?? 0} places
+                                    </Typography>
                                 </View>
-                                <Text style={styles.priceText}>{trip.price_per_seat || trip.pricing?.perSeat || trip.price} DZD</Text>
+                                <Typography variant="cardTitle" color={colors.primary} style={{ fontWeight: '900' }}>
+                                    {trip.pricing?.perSeat || trip.price} DZD
+                                </Typography>
                             </View>
                         </TouchableOpacity>
                     )}
-                    ListFooterComponent={<View style={{ height: 100 }} />}
+                    ListEmptyComponent={
+                        <View style={styles.emptyContainer}>
+                            <EmptyState
+                                title={`Aucun trajet ${filter === 'active' ? 'actif' : filter === 'completed' ? 'terminé' : 'annulé'}`}
+                                subtitle="Besoin de voyager ? Publiez un nouveau trajet pour commencer."
+                            />
+                        </View>
+                    }
                 />
-            ) : (
-                <View style={styles.emptyState}>
-                    <Ionicons name="map-outline" size={48} color="#cbd5e1" />
-                    <Text style={styles.emptyTitle}>Aucun trajet {filter === 'active' ? 'actif' : filter === 'completed' ? 'terminé' : 'annulé'}</Text>
-                    {filter === 'active' && (
-                        <TouchableOpacity
-                            style={styles.emptyBtn}
-                            onPress={() => navigation.navigate('PublishTrip')}
-                        >
-                            <Text style={styles.emptyBtnText}>Publier un trajet</Text>
-                        </TouchableOpacity>
-                    )}
-                </View>
             )}
         </View>
-    )
+    );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8fafc' },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12 },
-    title: { fontSize: 28, fontWeight: '800', color: '#0f172a', letterSpacing: -0.5 },
+    container: {
+        flex: 1,
+        backgroundColor: colors.backgroundLight
+    },
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        zIndex: 10,
+        overflow: 'hidden',
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border + '20',
+    },
+    header: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: spacing.xl,
+        paddingVertical: spacing.md,
+    },
     addBtn: {
-        width: 44, height: 44, borderRadius: 16, backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center',
-        ...Platform.select({
-            web: { boxShadow: '0px 4px 8px rgba(16, 185, 129, 0.3)' },
-            default: { shadowColor: '#10b981', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }
-        })
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...shadows.bordeaux,
     },
-    filterRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 8, marginBottom: 16 },
-    filterBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0' },
-    filterActive: { backgroundColor: '#10b981', borderColor: '#10b981' },
-    filterText: { fontSize: 13, fontWeight: '700', color: '#64748b' },
-    filterTextActive: { color: '#fff' },
+    filterBar: {
+        flexDirection: 'row',
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.lg,
+        gap: spacing.md,
+    },
+    filterTab: {
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 20,
+        backgroundColor: colors.backgroundLight,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    activeFilterTab: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
+        ...shadows.bordeaux,
+    },
+    loadingBox: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    listContent: {
+        paddingTop: spacing.lg,
+        paddingBottom: 100,
+    },
     tripCard: {
-        marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 20, padding: 20, marginBottom: 10,
-        ...Platform.select({
-            web: { boxShadow: '0px 0px 8px rgba(0, 0, 0, 0.03)' },
-            default: { shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 1 }
-        })
+        marginHorizontal: spacing.xl,
+        backgroundColor: colors.backgroundCard,
+        borderRadius: radius.xxl,
+        padding: spacing.xl,
+        marginBottom: spacing.md,
+        borderWidth: 1,
+        borderColor: colors.border + '50',
+        ...shadows.sm,
     },
-    tripHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-    tripDate: { fontSize: 13, fontWeight: '600', color: '#64748b' },
-    tripRoute: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    routeDots: { alignItems: 'center', gap: 4, height: 40, justifyContent: 'space-between' },
-    dot: { width: 8, height: 8, borderRadius: 4 },
-    dotLine: { width: 2, flex: 1, backgroundColor: '#e2e8f0' },
-    cityText: { fontSize: 15, fontWeight: '700', color: '#334155', marginVertical: 2 },
-    tripFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-    footerItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    footerText: { fontSize: 13, fontWeight: '600', color: '#64748b' },
-    priceText: { fontSize: 16, fontWeight: '800', color: '#10b981' },
-    emptyState: { alignItems: 'center', paddingVertical: 60, marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 24, marginTop: 20 },
-    emptyTitle: { fontSize: 15, fontWeight: '700', color: '#94a3b8', marginTop: 12 },
-    emptyBtn: { marginTop: 16, paddingHorizontal: 24, paddingVertical: 12, backgroundColor: '#10b981', borderRadius: 14 },
-    emptyBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-})
+    tripCardHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: spacing.xl,
+    },
+    statusBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: radius.full,
+    },
+    statusDot: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    routeContainer: {
+        flexDirection: 'row',
+        gap: spacing.lg,
+        marginBottom: spacing.xl,
+    },
+    timelineColumn: {
+        width: 12,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 4,
+    },
+    timelineDot: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        borderWidth: 2,
+        borderColor: colors.backgroundCard,
+        zIndex: 1,
+    },
+    timelineDashedLine: {
+        position: 'absolute',
+        top: 15,
+        bottom: 15,
+        width: 1.5,
+        backgroundColor: colors.border,
+        opacity: 0.5,
+    },
+    citiesColumn: {
+        flex: 1,
+        gap: spacing.xxl,
+    },
+    cityRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    tripCardFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginTop: spacing.md,
+        paddingTop: spacing.lg,
+        borderTopWidth: 1,
+        borderTopColor: colors.border + '40',
+    },
+    footerInfo: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    emptyContainer: {
+        paddingTop: 100,
+    },
+});

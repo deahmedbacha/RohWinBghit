@@ -3,7 +3,8 @@ import { View, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import { Typography } from './Typography';
 import { Button } from './Button';
 import { colors, spacing, radius } from '../../constants/theme';
-import { AlertCircle, Inbox, Loader2 } from 'lucide-react-native';
+import { AlertCircle, Inbox, Loader2, SearchX, WifiOff } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 interface LoadingStateProps {
     message?: string;
@@ -11,9 +12,12 @@ interface LoadingStateProps {
 
 export const LoadingState: React.FC<LoadingStateProps> = ({ message }) => (
     <View style={styles.container}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <View style={styles.loadingWrapper}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <View style={styles.loadingRing} />
+        </View>
         {message && (
-            <Typography variant="body" color={colors.textSecondary} style={styles.mt}>
+            <Typography variant="bodyMedium" color={colors.textSecondary} style={styles.mt}>
                 {message}
             </Typography>
         )}
@@ -36,15 +40,18 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     onAction,
 }) => (
     <View style={styles.container}>
-        <View style={styles.iconContainer}>
-            {icon || <Inbox size={64} color={colors.textMuted} strokeWidth={1.5} />}
-        </View>
-        <Typography variant="sectionTitle" align="center">
+        <LinearGradient
+            colors={[colors.backgroundLight, colors.textWhite]}
+            style={styles.iconCircleLarge}
+        >
+            {icon || <SearchX size={48} color={colors.textMuted} strokeWidth={1.5} />}
+        </LinearGradient>
+        <Typography variant="sectionTitle" align="center" style={styles.title}>
             {title}
         </Typography>
         {subtitle && (
             <Typography
-                variant="body"
+                variant="bodyMedium"
                 color={colors.textSecondary}
                 align="center"
                 style={styles.subtitle}
@@ -56,8 +63,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             <Button
                 title={actionLabel}
                 onPress={onAction}
-                variant="outline"
+                variant="primary"
                 style={styles.button}
+                haptic
             />
         )}
     </View>
@@ -75,18 +83,19 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
     onRetry,
 }) => (
     <View style={styles.container}>
-        <View style={styles.iconContainer}>
-            {icon || <AlertCircle size={64} color={colors.danger} strokeWidth={1.5} />}
+        <View style={[styles.iconCircleLarge, { backgroundColor: colors.danger + '10' }]}>
+            {icon || <WifiOff size={48} color={colors.danger} strokeWidth={1.5} />}
         </View>
-        <Typography variant="body" align="center" style={styles.subtitle}>
+        <Typography variant="bodyMedium" align="center" style={styles.errorText}>
             {message}
         </Typography>
         {onRetry && (
             <Button
-                title="Réessayer"
+                title="Réessayer maintenant"
                 onPress={onRetry}
-                variant="primary"
+                variant="outline"
                 style={styles.button}
+                haptic
             />
         )}
     </View>
@@ -135,22 +144,57 @@ export const SkeletonLoader: React.FC<{
 
 const styles = StyleSheet.create({
     container: {
-        padding: spacing.xl,
+        padding: spacing.xxxl,
+        justifyContent: 'center',
+        alignItems: 'center',
+        flex: 1,
+    },
+    loadingWrapper: {
+        width: 80,
+        height: 80,
         justifyContent: 'center',
         alignItems: 'center',
     },
-    iconContainer: {
-        marginBottom: spacing.lg,
+    loadingRing: {
+        position: 'absolute',
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        borderWidth: 2,
+        borderColor: colors.primary + '20',
+    },
+    iconCircleLarge: {
+        width: 120,
+        height: 120,
+        borderRadius: 60,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: spacing.xxl,
+        borderWidth: 1,
+        borderColor: colors.border + '60',
+    },
+    title: {
+        fontWeight: '900',
+        fontSize: 24,
+        letterSpacing: -0.5,
     },
     subtitle: {
-        marginTop: spacing.sm,
-        marginBottom: spacing.xl,
+        marginTop: spacing.md,
+        marginBottom: spacing.xxxl,
         paddingHorizontal: spacing.xl,
+        lineHeight: 22,
+    },
+    errorText: {
+        marginTop: spacing.md,
+        marginBottom: spacing.xxl,
+        color: colors.textSecondary,
     },
     button: {
-        minWidth: 160,
+        minWidth: 200,
+        height: 54,
     },
     mt: {
-        marginTop: spacing.md,
+        marginTop: spacing.xl,
+        fontWeight: '600',
     },
 });

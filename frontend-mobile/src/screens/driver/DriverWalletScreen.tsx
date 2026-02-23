@@ -6,6 +6,7 @@ import {
     TouchableOpacity,
     Dimensions,
     RefreshControl,
+    Platform,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -23,6 +24,8 @@ import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
 import { LoadingState, EmptyState } from '../../components/common/States';
 import { driverApi } from '../../services/api';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 
 const { width } = Dimensions.get('window');
 
@@ -46,9 +49,15 @@ const DriverWalletScreen = () => {
     });
 
     const onRefresh = async () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setRefreshing(true);
         await Promise.all([refetchStats(), refetchTxn()]);
         setRefreshing(false);
+    };
+
+    const handleWithdraw = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        console.log('Withdraw funds');
     };
 
     const renderSimpleChart = () => {
@@ -73,11 +82,17 @@ const DriverWalletScreen = () => {
 
     return (
         <View style={styles.container}>
-            <View style={styles.header}>
-                <Typography variant="sectionTitle">Portefeuille</Typography>
-                <TouchableOpacity style={styles.filterBtn}>
-                    <Filter size={20} color={colors.textPrimary} />
-                </TouchableOpacity>
+            <View style={styles.headerWrapper}>
+                <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
+                <View style={styles.header}>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Portefeuille</Typography>
+                    <TouchableOpacity
+                        style={styles.filterBtn}
+                        onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+                    >
+                        <Filter size={20} color={colors.textPrimary} strokeWidth={2.5} />
+                    </TouchableOpacity>
+                </View>
             </View>
 
             <ScrollView
@@ -87,27 +102,36 @@ const DriverWalletScreen = () => {
             >
                 {/* Main Balance Card */}
                 <LinearGradient
-                    colors={['#10B981', '#059669']}
+                    colors={['#10B981', '#065F46']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
                     style={styles.balanceCard}
                 >
-                    <View style={styles.glassEffect} />
-                    <Typography variant="caption" color="rgba(255,255,255,0.8)">Solde disponible</Typography>
+                    <View style={styles.cardReflection} />
+                    <View style={styles.cardHeader}>
+                        <Typography variant="micro" color="rgba(255,255,255,0.7)" style={{ fontWeight: '800', letterSpacing: 1 }}>SOLDE DISPONIBLE</Typography>
+                        <Wallet size={20} color="rgba(255,255,255,0.4)" />
+                    </View>
                     <Typography variant="hero" color={colors.textWhite} style={styles.balanceValue}>
-                        {(stats?.totalRevenue || 12500).toLocaleString()} <Typography variant="cardTitle" color={colors.textWhite}>DZD</Typography>
+                        {(stats?.totalRevenue || 12500).toLocaleString()} <Typography color="rgba(255,255,255,0.7)" style={{ fontSize: 20 }}>DZD</Typography>
                     </Typography>
 
                     <View style={styles.cardFooter}>
                         <View style={styles.summaryItem}>
-                            <ArrowDownLeft size={16} color="#FFF" />
-                            <View style={{ marginLeft: 8 }}>
-                                <Typography variant="micro" color="rgba(255,255,255,0.7)">Revenus</Typography>
+                            <View style={styles.miniIconCircle}>
+                                <ArrowDownLeft size={14} color="#34D399" />
+                            </View>
+                            <View style={{ marginLeft: 10 }}>
+                                <Typography variant="micro" color="rgba(255,255,255,0.6)">Recettes</Typography>
                                 <Typography variant="captionBold" color={colors.textWhite}>+18,400</Typography>
                             </View>
                         </View>
                         <View style={styles.summaryItem}>
-                            <ArrowUpRight size={16} color="#FFF" />
-                            <View style={{ marginLeft: 8 }}>
-                                <Typography variant="micro" color="rgba(255,255,255,0.7)">Retraits</Typography>
+                            <View style={[styles.miniIconCircle, { backgroundColor: 'rgba(239, 68, 68, 0.2)' }]}>
+                                <ArrowUpRight size={14} color="#FCA5A5" />
+                            </View>
+                            <View style={{ marginLeft: 10 }}>
+                                <Typography variant="micro" color="rgba(255,255,255,0.6)">Dépenses</Typography>
                                 <Typography variant="captionBold" color={colors.textWhite}>-5,900</Typography>
                             </View>
                         </View>
@@ -164,13 +188,13 @@ const DriverWalletScreen = () => {
             </ScrollView>
 
             {/* Floating Action Button */}
-            <TouchableOpacity style={styles.fab}>
+            <TouchableOpacity style={styles.fab} onPress={handleWithdraw}>
                 <LinearGradient
                     colors={colors.primaryGradient as [string, string]}
                     style={styles.fabGradient}
                 >
-                    <Download size={24} color={colors.textWhite} />
-                    <Typography variant="captionBold" color={colors.textWhite} style={{ marginLeft: 8 }}>Retirer des fonds</Typography>
+                    <Download size={22} color={colors.textWhite} strokeWidth={2.5} />
+                    <Typography variant="bodyMedium" color={colors.textWhite} style={{ marginLeft: 10, fontWeight: '800' }}>RETRAIT IMMÉDIAT</Typography>
                 </LinearGradient>
             </TouchableOpacity>
         </View>
@@ -182,31 +206,51 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: colors.backgroundLight,
     },
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        height: Platform.OS === 'ios' ? 110 : 90,
+        zIndex: 10,
+        overflow: 'hidden',
+    },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: spacing.xl,
-        paddingTop: 60,
-        paddingBottom: spacing.lg,
-        backgroundColor: colors.backgroundCard,
+        paddingTop: 10,
     },
     filterBtn: {
-        padding: spacing.xs,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: colors.backgroundLight,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     scrollContent: {
-        paddingBottom: 100,
+        paddingTop: spacing.lg,
+        paddingBottom: 120,
     },
     balanceCard: {
         margin: spacing.xl,
         padding: spacing.xl,
         borderRadius: radius.xxl,
         overflow: 'hidden',
-        ...shadows.lg,
+        ...shadows.xl,
     },
-    glassEffect: {
-        ...StyleSheet.absoluteFillObject,
+    cardReflection: {
+        position: 'absolute',
+        top: -100,
+        right: -100,
+        width: 200,
+        height: 200,
+        borderRadius: 100,
         backgroundColor: 'rgba(255,255,255,0.1)',
+    },
+    cardHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
     },
     balanceValue: {
         fontSize: 36,
@@ -221,7 +265,16 @@ const styles = StyleSheet.create({
         borderTopColor: 'rgba(255,255,255,0.2)',
     },
     summaryItem: {
+        flex: 1,
         flexDirection: 'row',
+        alignItems: 'center',
+    },
+    miniIconCircle: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: 'rgba(255,255,255,0.15)',
+        justifyContent: 'center',
         alignItems: 'center',
     },
     chartContainer: {
@@ -292,7 +345,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 30,
         alignSelf: 'center',
-        ...shadows.green,
+        ...shadows.bordeaux,
     },
     fabGradient: {
         flexDirection: 'row',

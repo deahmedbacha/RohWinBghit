@@ -412,8 +412,8 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 rohwinbghit
 ├─ README.md
 ├─ backend
-│  ├─ backend
 │  ├─ checkTrips.js
+│  ├─ database.sqlite
 │  ├─ knexfile.js
 │  ├─ migrations
 │  │  ├─ 20260211151843_initial_schema.js
@@ -430,7 +430,8 @@ rohwinbghit
 │  ├─ package-lock.json
 │  ├─ package.json
 │  ├─ seeds
-│  │  └─ 01_wilayas.js
+│  │  ├─ 01_wilayas.js
+│  │  └─ 02_test_data.js
 │  ├─ src
 │  │  ├─ config
 │  │  │  └─ database.js
@@ -513,10 +514,21 @@ rohwinbghit
 ├─ frontend-mobile
 │  ├─ .expo
 │  │  ├─ README.md
-│  │  └─ devices.json
+│  │  ├─ devices.json
+│  │  └─ web
+│  │     └─ cache
+│  │        └─ production
+│  │           └─ images
+│  │              └─ favicon
+│  │                 └─ favicon-a4e030697a7571b3e95d31860e4da55d2f98e5e861e2b55e414f45a8556828ba-contain-transparent
+│  │                    └─ favicon-48.png
 │  ├─ App.tsx
 │  ├─ app.json
 │  ├─ assets
+│  │  ├─ adaptive-icon.png
+│  │  ├─ favicon.png
+│  │  ├─ icon.png
+│  │  └─ splash-icon.png
 │  ├─ babel.config.js
 │  ├─ metro.config.js
 │  ├─ package-lock.json
@@ -527,12 +539,15 @@ rohwinbghit
 │  │  │  ├─ full_page_zellige_background_image.png
 │  │  │  ├─ screen0.png
 │  │  │  ├─ screen1.png
+│  │  │  ├─ screen2.png
+│  │  │  ├─ screen3.png
 │  │  │  ├─ screen5.png
 │  │  │  └─ screen6.png
 │  │  ├─ components
 │  │  │  ├─ common
 │  │  │  │  ├─ Button.tsx
 │  │  │  │  ├─ Container.tsx
+│  │  │  │  ├─ ErrorBoundary.tsx
 │  │  │  │  ├─ States.tsx
 │  │  │  │  └─ Typography.tsx
 │  │  │  └─ trips
@@ -540,8 +555,9 @@ rohwinbghit
 │  │  ├─ constants
 │  │  │  ├─ config.ts
 │  │  │  └─ theme.ts
+│  │  ├─ hooks
+│  │  │  └─ usePushNotifications.ts
 │  │  ├─ navigation
-│  │  │  ├─ AdminTabs.tsx
 │  │  │  ├─ AppNavigator.tsx
 │  │  │  ├─ AuthStack.tsx
 │  │  │  ├─ DriverTabs.tsx
@@ -551,13 +567,6 @@ rohwinbghit
 │  │  │  ├─ OnboardingScreen.tsx
 │  │  │  ├─ SplashScreen.tsx
 │  │  │  ├─ UnauthorizedScreen.tsx
-│  │  │  ├─ admin
-│  │  │  │  ├─ AdminDashboardScreen.tsx
-│  │  │  │  ├─ AdminSettingsScreen.tsx
-│  │  │  │  ├─ ProfileScreen.tsx
-│  │  │  │  ├─ TripsMonitoringScreen.tsx
-│  │  │  │  ├─ UsersManagementScreen.tsx
-│  │  │  │  └─ VehiclesVerificationScreen.tsx
 │  │  │  ├─ auth
 │  │  │  │  ├─ LoginScreen.tsx
 │  │  │  │  └─ RegisterScreen.tsx
@@ -584,7 +593,14 @@ rohwinbghit
 │  │  │     ├─ TripDetailsScreen.tsx
 │  │  │     └─ TripsScreen.tsx
 │  │  ├─ services
-│  │  │  └─ api.ts
+│  │  │  ├─ api.ts
+│  │  │  ├─ auth.service.ts
+│  │  │  ├─ bookings.service.ts
+│  │  │  ├─ driver.service.ts
+│  │  │  ├─ http.ts
+│  │  │  ├─ public.service.ts
+│  │  │  ├─ trips.service.ts
+│  │  │  └─ user.service.ts
 │  │  ├─ store
 │  │  │  └─ authStore.ts
 │  │  └─ types
@@ -698,6 +714,7 @@ rohwinbghit
    │  │  └─ dateUtil.ts
    │  └─ vite-env.d.ts
    ├─ tailwind.config.js
+   ├─ test-osrm.js
    ├─ tsconfig.json
    ├─ tsconfig.node.json
    └─ vite.config.ts

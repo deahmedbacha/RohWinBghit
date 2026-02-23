@@ -27,8 +27,12 @@ import {
     Clock,
     CircleDollarSign,
     Search,
-    X
+    X,
+    ShieldCheck,
+    Info
 } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -144,10 +148,15 @@ const PublishTripScreen = () => {
     };
 
     const renderStepIndicator = () => (
-        <View style={styles.stepIndicator}>
-            {[1, 2, 3, 4].map(i => (
-                <View key={i} style={[styles.stepLine, step >= i && styles.stepLineActive]} />
-            ))}
+        <View style={styles.stepIndicatorWrapper}>
+            <View style={styles.stepIndicator}>
+                {[1, 2, 3, 4].map(i => (
+                    <View key={i} style={[styles.stepLine, step >= i && styles.stepLineActive, step === i && styles.stepLineCurrent]} />
+                ))}
+            </View>
+            <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: 10, fontWeight: '800', letterSpacing: 1 }}>
+                ÉTAPE {step} SUR 4
+            </Typography>
         </View>
     );
 
@@ -161,22 +170,32 @@ const PublishTripScreen = () => {
             <View style={styles.inputGroup}>
                 <TouchableOpacity
                     style={styles.inputBox}
-                    onPress={() => { setSelectionType('from'); setModalVisible(true); }}
+                    onPress={() => { setSelectionType('from'); setModalVisible(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                 >
-                    <MapPin size={20} color={colors.primary} />
-                    <Typography variant="bodyMedium" style={styles.inputText}>
-                        {formData.from ? formData.from.name : 'Ville de départ'}
-                    </Typography>
+                    <View style={[styles.iconBox, { backgroundColor: colors.primary + '10' }]}>
+                        <MapPin size={20} color={colors.primary} />
+                    </View>
+                    <View style={styles.inputContent}>
+                        <Typography variant="caption" color={colors.textMuted}>DÉPART</Typography>
+                        <Typography variant="bodyMedium" style={styles.inputText}>
+                            {formData.from ? formData.from.name : 'Ville de départ'}
+                        </Typography>
+                    </View>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.inputBox}
-                    onPress={() => { setSelectionType('to'); setModalVisible(true); }}
+                    onPress={() => { setSelectionType('to'); setModalVisible(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                 >
-                    <MapPin size={20} color={colors.danger} />
-                    <Typography variant="bodyMedium" style={styles.inputText}>
-                        {formData.to ? formData.to.name : 'Ville d\'arrivée'}
-                    </Typography>
+                    <View style={[styles.iconBox, { backgroundColor: colors.danger + '10' }]}>
+                        <MapPin size={20} color={colors.danger} />
+                    </View>
+                    <View style={styles.inputContent}>
+                        <Typography variant="caption" color={colors.textMuted}>ARRIVÉE</Typography>
+                        <Typography variant="bodyMedium" style={styles.inputText}>
+                            {formData.to ? formData.to.name : 'Ville d\'arrivée'}
+                        </Typography>
+                    </View>
                 </TouchableOpacity>
             </View>
 
@@ -362,11 +381,15 @@ const PublishTripScreen = () => {
 
     return (
         <View style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-                    <ArrowLeft size={24} color={colors.textPrimary} />
-                </TouchableOpacity>
-                <Typography variant="sectionTitle">Publier</Typography>
+            <View style={styles.headerWrapper}>
+                <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
+                <View style={styles.headerTop}>
+                    <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
+                        <ArrowLeft size={22} color={colors.textPrimary} strokeWidth={2.5} />
+                    </TouchableOpacity>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Publier</Typography>
+                    <View style={{ width: 44 }} />
+                </View>
                 {renderStepIndicator()}
             </View>
 
@@ -432,31 +455,53 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: colors.backgroundLight,
     },
-    header: {
-        paddingTop: 60,
-        backgroundColor: colors.backgroundCard,
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        zIndex: 10,
+        overflow: 'hidden',
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border + '20',
         paddingHorizontal: spacing.xl,
         paddingBottom: spacing.lg,
+    },
+    headerTop: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.lg,
+        justifyContent: 'space-between',
+        marginBottom: spacing.lg,
     },
     backBtn: {
-        padding: spacing.xs,
+        width: 44,
+        height: 44,
+        borderRadius: radius.md,
+        backgroundColor: colors.backgroundLight,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    stepIndicatorWrapper: {
+        flex: 1,
+        alignItems: 'center',
+        marginLeft: spacing.lg,
     },
     stepIndicator: {
-        flex: 1,
         flexDirection: 'row',
         gap: 6,
+        width: '100%',
     },
     stepLine: {
         flex: 1,
         height: 4,
-        backgroundColor: '#F1F5F9',
+        backgroundColor: colors.border,
         borderRadius: 2,
     },
     stepLineActive: {
         backgroundColor: colors.primary,
+    },
+    stepLineCurrent: {
+        backgroundColor: colors.primary,
+        ...shadows.bordeaux,
     },
     pagesContainer: {
         flexDirection: 'row',
@@ -476,10 +521,23 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: colors.backgroundCard,
-        borderRadius: radius.md,
+        borderRadius: radius.xl,
         paddingHorizontal: spacing.lg,
-        height: 56,
+        height: 72,
+        borderWidth: 1,
+        borderColor: colors.border + '40',
         ...shadows.sm,
+    },
+    iconBox: {
+        width: 44,
+        height: 44,
+        borderRadius: radius.md,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    inputContent: {
+        flex: 1,
+        marginLeft: spacing.lg,
     },
     textInput: {
         flex: 1,

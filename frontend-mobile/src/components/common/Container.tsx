@@ -3,12 +3,12 @@ import {
     StyleSheet,
     View,
     ScrollView,
-    SafeAreaView,
     ViewStyle,
     KeyboardAvoidingView,
     Platform,
     StatusBar,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '../../constants/theme';
 
 interface ContainerProps {

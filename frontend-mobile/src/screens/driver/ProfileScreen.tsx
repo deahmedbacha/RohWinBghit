@@ -1,25 +1,45 @@
 import React, { useState } from 'react';
 import {
-    View,
     StyleSheet,
+    View,
     TouchableOpacity,
-    Image,
+    ScrollView,
     Switch,
-    Platform,
     Alert,
+    Platform,
 } from 'react-native';
-import { useAuthStore } from '../../store/authStore';
-import { colors, spacing, radius } from '../../constants/theme';
-import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
-import { Container } from '../../components/common/Container';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+    User,
+    Lock,
+    CreditCard,
+    Bell,
+    Moon,
+    HelpCircle,
+    LogOut,
+    Camera,
+    CheckCircle2,
+    ChevronRight,
+    Car,
+    FileText,
+    ShieldCheck,
+    Settings,
+    MapPin,
+    History,
+    FileCheck,
+    Activity
+} from 'lucide-react-native';
+import { colors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
+import { useAuthStore } from '../../store/authStore';
 
-const ProfileScreen = () => {
+const DriverProfileScreen = () => {
     const { user, logout } = useAuthStore();
     const navigation = useNavigation<any>();
-    const [isDarkMode, setIsDarkMode] = useState(false);
     const [notifications, setNotifications] = useState(true);
+    const [darkMode, setDarkMode] = useState(false);
 
     const handleLogout = () => {
         if (Platform.OS === 'web') {
@@ -27,299 +47,365 @@ const ProfileScreen = () => {
         } else {
             Alert.alert(
                 'Déconnexion',
-                'Êtes-vous sûr de vouloir vous déconnecter ?',
+                'Voulez-vous vraiment vous déconnecter ?',
                 [
                     { text: 'Annuler', style: 'cancel' },
-                    {
-                        text: 'Se déconnecter',
-                        style: 'destructive',
-                        onPress: () => logout()
-                    },
+                    { text: 'Déconnexion', style: 'destructive', onPress: () => logout() }
                 ]
             );
         }
     };
 
-    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : 'Utilisateur';
+    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : 'Conducteur';
 
     const menuSections = [
         {
-            title: 'Compte',
+            title: 'Gestion Conducteur',
             items: [
-                { id: 'edit', title: 'Modifier le profil', icon: 'person-outline', color: colors.primary },
-                { id: 'payment', title: 'Moyens de paiement', icon: 'card-outline', color: '#6366f1' },
-                { id: 'history', title: 'Mes trajets', icon: 'time-outline', color: '#f59e0b' },
+                { id: 'history', label: 'Historique des trajets', icon: History, color: '#6366F1' },
+                { id: 'car', label: 'Mon véhicule', icon: Car, color: colors.primary },
+                { id: 'docs', label: 'Documents & Assurance', icon: FileCheck, color: colors.info },
+                { id: 'verify', label: 'Vérification technique', icon: Activity, color: '#8B5CF6' },
             ]
         },
-        ...(user?.role === 'driver' ? [{
-            title: 'Véhicule & Documents',
+        {
+            title: 'Compte & Sécurité',
             items: [
-                { id: 'car', title: 'Mon véhicule', icon: 'car-outline', color: colors.success },
-                { id: 'insurance', title: 'Documents & Assurance', icon: 'document-text-outline', color: colors.info },
-                { id: 'verify_car', title: 'Vérification technique', icon: 'shield-checkmark-outline', color: '#8b5cf6' },
+                { id: 'edit', label: 'Modifier le profil', icon: User, color: colors.primary },
+                { id: 'payments', label: 'Moyens de retrait', icon: CreditCard, color: colors.warning },
+                { id: 'security', label: 'Sécurité de connexion', icon: Lock, color: colors.success },
             ]
-        }] : []),
+        },
         {
             title: 'Préférences',
             items: [
-                { id: 'notifications', title: 'Notifications', icon: 'notifications-outline', type: 'switch', value: notifications, onToggle: setNotifications, color: '#ec4899' },
-                { id: 'darkMode', title: 'Mode sombre', icon: 'moon-outline', type: 'switch', value: isDarkMode, onToggle: setIsDarkMode, color: colors.darkSecondary },
+                { id: 'notifs', label: 'Notifications', icon: Bell, type: 'switch', value: notifications, onToggle: setNotifications, color: '#EC4899' },
+                { id: 'theme', label: 'Mode sombre', icon: Moon, type: 'switch', value: darkMode, onToggle: setDarkMode, color: '#1E293B' },
             ]
         },
         {
-            title: 'Autres',
+            title: 'Assistance',
             items: [
-                { id: 'security', title: 'Sécurité', icon: 'lock-closed-outline', color: colors.success },
-                { id: 'help', title: 'Aide & Support', icon: 'help-circle-outline', color: colors.info },
+                { id: 'help', label: 'Centre d\'aide', icon: HelpCircle, color: colors.textSecondary },
+                { id: 'terms', label: 'Conditions & Légal', icon: FileText, color: colors.textSecondary },
             ]
         }
     ];
 
-    const handleMenuPress = (itemId: string, title: string) => {
-        if (itemId === 'history') {
-            navigation.navigate('DriverTrips');
-        } else if (itemId === 'car') {
-            navigation.navigate('DriverVehicles');
-        } else if (itemId === 'insurance') {
-            navigation.navigate('DriverDocuments');
-        } else if (itemId === 'verify_car') {
-            navigation.navigate('TechnicalVerification');
-        } else {
-            Alert.alert('Information', `${title} sera disponible bientôt.`);
+    const handleMenuPress = (itemId: string) => {
+        switch (itemId) {
+            case 'history': navigation.navigate('DriverTrips'); break;
+            case 'car': navigation.navigate('DriverVehicles'); break;
+            case 'docs': navigation.navigate('DriverDocuments'); break;
+            case 'verify': navigation.navigate('TechnicalVerification'); break;
+            default: Alert.alert('Information', 'Cette fonctionnalité sera bientôt disponible.');
         }
     };
 
     return (
-        <View style={styles.wrapper}>
-            <Container scrollable padding={0} style={styles.container}>
-                {/* Header Profile */}
-                <View style={styles.header}>
-                    <View style={styles.avatarWrapper}>
-                        <Image
-                            source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${displayName}&background=10b981&color=fff` }}
-                            style={styles.avatar}
-                        />
-                        {user?.isVerified && (
-                            <View style={styles.verifiedBadge}>
-                                <Ionicons name="checkmark" size={14} color="white" />
-                            </View>
-                        )}
-                    </View>
-                    <Typography variant="sectionTitle" style={styles.userName}>{displayName}</Typography>
-                    <View style={[
-                        styles.roleTag,
-                        user?.role === 'admin' && { backgroundColor: 'rgba(239, 68, 68, 0.1)' },
-                        user?.role === 'driver' && { backgroundColor: 'rgba(22, 163, 74, 0.1)' }
-                    ]}>
-                        <Typography
-                            variant="micro"
-                            color={user?.role === 'admin' ? colors.danger : colors.primary}
-                            style={{ fontWeight: '700' }}
-                        >
-                            {user?.role === 'admin' ? 'ADMINISTRATEUR' : user?.role === 'driver' ? 'CONDUCTEUR' : 'PASSAGER'}
-                        </Typography>
+        <View style={styles.container}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+                {/* 1. Premium Header with Driver Gradient */}
+                <View style={styles.headerContainer}>
+                    <LinearGradient
+                        colors={[colors.secondary || '#16A34A', '#059669']}
+                        style={styles.headerGradient}
+                    />
+                    <View style={styles.headerTop}>
+                        <Typography variant="sectionTitle" color={colors.textWhite}>Profil Conducteur</Typography>
+                        <TouchableOpacity style={styles.settingsBtn}>
+                            <Settings size={22} color={colors.textWhite} />
+                        </TouchableOpacity>
                     </View>
 
-                    {/* Quick Stats */}
-                    <View style={styles.statsCard}>
-                        <View style={styles.statBox}>
-                            <Typography variant="cardTitle">4.8</Typography>
-                            <Typography variant="micro" color={colors.textMuted}>Note</Typography>
+                    <View style={styles.profileHero}>
+                        <View style={styles.avatarWrapper}>
+                            <Image
+                                source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${displayName}` }}
+                                style={styles.avatar}
+                                contentFit="cover"
+                            />
+                            <TouchableOpacity style={styles.editAvatarBtn}>
+                                <Camera size={14} color={colors.textWhite} />
+                            </TouchableOpacity>
                         </View>
-                        <View style={styles.statDivider} />
-                        <View style={styles.statBox}>
-                            <Typography variant="cardTitle">24</Typography>
-                            <Typography variant="micro" color={colors.textMuted}>Trajets</Typography>
-                        </View>
-                        <View style={styles.statDivider} />
-                        <View style={styles.statBox}>
-                            <Typography variant="cardTitle">A+</Typography>
-                            <Typography variant="micro" color={colors.textMuted}>Niveau</Typography>
+                        <View style={styles.heroText}>
+                            <View style={styles.nameRow}>
+                                <Typography variant="cardTitle" color={colors.textWhite}>{displayName}</Typography>
+                                <CheckCircle2 size={16} color={colors.textWhite} style={{ marginLeft: 6 }} />
+                            </View>
+                            <View style={styles.badgeRow}>
+                                <View style={styles.roleBadge}>
+                                    <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '800' }}>CONDUCTEUR PRO</Typography>
+                                </View>
+                            </View>
                         </View>
                     </View>
                 </View>
 
-                {/* Settings List */}
-                <View style={styles.settingsContent}>
-                    {menuSections.map((section) => (
-                        <View key={section.title} style={styles.section}>
-                            <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>{section.title}</Typography>
+                {/* 2. Enhanced Stats Bar */}
+                <View style={styles.levelCard}>
+                    <View style={styles.statsRow}>
+                        <View style={styles.statItem}>
+                            <Typography variant="sectionTitle">4.9</Typography>
+                            <Typography variant="micro" color={colors.textMuted}>Note</Typography>
+                        </View>
+                        <View style={styles.statDivider} />
+                        <View style={styles.statItem}>
+                            <Typography variant="sectionTitle">124</Typography>
+                            <Typography variant="micro" color={colors.textMuted}>Trajets</Typography>
+                        </View>
+                        <View style={styles.statDivider} />
+                        <View style={styles.statItem}>
+                            <Typography variant="sectionTitle">A+</Typography>
+                            <Typography variant="micro" color={colors.textMuted}>Niveau</Typography>
+                        </View>
+                    </View>
+                    <View style={styles.performanceBox}>
+                        <LinearGradient colors={['#F0FDF4', '#DCFCE7']} style={styles.perfGradient}>
+                            <Activity size={18} color="#16A34A" />
+                            <Typography variant="captionBold" color="#16A34A" style={{ marginLeft: 10 }}>Excellent taux d'acceptation (98%)</Typography>
+                        </LinearGradient>
+                    </View>
+                </View>
+
+                {/* 3. Dynamic Menu Sections */}
+                <View style={styles.menuContainer}>
+                    {menuSections.map((section, idx) => (
+                        <View key={idx} style={styles.section}>
+                            <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>
+                                {section.title.toUpperCase()}
+                            </Typography>
                             <View style={styles.sectionCard}>
-                                {section.items.map((item, iIndex) => (
+                                {section.items.map((item, iidx) => (
                                     <View key={item.id}>
                                         <TouchableOpacity
                                             style={styles.menuItem}
-                                            activeOpacity={0.7}
-                                            onPress={() => item.type !== 'switch' && handleMenuPress(item.id, item.title)}
+                                            onPress={() => item.type !== 'switch' && handleMenuPress(item.id)}
                                         >
-                                            <View style={styles.itemLeft}>
-                                                <View style={[styles.iconBox, { backgroundColor: (item.color || colors.primary) + '15' }]}>
-                                                    <Ionicons name={item.icon as any} size={20} color={item.color || colors.primary} />
-                                                </View>
-                                                <Typography variant="bodyMedium" style={styles.itemTitle}>{item.title}</Typography>
+                                            <View style={[styles.iconBox, { backgroundColor: item.color + '10' }]}>
+                                                <item.icon size={20} color={item.color} />
                                             </View>
-
+                                            <Typography variant="bodyMedium" style={styles.menuLabel}>{item.label}</Typography>
                                             {item.type === 'switch' ? (
                                                 <Switch
                                                     value={item.value}
                                                     onValueChange={item.onToggle}
-                                                    trackColor={{ false: '#e2e8f0', true: colors.primary }}
-                                                    thumbColor="white"
+                                                    trackColor={{ false: '#E2E8F0', true: colors.primary }}
+                                                    thumbColor={colors.textWhite}
                                                 />
                                             ) : (
-                                                <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+                                                <ChevronRight size={18} color={colors.border} />
                                             )}
                                         </TouchableOpacity>
-                                        {iIndex < section.items.length - 1 && <View style={styles.itemDivider} />}
+                                        {iidx < section.items.length - 1 && <View style={styles.itemDivider} />}
                                     </View>
                                 ))}
                             </View>
                         </View>
                     ))}
+                </View>
 
+                {/* 4. Logout & Footer */}
+                <View style={styles.footerActions}>
                     <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-                        <Ionicons name="log-out-outline" size={22} color={colors.danger} />
-                        <Typography variant="bodyMedium" color={colors.danger} style={{ fontWeight: '700' }}>Se déconnecter</Typography>
+                        <LogOut size={20} color={colors.danger} />
+                        <Typography variant="bodyMedium" color={colors.danger} style={{ marginLeft: 12, fontWeight: '700' }}>
+                            DÉCONNEXION
+                        </Typography>
                     </TouchableOpacity>
 
-                    <Typography variant="micro" align="center" color={colors.textMuted} style={styles.footerText}>RohWinBghit v1.0.0</Typography>
+                    <View style={styles.trustBadge}>
+                        <ShieldCheck size={16} color={colors.success} />
+                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>
+                            Compte certifié par RohWinBghit Sécurité
+                        </Typography>
+                    </View>
+
+                    <Typography variant="micro" color={colors.textMuted} align="center" style={styles.version}>
+                        Version 2.4.0 (Driver Edition)
+                    </Typography>
                 </View>
-                <View style={{ height: 40 }} />
-            </Container>
+            </ScrollView>
         </View>
     );
 };
 
 const styles = StyleSheet.create({
-    wrapper: {
+    container: {
         flex: 1,
         backgroundColor: colors.backgroundLight,
     },
-    container: {
-    },
-    header: {
-        alignItems: 'center',
-        paddingTop: 80,
+    scrollContent: {
         paddingBottom: 40,
-        backgroundColor: colors.backgroundCard,
-        borderBottomLeftRadius: radius.xxl,
-        borderBottomRightRadius: radius.xxl,
+    },
+    headerContainer: {
+        height: 240,
+        paddingTop: Platform.OS === 'ios' ? 60 : 40,
+        position: 'relative',
+    },
+    headerGradient: {
+        ...StyleSheet.absoluteFillObject,
+        borderBottomLeftRadius: 40,
+        borderBottomRightRadius: 40,
+    },
+    headerTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: spacing.xl,
+        marginBottom: spacing.xl,
+    },
+    settingsBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    profileHero: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: spacing.xl,
     },
     avatarWrapper: {
         position: 'relative',
-        marginBottom: spacing.md,
     },
     avatar: {
-        width: 100,
-        height: 100,
-        borderRadius: 50,
+        width: 80,
+        height: 80,
+        borderRadius: 40,
         borderWidth: 3,
-        borderColor: 'rgba(22, 163, 74, 0.1)',
+        borderColor: 'rgba(255,255,255,0.3)',
     },
-    verifiedBadge: {
+    editAvatarBtn: {
         position: 'absolute',
         bottom: 0,
         right: 0,
-        backgroundColor: colors.primary,
-        width: 26,
-        height: 26,
-        borderRadius: 13,
-        borderWidth: 3,
-        borderColor: colors.backgroundCard,
-        alignItems: 'center',
+        backgroundColor: '#10B981',
+        width: 28,
+        height: 28,
+        borderRadius: 14,
         justifyContent: 'center',
-    },
-    userName: {
-        marginBottom: 4,
-        fontWeight: '800',
-    },
-    roleTag: {
-        paddingHorizontal: 12,
-        paddingVertical: 4,
-        borderRadius: radius.full,
-        marginBottom: spacing.lg,
-    },
-    statsCard: {
-        flexDirection: 'row',
-        backgroundColor: colors.backgroundCard,
-        padding: spacing.md,
-        borderRadius: radius.lg,
-        width: '85%',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.05,
-        shadowRadius: 20,
-        elevation: 10,
-    },
-    statBox: {
-        flex: 1,
         alignItems: 'center',
+        borderWidth: 2,
+        borderColor: colors.textWhite,
+    },
+    heroText: {
+        marginLeft: spacing.lg,
+    },
+    nameRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    badgeRow: {
+        marginTop: 6,
+    },
+    roleBadge: {
+        backgroundColor: 'rgba(255,255,255,0.25)',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: radius.sm,
+    },
+    levelCard: {
+        backgroundColor: colors.backgroundCard,
+        marginHorizontal: spacing.xl,
+        marginTop: -50,
+        borderRadius: radius.xxl,
+        padding: spacing.xl,
+        ...shadows.lg,
+    },
+    statsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: spacing.xl,
+    },
+    statItem: {
+        alignItems: 'center',
+        flex: 1,
     },
     statDivider: {
         width: 1,
         height: 30,
         backgroundColor: colors.border,
-        alignSelf: 'center',
     },
-    settingsContent: {
-        padding: spacing.lg,
+    performanceBox: {
+        borderRadius: radius.xl,
+        overflow: 'hidden',
+    },
+    perfGradient: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: spacing.md,
+    },
+    menuContainer: {
+        paddingTop: spacing.xl,
     },
     section: {
-        marginBottom: spacing.lg,
+        paddingHorizontal: spacing.xl,
+        marginBottom: spacing.xl,
     },
     sectionTitle: {
-        marginBottom: spacing.sm,
-        marginLeft: spacing.sm,
-        textTransform: 'uppercase',
-        letterSpacing: 1,
-        fontSize: 10,
+        marginBottom: spacing.md,
+        marginLeft: 4,
+        letterSpacing: 1.5,
     },
     sectionCard: {
         backgroundColor: colors.backgroundCard,
-        borderRadius: radius.lg,
+        borderRadius: radius.xxl,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.border + '40',
     },
     menuItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
         padding: spacing.lg,
-    },
-    itemLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
     },
     iconBox: {
         width: 40,
         height: 40,
-        borderRadius: radius.md,
-        alignItems: 'center',
+        borderRadius: 12,
         justifyContent: 'center',
-        marginRight: spacing.md,
+        alignItems: 'center',
     },
-    itemTitle: {
+    menuLabel: {
+        flex: 1,
+        marginLeft: spacing.lg,
         fontWeight: '600',
     },
     itemDivider: {
         height: 1,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: colors.border + '40',
         marginLeft: 68,
+    },
+    footerActions: {
+        paddingHorizontal: spacing.xl,
+        marginTop: spacing.lg,
     },
     logoutBtn: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+        backgroundColor: colors.danger + '10',
         padding: spacing.lg,
-        borderRadius: radius.md,
-        marginTop: spacing.md,
-        gap: spacing.sm,
+        borderRadius: radius.xl,
+        borderWidth: 1,
+        borderColor: colors.danger + '30',
     },
-    footerText: {
+    trustBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
         marginTop: spacing.xl,
+        opacity: 0.7,
+    },
+    version: {
+        marginTop: spacing.xxl,
+        marginBottom: spacing.lg,
     },
 });
 
-export default ProfileScreen;
+export default DriverProfileScreen;

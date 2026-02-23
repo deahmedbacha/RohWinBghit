@@ -55,7 +55,8 @@ class TripsController {
             if (toWilayaId) query = query.where('trips.to_wilaya_id', toWilayaId);
             if (from_city) query = query.where('trips.from_city', 'ILIKE', `%${from_city}%`);
             if (to_city) query = query.where('trips.to_city', 'ILIKE', `%${to_city}%`);
-            if (date) query = query.whereRaw('DATE(trips.departure_time) = ?', [date.split('T')[0]]);
+            if (seats) query = query.where('trips.available_seats', '>=', parseInt(seats));
+            if (date) query = query.whereRaw('DATE(trips.departure_time) = ?', [date.includes('T') ? date.split('T')[0] : date]);
 
             const totalResult = await query.clone()
                 .clearSelect()

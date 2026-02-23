@@ -80,7 +80,7 @@ function App() {
           <PaperProvider theme={theme}>
             <NavigationContainer linking={{ enabled: false } as any}>
               <AppNavigator />
-              <StatusBar style="auto" />
+              <StatusBar style="light" translucent backgroundColor="transparent" />
             </NavigationContainer>
           </PaperProvider>
         </QueryClientProvider>
