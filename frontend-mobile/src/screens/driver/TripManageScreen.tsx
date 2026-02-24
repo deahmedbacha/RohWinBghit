@@ -24,12 +24,15 @@ import {
     XCircle,
     ArrowRight,
     Map,
-    ChevronRight
+    ChevronRight,
+    AlertTriangle,
+    Navigation as NavIcon
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { tripsApi, bookingsApi } from '../../services/api';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
 import { Button } from '../../components/common/Button';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
@@ -151,13 +154,22 @@ export default function TripManageScreen({ route, navigation }: any) {
 
     return (
         <View style={styles.container}>
+            {/* Zellige Background */}
+            <Image
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
+
+            {/* Header with Glassmorphism */}
             <View style={styles.headerWrapper}>
+                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <ChevronLeft size={24} color={colors.textPrimary} />
+                        <ChevronLeft size={24} color={colors.primary} />
                     </TouchableOpacity>
-                    <Typography variant="sectionTitle">Gestion du trajet</Typography>
-                    <TouchableOpacity style={styles.iconBtn}>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Gestion du trajet</Typography>
+                    <TouchableOpacity style={styles.iconBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
                         <MoreVertical size={22} color={colors.textPrimary} />
                     </TouchableOpacity>
                 </View>
@@ -170,46 +182,70 @@ export default function TripManageScreen({ route, navigation }: any) {
             >
                 {/* 1. Trip Card Ribbon */}
                 <View style={styles.tripCard}>
+                    <LinearGradient
+                        colors={['rgba(255,255,255,0.9)', 'rgba(255,255,255,0.6)']}
+                        style={StyleSheet.absoluteFill}
+                    />
                     <View style={styles.cardHeader}>
-                        <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '15' }]}>
+                        <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '15', borderColor: statusInfo.color + '30' }]}>
                             <View style={[styles.statusDot, { backgroundColor: statusInfo.color }]} />
-                            <Typography variant="micro" color={statusInfo.color} style={{ fontWeight: '800' }}>
+                            <Typography variant="micro" color={statusInfo.color} style={{ fontWeight: '800', marginLeft: 6 }}>
                                 {statusInfo.label?.toUpperCase()}
                             </Typography>
                         </View>
-                        <Typography variant="captionBold" color={colors.primary}>
-                            {trip?.price_per_seat} DZD / place
-                        </Typography>
+                        <View style={styles.priceContainer}>
+                            <Typography variant="hero" color={colors.primary} style={{ fontWeight: '900' }}>
+                                {trip?.price_per_seat}
+                            </Typography>
+                            <Typography variant="micro" color={colors.primary} style={{ fontWeight: '700', marginLeft: 2, marginBottom: 4 }}>
+                                DA
+                            </Typography>
+                        </View>
                     </View>
 
                     <View style={styles.routeSection}>
                         <View style={styles.routeItem}>
-                            <View style={[styles.routeDot, { backgroundColor: colors.success }]} />
+                            <View style={styles.timeLine}>
+                                <Typography variant="captionBold" color={colors.textPrimary}>{trip?.departure_date ? new Date(trip.departure_date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</Typography>
+                            </View>
+                            <View style={styles.routePointer}>
+                                <View style={[styles.routeDot, { backgroundColor: colors.primary }]} />
+                                <View style={styles.routeDashedLine} />
+                            </View>
                             <View style={styles.routeText}>
-                                <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>{trip?.from_wilaya_name}</Typography>
-                                <Typography variant="micro" color={colors.textSecondary}>{trip?.departure_date ? new Date(trip.departure_date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</Typography>
+                                <Typography variant="bodyBold">{trip?.from_wilaya_name}</Typography>
+                                <Typography variant="micro" color={colors.textMuted}>Point de départ</Typography>
                             </View>
                         </View>
-                        <View style={styles.routeLine} />
-                        <View style={styles.routeItem}>
-                            <View style={[styles.routeDot, { backgroundColor: colors.warning }]} />
+
+                        <View style={[styles.routeItem, { marginTop: 10 }]}>
+                            <View style={styles.timeLine}>
+                                <Typography variant="captionBold" color={colors.textPrimary}>--:--</Typography>
+                            </View>
+                            <View style={styles.routePointer}>
+                                <View style={[styles.routeDot, { backgroundColor: colors.warning }]} />
+                            </View>
                             <View style={styles.routeText}>
-                                <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>{trip?.to_wilaya_name}</Typography>
-                                <Typography variant="micro" color={colors.textSecondary}>Destination</Typography>
+                                <Typography variant="bodyBold">{trip?.to_wilaya_name}</Typography>
+                                <Typography variant="micro" color={colors.textMuted}>Arrivée prévue</Typography>
                             </View>
                         </View>
                     </View>
 
                     <View style={styles.tripFooter}>
                         <View style={styles.footerStat}>
-                            <Calendar size={16} color={colors.textMuted} />
-                            <Typography variant="micro" color={colors.textSecondary} style={{ marginLeft: 6 }}>
-                                {trip?.departure_date ? new Date(trip.departure_date).toLocaleDateString('fr-FR') : '—'}
+                            <View style={styles.statIconCircle}>
+                                <Calendar size={14} color={colors.primary} />
+                            </View>
+                            <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '700', marginLeft: 8 }}>
+                                {trip?.departure_date ? new Date(trip.departure_date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '—'}
                             </Typography>
                         </View>
                         <View style={styles.footerStat}>
-                            <Users size={16} color={colors.textMuted} />
-                            <Typography variant="micro" color={colors.textSecondary} style={{ marginLeft: 6 }}>
+                            <View style={styles.statIconCircle}>
+                                <Users size={14} color={colors.primary} />
+                            </View>
+                            <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '700', marginLeft: 8 }}>
                                 {trip?.available_seats} / {trip?.total_seats} places libres
                             </Typography>
                         </View>
@@ -217,11 +253,21 @@ export default function TripManageScreen({ route, navigation }: any) {
                 </View>
 
                 {/* 2. Map Quick Link */}
-                <TouchableOpacity style={styles.mapBanner}>
-                    <LinearGradient colors={['#3B82F6', '#2563EB']} style={styles.mapGradient}>
-                        <Map size={20} color={colors.textWhite} />
-                        <Typography variant="captionBold" color={colors.textWhite} style={{ marginLeft: 10 }}>Voir l'itinéraire sur la carte</Typography>
-                        <ChevronRight size={18} color={colors.textWhite} style={{ marginLeft: 'auto' }} />
+                <TouchableOpacity style={styles.mapBanner} activeOpacity={0.9}>
+                    <LinearGradient
+                        colors={['#1E293B', '#0F172A']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.mapGradient}
+                    >
+                        <View style={styles.mapIconBox}>
+                            <Map size={20} color={colors.textWhite} />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 12 }}>
+                            <Typography variant="captionBold" color={colors.textWhite}>Itinéraire du voyage</Typography>
+                            <Typography variant="micro" color={colors.border}>Ouvrir dans Google Maps</Typography>
+                        </View>
+                        <ChevronRight size={18} color={colors.textWhite} />
                     </LinearGradient>
                 </TouchableOpacity>
 
@@ -229,19 +275,24 @@ export default function TripManageScreen({ route, navigation }: any) {
                 {pendingBookings.length > 0 && (
                     <View style={styles.section}>
                         <View style={styles.sectionHeader}>
-                            <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>Demandes en attente</Typography>
-                            <View style={styles.countBadge}><Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '800' }}>{pendingBookings.length}</Typography></View>
+                            <View style={styles.sectionTitleRow}>
+                                <Typography variant="bodyBold" style={{ letterSpacing: 0.5 }}>DEMANDES EN ATTENTE</Typography>
+                                <View style={styles.countBadge}><Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '900' }}>{pendingBookings.length}</Typography></View>
+                            </View>
                         </View>
                         {pendingBookings.map((booking: any) => (
                             <View key={booking.id} style={styles.bookingCard}>
                                 <View style={styles.passengerRow}>
-                                    <Image
-                                        source={{ uri: booking.user?.avatarUrl || `https://ui-avatars.com/api/?name=${booking.user?.first_name}` }}
-                                        style={styles.passengerAvatar}
-                                    />
+                                    <View style={styles.avatarWrapper}>
+                                        <Image
+                                            source={{ uri: booking.user?.avatarUrl || `https://ui-avatars.com/api/?name=${booking.user?.first_name}` }}
+                                            style={styles.passengerAvatar}
+                                        />
+                                        <View style={styles.pendingBadge}><Clock size={8} color="#FFF" /></View>
+                                    </View>
                                     <View style={styles.passengerMeta}>
-                                        <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>{booking.user?.first_name} {booking.user?.last_name?.[0]}.</Typography>
-                                        <Typography variant="micro" color={colors.textMuted}>{booking.seats_booked} place(s) · {booking.total_price} DZD</Typography>
+                                        <Typography variant="bodyBold">{booking.user?.first_name} {booking.user?.last_name?.[0]}.</Typography>
+                                        <Typography variant="micro" color={colors.textMuted}>{booking.seats_booked} place(s) · {booking.total_price} DA</Typography>
                                     </View>
                                     <TouchableOpacity style={styles.chatIcon} onPress={() => navigation.navigate('ChatDetail', { otherUser: booking.user })}>
                                         <MessageCircle size={20} color={colors.primary} />
@@ -253,7 +304,7 @@ export default function TripManageScreen({ route, navigation }: any) {
                                         onPress={() => handleAction(booking.id, 'confirmed', booking.user?.first_name)}
                                     >
                                         <CheckCircle2 size={16} color={colors.textWhite} />
-                                        <Typography variant="captionBold" color={colors.textWhite} style={{ marginLeft: 8 }}>Accepter</Typography>
+                                        <Typography variant="captionBold" color={colors.textWhite} style={{ marginLeft: 8 }}>Confirmer</Typography>
                                     </TouchableOpacity>
                                     <TouchableOpacity
                                         style={[styles.actionBtn, styles.rejectBtn]}
@@ -271,37 +322,41 @@ export default function TripManageScreen({ route, navigation }: any) {
                 {/* 4. Confirmed Passengers */}
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>Passagers confirmés</Typography>
-                        <Typography variant="micro" color={colors.textMuted}>{confirmedBookings.length} total</Typography>
+                        <View style={styles.sectionTitleRow}>
+                            <Typography variant="bodyBold" style={{ letterSpacing: 0.5 }}>PASSAGERS CONFIRMÉS</Typography>
+                            <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 8 }}>({confirmedBookings.length})</Typography>
+                        </View>
                     </View>
                     {confirmedBookings.length > 0 ? (
                         confirmedBookings.map((booking: any) => (
-                            <TouchableOpacity key={booking.id} style={styles.confirmedItem} activeOpacity={0.7}>
+                            <TouchableOpacity key={booking.id} style={styles.confirmedItem} activeOpacity={0.8} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
                                 <View style={styles.passengerRow}>
                                     <View style={styles.avatarContainer}>
                                         <Image
                                             source={{ uri: booking.user?.avatarUrl || `https://ui-avatars.com/api/?name=${booking.user?.first_name}` }}
-                                            style={[styles.passengerAvatar, { width: 44, height: 44 }]}
+                                            style={styles.passengerAvatar}
                                         />
                                         <View style={styles.confirmedBadge}><CheckCircle2 size={10} color={colors.textWhite} /></View>
                                     </View>
                                     <View style={styles.passengerMeta}>
-                                        <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>{booking.user?.first_name} {booking.user?.last_name?.[0]}.</Typography>
+                                        <Typography variant="bodyBold">{booking.user?.first_name} {booking.user?.last_name?.[0]}.</Typography>
                                         <Typography variant="micro" color={colors.textMuted}>{booking.seats_booked} place(s) réservées</Typography>
                                     </View>
                                     <View style={styles.passengerActions}>
-                                        <TouchableOpacity style={[styles.circleBtn, { backgroundColor: colors.primary + '15' }]} onPress={() => navigation.navigate('ChatDetail', { otherUser: booking.user })}>
+                                        <TouchableOpacity
+                                            style={styles.circleBtn}
+                                            onPress={() => navigation.navigate('ChatDetail', { otherUser: booking.user })}
+                                        >
                                             <MessageCircle size={18} color={colors.primary} />
                                         </TouchableOpacity>
-                                        <TouchableOpacity style={[styles.circleBtn, { backgroundColor: colors.border + '30' }]}>
-                                            <ChevronRight size={18} color={colors.textMuted} />
-                                        </TouchableOpacity>
+                                        <ChevronRight size={18} color={colors.border} />
                                     </View>
                                 </View>
                             </TouchableOpacity>
                         ))
                     ) : (
                         <View style={styles.emptyCard}>
+                            <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                             <Users size={32} color={colors.border} />
                             <Typography variant="caption" color={colors.textMuted} style={{ marginTop: 12 }}>Aucun passager pour le moment</Typography>
                         </View>
@@ -310,12 +365,13 @@ export default function TripManageScreen({ route, navigation }: any) {
 
                 {/* 5. Danger Zone */}
                 {trip?.status === 'active' && (
-                    <View style={[styles.section, { marginTop: spacing.xl }]}>
-                        <TouchableOpacity style={styles.cancelTripBtn} onPress={confirmCancelTrip}>
-                            <Typography variant="bodyMedium" color={colors.danger} style={{ fontWeight: '700' }}>Annuler ce trajet</Typography>
+                    <View style={[styles.section, { marginTop: spacing.xxl }]}>
+                        <TouchableOpacity style={styles.cancelTripBtn} onPress={confirmCancelTrip} activeOpacity={0.8}>
+                            <AlertTriangle size={18} color={colors.danger} />
+                            <Typography variant="bodyBold" color={colors.danger} style={{ marginLeft: 10 }}>Annuler ce trajet</Typography>
                         </TouchableOpacity>
-                        <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 12 }}>
-                            Les passagers seront notifiés et remboursés automatiquement.
+                        <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 12, paddingHorizontal: 40 }}>
+                            Les passagers seront notifiés et remboursés automatiquement selon nos CGU.
                         </Typography>
                     </View>
                 )}
@@ -329,7 +385,7 @@ export default function TripManageScreen({ route, navigation }: any) {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: '#FAFAFA',
     },
     center: {
         justifyContent: 'center',
@@ -338,9 +394,10 @@ const styles = StyleSheet.create({
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
-        backgroundColor: colors.backgroundCard,
-        ...shadows.sm,
         zIndex: 10,
+        overflow: 'hidden',
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(0,0,0,0.05)',
     },
     header: {
         flexDirection: 'row',
@@ -350,20 +407,21 @@ const styles = StyleSheet.create({
         paddingBottom: spacing.lg,
     },
     backBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: colors.backgroundLight,
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#FFF',
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
+        ...shadows.sm,
     },
     iconBtn: {
         width: 40,
         height: 40,
+        borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.03)',
     },
     scrollContent: {
         paddingTop: spacing.xl,
@@ -373,9 +431,10 @@ const styles = StyleSheet.create({
         marginHorizontal: spacing.xl,
         borderRadius: radius.xxl,
         padding: spacing.xl,
-        ...shadows.md,
+        ...shadows.lg,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: 'rgba(0,0,0,0.03)',
+        overflow: 'hidden',
     },
     cardHeader: {
         flexDirection: 'row',
@@ -387,39 +446,54 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: radius.sm,
+        paddingVertical: 4,
+        borderRadius: radius.full,
+        borderWidth: 1,
     },
     statusDot: {
         width: 6,
         height: 6,
         borderRadius: 3,
-        marginRight: 8,
+    },
+    priceContainer: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
     },
     routeSection: {
         paddingVertical: spacing.md,
     },
     routeItem: {
         flexDirection: 'row',
+        alignItems: 'flex-start',
+    },
+    timeLine: {
+        width: 50,
+        paddingTop: 2,
+    },
+    routePointer: {
+        width: 14,
         alignItems: 'center',
+        marginHorizontal: 12,
+        paddingTop: 6,
     },
     routeDot: {
         width: 10,
         height: 10,
         borderRadius: 5,
         borderWidth: 2,
-        borderColor: colors.textWhite,
+        borderColor: '#FFF',
         zIndex: 2,
     },
-    routeText: {
-        marginLeft: spacing.lg,
-    },
-    routeLine: {
-        width: 2,
-        height: 24,
+    routeDashedLine: {
+        width: 1.5,
+        height: 40,
         backgroundColor: colors.border,
-        marginLeft: 4,
-        marginVertical: -2,
+        opacity: 0.5,
+        position: 'absolute',
+        top: 15,
+    },
+    routeText: {
+        flex: 1,
     },
     tripFooter: {
         flexDirection: 'row',
@@ -433,17 +507,33 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
+    statIconCircle: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        backgroundColor: colors.primary + '10',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
     mapBanner: {
         marginHorizontal: spacing.xl,
         marginTop: spacing.xl,
-        borderRadius: radius.xl,
+        borderRadius: radius.xxl,
         overflow: 'hidden',
-        ...shadows.sm,
+        ...shadows.md,
     },
     mapGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         padding: spacing.lg,
+    },
+    mapIconBox: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: 'rgba(255,255,255,0.15)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     section: {
         marginTop: spacing.xxl,
@@ -454,6 +544,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         marginBottom: spacing.lg,
+        paddingHorizontal: 4,
+    },
+    sectionTitleRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
     },
     countBadge: {
         backgroundColor: colors.primary,
@@ -462,6 +557,7 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         justifyContent: 'center',
         alignItems: 'center',
+        marginLeft: 8,
     },
     bookingCard: {
         backgroundColor: colors.backgroundCard,
@@ -469,17 +565,36 @@ const styles = StyleSheet.create({
         padding: spacing.lg,
         marginBottom: spacing.md,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: 'rgba(0,0,0,0.03)',
+        ...shadows.md,
     },
     passengerRow: {
         flexDirection: 'row',
         alignItems: 'center',
     },
+    avatarWrapper: {
+        position: 'relative',
+    },
     passengerAvatar: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
+        width: 48,
+        height: 48,
+        borderRadius: 16,
         backgroundColor: colors.backgroundLight,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.05)',
+    },
+    pendingBadge: {
+        position: 'absolute',
+        top: -4,
+        right: -4,
+        backgroundColor: colors.warning,
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 2,
+        borderColor: '#FFF',
     },
     passengerMeta: {
         flex: 1,
@@ -488,7 +603,7 @@ const styles = StyleSheet.create({
     chatIcon: {
         width: 40,
         height: 40,
-        borderRadius: 20,
+        borderRadius: 12,
         backgroundColor: colors.primary + '10',
         justifyContent: 'center',
         alignItems: 'center',
@@ -503,40 +618,42 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 10,
-        borderRadius: radius.md,
+        paddingVertical: 12,
+        borderRadius: radius.lg,
     },
     confirmBtn: {
         backgroundColor: colors.primary,
+        ...shadows.bordeaux,
     },
     rejectBtn: {
-        backgroundColor: colors.danger + '10',
+        backgroundColor: colors.danger + '08',
         borderWidth: 1,
-        borderColor: colors.danger + '20',
+        borderColor: colors.danger + '15',
     },
     confirmedItem: {
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: '#FFF',
         borderRadius: radius.xl,
-        padding: spacing.lg,
+        padding: spacing.md,
         marginBottom: spacing.sm,
         borderWidth: 1,
-        borderColor: colors.border + '60',
+        borderColor: 'rgba(0,0,0,0.02)',
+        ...shadows.sm,
     },
     avatarContainer: {
         position: 'relative',
     },
     confirmedBadge: {
         position: 'absolute',
-        bottom: 0,
-        right: 0,
+        bottom: -2,
+        right: -2,
         backgroundColor: colors.success,
-        width: 16,
-        height: 16,
-        borderRadius: 8,
+        width: 18,
+        height: 18,
+        borderRadius: 9,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 2,
-        borderColor: colors.backgroundCard,
+        borderColor: '#FFF',
     },
     passengerActions: {
         flexDirection: 'row',
@@ -546,7 +663,8 @@ const styles = StyleSheet.create({
     circleBtn: {
         width: 36,
         height: 36,
-        borderRadius: 18,
+        borderRadius: 10,
+        backgroundColor: colors.primary + '08',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -554,20 +672,22 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         padding: spacing.xxl,
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: 'rgba(0,0,0,0.01)',
         borderRadius: radius.xl,
         borderWidth: 1,
         borderStyle: 'dashed',
         borderColor: colors.border,
+        overflow: 'hidden',
     },
     cancelTripBtn: {
-        backgroundColor: colors.danger + '08',
+        flexDirection: 'row',
+        backgroundColor: colors.danger + '06',
         padding: spacing.lg,
-        borderRadius: radius.xl,
+        borderRadius: radius.xxl,
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: colors.danger + '30',
+        borderColor: colors.danger + '20',
         borderStyle: 'dashed',
     },
 });

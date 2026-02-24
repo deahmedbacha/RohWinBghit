@@ -13,8 +13,7 @@ import {
   SafeAreaView,
   Modal
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, Polyline } from 'react-native-maps';
-import MapViewDirections from 'react-native-maps-directions'; // ⚠️ NOUVEAU
+import MapView, { Marker, PROVIDER_GOOGLE, MapViewDirections } from '../../components/common/MapView';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -52,7 +51,7 @@ const INITIAL_REGION = {
 
 const SearchScreen = () => {
   const navigation = useNavigation<any>();
-  const mapRef = useRef<MapView>(null);
+  const mapRef = useRef<any>(null);
 
   // --- States ---
   const [from, setFrom] = useState<any>(null);
@@ -264,54 +263,61 @@ const SearchScreen = () => {
     <View style={styles.container}>
 
       {/* 1. MAP AVEC ROUTE ET MARQUEURS */}
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFill}
-        initialRegion={INITIAL_REGION}
-        provider={PROVIDER_GOOGLE}
-        customMapStyle={mapStyle} // Style gris épuré
-      >
-        {/* Marqueur DÉPART (Vert ou Primaire) */}
-        {from && (
-          <Marker
-            coordinate={{ latitude: from.latitude, longitude: from.longitude }}
-            title={from.name}
-            identifier="origin"
-          >
-            <View style={[styles.markerPin, { backgroundColor: colors.primary }]}>
-              <View style={styles.markerDot} />
-            </View>
-          </Marker>
-        )}
+      {!isWeb ? (
+        <MapView
+          ref={mapRef}
+          style={StyleSheet.absoluteFill}
+          initialRegion={INITIAL_REGION}
+          provider={PROVIDER_GOOGLE}
+          customMapStyle={mapStyle} // Style gris épuré
+        >
+          {/* Marqueur DÉPART (Vert ou Primaire) */}
+          {from && (
+            <Marker
+              coordinate={{ latitude: from.latitude, longitude: from.longitude }}
+              title={from.name}
+              identifier="origin"
+            >
+              <View style={[styles.markerPin, { backgroundColor: colors.primary }]}>
+                <View style={styles.markerDot} />
+              </View>
+            </Marker>
+          )}
 
-        {/* Marqueur ARRIVÉE (Rouge ou Secondaire) */}
-        {to && (
-          <Marker
-            coordinate={{ latitude: to.latitude, longitude: to.longitude }}
-            title={to.name}
-            identifier="destination"
-          >
-            <View style={[styles.markerPin, { backgroundColor: colors.secondary }]}>
-              <MapPin size={12} color="#FFF" />
-            </View>
-          </Marker>
-        )}
+          {/* Marqueur ARRIVÉE (Rouge ou Secondaire) */}
+          {to && (
+            <Marker
+              coordinate={{ latitude: to.latitude, longitude: to.longitude }}
+              title={to.name}
+              identifier="destination"
+            >
+              <View style={[styles.markerPin, { backgroundColor: colors.secondary }]}>
+                <MapPin size={12} color="#FFF" />
+              </View>
+            </Marker>
+          )}
 
-        {/* LE TRACÉ DE LA ROUTE (Ligne bleue GPS) */}
-        {from && to && (
-          <MapViewDirections
-            origin={{ latitude: from.latitude, longitude: from.longitude }}
-            destination={{ latitude: to.latitude, longitude: to.longitude }}
-            apikey={GOOGLE_MAPS_APIKEY} // Nécessaire pour suivre la route
-            strokeWidth={4}
-            strokeColor={colors.primary}
-            lineDashPattern={[0]}
-            onError={(errorMessage) => {
-              console.log("Erreur Directions API:", errorMessage);
-            }}
-          />
-        )}
-      </MapView>
+          {/* LE TRACÉ DE LA ROUTE (Ligne bleue GPS) */}
+          {from && to && (
+            <MapViewDirections
+              origin={{ latitude: from.latitude, longitude: from.longitude }}
+              destination={{ latitude: to.latitude, longitude: to.longitude }}
+              apikey={GOOGLE_MAPS_APIKEY} // Nécessaire pour suivre la route
+              strokeWidth={4}
+              strokeColor={colors.primary}
+              lineDashPattern={[0]}
+              onError={(errorMessage) => {
+                console.log("Erreur Directions API:", errorMessage);
+              }}
+            />
+          )}
+        </MapView>
+      ) : (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#f0f0f0', justifyContent: 'center', alignItems: 'center' }]}>
+          <MapPin size={48} color={colors.primary} />
+          <Typography variant="bodyMedium" style={{ marginTop: 16 }}>Carte indisponible sur Web</Typography>
+        </View>
+      )}
 
       {/* Bouton Retour */}
       <TouchableOpacity style={styles.floatingBackBtn} onPress={() => navigation.goBack()}>

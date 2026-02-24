@@ -1,12 +1,39 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView, TextInput, Alert, ActivityIndicator } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+    View,
+    StyleSheet,
+    TouchableOpacity,
+    ScrollView,
+    TextInput,
+    Alert,
+    ActivityIndicator,
+    Platform,
+    Dimensions
+} from 'react-native';
+import {
+    ArrowLeft,
+    Car,
+    Hash,
+    Palette,
+    Calendar,
+    Users,
+    Tag,
+    AlertCircle,
+    ChevronLeft
+} from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Container } from '../../components/common/Container';
 import { Typography } from '../../components/common/Typography';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { Button } from '../../components/common/Button';
+import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
 import { vehiclesApi } from '../../services/api';
+import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+
+const { width } = Dimensions.get('window');
 
 const AddVehicleScreen = () => {
     const navigation = useNavigation();
@@ -24,8 +51,8 @@ const AddVehicleScreen = () => {
     const addMutation = useMutation({
         mutationFn: (data: any) => vehiclesApi.create(data),
         onSuccess: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] });
-            Alert.alert('Succès', 'Votre véhicule a été ajouté.');
             navigation.goBack();
         },
         onError: (error) => {
@@ -36,10 +63,12 @@ const AddVehicleScreen = () => {
 
     const handleSubmit = () => {
         if (!form.brand || !form.model || !form.license_plate) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             Alert.alert('Erreur', 'Veuillez remplir les champs obligatoires (*).');
             return;
         }
 
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         addMutation.mutate({
             ...form,
             year: parseInt(form.year) || undefined,
@@ -47,108 +76,180 @@ const AddVehicleScreen = () => {
         });
     };
 
-    const renderInput = (label: string, value: string, onChangeText: (t: string) => void, placeholder: string, required = false, keyboardType: any = 'default') => (
-        <View style={styles.inputGroup}>
-            <Typography variant="captionBold" style={styles.label}>{label} {required && '*'}</Typography>
-            <TextInput
-                style={styles.input}
-                value={value}
-                onChangeText={onChangeText}
-                placeholder={placeholder}
-                placeholderTextColor={colors.textMuted}
-                keyboardType={keyboardType}
-            />
-        </View>
-    );
+    const renderInput = (
+        label: string,
+        value: string,
+        onChangeText: (t: string) => void,
+        placeholder: string,
+        icon: any,
+        required = false,
+        keyboardType: any = 'default'
+    ) => {
+        const Icon = icon;
+        return (
+            <View style={styles.inputGroup}>
+                <Typography variant="micro" color={colors.textMuted} style={styles.label}>
+                    {label.toUpperCase()} {required && <Typography color={colors.primary}>*</Typography>}
+                </Typography>
+                <View style={styles.inputWrapper}>
+                    <View style={styles.iconBox}>
+                        <Icon size={18} color={colors.primary} />
+                    </View>
+                    <TextInput
+                        style={styles.input}
+                        value={value}
+                        onChangeText={onChangeText}
+                        placeholder={placeholder}
+                        placeholderTextColor={colors.textMuted}
+                        keyboardType={keyboardType}
+                    />
+                </View>
+            </View>
+        );
+    };
 
     return (
-        <Container padding={0} style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-                </TouchableOpacity>
-                <Typography variant="hero">Nouveau Véhicule</Typography>
+        <View style={styles.container}>
+            {/* Zellige Background */}
+            <Image
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
+
+            {/* Premium Header */}
+            <View style={styles.headerWrapper}>
+                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <View style={styles.header}>
+                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                        <ChevronLeft size={24} color={colors.primary} />
+                    </TouchableOpacity>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Nouveau Véhicule</Typography>
+                    <View style={{ width: 40 }} />
+                </View>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-                <View style={styles.formCard}>
-                    {renderInput('Marque', form.brand, (t) => setForm({ ...form, brand: t }), 'Ex: Toyota', true)}
-                    {renderInput('Modèle', form.model, (t) => setForm({ ...form, model: t }), 'Ex: Corolla', true)}
-                    {renderInput('Couleur', form.color, (t) => setForm({ ...form, color: t }), 'Ex: Blanc')}
-                    {renderInput('Année', form.year, (t) => setForm({ ...form, year: t.replace(/[^0-9]/g, '') }), 'Ex: 2020', false, 'numeric')}
-                    {renderInput('Plaque d\'immatriculation', form.license_plate, (t) => setForm({ ...form, license_plate: t }), 'Ex: 123456-116-31', true)}
-                    {renderInput('Capacité (Places)', form.capacity, (t) => setForm({ ...form, capacity: t.replace(/[^0-9]/g, '') }), '4', true, 'numeric')}
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.scroll}
+                keyboardShouldPersistTaps="handled"
+            >
+                <View style={styles.infoBox}>
+                    <AlertCircle size={20} color={colors.primary} />
+                    <Typography variant="caption" color={colors.textSecondary} style={{ marginLeft: 10, flex: 1 }}>
+                        Ces informations seront visibles par les passagers lors de la publication de vos trajets.
+                    </Typography>
                 </View>
 
-                <TouchableOpacity
-                    style={[styles.submitBtn, addMutation.isPending && styles.submitBtnDisabled]}
-                    onPress={handleSubmit}
-                    disabled={addMutation.isPending}
-                >
-                    {addMutation.isPending ? (
-                        <ActivityIndicator color="white" />
-                    ) : (
-                        <Typography variant="bodyMedium" style={styles.submitBtnText}>Ajouter le véhicule</Typography>
-                    )}
-                </TouchableOpacity>
+                <View style={styles.formContainer}>
+                    {renderInput('Marque', form.brand, (t) => setForm({ ...form, brand: t }), 'Ex: Toyota', Tag, true)}
+                    {renderInput('Modèle', form.model, (t) => setForm({ ...form, model: t }), 'Ex: Corolla', Car, true)}
+                    {renderInput('Couleur', form.color, (t) => setForm({ ...form, color: t }), 'Ex: Blanc', Palette)}
+                    {renderInput('Année', form.year, (t) => setForm({ ...form, year: t.replace(/[^0-9]/g, '') }), 'Ex: 2020', Calendar, false, 'numeric')}
+                    {renderInput('Plaque', form.license_plate, (t) => setForm({ ...form, license_plate: t }), 'Ex: 123456-116-31', Hash, true)}
+                    {renderInput('Places', form.capacity, (t) => setForm({ ...form, capacity: t.replace(/[^0-9]/g, '') }), '4', Users, true, 'numeric')}
+                </View>
+
+                <View style={styles.footer}>
+                    <Button
+                        title="Ajouter le véhicule"
+                        onPress={handleSubmit}
+                        loading={addMutation.isPending}
+                        style={{ width: '100%' }}
+                    />
+                    <Typography
+                        variant="micro"
+                        color={colors.textMuted}
+                        align="center"
+                        style={{ marginTop: 15 }}
+                    >
+                        En ajoutant un véhicule, vous acceptez nos conditions d'utilisation concernant le transport de passagers.
+                    </Typography>
+                </View>
             </ScrollView>
-        </Container>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: {
-        backgroundColor: colors.backgroundLight,
+        flex: 1,
+        backgroundColor: '#F8FAFC',
+    },
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        zIndex: 10,
+        overflow: 'hidden',
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(0,0,0,0.05)',
     },
     header: {
         flexDirection: 'row',
+        justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: 60,
-        paddingBottom: 20,
-        paddingHorizontal: spacing.lg,
-        backgroundColor: colors.backgroundCard,
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.lg,
     },
     backBtn: {
-        marginRight: spacing.md,
-    },
-    scroll: {
-        padding: spacing.lg,
-        paddingBottom: 50,
-    },
-    formCard: {
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.lg,
-        padding: spacing.lg,
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#FFF',
+        justifyContent: 'center',
+        alignItems: 'center',
         ...shadows.sm,
     },
+    scroll: {
+        padding: spacing.xl,
+    },
+    infoBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.primary + '10',
+        padding: 15,
+        borderRadius: 16,
+        marginBottom: 25,
+    },
+    formContainer: {
+        gap: 20,
+    },
     inputGroup: {
-        marginBottom: spacing.md,
+        marginBottom: 5,
     },
     label: {
-        marginBottom: 8,
+        fontWeight: '800',
+        letterSpacing: 1,
+        marginBottom: 10,
+        marginLeft: 4,
+    },
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFF',
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.05)',
+        ...shadows.sm,
+    },
+    iconBox: {
+        width: 50,
+        height: 50,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRightWidth: 1,
+        borderRightColor: 'rgba(0,0,0,0.05)',
     },
     input: {
-        backgroundColor: colors.backgroundLight,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: radius.md,
-        padding: spacing.md,
-        fontSize: 16,
+        flex: 1,
+        height: 50,
+        paddingHorizontal: 15,
+        fontSize: 15,
+        fontWeight: '600',
         color: colors.textPrimary,
     },
-    submitBtn: {
-        backgroundColor: colors.primary,
-        padding: spacing.lg,
-        borderRadius: radius.md,
-        alignItems: 'center',
-        marginTop: spacing.xl,
-    },
-    submitBtnDisabled: {
-        opacity: 0.6,
-    },
-    submitBtnText: {
-        color: 'white',
-        fontWeight: '700',
+    footer: {
+        marginTop: 40,
+        marginBottom: 50,
     },
 });
 

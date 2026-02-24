@@ -1,323 +1,380 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
-    View, TouchableOpacity, RefreshControl,
-    StyleSheet, ActivityIndicator, Platform, FlatList
+    View,
+    StyleSheet,
+    TouchableOpacity,
+    FlatList,
+    Animated,
+    Platform,
+    RefreshControl,
+    Dimensions
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import { Plus, MapPin, Calendar, Clock, Users, ChevronRight, Filter, Car } from 'lucide-react-native';
+import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { useQuery } from '@tanstack/react-query';
+import {
+    Calendar,
+    Clock,
+    Plus,
+    Users,
+    ArrowRight,
+    CheckCircle2,
+    XCircle,
+    ChevronRight,
+    History,
+    MoreVertical,
+    Navigation as NavIcon
+} from 'lucide-react-native';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { colors, spacing, radius, shadows, typography } from '../../constants/theme';
+import { useNavigation } from '@react-navigation/native';
+import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
-import { EmptyState } from '../../components/common/States';
+import { Container } from '../../components/common/Container';
+import { LoadingState, EmptyState } from '../../components/common/States';
 import { tripsApi } from '../../services/api';
 
-type TripFilter = 'active' | 'completed' | 'cancelled';
+const { width } = Dimensions.get('window');
+const TABS = ['Actifs', 'Terminés', 'Annulés'];
+const TAB_KEYS: Record<number, string> = { 0: 'active', 1: 'completed', 2: 'cancelled' };
 
-export default function DriverTripsScreen({ navigation }: any) {
-    const [filter, setFilter] = useState<TripFilter>('active')
-    const [refreshing, setRefreshing] = useState(false)
+const DriverTripsScreen = () => {
+    const [activeTab, setActiveTab] = useState(0);
+    const navigation = useNavigation<any>();
+    const [refreshing, setRefreshing] = useState(false);
 
-    const { data: tripsData, isLoading, refetch } = useQuery({
-        queryKey: ['driver-trips', filter],
+    const { data: trips, isLoading, refetch } = useQuery({
+        queryKey: ['driver-trips', activeTab],
         queryFn: async () => {
-            const res = await tripsApi.getMyTrips({ status: filter })
-            // The backend returns an array directly in data: { data: [...] }
-            return Array.isArray(res.data.data) ? res.data.data : []
+            const res = await tripsApi.getMyTrips({ status: TAB_KEYS[activeTab] });
+            return Array.isArray(res.data.data) ? res.data.data : [];
         },
-    })
-
-    const trips = tripsData || [];
+    });
 
     const onRefresh = React.useCallback(async () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setRefreshing(true);
         await refetch();
         setRefreshing(false);
-    }, []);
+    }, [refetch]);
 
-    const handleFilterChange = (newFilter: TripFilter) => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        setFilter(newFilter);
-    };
+    const TripTicket = ({ item }: { item: any }) => {
+        // Couleurs selon statut
+        let statusColor = colors.success;
+        let StatusIcon = CheckCircle2;
+        let statusLabel = "ACTIF";
 
-    const filters: { id: TripFilter; label: string; icon: string }[] = [
-        { id: 'active', label: 'Actifs', icon: 'radio-button-on' },
-        { id: 'completed', label: 'Terminés', icon: 'checkmark-circle-outline' },
-        { id: 'cancelled', label: 'Annulés', icon: 'close-circle-outline' },
-    ];
+        if (item.status === 'pending') { statusColor = colors.warning; StatusIcon = Clock; statusLabel = "À VENIR"; }
+        else if (item.status === 'cancelled') { statusColor = colors.danger; StatusIcon = XCircle; statusLabel = "ANNULÉ"; }
+        else if (item.status === 'completed') { statusColor = colors.textMuted; StatusIcon = History; statusLabel = "TERMINÉ"; }
 
-    const statusColors: Record<string, string> = {
-        active: '#10b981',
-        scheduled: '#3b82f6',
-        in_progress: '#f59e0b',
-        completed: '#6b7280',
-        cancelled: '#ef4444',
-    };
+        const isPast = activeTab !== 0;
 
-    const renderHeader = () => (
-        <View style={styles.headerWrapper}>
-            <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
-            <View style={styles.header}>
-                <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Mes Trajets</Typography>
-                <TouchableOpacity
-                    style={styles.addBtn}
-                    onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        navigation.navigate('PublishTrip');
-                    }}
-                >
-                    <Plus size={24} color="#fff" />
-                </TouchableOpacity>
-            </View>
+        return (
+            <TouchableOpacity
+                activeOpacity={0.9}
+                onPress={() => navigation.navigate('TripManage', { tripId: item.id })}
+                style={[styles.ticketContainer, isPast && { opacity: 0.8 }]}
+            >
+                {/* --- PARTIE HAUTE (TRAJET) --- */}
+                <View style={styles.ticketTop}>
+                    <View style={styles.ticketHeader}>
+                        <View style={styles.dateBadge}>
+                            <Calendar size={14} color={colors.primary} />
+                            <Typography variant="captionBold" color={colors.primary} style={{ marginLeft: 6 }}>
+                                {item.departure?.time ? format(new Date(item.departure.time), 'EEE d MMM', { locale: fr }).toUpperCase() : 'DATE INC.'}
+                            </Typography>
+                        </View>
 
-            <View style={styles.filterBar}>
-                {filters.map(f => (
+                        <View style={[styles.statusBadge, { backgroundColor: statusColor + '15', borderColor: statusColor + '30' }]}>
+                            <StatusIcon size={12} color={statusColor} />
+                            <Typography variant="micro" color={statusColor} style={{ fontWeight: '800', marginLeft: 4 }}>
+                                {statusLabel}
+                            </Typography>
+                        </View>
+                    </View>
+
+                    <View style={styles.ticketBody}>
+                        <View style={{ alignItems: 'flex-start' }}>
+                            <Typography variant="h2" style={styles.bigTime}>
+                                {item.departure?.time ? format(new Date(item.departure.time), 'HH:mm') : '08:00'}
+                            </Typography>
+                            <Typography variant="bodyBold" color={colors.textPrimary}>{item.from?.city || item.from_city}</Typography>
+                        </View>
+
+                        <View style={styles.connector}>
+                            <NavIcon size={14} color={colors.primary} style={{ marginBottom: 4 }} />
+                            <View style={styles.line}>
+                                <View style={styles.dotStart} />
+                                <View style={styles.dotEnd} />
+                            </View>
+                            <ArrowRight size={14} color={colors.border} style={{ marginTop: 4 }} />
+                        </View>
+
+                        <View style={{ alignItems: 'flex-end' }}>
+                            <Typography variant="h2" style={styles.bigTime}>
+                                {item.arrival?.time ? format(new Date(item.arrival.time), 'HH:mm') : '--:--'}
+                            </Typography>
+                            <Typography variant="bodyBold" color={colors.textPrimary}>{item.to?.city || item.to_city}</Typography>
+                        </View>
+                    </View>
+                </View>
+
+                {/* --- SEPARATEUR --- */}
+                <View style={styles.separatorContainer}>
+                    <View style={styles.notchLeft} />
+                    <View style={styles.dashedLine} />
+                    <View style={styles.notchRight} />
+                </View>
+
+                {/* --- PARTIE BASSE (STATS & ACTIONS) --- */}
+                <View style={styles.ticketBottom}>
+                    <View style={styles.detailsSection}>
+                        <View style={styles.statBox}>
+                            <Users size={18} color={colors.textSecondary} />
+                            <Typography variant="captionBold" style={{ marginLeft: 6 }}>
+                                {item.seats?.total - (item.seats?.available || 0)} / {item.seats?.total} passagers
+                            </Typography>
+                        </View>
+                        <Typography variant="bodyBold" color={colors.primary}>{item.pricing?.perSeat || item.price} DA</Typography>
+                    </View>
+
                     <TouchableOpacity
-                        key={f.id}
-                        style={[styles.filterTab, filter === f.id && styles.activeFilterTab]}
-                        onPress={() => handleFilterChange(f.id)}
+                        style={styles.manageBtn}
+                        onPress={() => navigation.navigate('TripManage', { tripId: item.id })}
                     >
-                        <Typography
-                            variant="micro"
-                            color={filter === f.id ? colors.textWhite : colors.textSecondary}
-                            style={{ fontWeight: '800' }}
-                        >
-                            {f.label.toUpperCase()}
-                        </Typography>
+                        <Typography variant="captionBold" color="#FFF">Gérer</Typography>
+                        <ChevronRight size={16} color="#FFF" />
                     </TouchableOpacity>
-                ))}
-            </View>
-        </View>
-    );
+                </View>
+            </TouchableOpacity>
+        );
+    };
 
     return (
         <View style={styles.container}>
-            {renderHeader()}
+            {/* Fond Global */}
+            <Image
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
 
-            {isLoading ? (
-                <View style={styles.loadingBox}>
-                    <ActivityIndicator size="large" color={colors.primary} />
+            {/* Header Fixe */}
+            <View style={styles.headerWrapper}>
+                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <View style={styles.header}>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Mes Trajets</Typography>
+                    <TouchableOpacity
+                        style={styles.addBtn}
+                        onPress={() => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            navigation.navigate('PublishTrip');
+                        }}
+                    >
+                        <Plus size={24} color="#FFF" />
+                    </TouchableOpacity>
                 </View>
-            ) : (
-                <FlatList
-                    data={trips}
-                    keyExtractor={(trip: any) => trip.id.toString()}
-                    contentContainerStyle={styles.listContent}
-                    showsVerticalScrollIndicator={false}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={refreshing}
-                            onRefresh={onRefresh}
-                            tintColor={colors.primary}
-                        />
-                    }
-                    renderItem={({ item: trip }) => (
+
+                {/* Tabs */}
+                <View style={styles.tabContainer}>
+                    {TABS.map((tab, index) => (
                         <TouchableOpacity
-                            style={styles.tripCard}
+                            key={tab}
+                            style={[styles.tab]}
                             onPress={() => {
-                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                                navigation.navigate('TripManage', { tripId: trip.id });
+                                setActiveTab(index);
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                             }}
                         >
-                            <View style={styles.tripCardHeader}>
-                                <View style={[styles.statusBadge, { backgroundColor: (statusColors[trip.status] || '#6b7280') + '15' }]}>
-                                    <View style={[styles.statusDot, { backgroundColor: statusColors[trip.status] || '#6b7280' }]} />
-                                    <Typography
-                                        variant="micro"
-                                        color={statusColors[trip.status] || '#6b7280'}
-                                        style={{ fontWeight: '900' }}
-                                    >
-                                        {trip.status === 'active' ? 'ACTIF' : trip.status === 'completed' ? 'TERMINÉ' : trip.status === 'cancelled' ? 'ANNULÉ' : trip.status.toUpperCase()}
-                                    </Typography>
-                                </View>
-                                <Typography variant="captionBold" color={colors.textMuted}>
-                                    {trip.departure?.date ? format(new Date(trip.departure.date), 'dd MMM', { locale: fr }) : '—'}
-                                </Typography>
-                            </View>
-
-                            <View style={styles.routeContainer}>
-                                <View style={styles.timelineColumn}>
-                                    <View style={[styles.timelineDot, { backgroundColor: colors.primary }]} />
-                                    <View style={styles.timelineDashedLine} />
-                                    <View style={[styles.timelineDot, { backgroundColor: colors.secondary }]} />
-                                </View>
-                                <View style={styles.citiesColumn}>
-                                    <View style={styles.cityRow}>
-                                        <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>{trip.from?.city || trip.from_city || '—'}</Typography>
-                                        <Typography variant="micro" color={colors.textMuted}>{trip.departure?.time || '--:--'}</Typography>
-                                    </View>
-                                    <View style={styles.cityRow}>
-                                        <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>{trip.to?.city || trip.to_city || '—'}</Typography>
-                                        <Typography variant="micro" color={colors.textMuted}>Arrivée</Typography>
-                                    </View>
-                                </View>
-                            </View>
-
-                            <View style={styles.tripCardFooter}>
-                                <View style={styles.footerInfo}>
-                                    <Users size={16} color={colors.textMuted} />
-                                    <Typography variant="caption" color={colors.textMuted} style={{ marginLeft: 6 }}>
-                                        {trip.seats?.available ?? 0}/{trip.seats?.total ?? 0} places
-                                    </Typography>
-                                </View>
-                                <Typography variant="cardTitle" color={colors.primary} style={{ fontWeight: '900' }}>
-                                    {trip.pricing?.perSeat || trip.price} DZD
-                                </Typography>
-                            </View>
+                            <Typography
+                                variant="bodyMedium"
+                                style={{ fontWeight: activeTab === index ? '800' : '600' }}
+                                color={activeTab === index ? colors.primary : colors.textMuted}
+                            >
+                                {tab}
+                            </Typography>
+                            {activeTab === index && (
+                                <View style={styles.indicator} />
+                            )}
                         </TouchableOpacity>
-                    )}
-                    ListEmptyComponent={
-                        <View style={styles.emptyContainer}>
-                            <EmptyState
-                                title={`Aucun trajet ${filter === 'active' ? 'actif' : filter === 'completed' ? 'terminé' : 'annulé'}`}
-                                subtitle="Besoin de voyager ? Publiez un nouveau trajet pour commencer."
-                            />
-                        </View>
-                    }
-                />
-            )}
+                    ))}
+                </View>
+            </View>
+
+            <Container padding={0} style={{ flex: 1 }}>
+                {isLoading ? (
+                    <LoadingState />
+                ) : (
+                    <FlatList
+                        data={trips}
+                        keyExtractor={(item) => item.id.toString()}
+                        renderItem={({ item }) => <TripTicket item={item} />}
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={styles.list}
+                        refreshControl={
+                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+                        }
+                        ListEmptyComponent={
+                            <View style={{ marginTop: 60 }}>
+                                <EmptyState
+                                    title={activeTab === 0 ? "Aucun trajet actif" : "Historique vide"}
+                                    subtitle="Publiez un nouveau trajet pour commencer à gagner."
+                                    actionLabel="Publier un trajet"
+                                    onAction={() => navigation.navigate('PublishTrip')}
+                                />
+                            </View>
+                        }
+                    />
+                )}
+            </Container>
         </View>
     );
-}
+};
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.backgroundLight
+        backgroundColor: '#FAFAFA',
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: colors.border + '20',
+        borderBottomColor: 'rgba(0,0,0,0.05)',
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: spacing.xl,
-        paddingVertical: spacing.md,
+        paddingBottom: spacing.md,
     },
     addBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 14,
+        width: 40, height: 40, borderRadius: 12,
         backgroundColor: colors.primary,
-        alignItems: 'center',
-        justifyContent: 'center',
-        ...shadows.bordeaux,
+        justifyContent: 'center', alignItems: 'center',
+        ...shadows.md,
     },
-    filterBar: {
-        flexDirection: 'row',
-        paddingHorizontal: spacing.xl,
-        paddingBottom: spacing.lg,
-        gap: spacing.md,
+    tabContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl },
+    tab: { paddingRight: spacing.xl, paddingVertical: spacing.md, position: 'relative' },
+    indicator: {
+        position: 'absolute', bottom: 0, left: 0, right: spacing.xl,
+        height: 3, backgroundColor: colors.primary, borderRadius: 2
     },
-    filterTab: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 20,
-        backgroundColor: colors.backgroundLight,
+    list: { padding: spacing.xl, paddingBottom: 120 },
+
+    ticketContainer: {
+        backgroundColor: '#FFF',
+        borderRadius: radius.xl,
+        marginBottom: spacing.lg,
+        ...shadows.lg,
+        overflow: 'hidden',
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: 'rgba(0,0,0,0.03)',
     },
-    activeFilterTab: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
-        ...shadows.bordeaux,
+    ticketTop: {
+        padding: spacing.lg,
     },
-    loadingBox: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    listContent: {
-        paddingTop: spacing.lg,
-        paddingBottom: 100,
-    },
-    tripCard: {
-        marginHorizontal: spacing.xl,
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xxl,
-        padding: spacing.xl,
-        marginBottom: spacing.md,
-        borderWidth: 1,
-        borderColor: colors.border + '50',
-        ...shadows.sm,
-    },
-    tripCardHeader: {
+    ticketHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: spacing.xl,
+        marginBottom: spacing.lg,
     },
-    statusBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
+    dateBadge: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.primary + '10',
+        paddingHorizontal: 10, paddingVertical: 4,
         borderRadius: radius.full,
     },
-    statusDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
+    statusBadge: {
+        flexDirection: 'row', alignItems: 'center',
+        paddingHorizontal: 8, paddingVertical: 4,
+        borderRadius: radius.full, borderWidth: 1,
     },
-    routeContainer: {
+    ticketBody: {
         flexDirection: 'row',
-        gap: spacing.lg,
-        marginBottom: spacing.xl,
+        justifyContent: 'space-between',
+        alignItems: 'center',
     },
-    timelineColumn: {
-        width: 12,
+    bigTime: {
+        fontSize: 28,
+        fontWeight: '800',
+        color: colors.textPrimary,
+        lineHeight: 32,
+    },
+    connector: {
+        alignItems: 'center',
+        width: 80,
+    },
+    line: {
+        width: '100%', height: 2, backgroundColor: '#E2E8F0',
+        position: 'relative', borderRadius: 1,
+    },
+    dotStart: {
+        position: 'absolute', left: 0, top: -3,
+        width: 8, height: 8, borderRadius: 4,
+        backgroundColor: '#FFF', borderWidth: 2, borderColor: '#CBD5E1'
+    },
+    dotEnd: {
+        position: 'absolute', right: 0, top: -3,
+        width: 8, height: 8, borderRadius: 4,
+        backgroundColor: colors.primary, borderWidth: 2, borderColor: '#FFF'
+    },
+    separatorContainer: {
+        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingVertical: 4,
+        position: 'relative',
+        height: 20,
+        backgroundColor: '#FFF',
+        overflow: 'hidden',
     },
-    timelineDot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        borderWidth: 2,
-        borderColor: colors.backgroundCard,
-        zIndex: 1,
+    notchLeft: {
+        width: 20, height: 20, borderRadius: 10,
+        backgroundColor: '#FAFAFA',
+        position: 'absolute', left: -10,
     },
-    timelineDashedLine: {
-        position: 'absolute',
-        top: 15,
-        bottom: 15,
-        width: 1.5,
-        backgroundColor: colors.border,
-        opacity: 0.5,
+    notchRight: {
+        width: 20, height: 20, borderRadius: 10,
+        backgroundColor: '#FAFAFA',
+        position: 'absolute', right: -10,
     },
-    citiesColumn: {
+    dashedLine: {
+        flex: 1, height: 1,
+        borderWidth: 1, borderColor: '#E2E8F0',
+        borderStyle: 'dashed', borderRadius: 1,
+        marginHorizontal: 16,
+    },
+    ticketBottom: {
+        padding: spacing.md,
+        paddingHorizontal: spacing.lg,
+        backgroundColor: '#F8FAFC',
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    detailsSection: {
         flex: 1,
-        gap: spacing.xxl,
     },
-    cityRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    tripCardFooter: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginTop: spacing.md,
-        paddingTop: spacing.lg,
-        borderTopWidth: 1,
-        borderTopColor: colors.border + '40',
-    },
-    footerInfo: {
+    statBox: {
         flexDirection: 'row',
         alignItems: 'center',
+        marginBottom: 2,
     },
-    emptyContainer: {
-        paddingTop: 100,
+    manageBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.primary,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: radius.full,
+        ...shadows.md,
     },
 });
+
+export default DriverTripsScreen;

@@ -1,40 +1,70 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback } from 'react';
 import {
-    View, Text, ScrollView, TouchableOpacity, RefreshControl,
-    StyleSheet, ActivityIndicator, Alert, Platform
-} from 'react-native'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ionicons } from '@expo/vector-icons'
-import { vehiclesApi } from '../../services/api'
-import { useNavigation } from '@react-navigation/native'
+    View,
+    ScrollView,
+    TouchableOpacity,
+    RefreshControl,
+    StyleSheet,
+    ActivityIndicator,
+    Alert,
+    Platform,
+    Dimensions
+} from 'react-native';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+    Car,
+    Plus,
+    Trash2,
+    ChevronLeft,
+    Calendar,
+    Users,
+    Palette,
+    ShieldCheck,
+    Clock,
+    AlertCircle,
+    ChevronRight,
+    Edit3
+} from 'lucide-react-native';
+import { vehiclesApi } from '../../services/api';
+import { useNavigation } from '@react-navigation/native';
+import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
+import { Typography } from '../../components/common/Typography';
+import { Button } from '../../components/common/Button';
+import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+
+const { width } = Dimensions.get('window');
 
 export default function DriverVehiclesScreen() {
-    const navigation = useNavigation<any>()
-    const [refreshing, setRefreshing] = useState(false)
-    const queryClient = useQueryClient()
+    const navigation = useNavigation<any>();
+    const [refreshing, setRefreshing] = useState(false);
+    const queryClient = useQueryClient();
 
     const { data: vehiclesData, isLoading, refetch } = useQuery({
         queryKey: ['driver-vehicles'],
         queryFn: async () => {
-            const res = await vehiclesApi.getMyVehicles()
-            return res.data.data || []
+            const res = await vehiclesApi.getMyVehicles();
+            return res.data.data || [];
         },
-    })
+    });
 
     const deleteMutation = useMutation({
         mutationFn: (id: string) => vehiclesApi.delete(id),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] })
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] });
         },
-    })
+    });
 
-    const vehicles = vehiclesData || []
+    const vehicles = vehiclesData || [];
 
     const onRefresh = useCallback(async () => {
-        setRefreshing(true)
-        await refetch()
-        setRefreshing(false)
-    }, [])
+        setRefreshing(true);
+        await refetch();
+        setRefreshing(false);
+    }, [refetch]);
 
     const handleDelete = (id: string, name: string) => {
         Alert.alert(
@@ -42,134 +72,271 @@ export default function DriverVehiclesScreen() {
             `Voulez-vous vraiment supprimer ${name} ?`,
             [
                 { text: 'Annuler', style: 'cancel' },
-                { text: 'Supprimer', style: 'destructive', onPress: () => deleteMutation.mutate(id) }
+                {
+                    text: 'Supprimer',
+                    style: 'destructive',
+                    onPress: () => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        deleteMutation.mutate(id);
+                    }
+                }
             ]
-        )
-    }
+        );
+    };
 
-    const verificationColors: Record<string, { bg: string; text: string; label: string }> = {
-        verified: { bg: '#10b98115', text: '#10b981', label: 'Vérifié' },
-        pending: { bg: '#f59e0b15', text: '#f59e0b', label: 'En attente' },
-        rejected: { bg: '#ef444415', text: '#ef4444', label: 'Rejeté' },
-        unverified: { bg: '#64748b15', text: '#64748b', label: 'Non soumis' },
-    }
+    const verificationInfos: Record<string, { color: string; label: string; icon: any }> = {
+        verified: { color: colors.success, label: 'Vérifié', icon: ShieldCheck },
+        pending: { color: colors.warning, label: 'En attente', icon: Clock },
+        rejected: { color: colors.danger, label: 'Rejeté', icon: AlertCircle },
+        unverified: { color: colors.textMuted, label: 'Non vérifié', icon: AlertCircle },
+    };
 
     return (
         <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
-                <Text style={styles.title}>Mes Véhicules</Text>
-                <TouchableOpacity style={styles.addBtn} onPress={() => navigation.navigate('AddVehicle')}>
-                    <Ionicons name="add" size={24} color="#fff" />
-                </TouchableOpacity>
+            {/* Zellige Background */}
+            <Image
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
+
+            {/* Premium Header */}
+            <View style={styles.headerWrapper}>
+                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <View style={styles.header}>
+                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                        <ChevronLeft size={24} color={colors.primary} />
+                    </TouchableOpacity>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Mes Véhicules</Typography>
+                    <TouchableOpacity
+                        style={styles.addBtn}
+                        onPress={() => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            navigation.navigate('AddVehicle');
+                        }}
+                    >
+                        <Plus size={22} color={colors.textWhite} />
+                    </TouchableOpacity>
+                </View>
             </View>
 
             <ScrollView
-                style={{ flex: 1 }}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />}
                 showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.scrollContent}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
             >
                 {isLoading ? (
-                    <ActivityIndicator style={{ marginTop: 60 }} color="#10b981" />
+                    <View style={styles.center}>
+                        <ActivityIndicator size="large" color={colors.primary} />
+                    </View>
                 ) : vehicles.length > 0 ? (
                     vehicles.map((v: any) => {
-                        const status = v.verification_status || (v.is_verified ? 'verified' : 'unverified')
-                        const statusInfo = verificationColors[status] || verificationColors.unverified
+                        const status = v.verification_status || (v.is_verified ? 'verified' : 'unverified');
+                        const statusInfo = verificationInfos[status] || verificationInfos.unverified;
+                        const StatusIcon = statusInfo.icon;
+
                         return (
-                            <View key={v.id} style={styles.vehicleCard}>
-                                <View style={styles.vehicleHeader}>
-                                    <View style={styles.vehicleIconWrap}>
-                                        <Ionicons name="car-sport" size={24} color="#10b981" />
+                            <TouchableOpacity
+                                key={v.id}
+                                style={styles.vehicleCard}
+                                activeOpacity={0.9}
+                                onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+                            >
+                                <View style={styles.cardHeader}>
+                                    <View style={styles.vehicleMainInfo}>
+                                        <View style={styles.vehicleIconCircle}>
+                                            <Car size={24} color={colors.primary} />
+                                        </View>
+                                        <View style={{ marginLeft: 15 }}>
+                                            <Typography variant="bodyBold">{v.brand} {v.model}</Typography>
+                                            <Typography variant="micro" color={colors.textMuted} style={{ textTransform: 'uppercase', fontWeight: '800', letterSpacing: 0.5 }}>{v.license_plate || v.plate || 'NB-L-77'}</Typography>
+                                        </View>
                                     </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.vehicleName}>{v.brand} {v.model}</Text>
-                                        <Text style={styles.vehiclePlate}>{v.license_plate || v.plate || '—'}</Text>
-                                    </View>
-                                    <View style={[styles.statusBadge, { backgroundColor: statusInfo.bg }]}>
-                                        <Text style={[styles.statusText, { color: statusInfo.text }]}>{statusInfo.label}</Text>
-                                    </View>
-                                </View>
-
-                                <View style={styles.vehicleDetails}>
-                                    <View style={styles.detailItem}>
-                                        <Ionicons name="calendar-outline" size={16} color="#94a3b8" />
-                                        <Text style={styles.detailText}>{v.year || '—'}</Text>
-                                    </View>
-                                    <View style={styles.detailItem}>
-                                        <Ionicons name="color-palette-outline" size={16} color="#94a3b8" />
-                                        <Text style={styles.detailText}>{v.color || '—'}</Text>
-                                    </View>
-                                    <View style={styles.detailItem}>
-                                        <Ionicons name="people-outline" size={16} color="#94a3b8" />
-                                        <Text style={styles.detailText}>{v.seats || v.capacity || '—'} places</Text>
+                                    <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '10', borderColor: statusInfo.color + '30' }]}>
+                                        <StatusIcon size={12} color={statusInfo.color} />
+                                        <Typography variant="micro" color={statusInfo.color} style={{ fontWeight: '900', marginLeft: 4 }}>{statusInfo.label.toUpperCase()}</Typography>
                                     </View>
                                 </View>
 
-                                <View style={styles.vehicleActions}>
-                                    <TouchableOpacity style={styles.editBtn}>
-                                        <Ionicons name="create-outline" size={16} color="#3b82f6" />
-                                        <Text style={styles.editText}>Modifier</Text>
+                                <View style={styles.detailGrid}>
+                                    <View style={styles.detailItem}>
+                                        <Calendar size={14} color={colors.textMuted} />
+                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.year || '2022'}</Typography>
+                                    </View>
+                                    <View style={styles.detailItem}>
+                                        <Palette size={14} color={colors.textMuted} />
+                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.color || 'Gris'}</Typography>
+                                    </View>
+                                    <View style={styles.detailItem}>
+                                        <Users size={14} color={colors.textMuted} />
+                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.seats || v.capacity || '4'} places</Typography>
+                                    </View>
+                                </View>
+
+                                <View style={styles.cardFooter}>
+                                    <TouchableOpacity style={styles.footerAction}>
+                                        <Edit3 size={16} color={colors.info} />
+                                        <Typography variant="captionBold" color={colors.info} style={{ marginLeft: 8 }}>Modifier</Typography>
                                     </TouchableOpacity>
                                     <TouchableOpacity
-                                        style={styles.deleteBtn}
+                                        style={styles.deleteCircle}
                                         onPress={() => handleDelete(v.id, `${v.brand} ${v.model}`)}
                                     >
-                                        <Ionicons name="trash-outline" size={16} color="#ef4444" />
+                                        <Trash2 size={16} color={colors.danger} />
                                     </TouchableOpacity>
                                 </View>
-                            </View>
-                        )
+                            </TouchableOpacity>
+                        );
                     })
                 ) : (
-                    <View style={styles.emptyState}>
-                        <Ionicons name="car-outline" size={56} color="#cbd5e1" />
-                        <Text style={styles.emptyTitle}>Aucun véhicule</Text>
-                        <Text style={styles.emptySubtext}>Ajoutez votre véhicule pour commencer à publier des trajets</Text>
-                        <TouchableOpacity style={styles.emptyBtn} onPress={() => navigation.navigate('AddVehicle')}>
-                            <Text style={styles.emptyBtnText}>Ajouter un véhicule</Text>
-                        </TouchableOpacity>
+                    <View style={styles.emptyStateContainer}>
+                        <View style={styles.emptyIllustration}>
+                            <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                            <Car size={64} color={colors.border} />
+                        </View>
+                        <Typography variant="h3" style={{ fontWeight: '800', marginTop: 24 }}>Aucun véhicule</Typography>
+                        <Typography variant="body" color={colors.textMuted} align="center" style={{ marginTop: 8, paddingHorizontal: 40 }}>
+                            Ajoutez votre véhicule pour commencer à publier des trajets et gagner de l'argent.
+                        </Typography>
+                        <Button
+                            title="Ajouter mon véhicule"
+                            onPress={() => navigation.navigate('AddVehicle')}
+                            style={{ marginTop: 32, width: '100%' }}
+                        />
                     </View>
                 )}
                 <View style={{ height: 100 }} />
             </ScrollView>
         </View>
-    )
+    );
 }
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#f8fafc' },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 12 },
-    title: { fontSize: 28, fontWeight: '800', color: '#0f172a', letterSpacing: -0.5 },
+    container: {
+        flex: 1,
+        backgroundColor: '#F8FAFC',
+    },
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        zIndex: 10,
+        overflow: 'hidden',
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(0,0,0,0.05)',
+    },
+    header: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.lg,
+    },
+    backBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#FFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.sm,
+    },
     addBtn: {
-        width: 44, height: 44, borderRadius: 16, backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center',
-        ...Platform.select({
-            web: { boxShadow: '0px 4px 8px rgba(16, 185, 129, 0.3)' },
-            default: { shadowColor: '#10b981', shadowOpacity: 0.3, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 4 }
-        })
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: colors.primary,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.bordeaux,
+    },
+    scrollContent: {
+        padding: spacing.xl,
+    },
+    center: {
+        paddingTop: 100,
+        alignItems: 'center',
     },
     vehicleCard: {
-        marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 22, padding: 20, marginBottom: 12,
-        ...Platform.select({
-            web: { boxShadow: '0px 0px 8px rgba(0, 0, 0, 0.03)' },
-            default: { shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 1 }
-        })
+        backgroundColor: '#FFF',
+        borderRadius: radius.xxl,
+        padding: spacing.lg,
+        marginBottom: spacing.lg,
+        ...shadows.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.03)',
     },
-    vehicleHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    vehicleIconWrap: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#10b98115', alignItems: 'center', justifyContent: 'center' },
-    vehicleName: { fontSize: 16, fontWeight: '800', color: '#0f172a' },
-    vehiclePlate: { fontSize: 12, fontWeight: '600', color: '#94a3b8', marginTop: 2 },
-    statusBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
-    statusText: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-    vehicleDetails: { flexDirection: 'row', gap: 16, marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-    detailItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    detailText: { fontSize: 12, fontWeight: '600', color: '#64748b' },
-    vehicleActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-    editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#3b82f615', borderRadius: 10 },
-    editText: { fontSize: 12, fontWeight: '700', color: '#3b82f6' },
-    deleteBtn: { width: 36, height: 36, borderRadius: 12, backgroundColor: '#ef444410', alignItems: 'center', justifyContent: 'center' },
-    emptyState: { alignItems: 'center', paddingVertical: 60, marginHorizontal: 20, backgroundColor: '#fff', borderRadius: 24, marginTop: 20 },
-    emptyTitle: { fontSize: 17, fontWeight: '800', color: '#94a3b8', marginTop: 16 },
-    emptySubtext: { fontSize: 13, color: '#cbd5e1', fontWeight: '600', marginTop: 4, textAlign: 'center', paddingHorizontal: 30 },
-    emptyBtn: { marginTop: 20, paddingHorizontal: 28, paddingVertical: 14, backgroundColor: '#10b981', borderRadius: 14 },
-    emptyBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
-})
+    cardHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+    },
+    vehicleMainInfo: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    vehicleIconCircle: {
+        width: 48,
+        height: 48,
+        borderRadius: 16,
+        backgroundColor: colors.primary + '10',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    statusBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 10,
+        borderWidth: 1,
+    },
+    detailGrid: {
+        flexDirection: 'row',
+        marginTop: 20,
+        paddingTop: 20,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(0,0,0,0.05)',
+        gap: 15,
+    },
+    detailItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    cardFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginTop: 20,
+        paddingTop: 15,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(0,0,0,0.05)',
+    },
+    footerAction: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 15,
+        paddingVertical: 8,
+        backgroundColor: colors.info + '10',
+        borderRadius: 10,
+    },
+    deleteCircle: {
+        width: 36,
+        height: 36,
+        borderRadius: 12,
+        backgroundColor: colors.danger + '10',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    emptyStateContainer: {
+        alignItems: 'center',
+        marginTop: 60,
+    },
+    emptyIllustration: {
+        width: 120,
+        height: 120,
+        borderRadius: 60,
+        backgroundColor: 'rgba(0,0,0,0.03)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        overflow: 'hidden',
+    },
+});

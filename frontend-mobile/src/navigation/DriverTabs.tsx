@@ -1,30 +1,33 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, StyleSheet, Platform } from 'react-native';
-import { LayoutGrid, Map as MapIcon, Plus, Wallet, User, MessageCircle } from 'lucide-react-native';
-import { colors, spacing, radius, shadows } from '../constants/theme';
+import { colors, radius, shadows } from '../constants/theme';
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 
 // Screens
 import DriverDashboardScreen from '../screens/driver/DriverDashboardScreen';
 import DriverTripsScreen from '../screens/driver/DriverTripsScreen';
 import PublishTripScreen from '../screens/driver/PublishTripScreen';
-import DriverWalletScreen from '../screens/driver/DriverWalletScreen';
-import MessagesScreen from '../screens/driver/MessagesScreen';
+import DriverVehiclesScreen from '../screens/driver/DriverVehiclesScreen';
 import ProfileScreen from '../screens/driver/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
-const TabIcon = ({ Icon, focused, isMain = false }: any) => (
+const TabIcon = ({ imageSource, focused, isMain = false }: any) => (
     <View style={[
         styles.iconContainer,
         isMain && styles.mainIconContainer,
         focused && !isMain && styles.focusedIcon
     ]}>
-        <Icon
-            size={isMain ? 28 : 22}
-            color={focused || isMain ? (isMain ? colors.textWhite : colors.primary) : colors.textMuted}
-            strokeWidth={focused ? 2.5 : 2}
+        <Image
+            source={imageSource}
+            style={{
+                width: isMain ? 32 : 24,
+                height: isMain ? 32 : 24,
+            }}
+            contentFit="contain"
+            tintColor={focused || isMain ? (isMain ? colors.textWhite : colors.primary) : colors.textMuted}
         />
     </View>
 );
@@ -45,16 +48,20 @@ const DriverTabs = () => {
                 },
                 tabBarStyle: {
                     backgroundColor: colors.backgroundCard,
-                    borderTopWidth: 1,
-                    borderTopColor: colors.border + '20',
-                    height: Platform.OS === 'ios' ? 90 : 70,
-                    paddingBottom: Platform.OS === 'ios' ? 30 : 12,
+                    borderTopWidth: 0,
+                    height: 70,
+                    paddingBottom: 12,
                     paddingTop: 10,
+                    position: 'absolute',
+                    bottom: 20,
+                    left: 20,
+                    right: 20,
+                    borderRadius: 25,
                     ...shadows.xl,
                 },
             }}
             screenListeners={{
-                state: (e) => {
+                state: () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 },
             }}
@@ -64,7 +71,12 @@ const DriverTabs = () => {
                 component={DriverDashboardScreen}
                 options={{
                     tabBarLabel: 'Dashboard',
-                    tabBarIcon: (props) => <TabIcon Icon={LayoutGrid} {...props} />
+                    tabBarIcon: (props) => (
+                        <TabIcon
+                            imageSource={require('../Image/zellige_icons/dashboard.png')}
+                            {...props}
+                        />
+                    ),
                 }}
             />
             <Tab.Screen
@@ -72,7 +84,12 @@ const DriverTabs = () => {
                 component={DriverTripsScreen}
                 options={{
                     tabBarLabel: 'Trajets',
-                    tabBarIcon: (props) => <TabIcon Icon={MapIcon} {...props} />
+                    tabBarIcon: (props) => (
+                        <TabIcon
+                            imageSource={require('../Image/zellige_icons/trips.png')}
+                            {...props}
+                        />
+                    ),
                 }}
             />
             <Tab.Screen
@@ -80,15 +97,26 @@ const DriverTabs = () => {
                 component={PublishTripScreen}
                 options={{
                     tabBarLabel: '',
-                    tabBarIcon: (props) => <TabIcon Icon={Plus} isMain {...props} />
+                    tabBarIcon: (props) => (
+                        <TabIcon
+                            imageSource={require('../Image/zellige_icons/publish.png')}
+                            isMain
+                            {...props}
+                        />
+                    ),
                 }}
             />
             <Tab.Screen
-                name="Wallet"
-                component={DriverWalletScreen}
+                name="DriverVehiclesTab"
+                component={DriverVehiclesScreen}
                 options={{
-                    tabBarLabel: 'Revenus',
-                    tabBarIcon: (props) => <TabIcon Icon={Wallet} {...props} />
+                    tabBarLabel: 'Véhicules',
+                    tabBarIcon: (props) => (
+                        <TabIcon
+                            imageSource={require('../Image/zellige_icons/vehicles.png')}
+                            {...props}
+                        />
+                    ),
                 }}
             />
             <Tab.Screen
@@ -96,7 +124,12 @@ const DriverTabs = () => {
                 component={ProfileScreen}
                 options={{
                     tabBarLabel: 'Profil',
-                    tabBarIcon: (props) => <TabIcon Icon={User} {...props} />
+                    tabBarIcon: (props) => (
+                        <TabIcon
+                            imageSource={require('../Image/zellige_icons/user.png')}
+                            {...props}
+                        />
+                    ),
                 }}
             />
         </Tab.Navigator>

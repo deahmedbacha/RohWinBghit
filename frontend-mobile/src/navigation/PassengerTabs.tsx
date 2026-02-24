@@ -2,7 +2,6 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, StyleSheet, Platform } from 'react-native';
 import { Image } from 'expo-image';
-import { UilEstate, UilSearch, UilMapMarker, UilCommentMessage, UilUser } from '@iconscout/react-native-unicons';
 import { colors, radius, shadows } from '../constants/theme';
 import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
@@ -11,30 +10,23 @@ import { BlurView } from 'expo-blur';
 import HomeScreen from '../screens/passenger/HomeScreen';
 import SearchScreen from '../screens/passenger/SearchScreen';
 import TripsScreen from '../screens/passenger/TripsScreen';
-import MessagesScreen from '../screens/passenger/MessagesScreen'; // Assure-toi que l'import est là
+import MessagesScreen from '../screens/passenger/MessagesScreen';
 import ProfileScreen from '../screens/passenger/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
-const TabIcon = ({ Icon, imageSource, focused }: any) => {
+const TabIcon = ({ imageSource, focused }: any) => {
     return (
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-            {imageSource ? (
-                <Image
-                    source={imageSource}
-                    style={{
-                        width: 28,
-                        height: 28,
-                        tintColor: focused ? colors.primary : colors.textMuted
-                    }}
-                    contentFit="contain"
-                />
-            ) : (
-                <Icon
-                    size={28}
-                    color={focused ? colors.primary : colors.textMuted}
-                />
-            )}
+            <Image
+                source={imageSource}
+                style={{
+                    width: 28,
+                    height: 28,
+                }}
+                tintColor={focused ? colors.primary : colors.textMuted}
+                contentFit="contain"
+            />
         </View>
     );
 };
@@ -84,7 +76,7 @@ const PassengerTabs = () => {
                 component={HomeScreen}
                 options={{
                     tabBarLabel: 'Accueil',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/home_zellige.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/home.png')} {...props} />
                 }}
             />
 
@@ -93,7 +85,7 @@ const PassengerTabs = () => {
                 component={SearchScreen}
                 options={{
                     tabBarLabel: 'Rechercher',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/search_zellige.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/search.png')} {...props} />
                 }}
             />
 
@@ -102,17 +94,16 @@ const PassengerTabs = () => {
                 component={TripsScreen}
                 options={{
                     tabBarLabel: 'Mes Trajets',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/marker_zellige.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/marker.png')} {...props} />
                 }}
             />
 
-            {/* --- L'ONGLET MESSAGES EST ICI --- */}
             <Tab.Screen
                 name="Messages"
                 component={MessagesScreen}
                 options={{
                     tabBarLabel: 'Messages',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/message_zellige.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/message.png')} {...props} />
                 }}
             />
 
@@ -121,7 +112,7 @@ const PassengerTabs = () => {
                 component={ProfileScreen}
                 options={{
                     tabBarLabel: 'Profil',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/user_zellige.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/profile.png')} {...props} />
                 }}
             />
         </Tab.Navigator>

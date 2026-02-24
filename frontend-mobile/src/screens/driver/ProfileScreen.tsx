@@ -11,6 +11,8 @@ import {
 import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
 import {
     User,
     Lock,
@@ -29,7 +31,9 @@ import {
     MapPin,
     History,
     FileCheck,
-    Activity
+    Activity,
+    Languages,
+    Wallet
 } from 'lucide-react-native';
 import { colors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
@@ -42,6 +46,7 @@ const DriverProfileScreen = () => {
     const [darkMode, setDarkMode] = useState(false);
 
     const handleLogout = () => {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         if (Platform.OS === 'web') {
             logout();
         } else {
@@ -62,10 +67,8 @@ const DriverProfileScreen = () => {
         {
             title: 'Gestion Conducteur',
             items: [
-                { id: 'history', label: 'Historique des trajets', icon: History, color: '#6366F1' },
-                { id: 'car', label: 'Mon véhicule', icon: Car, color: colors.primary },
+                { id: 'wallet', label: 'Mon Portefeuille', icon: Wallet, color: colors.success },
                 { id: 'docs', label: 'Documents & Assurance', icon: FileCheck, color: colors.info },
-                { id: 'verify', label: 'Vérification technique', icon: Activity, color: '#8B5CF6' },
             ]
         },
         {
@@ -73,13 +76,14 @@ const DriverProfileScreen = () => {
             items: [
                 { id: 'edit', label: 'Modifier le profil', icon: User, color: colors.primary },
                 { id: 'payments', label: 'Moyens de retrait', icon: CreditCard, color: colors.warning },
-                { id: 'security', label: 'Sécurité de connexion', icon: Lock, color: colors.success },
+                { id: 'security', label: 'Sécurité & Mot de passe', icon: Lock, color: colors.success },
             ]
         },
         {
             title: 'Préférences',
             items: [
-                { id: 'notifs', label: 'Notifications', icon: Bell, type: 'switch', value: notifications, onToggle: setNotifications, color: '#EC4899' },
+                { id: 'notifs', label: 'Notifications', icon: Bell, type: 'switch', value: notifications, onToggle: setNotifications, color: colors.primary },
+                { id: 'lang', label: 'Langue (Français)', icon: Languages, color: colors.primary },
                 { id: 'theme', label: 'Mode sombre', icon: Moon, type: 'switch', value: darkMode, onToggle: setDarkMode, color: '#1E293B' },
             ]
         },
@@ -93,27 +97,38 @@ const DriverProfileScreen = () => {
     ];
 
     const handleMenuPress = (itemId: string) => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         switch (itemId) {
-            case 'history': navigation.navigate('DriverTrips'); break;
             case 'car': navigation.navigate('DriverVehicles'); break;
+            case 'wallet': navigation.navigate('Wallet'); break;
             case 'docs': navigation.navigate('DriverDocuments'); break;
-            case 'verify': navigation.navigate('TechnicalVerification'); break;
-            default: Alert.alert('Information', 'Cette fonctionnalité sera bientôt disponible.');
+            case 'edit': navigation.navigate('EditProfile'); break;
+            default: console.log('Press:', itemId);
         }
     };
 
     return (
         <View style={styles.container}>
+            {/* Zellige Background */}
+            <Image
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
+
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                {/* 1. Premium Header with Driver Gradient */}
+                {/* 1. Integrated Header with Gradient */}
                 <View style={styles.headerContainer}>
-                    <LinearGradient
-                        colors={[colors.secondary || '#16A34A', '#059669']}
-                        style={styles.headerGradient}
-                    />
+                    <View style={styles.glassOverlay}>
+                        <LinearGradient
+                            colors={['#0F172A', '#1E293B']}
+                            style={styles.headerGradient}
+                        />
+                        <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                    </View>
                     <View style={styles.headerTop}>
-                        <Typography variant="sectionTitle" color={colors.textWhite}>Profil Conducteur</Typography>
-                        <TouchableOpacity style={styles.settingsBtn}>
+                        <Typography variant="sectionTitle" color={colors.textWhite} style={{ fontWeight: '900' }}>Profil Conducteur</Typography>
+                        <TouchableOpacity style={styles.settingsBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}>
                             <Settings size={22} color={colors.textWhite} />
                         </TouchableOpacity>
                     </View>
@@ -124,6 +139,7 @@ const DriverProfileScreen = () => {
                                 source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${displayName}` }}
                                 style={styles.avatar}
                                 contentFit="cover"
+                                transition={200}
                             />
                             <TouchableOpacity style={styles.editAvatarBtn}>
                                 <Camera size={14} color={colors.textWhite} />
@@ -134,10 +150,9 @@ const DriverProfileScreen = () => {
                                 <Typography variant="cardTitle" color={colors.textWhite}>{displayName}</Typography>
                                 <CheckCircle2 size={16} color={colors.textWhite} style={{ marginLeft: 6 }} />
                             </View>
-                            <View style={styles.badgeRow}>
-                                <View style={styles.roleBadge}>
-                                    <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '800' }}>CONDUCTEUR PRO</Typography>
-                                </View>
+                            <View style={styles.locationRow}>
+                                <MapPin size={12} color={colors.textWhite + 'AA'} />
+                                <Typography variant="micro" color={colors.textWhite + 'AA'} style={{ marginLeft: 4 }}>Conducteur Certifié</Typography>
                             </View>
                         </View>
                     </View>
@@ -157,19 +172,30 @@ const DriverProfileScreen = () => {
                         </View>
                         <View style={styles.statDivider} />
                         <View style={styles.statItem}>
-                            <Typography variant="sectionTitle">A+</Typography>
+                            <Typography variant="sectionTitle">Pro</Typography>
                             <Typography variant="micro" color={colors.textMuted}>Niveau</Typography>
                         </View>
                     </View>
-                    <View style={styles.performanceBox}>
-                        <LinearGradient colors={['#F0FDF4', '#DCFCE7']} style={styles.perfGradient}>
-                            <Activity size={18} color="#16A34A" />
-                            <Typography variant="captionBold" color="#16A34A" style={{ marginLeft: 10 }}>Excellent taux d'acceptation (98%)</Typography>
-                        </LinearGradient>
+                    <View style={styles.levelProgress}>
+                        <View style={styles.progressHeader}>
+                            <Typography variant="micro" style={{ fontWeight: '700' }}>QUALITÉ DE SERVICE</Typography>
+                            <Typography variant="micro" color={colors.primary} style={{ fontWeight: '700' }}>EXCELLENTE</Typography>
+                        </View>
+                        <View style={styles.progressBarBg}>
+                            <LinearGradient
+                                colors={[colors.primary, '#34D399']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={[styles.progressBarFill, { width: '98%' }]}
+                            />
+                        </View>
+                        <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 8 }}>
+                            Votre taux d'acceptation est de 98%. Continuez ainsi !
+                        </Typography>
                     </View>
                 </View>
 
-                {/* 3. Dynamic Menu Sections */}
+                {/* 3. Menu Sections */}
                 <View style={styles.menuContainer}>
                     {menuSections.map((section, idx) => (
                         <View key={idx} style={styles.section}>
@@ -181,10 +207,12 @@ const DriverProfileScreen = () => {
                                     <View key={item.id}>
                                         <TouchableOpacity
                                             style={styles.menuItem}
-                                            onPress={() => item.type !== 'switch' && handleMenuPress(item.id)}
+                                            onPress={() => {
+                                                if (item.type !== 'switch') handleMenuPress(item.id);
+                                            }}
                                         >
-                                            <View style={[styles.iconBox, { backgroundColor: item.color + '10' }]}>
-                                                <item.icon size={20} color={item.color} />
+                                            <View style={[styles.iconBox, { backgroundColor: item.color + '15' }]}>
+                                                <item.icon size={20} color={item.color} strokeWidth={2} />
                                             </View>
                                             <Typography variant="bodyMedium" style={styles.menuLabel}>{item.label}</Typography>
                                             {item.type === 'switch' ? (
@@ -211,19 +239,19 @@ const DriverProfileScreen = () => {
                     <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
                         <LogOut size={20} color={colors.danger} />
                         <Typography variant="bodyMedium" color={colors.danger} style={{ marginLeft: 12, fontWeight: '700' }}>
-                            DÉCONNEXION
+                            Déconnexion
                         </Typography>
                     </TouchableOpacity>
 
                     <View style={styles.trustBadge}>
                         <ShieldCheck size={16} color={colors.success} />
                         <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>
-                            Compte certifié par RohWinBghit Sécurité
+                            Compte vérifié & sécurisé par RohWinBghit
                         </Typography>
                     </View>
 
                     <Typography variant="micro" color={colors.textMuted} align="center" style={styles.version}>
-                        Version 2.4.0 (Driver Edition)
+                        Version 2.4.0 (Premium Driver Edition)
                     </Typography>
                 </View>
             </ScrollView>
@@ -234,7 +262,7 @@ const DriverProfileScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: '#FAFAFA',
     },
     scrollContent: {
         paddingBottom: 40,
@@ -246,8 +274,13 @@ const styles = StyleSheet.create({
     },
     headerGradient: {
         ...StyleSheet.absoluteFillObject,
+        opacity: 0.9,
+    },
+    glassOverlay: {
+        ...StyleSheet.absoluteFillObject,
         borderBottomLeftRadius: 40,
         borderBottomRightRadius: 40,
+        overflow: 'hidden',
     },
     headerTop: {
         flexDirection: 'row',
@@ -283,7 +316,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 0,
         right: 0,
-        backgroundColor: '#10B981',
+        backgroundColor: colors.primary,
         width: 28,
         height: 28,
         borderRadius: 14,
@@ -299,14 +332,10 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
-    badgeRow: {
-        marginTop: 6,
-    },
-    roleBadge: {
-        backgroundColor: 'rgba(255,255,255,0.25)',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: radius.sm,
+    locationRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 4,
     },
     levelCard: {
         backgroundColor: colors.backgroundCard,
@@ -331,14 +360,26 @@ const styles = StyleSheet.create({
         height: 30,
         backgroundColor: colors.border,
     },
-    performanceBox: {
-        borderRadius: radius.xl,
+    levelProgress: {
+        borderTopWidth: 1,
+        borderTopColor: colors.border + '60',
+        paddingTop: spacing.lg,
+    },
+    progressHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 8,
+    },
+    progressBarBg: {
+        height: 8,
+        backgroundColor: colors.border + '40',
+        borderRadius: 4,
         overflow: 'hidden',
     },
-    perfGradient: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: spacing.md,
+    progressBarFill: {
+        height: '100%',
+        backgroundColor: colors.primary,
+        borderRadius: 4,
     },
     menuContainer: {
         paddingTop: spacing.xl,

@@ -1,11 +1,36 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, ScrollView, Image, Alert } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import {
+    View,
+    StyleSheet,
+    TouchableOpacity,
+    ScrollView,
+    Image,
+    Alert,
+    Platform,
+    Dimensions,
+    ActivityIndicator
+} from 'react-native';
+import {
+    ChevronLeft,
+    Upload,
+    CreditCard,
+    FileText,
+    CheckCircle2,
+    Info,
+    Camera
+} from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { Container } from '../../components/common/Container';
 import { Typography } from '../../components/common/Typography';
-import { colors, spacing, radius } from '../../constants/theme';
+import { Button } from '../../components/common/Button';
+import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
+import { BlurView } from 'expo-blur';
+import { Image as ExpoImage } from 'expo-image';
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+
+const { width } = Dimensions.get('window');
 
 const DriverDocumentsScreen = () => {
     const navigation = useNavigation();
@@ -19,6 +44,7 @@ const DriverDocumentsScreen = () => {
     });
 
     const pickImage = async (key: string) => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
             allowsEditing: true,
@@ -27,166 +53,244 @@ const DriverDocumentsScreen = () => {
 
         if (!result.canceled) {
             setDocs(prev => ({ ...prev, [key]: result.assets[0].uri }));
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
     };
 
     const handleSubmit = async () => {
         if (!docs.idFront || !docs.licenseFront) {
-            Alert.alert('Erreur', 'Veuillez au moins fournir le recto de votre carte d\'identité et de votre permis.');
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            Alert.alert('Champs requis', 'Veuillez au moins fournir le recto de votre carte d\'identité et de votre permis.');
             return;
         }
 
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setLoading(true);
         try {
+            // Simulated API call
             setTimeout(() => {
                 setLoading(false);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 Alert.alert('Succès', 'Vos documents ont été soumis pour vérification.');
                 navigation.goBack();
-            }, 1500);
+            }, 2000);
         } catch (error) {
             setLoading(false);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             Alert.alert('Erreur', 'Échec de la soumission des documents.');
         }
     };
 
-    const renderDocPicker = (title: string, key: string, icon: string) => (
-        <View style={styles.docItem}>
-            <Typography variant="captionBold" style={styles.docTitle}>{title}</Typography>
-            <TouchableOpacity
-                style={[styles.pickerBox, docs[key] && styles.pickerBoxActive]}
-                onPress={() => pickImage(key)}
-            >
-                {docs[key] ? (
-                    <Image source={{ uri: docs[key] as string }} style={styles.previewImage} />
-                ) : (
-                    <View style={styles.pickerContent}>
-                        <Ionicons name={icon as any} size={32} color={colors.textMuted} />
-                        <Typography variant="body" color={colors.textMuted}>Ajouter</Typography>
-                    </View>
-                )}
-            </TouchableOpacity>
-        </View>
-    );
+    const renderDocPicker = (title: string, key: string, icon: any) => {
+        const Icon = icon;
+        const isSelected = !!docs[key];
+
+        return (
+            <View style={styles.docItem}>
+                <Typography variant="micro" color={colors.textMuted} style={styles.docTitle}>{title.toUpperCase()}</Typography>
+                <TouchableOpacity
+                    activeOpacity={0.8}
+                    style={[styles.pickerBox, isSelected && styles.pickerBoxActive]}
+                    onPress={() => pickImage(key)}
+                >
+                    {isSelected ? (
+                        <View style={styles.previewContainer}>
+                            <Image source={{ uri: docs[key] as string }} style={styles.previewImage} />
+                            <View style={styles.selectedOverlay}>
+                                <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+                                <CheckCircle2 size={24} color={colors.textWhite} />
+                            </View>
+                        </View>
+                    ) : (
+                        <View style={styles.pickerContent}>
+                            <View style={styles.iconCircle}>
+                                <Icon size={24} color={colors.primary} />
+                            </View>
+                            <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800', marginTop: 10 }}>AJOUTER</Typography>
+                        </View>
+                    )}
+                </TouchableOpacity>
+            </View>
+        );
+    };
 
     return (
-        <Container padding={0} style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
-                </TouchableOpacity>
-                <Typography variant="hero">Documents</Typography>
+        <View style={styles.container}>
+            {/* Zellige Background */}
+            <ExpoImage
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
+
+            {/* Premium Header */}
+            <View style={styles.headerWrapper}>
+                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <View style={styles.header}>
+                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                        <ChevronLeft size={24} color={colors.primary} />
+                    </TouchableOpacity>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Documents</Typography>
+                    <View style={{ width: 40 }} />
+                </View>
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-                <Typography variant="body" color={colors.textMuted} style={styles.intro}>
-                    Veuillez soumettre des photos claires de vos documents officiels pour faire vérifier votre compte conducteur.
-                </Typography>
-
-                <View style={styles.section}>
-                    <Typography variant="cardTitle" style={styles.sectionTitle}>Carte d'Identité Nationale</Typography>
-                    <View style={styles.row}>
-                        {renderDocPicker('Recto', 'idFront', 'card-outline')}
-                        {renderDocPicker('Verso', 'idBack', 'card-outline')}
-                    </View>
-                </View>
-
-                <View style={styles.section}>
-                    <Typography variant="cardTitle" style={styles.sectionTitle}>Permis de Conduire</Typography>
-                    <View style={styles.row}>
-                        {renderDocPicker('Recto', 'licenseFront', 'document-text-outline')}
-                        {renderDocPicker('Verso', 'licenseBack', 'document-text-outline')}
-                    </View>
-                </View>
-
-                <TouchableOpacity
-                    style={[styles.submitBtn, loading && styles.submitBtnDisabled]}
-                    onPress={handleSubmit}
-                    disabled={loading}
-                >
-                    <Typography variant="bodyMedium" style={styles.submitBtnText}>
-                        {loading ? 'Envoi en cours...' : 'Soumettre pour vérification'}
+                <View style={styles.infoBox}>
+                    <Info size={20} color={colors.primary} />
+                    <Typography variant="caption" color={colors.textSecondary} style={{ marginLeft: 12, flex: 1 }}>
+                        Vos documents sont stockés en toute sécurité et ne seront utilisés que pour la vérification de votre identité.
                     </Typography>
-                </TouchableOpacity>
-                <View style={{ height: 40 }} />
+                </View>
+
+                <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                        <CreditCard size={20} color={colors.textPrimary} />
+                        <Typography variant="bodyBold" style={{ marginLeft: 10 }}>Carte d'Identité Nationale</Typography>
+                    </View>
+                    <View style={styles.row}>
+                        {renderDocPicker('Recto', 'idFront', Camera)}
+                        {renderDocPicker('Verso', 'idBack', Camera)}
+                    </View>
+                </View>
+
+                <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                        <FileText size={20} color={colors.textPrimary} />
+                        <Typography variant="bodyBold" style={{ marginLeft: 10 }}>Permis de Conduire</Typography>
+                    </View>
+                    <View style={styles.row}>
+                        {renderDocPicker('Recto', 'licenseFront', Camera)}
+                        {renderDocPicker('Verso', 'licenseBack', Camera)}
+                    </View>
+                </View>
+
+                <View style={styles.footer}>
+                    <Button
+                        title="Soumettre pour vérification"
+                        onPress={handleSubmit}
+                        loading={loading}
+                        style={{ width: '100%' }}
+                    />
+                    <Typography
+                        variant="micro"
+                        color={colors.textMuted}
+                        align="center"
+                        style={{ marginTop: 20, paddingHorizontal: 20 }}
+                    >
+                        Le processus de vérification peut prendre jusqu'à 24 heures. Vous recevrez une notification une fois validé.
+                    </Typography>
+                </View>
             </ScrollView>
-        </Container>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: {
-        backgroundColor: colors.backgroundLight,
+        flex: 1,
+        backgroundColor: '#F8FAFC',
+    },
+    headerWrapper: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        zIndex: 10,
+        overflow: 'hidden',
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(0,0,0,0.05)',
     },
     header: {
         flexDirection: 'row',
+        justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: 60,
-        paddingBottom: 20,
-        paddingHorizontal: spacing.lg,
-        backgroundColor: colors.backgroundCard,
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.lg,
     },
     backBtn: {
-        marginRight: spacing.md,
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#FFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.sm,
     },
     scroll: {
-        padding: spacing.lg,
-        paddingBottom: 50,
+        padding: spacing.xl,
     },
-    intro: {
-        marginBottom: spacing.lg,
+    infoBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.primary + '10',
+        padding: 16,
+        borderRadius: 20,
+        marginBottom: 30,
     },
     section: {
-        marginBottom: spacing.xl,
+        marginBottom: 35,
     },
-    sectionTitle: {
-        marginBottom: spacing.md,
+    sectionHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 15,
+        marginLeft: 4,
     },
     row: {
         flexDirection: 'row',
-        gap: spacing.md,
+        gap: 15,
     },
     docItem: {
         flex: 1,
     },
     docTitle: {
+        fontWeight: '800',
+        letterSpacing: 1,
         marginBottom: 8,
+        marginLeft: 4,
     },
     pickerBox: {
         height: 120,
-        borderRadius: radius.md,
-        backgroundColor: colors.backgroundCard,
+        borderRadius: 20,
+        backgroundColor: '#FFF',
         borderWidth: 2,
         borderColor: colors.border,
         borderStyle: 'dashed',
         justifyContent: 'center',
         alignItems: 'center',
         overflow: 'hidden',
+        ...shadows.sm,
     },
     pickerBoxActive: {
         borderStyle: 'solid',
         borderColor: colors.primary,
+        borderWidth: 2,
     },
     pickerContent: {
         alignItems: 'center',
-        gap: 8,
+    },
+    iconCircle: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: colors.primary + '10',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    previewContainer: {
+        width: '100%',
+        height: '100%',
     },
     previewImage: {
         width: '100%',
         height: '100%',
     },
-    submitBtn: {
-        backgroundColor: colors.primary,
-        padding: spacing.lg,
-        borderRadius: radius.md,
+    selectedOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        justifyContent: 'center',
         alignItems: 'center',
-        marginTop: spacing.lg,
     },
-    submitBtnDisabled: {
-        opacity: 0.6,
-    },
-    submitBtnText: {
-        color: 'white',
-        fontWeight: '700',
+    footer: {
+        marginTop: 10,
+        marginBottom: 50,
     },
 });
 

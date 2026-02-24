@@ -29,14 +29,18 @@ import {
     Search,
     X,
     ShieldCheck,
-    Info
+    Info,
+    Minus,
+    Plus,
+    ChevronDown
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
+import { colors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { Container } from '../../components/common/Container';
@@ -151,10 +155,10 @@ const PublishTripScreen = () => {
         <View style={styles.stepIndicatorWrapper}>
             <View style={styles.stepIndicator}>
                 {[1, 2, 3, 4].map(i => (
-                    <View key={i} style={[styles.stepLine, step >= i && styles.stepLineActive, step === i && styles.stepLineCurrent]} />
+                    <View key={i} style={[styles.stepLine, step >= i && { backgroundColor: colors.primary }, step === i && styles.stepLineCurrent]} />
                 ))}
             </View>
-            <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: 10, fontWeight: '800', letterSpacing: 1 }}>
+            <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: 12, fontWeight: '900', letterSpacing: 1.5 }}>
                 ÉTAPE {step} SUR 4
             </Typography>
         </View>
@@ -162,8 +166,8 @@ const PublishTripScreen = () => {
 
     const renderStep1 = () => (
         <View style={styles.stepPage}>
-            <Typography variant="sectionTitle">Où allez-vous ?</Typography>
-            <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: spacing.xl }}>
+            <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Où allez-vous ?</Typography>
+            <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
                 Définissez l'itinéraire et la date de votre voyage.
             </Typography>
 
@@ -171,46 +175,60 @@ const PublishTripScreen = () => {
                 <TouchableOpacity
                     style={styles.inputBox}
                     onPress={() => { setSelectionType('from'); setModalVisible(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                    activeOpacity={0.7}
                 >
                     <View style={[styles.iconBox, { backgroundColor: colors.primary + '10' }]}>
                         <MapPin size={20} color={colors.primary} />
                     </View>
                     <View style={styles.inputContent}>
-                        <Typography variant="caption" color={colors.textMuted}>DÉPART</Typography>
-                        <Typography variant="bodyMedium" style={styles.inputText}>
-                            {formData.from ? formData.from.name : 'Ville de départ'}
+                        <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>VILLE DE DÉPART</Typography>
+                        <Typography variant="bodyBold" style={{ marginTop: 2 }}>
+                            {formData.from ? formData.from.name : 'Sélectionner une ville'}
                         </Typography>
                     </View>
+                    <ChevronDown size={20} color={colors.border} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.inputBox}
                     onPress={() => { setSelectionType('to'); setModalVisible(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                    activeOpacity={0.7}
                 >
-                    <View style={[styles.iconBox, { backgroundColor: colors.danger + '10' }]}>
-                        <MapPin size={20} color={colors.danger} />
+                    <View style={[styles.iconBox, { backgroundColor: colors.warning + '10' }]}>
+                        <MapPin size={20} color={colors.warning} />
                     </View>
                     <View style={styles.inputContent}>
-                        <Typography variant="caption" color={colors.textMuted}>ARRIVÉE</Typography>
-                        <Typography variant="bodyMedium" style={styles.inputText}>
-                            {formData.to ? formData.to.name : 'Ville d\'arrivée'}
+                        <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>DESTINATION</Typography>
+                        <Typography variant="bodyBold" style={{ marginTop: 2 }}>
+                            {formData.to ? formData.to.name : 'Sélectionner une ville'}
                         </Typography>
                     </View>
+                    <ChevronDown size={20} color={colors.border} />
                 </TouchableOpacity>
             </View>
 
             <View style={styles.row}>
-                <TouchableOpacity style={styles.halfInput} onPress={() => setShowDatePicker(!isWeb)}>
-                    <Calendar size={20} color={colors.primary} />
-                    <Typography variant="bodyMedium" style={{ marginLeft: 8 }}>
-                        {format(formData.date, 'd MMM yyyy', { locale: fr })}
-                    </Typography>
+                <TouchableOpacity style={styles.halfInput} onPress={() => { setShowDatePicker(!isWeb); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }} activeOpacity={0.7}>
+                    <View style={styles.miniIconBox}>
+                        <Calendar size={16} color={colors.primary} />
+                    </View>
+                    <View style={{ marginLeft: 12 }}>
+                        <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>DATE</Typography>
+                        <Typography variant="captionBold">
+                            {format(formData.date, 'd MMM yyyy', { locale: fr })}
+                        </Typography>
+                    </View>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.halfInput} onPress={() => setShowTimePicker(!isWeb)}>
-                    <Clock size={20} color={colors.primary} />
-                    <Typography variant="bodyMedium" style={{ marginLeft: 8 }}>
-                        {format(formData.time, 'HH:mm')}
-                    </Typography>
+                <TouchableOpacity style={styles.halfInput} onPress={() => { setShowTimePicker(!isWeb); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }} activeOpacity={0.7}>
+                    <View style={styles.miniIconBox}>
+                        <Clock size={16} color={colors.primary} />
+                    </View>
+                    <View style={{ marginLeft: 12 }}>
+                        <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>HEURE</Typography>
+                        <Typography variant="captionBold">
+                            {format(formData.time, 'HH:mm')}
+                        </Typography>
+                    </View>
                 </TouchableOpacity>
             </View>
 
@@ -233,131 +251,198 @@ const PublishTripScreen = () => {
                 />
             )}
 
-            <Button title="Continuer" onPress={handleNext} style={styles.footerBtn} />
+            <Button title="Continuer" onPress={() => { handleNext(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }} style={styles.footerBtn} />
         </View>
     );
 
     const renderStep2 = () => (
         <View style={styles.stepPage}>
-            <Typography variant="sectionTitle">Votre véhicule</Typography>
-            <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: spacing.xl }}>
-                Sélectionnez le véhicule et le nombre de places disponibles.
+            <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Votre véhicule</Typography>
+            <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
+                Sélectionnez le véhicule et le nombre de places.
             </Typography>
 
-            <FlatList
-                data={vehicles}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={(item, index) => (item?.id || index).toString()}
-                renderItem={({ item }) => (
-                    <TouchableOpacity
-                        style={[styles.vehicleCard, formData.vehicleId === item.id && styles.vehicleCardActive]}
-                        onPress={() => setFormData({ ...formData, vehicleId: item.id })}
-                    >
-                        <Car size={32} color={formData.vehicleId === item.id ? colors.primary : colors.textMuted} />
-                        <Typography variant="bodyMedium" style={{ marginTop: 8 }}>{item.model}</Typography>
-                        <Typography variant="caption" color={colors.textMuted}>{item.color}</Typography>
-                        {formData.vehicleId === item.id && <View style={styles.checkBadge}><Check size={12} color={colors.textWhite} /></View>}
-                    </TouchableOpacity>
-                )}
-                ListEmptyComponent={
-                    <View style={styles.emptyVehicles}>
-                        <Typography variant="caption">Aucun véhicule enregistré</Typography>
-                    </View>
-                }
-            />
+            <View style={{ height: 160 }}>
+                <FlatList
+                    data={vehicles}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyExtractor={(item, index) => (item?.id || index).toString()}
+                    contentContainerStyle={{ paddingVertical: 10 }}
+                    renderItem={({ item }) => (
+                        <TouchableOpacity
+                            activeOpacity={0.9}
+                            style={[styles.vehicleCard, formData.vehicleId === item.id && styles.vehicleCardActive]}
+                            onPress={() => { setFormData({ ...formData, vehicleId: item.id }); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                        >
+                            <View style={[styles.vehicleIconCircle, formData.vehicleId === item.id && { backgroundColor: '#FFF' }]}>
+                                <Car size={24} color={formData.vehicleId === item.id ? colors.primary : colors.textMuted} />
+                            </View>
+                            <Typography variant="bodyBold" color={formData.vehicleId === item.id ? colors.textWhite : colors.textPrimary} style={{ marginTop: 12 }}>{item.model}</Typography>
+                            <Typography variant="micro" color={formData.vehicleId === item.id ? 'rgba(255,255,255,0.7)' : colors.textMuted}>{item.registration_number}</Typography>
+                            {formData.vehicleId === item.id && <View style={styles.checkBadge}><Check size={10} color={colors.primary} /></View>}
+                        </TouchableOpacity>
+                    )}
+                    ListEmptyComponent={
+                        <TouchableOpacity
+                            style={styles.emptyVehicles}
+                            onPress={() => navigation.navigate('DriverVehicles')}
+                        >
+                            <Car size={32} color={colors.border} />
+                            <Typography variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>Ajouter un véhicule</Typography>
+                        </TouchableOpacity>
+                    }
+                />
+            </View>
 
             <View style={styles.seatCounter}>
-                <Typography variant="bodyMedium">Places disponibles</Typography>
+                <View>
+                    <Typography variant="bodyBold">Places disponibles</Typography>
+                    <Typography variant="micro" color={colors.textMuted}>Sans compter le conducteur</Typography>
+                </View>
                 <View style={styles.counterOps}>
-                    <TouchableOpacity onPress={() => setFormData({ ...formData, seats: Math.max(1, formData.seats - 1) })}>
-                        <Typography variant="sectionTitle" color={colors.primary}>-</Typography>
+                    <TouchableOpacity
+                        style={styles.counterBtn}
+                        onPress={() => { setFormData({ ...formData, seats: Math.max(1, formData.seats - 1) }); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                    >
+                        <Minus size={20} color={colors.primary} />
                     </TouchableOpacity>
-                    <Typography variant="sectionTitle" style={{ marginHorizontal: 20 }}>{formData.seats}</Typography>
-                    <TouchableOpacity onPress={() => setFormData({ ...formData, seats: Math.min(8, formData.seats + 1) })}>
-                        <Typography variant="sectionTitle" color={colors.primary}>+</Typography>
+                    <View style={styles.seatValue}>
+                        <Typography variant="h2" style={{ fontWeight: '900' }}>{formData.seats}</Typography>
+                    </View>
+                    <TouchableOpacity
+                        style={styles.counterBtn}
+                        onPress={() => { setFormData({ ...formData, seats: Math.min(8, formData.seats + 1) }); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                    >
+                        <Plus size={20} color={colors.primary} />
                     </TouchableOpacity>
                 </View>
             </View>
 
-            <Button title="Continuer" onPress={handleNext} style={styles.footerBtn} />
+            <Button title="Continuer" onPress={() => { handleNext(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }} style={styles.footerBtn} />
         </View>
     );
 
     const renderStep3 = () => (
         <View style={styles.stepPage}>
-            <Typography variant="sectionTitle">Options & Prix</Typography>
+            <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Options & Prix</Typography>
+            <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
+                Quelles sont vos préférences de voyage ?
+            </Typography>
 
             <View style={styles.optionsList}>
                 <View style={styles.optionItem}>
-                    <Typography variant="bodyMedium">Fumeur autorisé</Typography>
-                    <Switch value={formData.smoking} onValueChange={v => setFormData({ ...formData, smoking: v })} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={[styles.miniIconBox, { backgroundColor: colors.danger + '10' }]}><Info size={16} color={colors.danger} /></View>
+                        <Typography variant="bodyBold" style={{ marginLeft: 12 }}>Fumeur autorisé</Typography>
+                    </View>
+                    <Switch
+                        value={formData.smoking}
+                        onValueChange={v => { setFormData({ ...formData, smoking: v }); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                        trackColor={{ false: '#E2E8F0', true: colors.primary }}
+                    />
                 </View>
                 <View style={styles.optionItem}>
-                    <Typography variant="bodyMedium">Animaux acceptés</Typography>
-                    <Switch value={formData.pets} onValueChange={v => setFormData({ ...formData, pets: v })} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={[styles.miniIconBox, { backgroundColor: colors.info + '10' }]}><Info size={16} color={colors.info} /></View>
+                        <Typography variant="bodyBold" style={{ marginLeft: 12 }}>Animaux acceptés</Typography>
+                    </View>
+                    <Switch
+                        value={formData.pets}
+                        onValueChange={v => { setFormData({ ...formData, pets: v }); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                        trackColor={{ false: '#E2E8F0', true: colors.primary }}
+                    />
                 </View>
                 <View style={styles.optionItem}>
-                    <Typography variant="bodyMedium">Bagages volumineux</Typography>
-                    <Switch value={formData.luggage} onValueChange={v => setFormData({ ...formData, luggage: v })} />
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={[styles.miniIconBox, { backgroundColor: colors.success + '10' }]}><Info size={16} color={colors.success} /></View>
+                        <Typography variant="bodyBold" style={{ marginLeft: 12 }}>Bagages acceptés</Typography>
+                    </View>
+                    <Switch
+                        value={formData.luggage}
+                        onValueChange={v => { setFormData({ ...formData, luggage: v }); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                        trackColor={{ false: '#E2E8F0', true: colors.primary }}
+                    />
                 </View>
             </View>
 
             <View style={styles.priceSection}>
-                <Typography variant="caption" color={colors.textSecondary}>Prix par place</Typography>
+                <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800' }}>PRIX PAR PLACE</Typography>
                 <View style={styles.priceInputWrapper}>
                     <TextInput
                         style={styles.priceInput}
                         value={formData.price}
                         onChangeText={t => setFormData({ ...formData, price: t })}
                         placeholder="1200"
+                        placeholderTextColor={colors.border}
                         keyboardType="numeric"
                     />
-                    <Typography variant="sectionTitle" color={colors.textMuted}>DZD</Typography>
+                    <Typography variant="h2" color={colors.primary} style={{ fontWeight: '900', marginLeft: 8 }}>DA</Typography>
                 </View>
+                <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 10, paddingHorizontal: 40 }}>
+                    Nous recommandons un prix entre 800 DA et 1500 DA pour ce trajet.
+                </Typography>
             </View>
 
-            <Button title="Continuer" onPress={handleNext} style={styles.footerBtn} />
+            <Button title="Continuer" onPress={() => { handleNext(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }} style={styles.footerBtn} />
         </View>
     );
 
     const renderStep4 = () => (
         <View style={styles.stepPage}>
-            <Typography variant="sectionTitle">Récapitulatif</Typography>
+            <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Récapitulatif</Typography>
+            <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
+                Dernière vérification avant publication.
+            </Typography>
 
             <View style={styles.summaryCard}>
+                <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.summarySection}>
-                    <Typography variant="captionBold" color={colors.textMuted}>ITINÉRAIRE</Typography>
-                    <Typography variant="bodyMedium">
-                        {formData.from?.name || '—'} → {formData.to?.name || '—'}
-                    </Typography>
+                    <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800' }}>ITINÉRAIRE</Typography>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                        <Typography variant="bodyBold">{formData.from?.name || '—'}</Typography>
+                        <ArrowLeft size={16} color={colors.primary} style={{ marginHorizontal: 10, transform: [{ rotate: '180deg' }] }} />
+                        <Typography variant="bodyBold">{formData.to?.name || '—'}</Typography>
+                    </View>
                 </View>
+
                 <View style={styles.summaryDivider} />
+
                 <View style={styles.summarySection}>
-                    <Typography variant="captionBold" color={colors.textMuted}>DÉPART</Typography>
-                    <Typography variant="bodyMedium">
+                    <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800' }}>DÉPART</Typography>
+                    <Typography variant="bodyBold" style={{ marginTop: 4 }}>
                         {format(formData.date, 'eeee d MMMM', { locale: fr })} à {format(formData.time, 'HH:mm')}
                     </Typography>
                 </View>
+
                 <View style={styles.summaryDivider} />
+
                 <View style={styles.summaryRow}>
                     <View style={{ flex: 1 }}>
-                        <Typography variant="captionBold" color={colors.textMuted}>PLACES</Typography>
-                        <Typography variant="bodyMedium">{formData.seats} places</Typography>
+                        <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800' }}>PLACES</Typography>
+                        <Typography variant="bodyBold" style={{ marginTop: 4 }}>{formData.seats} places disponibles</Typography>
                     </View>
-                    <View style={{ flex: 1 }}>
-                        <Typography variant="captionBold" color={colors.textMuted}>PRIX</Typography>
-                        <Typography variant="sectionTitle" color={colors.primary}>{formData.price || '0'} DZD</Typography>
+                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                        <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800' }}>PRIX TOTAL ESTIMÉ</Typography>
+                        <Typography variant="h3" color={colors.primary} style={{ fontWeight: '900', marginTop: 2 }}>{parseInt(formData.price || '0') * formData.seats} DA</Typography>
                     </View>
                 </View>
+            </View>
+
+            <View style={styles.infoBanner}>
+                <ShieldCheck size={20} color={colors.success} />
+                <Typography variant="micro" color={colors.textPrimary} style={{ marginLeft: 10, flex: 1 }}>
+                    Votre trajet sera visible par des milliers de passagers dès sa publication.
+                </Typography>
             </View>
 
             <Button
                 title="Publier mon trajet"
                 onPress={() => {
                     if (!formData.from || !formData.to) {
-                        return; // Prevent triggering if no cities are selected
+                        return;
                     }
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                     publishMutation.mutate({
                         fromWilayaId: parseInt(formData.from?.id || formData.from?.code),
                         fromCity: formData.from?.name,
@@ -381,13 +466,20 @@ const PublishTripScreen = () => {
 
     return (
         <View style={styles.container}>
+            {/* Zellige Background */}
+            <Image
+                source={require('../../Image/full_page_zellige_background_image.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                contentFit="cover"
+            />
+
             <View style={styles.headerWrapper}>
-                <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.headerTop}>
                     <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
-                        <ArrowLeft size={22} color={colors.textPrimary} strokeWidth={2.5} />
+                        <ArrowLeft size={22} color={colors.primary} />
                     </TouchableOpacity>
-                    <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Publier</Typography>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Publier un trajet</Typography>
                     <View style={{ width: 44 }} />
                 </View>
                 {renderStepIndicator()}
@@ -401,50 +493,57 @@ const PublishTripScreen = () => {
             </Animated.View>
 
             {/* Wilaya Selector Modal */}
-            <Modal visible={modalVisible} animationType="slide">
-                <View style={styles.modalContainer}>
-                    <View style={styles.modalHeader}>
-                        <Typography variant="sectionTitle">
-                            {selectionType === 'from' ? 'Lieu de départ' : 'Destination'}
-                        </Typography>
-                        <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
-                            <X size={24} color={colors.textPrimary} />
-                        </TouchableOpacity>
-                    </View>
+            <Modal visible={modalVisible} animationType="slide" transparent>
+                <BlurView intensity={100} tint="light" style={StyleSheet.absoluteFill}>
+                    <Image
+                        source={require('../../Image/full_page_zellige_background_image.png')}
+                        style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                        contentFit="cover"
+                    />
+                    <View style={styles.modalContainer}>
+                        <View style={styles.modalHeader}>
+                            <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>
+                                {selectionType === 'from' ? 'Lieu de départ' : 'Destination'}
+                            </Typography>
+                            <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
+                                <X size={24} color={colors.textPrimary} />
+                            </TouchableOpacity>
+                        </View>
 
-                    <View style={styles.modalSearch}>
-                        <Search size={20} color={colors.textMuted} />
-                        <TextInput
-                            style={styles.modalInput}
-                            placeholder="Chercher une wilaya..."
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                            autoFocus
-                        />
-                    </View>
+                        <View style={styles.modalSearch}>
+                            <Search size={20} color={colors.primary} />
+                            <TextInput
+                                style={styles.modalInput}
+                                placeholder="Chercher une wilaya..."
+                                value={searchQuery}
+                                onChangeText={setSearchQuery}
+                                autoFocus
+                            />
+                        </View>
 
-                    {wilayasLoading ? (
-                        <LoadingState />
-                    ) : (
-                        <FlatList
-                            data={filteredWilayas}
-                            keyExtractor={(item, index) => (item?.id || item?.code || index).toString()}
-                            contentContainerStyle={styles.wilayaList}
-                            renderItem={({ item }) => (
-                                <TouchableOpacity style={styles.wilayaItem} onPress={() => selectWilaya(item)}>
-                                    <View style={styles.wilayaIcon}>
-                                        <Typography variant="bodyMedium" color={colors.primary}>{item.code}</Typography>
-                                    </View>
-                                    <View style={styles.wilayaNames}>
-                                        <Typography variant="bodyMedium">{item.name}</Typography>
-                                        <Typography variant="caption" color={colors.textMuted}>{item.name_ar}</Typography>
-                                    </View>
-                                    <ChevronRight size={20} color={colors.border} />
-                                </TouchableOpacity>
-                            )}
-                        />
-                    )}
-                </View>
+                        {wilayasLoading ? (
+                            <LoadingState />
+                        ) : (
+                            <FlatList
+                                data={filteredWilayas}
+                                keyExtractor={(item, index) => (item?.id || item?.code || index).toString()}
+                                contentContainerStyle={styles.wilayaList}
+                                renderItem={({ item }) => (
+                                    <TouchableOpacity style={styles.wilayaItem} onPress={() => { selectWilaya(item); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
+                                        <View style={styles.wilayaIcon}>
+                                            <Typography variant="bodyBold" color={colors.primary}>{item.code}</Typography>
+                                        </View>
+                                        <View style={styles.wilayaNames}>
+                                            <Typography variant="bodyBold">{item.name}</Typography>
+                                            <Typography variant="micro" color={colors.textMuted}>{item.name_ar}</Typography>
+                                        </View>
+                                        <ChevronRight size={18} color={colors.border} />
+                                    </TouchableOpacity>
+                                )}
+                            />
+                        )}
+                    </View>
+                </BlurView>
             </Modal>
         </View>
     );
@@ -453,14 +552,14 @@ const PublishTripScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: '#F8FAFC',
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: colors.border + '20',
+        borderBottomColor: 'rgba(0,0,0,0.05)',
         paddingHorizontal: spacing.xl,
         paddingBottom: spacing.lg,
     },
@@ -473,31 +572,26 @@ const styles = StyleSheet.create({
     backBtn: {
         width: 44,
         height: 44,
-        borderRadius: radius.md,
-        backgroundColor: colors.backgroundLight,
+        borderRadius: 14,
+        backgroundColor: '#FFF',
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
+        ...shadows.sm,
     },
     stepIndicatorWrapper: {
-        flex: 1,
         alignItems: 'center',
-        marginLeft: spacing.lg,
+        marginTop: 4,
     },
     stepIndicator: {
         flexDirection: 'row',
-        gap: 6,
+        gap: 8,
         width: '100%',
     },
     stepLine: {
         flex: 1,
         height: 4,
-        backgroundColor: colors.border,
+        backgroundColor: 'rgba(0,0,0,0.05)',
         borderRadius: 2,
-    },
-    stepLineActive: {
-        backgroundColor: colors.primary,
     },
     stepLineCurrent: {
         backgroundColor: colors.primary,
@@ -520,35 +614,24 @@ const styles = StyleSheet.create({
     inputBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xl,
+        backgroundColor: '#FFF',
+        borderRadius: radius.xxl,
         paddingHorizontal: spacing.lg,
-        height: 72,
+        height: 76,
         borderWidth: 1,
-        borderColor: colors.border + '40',
-        ...shadows.sm,
+        borderColor: 'rgba(0,0,0,0.03)',
+        ...shadows.md,
     },
     iconBox: {
-        width: 44,
-        height: 44,
-        borderRadius: radius.md,
+        width: 48,
+        height: 48,
+        borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
     },
     inputContent: {
         flex: 1,
         marginLeft: spacing.lg,
-    },
-    textInput: {
-        flex: 1,
-        marginLeft: spacing.lg,
-        fontSize: 16,
-        color: colors.textPrimary,
-    },
-    inputText: {
-        flex: 1,
-        marginLeft: spacing.lg,
-        color: colors.textPrimary,
     },
     row: {
         flexDirection: 'row',
@@ -558,37 +641,54 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.md,
+        backgroundColor: '#FFF',
+        borderRadius: radius.xl,
         padding: spacing.lg,
-        ...shadows.sm,
+        ...shadows.md,
+        height: 70,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.02)',
+    },
+    miniIconBox: {
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        backgroundColor: colors.primary + '08',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     footerBtn: {
         marginTop: 'auto',
-        marginBottom: 40,
+        marginBottom: Platform.OS === 'ios' ? 40 : 20,
     },
     vehicleCard: {
-        width: 140,
-        height: 120,
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xl,
+        width: 150,
+        height: 140,
+        backgroundColor: '#FFF',
+        borderRadius: radius.xxl,
         padding: spacing.lg,
         marginRight: spacing.lg,
-        alignItems: 'center',
-        justifyContent: 'center',
         borderWidth: 2,
         borderColor: 'transparent',
-        ...shadows.sm,
+        ...shadows.lg,
     },
     vehicleCardActive: {
+        backgroundColor: colors.primary,
         borderColor: colors.primary,
-        backgroundColor: '#F0FDF4',
+    },
+    vehicleIconCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: 'rgba(0,0,0,0.03)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     checkBadge: {
         position: 'absolute',
-        top: 10,
-        right: 10,
-        backgroundColor: colors.primary,
+        top: 12,
+        right: 12,
+        backgroundColor: '#FFF',
         width: 20,
         height: 20,
         borderRadius: 10,
@@ -597,40 +697,58 @@ const styles = StyleSheet.create({
     },
     emptyVehicles: {
         width: width - 40,
-        height: 120,
+        height: 140,
         borderWidth: 1,
         borderStyle: 'dashed',
         borderColor: colors.border,
-        borderRadius: radius.xl,
+        borderRadius: radius.xxl,
         justifyContent: 'center',
         alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.01)',
     },
     seatCounter: {
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xl,
+        backgroundColor: '#FFF',
+        borderRadius: radius.xxl,
         padding: spacing.xl,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         marginTop: spacing.xxl,
-        ...shadows.sm,
+        ...shadows.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.02)',
     },
     counterOps: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 15,
+    },
+    counterBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: colors.primary + '08',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    seatValue: {
+        width: 40,
+        alignItems: 'center',
     },
     optionsList: {
         gap: spacing.md,
-        marginBottom: spacing.xxxl,
+        marginBottom: spacing.xxl,
     },
     optionItem: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: '#FFF',
         padding: spacing.lg,
         borderRadius: radius.xl,
-        ...shadows.sm,
+        ...shadows.md,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.01)',
     },
     priceSection: {
         alignItems: 'center',
@@ -642,75 +760,99 @@ const styles = StyleSheet.create({
         marginTop: spacing.sm,
     },
     priceInput: {
-        fontSize: 48,
-        fontWeight: '800',
+        fontSize: 64,
+        fontWeight: '900',
         color: colors.primary,
-        marginRight: 10,
         textAlign: 'center',
     },
     summaryCard: {
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: '#FFF',
         borderRadius: radius.xxl,
         padding: spacing.xl,
-        ...shadows.md,
+        ...shadows.lg,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.02)',
     },
     summarySection: {
         marginVertical: spacing.md,
     },
     summaryDivider: {
         height: 1,
-        backgroundColor: '#F1F5F9',
+        backgroundColor: 'rgba(0,0,0,0.05)',
+        marginVertical: spacing.xs,
     },
     summaryRow: {
         flexDirection: 'row',
         marginTop: spacing.md,
     },
+    infoBanner: {
+        flexDirection: 'row',
+        backgroundColor: colors.success + '08',
+        padding: spacing.lg,
+        borderRadius: radius.xl,
+        marginTop: spacing.xl,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: colors.success + '10',
+    },
     modalContainer: {
         flex: 1,
-        backgroundColor: colors.backgroundCard,
+        marginTop: 60,
+        backgroundColor: 'rgba(255,255,255,0.7)',
+        borderTopLeftRadius: 30,
+        borderTopRightRadius: 30,
     },
     modalHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: spacing.xl,
-        paddingTop: spacing.xxl,
+        paddingTop: spacing.xl,
         paddingBottom: spacing.lg,
     },
     closeBtn: {
-        padding: spacing.xs,
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: 'rgba(0,0,0,0.03)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     modalSearch: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F1F5F9',
+        backgroundColor: '#FFF',
         marginHorizontal: spacing.xl,
         paddingHorizontal: spacing.lg,
-        height: 50,
-        borderRadius: radius.lg,
+        height: 56,
+        borderRadius: 16,
         marginBottom: spacing.lg,
+        ...shadows.md,
     },
     modalInput: {
         flex: 1,
         marginLeft: spacing.md,
         fontSize: 16,
         color: colors.textPrimary,
+        fontWeight: '600',
     },
     wilayaList: {
         paddingHorizontal: spacing.xl,
+        paddingBottom: 40,
     },
     wilayaItem: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingVertical: spacing.lg,
         borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
+        borderBottomColor: 'rgba(0,0,0,0.05)',
     },
     wilayaIcon: {
-        width: 40,
-        height: 40,
-        borderRadius: radius.full,
-        backgroundColor: '#F0FDF4',
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: colors.primary + '08',
         justifyContent: 'center',
         alignItems: 'center',
     },
