@@ -193,8 +193,8 @@ class AuthController {
         try {
             const { phone } = req.body;
 
-            // 1. Generate OTP
-            const otpCode = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+            // 1. Generate OTP (Fixed for development/testing)
+            const otpCode = '123456'; // crypto.randomInt(0, 1000000).toString().padStart(6, '0');
             const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
             const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 

@@ -18,7 +18,7 @@ const getBaseUrl = () => {
 
     // Utilisation de l'adresse IP locale de ton Mac pour que ton vrai téléphone Android
     // puisse communiquer avec ton serveur backend en Wi-Fi.
-    return 'http://192.168.1.3:8080/api'
+    return 'http://192.168.1.2:8080/api'
 }
 
 export const API_URL = getBaseUrl()
