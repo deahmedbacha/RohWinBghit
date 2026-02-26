@@ -49,6 +49,15 @@ exports.seed = async function (knex) {
       role: 'passenger',
       is_verified: true,
       is_active: true
+    },
+    {
+      first_name: 'Mobile',
+      last_name: 'Tester',
+      email: 'mobile@rohwinbghit.com',
+      password: password,
+      role: 'passenger',
+      is_verified: true,
+      is_active: true
     }
   ]).returning('*');
 

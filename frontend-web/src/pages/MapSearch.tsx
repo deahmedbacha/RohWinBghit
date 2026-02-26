@@ -228,7 +228,19 @@ const MapSearch = () => {
       if (searchParams.get('date')) params.date = searchParams.get('date');
       if (searchParams.get('seats')) params.seats = searchParams.get('seats');
       const response = await tripsApi.search(params);
-      return response.data.data || [];
+      const rawTrips = response.data.data || [];
+      return rawTrips.map((t: any) => ({
+        ...t,
+        from_city: t.from?.city || t.from_city,
+        to_city: t.to?.city || t.to_city,
+        price_per_seat: t.pricing?.perSeat || t.price_per_seat,
+        available_seats: t.seats?.available || t.available_seats,
+        departure_time: t.departure?.time || t.departure_time,
+        driver_name: t.driver?.fullName || t.driver_name || (t.driver_first_name ? `${t.driver_first_name} ${t.driver_last_name}` : 'Conducteur'),
+        driver_avatar: t.driver?.avatarUrl || t.driver_avatar,
+        duration: t.distance?.durationMinutes || t.duration,
+        preferences: t.options ? Object.keys(t.options).filter(k => t.options[k]) : (t.preferences || [])
+      }));
     },
   });
 
