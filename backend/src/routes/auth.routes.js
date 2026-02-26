@@ -10,7 +10,7 @@ const { registerSchema, loginSchema, refreshSchema, forgotPasswordSchema, resetP
 // Prevent brute-forcing OTPs (e.g., 5 requests per 10 mins)
 const otpLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,
-    max: 5,
+    max: 1000, // Increased to 1000 for development/testing
     message: { success: false, message: 'Trop de tentatives OTP. Veuillez réessayer plus tard.' },
 });
 
