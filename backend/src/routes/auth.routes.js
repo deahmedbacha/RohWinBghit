@@ -4,7 +4,15 @@
 const { Router } = require('express');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate } = require('../middlewares/auth.middleware');
-const { registerSchema, loginSchema, refreshSchema, forgotPasswordSchema, resetPasswordSchema } = require('../validators/auth.validator');
+const rateLimit = require('express-rate-limit');
+const { registerSchema, loginSchema, refreshSchema, forgotPasswordSchema, resetPasswordSchema, sendOtpSchema, verifyOtpSchema } = require('../validators/auth.validator');
+
+// Prevent brute-forcing OTPs (e.g., 5 requests per 10 mins)
+const otpLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    max: 5,
+    message: { success: false, message: 'Trop de tentatives OTP. Veuillez réessayer plus tard.' },
+});
 
 module.exports = (controller) => {
     const router = Router();
@@ -16,6 +24,10 @@ module.exports = (controller) => {
     router.post('/forgot-password', validate(forgotPasswordSchema), controller.forgotPassword);
     router.post('/reset-password', validate(resetPasswordSchema), controller.resetPassword);
     router.post('/logout', authenticate, controller.logout);
+
+    // OTP auth routes
+    router.post('/send-otp', otpLimiter, validate(sendOtpSchema), controller.sendOtp);
+    router.post('/verify-otp', otpLimiter, validate(verifyOtpSchema), controller.verifyOtp);
 
     return router;
 };

@@ -185,6 +185,96 @@ class AuthController {
         }
     };
 
+    /**
+     * POST /auth/send-otp
+     * Generates a 6-digit OTP, stores its hash and expiry, and "sends" it via SMS.
+     */
+    sendOtp = async (req, res) => {
+        try {
+            const { phone } = req.body;
+
+            // 1. Generate OTP
+            const otpCode = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+            const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+            const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+            // 2. Check if user exists
+            let user = await this.userModel.findByPhone(phone);
+
+            if (!user) {
+                // Temporary/placeholder registration for new Mobile-First users
+                const placeholderEmail = `user_${crypto.randomBytes(8).toString('hex')}@rohwinbghit.local`;
+                await this.db('users').insert({
+                    phone: phone,
+                    first_name: 'Utilisateur',
+                    last_name: 'Nouveau',
+                    email: placeholderEmail,
+                    password: crypto.randomBytes(32).toString('hex'), // Inaccessible password
+                    role: 'passenger',
+                    is_verified: false,
+                    otp_hash: otpHash,
+                    otp_expires_at: expiresAt
+                });
+            } else {
+                // Update existing user with new OTP
+                await this.db('users')
+                    .where({ id: user.id })
+                    .update({
+                        otp_hash: otpHash,
+                        otp_expires_at: expiresAt,
+                        updated_at: new Date()
+                    });
+            }
+
+            // 3. Send SMS (Simulated)
+            console.log(`[SMS SIMULATION] To: ${phone} | Code: ${otpCode}`);
+
+            ResponseUtil.success(res, null, 'OTP sent successfully');
+        } catch (error) {
+            console.error('Send OTP error:', error);
+            ResponseUtil.error(res, 'Failed to send OTP');
+        }
+    };
+
+    /**
+     * POST /auth/verify-otp
+     * Verifies the OTP, invalidates it, and returns authentication tokens.
+     */
+    verifyOtp = async (req, res) => {
+        try {
+            const { phone, code } = req.body;
+
+            const otpHash = crypto.createHash('sha256').update(code.toString()).digest('hex');
+
+            const userEntry = await this.db('users')
+                .where({ phone: phone, otp_hash: otpHash })
+                .where('otp_expires_at', '>', new Date())
+                .first();
+
+            if (!userEntry) {
+                return ResponseUtil.unauthorized(res, 'Invalid or expired OTP');
+            }
+
+            // Invalidate the OTP to ensure single-use
+            await this.db('users')
+                .where({ id: userEntry.id })
+                .update({
+                    otp_hash: null,
+                    otp_expires_at: null,
+                    is_verified: true,
+                    updated_at: new Date()
+                });
+
+            const user = await this.userModel.findById(userEntry.id);
+            const tokens = JWTUtil.generateTokenPair(user);
+
+            ResponseUtil.success(res, { user, ...tokens }, 'OTP verified successfully');
+        } catch (error) {
+            console.error('Verify OTP error:', error);
+            ResponseUtil.error(res, 'Failed to verify OTP');
+        }
+    };
+
     logout = async (req, res) => {
         try {
             const authHeader = req.headers.authorization;

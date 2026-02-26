@@ -30,10 +30,21 @@ const resetPasswordSchema = z.object({
     password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
+const sendOtpSchema = z.object({
+    phone: z.string().min(8, 'Phone number must be at least 8 characters'),
+});
+
+const verifyOtpSchema = z.object({
+    phone: z.string().min(8, 'Phone number must be at least 8 characters'),
+    code: z.string().length(6, 'OTP must be exactly 6 characters'),
+});
+
 module.exports = {
     registerSchema,
     loginSchema,
     refreshSchema,
     forgotPasswordSchema,
     resetPasswordSchema,
+    sendOtpSchema,
+    verifyOtpSchema,
 };

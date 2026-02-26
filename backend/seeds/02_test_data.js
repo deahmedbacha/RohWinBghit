@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
  * @param { import("knex").Knex } knex
  * @returns { Promise<void> } 
  */
-exports.seed = async function(knex) {
+exports.seed = async function (knex) {
   // Deleting existing entries
   await knex('bookings').del();
   await knex('trips').del();
@@ -24,6 +24,7 @@ exports.seed = async function(knex) {
       first_name: 'Admin',
       last_name: 'System',
       email: 'admin@rohwinbghit.com',
+      phone: '0000000001',
       password: password,
       role: 'admin',
       is_verified: true,
@@ -33,6 +34,7 @@ exports.seed = async function(knex) {
       first_name: 'Ahmed',
       last_name: 'Driver',
       email: 'driver@rohwinbghit.com',
+      phone: '0000000002',
       password: password,
       role: 'driver',
       is_verified: true,
@@ -42,6 +44,7 @@ exports.seed = async function(knex) {
       first_name: 'Sarah',
       last_name: 'Passenger',
       email: 'passenger@rohwinbghit.com',
+      phone: '0000000003',
       password: password,
       role: 'passenger',
       is_verified: true,

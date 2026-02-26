@@ -14,6 +14,7 @@ export interface User {
   avatarUrl?: string
   role: 'passenger' | 'driver' | 'admin'
   isVerified: boolean
+  verificationStatus?: 'pending' | 'approved' | 'rejected'
 }
 
 interface AuthState {

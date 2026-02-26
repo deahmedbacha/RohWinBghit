@@ -7,9 +7,9 @@ import AuthStack from './AuthStack';
 import PassengerTabs from './PassengerTabs';
 import DriverTabs from './DriverTabs';
 
-
 // Shared/Common Screens (Organized by primary role)
 import SplashScreen from '../screens/SplashScreen';
+import RegisterScreen from '../screens/auth/RegisterScreen';
 import TripDetailsScreen from '../screens/passenger/TripDetailsScreen';
 import BookingScreen from '../screens/passenger/BookingScreen';
 import TicketScreen from '../screens/passenger/TicketScreen';
@@ -44,10 +44,35 @@ const AppNavigator = () => {
     return <AuthStack />;
   }
 
+  // Intercept users created via OTP placeholder who need to complete their profile
+  if (user.firstName === 'Utilisateur' || !user.firstName) {
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen
+          name="ProfileSetup"
+          component={RegisterScreen}
+          initialParams={{ mode: user.role }}
+        />
+      </Stack.Navigator>
+    );
+  }
+
+  // Driver non vérifié → forcer documents
+  if (user.role === 'driver' && user.verificationStatus !== 'approved') {
+    return (
+      <Stack.Navigator>
+        <Stack.Screen
+          name="DriverDocuments"
+          component={DriverDocumentsScreen}
+          options={{ title: 'Vérification Requise', headerLeft: () => null }}
+        />
+      </Stack.Navigator>
+    );
+  }
+
   // Explicit Role-Based Switch Case
   const renderRoleStack = () => {
     switch (user.role) {
-
       case 'driver':
         return <Stack.Screen name="Main" component={DriverTabs} />;
       case 'passenger':
