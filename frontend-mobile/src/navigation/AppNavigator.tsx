@@ -9,7 +9,7 @@ import DriverTabs from './DriverTabs';
 
 // Shared/Common Screens (Organized by primary role)
 import SplashScreen from '../screens/SplashScreen';
-import RegisterScreen from '../screens/auth/RegisterScreen';
+import AuthFlowScreen from '../screens/auth/AuthFlowScreen';
 import TripDetailsScreen from '../screens/passenger/TripDetailsScreen';
 import BookingScreen from '../screens/passenger/BookingScreen';
 import TicketScreen from '../screens/passenger/TicketScreen';
@@ -50,7 +50,7 @@ const AppNavigator = () => {
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen
           name="ProfileSetup"
-          component={RegisterScreen}
+          component={AuthFlowScreen}
           initialParams={{ mode: user.role }}
         />
       </Stack.Navigator>
