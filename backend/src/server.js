@@ -65,6 +65,7 @@ const DriverController = require('./controllers/driver.controller');
 const AdminController = require('./controllers/admin.controller');
 const PaymentsController = require('./controllers/payments.controller');
 const WilayasController = require('./controllers/wilayas.controller');
+const EarningsController = require('./controllers/earnings.controller');
 
 // ---------------------------------------------
 // Route Factories
@@ -80,6 +81,7 @@ const driverRoutes = require('./routes/driver.routes');
 const adminRoutes = require('./routes/admin.routes');
 const paymentsRoutes = require('./routes/payments.routes');
 const wilayasRoutes = require('./routes/wilayas.routes');
+const earningsRoutes = require('./routes/earnings.routes');
 
 // =============================================
 // App Setup
@@ -203,6 +205,7 @@ const driverController = new DriverController(deps);
 const adminController = new AdminController(deps);
 const paymentsController = new PaymentsController();
 const wilayasController = new WilayasController(deps);
+const earningsController = new EarningsController(deps);
 
 // =============================================
 // Routes
@@ -234,6 +237,7 @@ app.use(`${apiPrefix}/driver`, driverRoutes(driverController));
 app.use(`${apiPrefix}/admin`, adminRoutes(adminController));
 app.use(`${apiPrefix}/payments`, paymentsRoutes(paymentsController));
 app.use(`${apiPrefix}/wilayas`, wilayasRoutes(wilayasController));
+app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));
 
 // Error handling
 app.use(notFoundHandler);

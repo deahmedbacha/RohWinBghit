@@ -11,6 +11,7 @@ import DriverTripsScreen from '../screens/driver/DriverTripsScreen';
 import PublishTripScreen from '../screens/driver/PublishTripScreen';
 import DriverVehiclesScreen from '../screens/driver/DriverVehiclesScreen';
 import ProfileScreen from '../screens/driver/ProfileScreen';
+import EarningsScreen from '../screens/driver/EarningsScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -84,6 +85,19 @@ const DriverTabs = () => {
                 component={DriverTripsScreen}
                 options={{
                     tabBarLabel: 'Trajets',
+                    tabBarIcon: (props) => (
+                        <TabIcon
+                            imageSource={require('../Image/zellige_icons/trips.png')}
+                            {...props}
+                        />
+                    ),
+                }}
+            />
+            <Tab.Screen
+                name="DriverEarnings"
+                component={EarningsScreen}
+                options={{
+                    tabBarLabel: 'Gains',
                     tabBarIcon: (props) => (
                         <TabIcon
                             imageSource={require('../Image/zellige_icons/trips.png')}
