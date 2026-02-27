@@ -48,7 +48,7 @@ exports.up = async function (knex) {
         table.string('first_name').notNullable().defaultTo('Utilisateur');
         table.string('last_name').notNullable().defaultTo('');
         table.date('date_of_birth');
-        table.enum('gender', ['male', 'female', 'other']);
+        table.enum('gender', ['male', 'female']);
         table.string('avatar_url');
 
         table.enum('role', ['passenger', 'driver', 'admin']).defaultTo('passenger');

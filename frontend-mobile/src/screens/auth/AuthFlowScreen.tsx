@@ -163,7 +163,6 @@ const AuthFlowScreen = () => {
         gender: '',
         dateOfBirth: '',
         wilayaCode: '',
-        city: '',
         hasCar: false,
         hasLicenseTwoYears: false
     });
@@ -284,9 +283,9 @@ const AuthFlowScreen = () => {
 
         // Validation simple pour Chauffeur
         if (selectedRole === 'driver') {
-            if (!profile.wilayaCode.trim() || !profile.city.trim()) {
+            if (!profile.wilayaCode.trim()) {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                Alert.alert('Champs chauffeurs requis', 'Veuillez renseigner votre wilaya et ville');
+                Alert.alert('Champs chauffeurs requis', 'Veuillez renseigner votre wilaya');
                 return;
             }
         }
@@ -300,7 +299,6 @@ const AuthFlowScreen = () => {
                 dateOfBirth: profile.dateOfBirth || undefined,
                 role: selectedRole || 'passenger',
                 wilayaCode: profile.wilayaCode.trim() || undefined,
-                city: profile.city.trim() || undefined,
                 hasCar: profile.hasCar,
                 hasLicenseTwoYears: profile.hasLicenseTwoYears,
             });
@@ -485,19 +483,12 @@ const AuthFlowScreen = () => {
 
                         <View style={{ flexDirection: 'row', gap: 10 }}>
                             <TextInput
-                                style={[styles.inputField, { flex: 0.4 }]}
+                                style={[styles.inputField, { flex: 1 }]}
                                 placeholder="Code Wilaya (ex: 16)"
                                 placeholderTextColor="#94A3B8"
                                 value={profile.wilayaCode}
                                 onChangeText={(v) => setProfile(p => ({ ...p, wilayaCode: v.replace(/\D/g, '').slice(0, 2) }))}
                                 keyboardType="number-pad"
-                            />
-                            <TextInput
-                                style={[styles.inputField, { flex: 0.6 }]}
-                                placeholder="Ville"
-                                placeholderTextColor="#94A3B8"
-                                value={profile.city}
-                                onChangeText={(v) => setProfile(p => ({ ...p, city: v }))}
                             />
                         </View>
 

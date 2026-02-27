@@ -13,11 +13,11 @@ const getBaseUrl = () => {
     // Android emulator alias for localhost is 10.0.2.2.
     // iOS Simulator uses localhost.
     if (Platform.OS === 'android') {
-        return 'http://10.0.2.2:5001/api'
+        return 'http://192.168.1.2:8080/api' // Xiaomi physical device
     }
 
     // iOS and fallback
-    return 'http://192.168.1.102:5001/api'
+    return 'http://192.168.1.2:8080/api'
 }
 
 export const API_URL = getBaseUrl()
