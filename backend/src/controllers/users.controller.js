@@ -4,7 +4,10 @@
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 
-const PROFILE_UPDATE_FIELDS = ['first_name', 'last_name', 'phone', 'date_of_birth', 'gender', 'role'];
+const PROFILE_UPDATE_FIELDS = [
+    'first_name', 'last_name', 'phone', 'date_of_birth', 'gender', 'role',
+    'wilaya_code', 'city', 'has_car', 'has_license_two_years'
+];
 
 class UsersController {
     constructor({ db, userModel }) {
@@ -22,6 +25,10 @@ class UsersController {
             if (req.body.dateOfBirth !== undefined) mapped.date_of_birth = req.body.dateOfBirth;
             if (req.body.gender !== undefined) mapped.gender = req.body.gender;
             if (req.body.role !== undefined) mapped.role = req.body.role;
+            if (req.body.wilayaCode !== undefined) mapped.wilaya_code = req.body.wilayaCode;
+            if (req.body.city !== undefined) mapped.city = req.body.city;
+            if (req.body.hasCar !== undefined) mapped.has_car = req.body.hasCar;
+            if (req.body.hasLicenseTwoYears !== undefined) mapped.has_license_two_years = req.body.hasLicenseTwoYears;
 
             const safeData = pickAllowedFields(mapped, PROFILE_UPDATE_FIELDS);
             const user = await this.userModel.update(req.user.userId, safeData);

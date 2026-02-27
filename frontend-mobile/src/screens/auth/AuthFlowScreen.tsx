@@ -98,15 +98,57 @@ const GenderPicker = ({
     </View>
 );
 
+// ─── Sélecteur Oui/Non ────────────────────────────────────────────────────────
+const YesNoPicker = ({
+    value,
+    onChange,
+}: {
+    value: boolean;
+    onChange: (v: boolean) => void;
+}) => (
+    <View style={styles.genderRow}>
+        {[
+            { key: true, ar: 'نعم', fr: 'Oui' },
+            { key: false, ar: 'لا', fr: 'Non' },
+        ].map((g) => (
+            <TouchableOpacity
+                key={String(g.key)}
+                style={[styles.genderBtn, value === g.key && styles.genderBtnActive]}
+                onPress={() => onChange(g.key)}
+                activeOpacity={0.8}
+            >
+                <Text style={[styles.genderAr, value === g.key && styles.genderTextActive]}>
+                    {g.ar}
+                </Text>
+                <Text style={[styles.genderFr, value === g.key && { color: 'rgba(255,255,255,0.75)' }]}>
+                    {g.fr}
+                </Text>
+            </TouchableOpacity>
+        ))}
+    </View>
+);
+
 // ─── Écran Flow Unique (Wizard) ─────────────────────────────────────────────
 const AuthFlowScreen = () => {
     const navigation = useNavigation<any>();
     const login = useAuthStore((s) => s.login);
     const updateUser = useAuthStore((s) => s.updateUser);
 
-    // States
-    const [step, setStep] = useState<'role' | 'phone' | 'otp' | 'profile'>('role');
-    const [selectedRole, setSelectedRole] = useState<'passenger' | 'driver' | null>(null);
+    // Initialise intelligemment selon l'état existant pour éviter les boucles au redémarrage/remount
+    const user = useAuthStore((s) => s.user);
+
+    const [step, setStep] = useState<'role' | 'phone' | 'otp' | 'profile'>(() => {
+        if (user && (!user.firstName || user.firstName === 'Utilisateur')) return 'profile';
+        return 'role';
+    });
+
+    // Instead of relying on user.role which often defaults to passenger in backend for new users, Let's maintain local state if it exists.
+    const [selectedRole, setSelectedRole] = useState<'passenger' | 'driver' | 'admin' | null>(() => {
+        // If we came directly to profile, we might want to respect what was chosen before.
+        // For new users, we MUST NOT blindly trust user.role from DB if they are just setting it up.
+        return null;
+    });
+
     const [phone, setPhone] = useState('');
     const [otp, setOtp] = useState('123456'); // Pre-filled for development
     const [isLoading, setIsLoading] = useState(false);
@@ -120,6 +162,10 @@ const AuthFlowScreen = () => {
         lastName: '',
         gender: '',
         dateOfBirth: '',
+        wilayaCode: '',
+        city: '',
+        hasCar: false,
+        hasLicenseTwoYears: false
     });
 
     // Animations
@@ -177,8 +223,9 @@ const AuthFlowScreen = () => {
             await authApi.sendOtp(cleaned);
             transitionTo('otp');
         } catch (error: any) {
+            console.error('Send OTP Error:', error);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert('Erreur', error.response?.data?.message || 'Impossible d\'envoyer le code');
+            Alert.alert('Erreur', error.response?.data?.message || error.message || 'Impossible d\'envoyer le code');
         } finally {
             setIsLoading(false);
         }
@@ -194,28 +241,27 @@ const AuthFlowScreen = () => {
             const response = await authApi.verifyOtp(phone.replace(/[\s-]/g, ''), otp);
             const { user, accessToken, refreshToken } = response.data.data;
 
-            // Ensure role match
-            if (user.role !== selectedRole && user.role !== 'admin') {
-                // Optionally you could auto-update user role here instead of blocking them
-                // For now we will respect the selected role.
-                // If they were created temporarily in step 2 (mobile-first), they are 'passenger' by default.
-            }
+            // Keep the selectedRole (what they clicked on screen 1) intact.
+            // Do NOT overwrite selectedRole with user.role because new users are always 'passenger' by default in DB.
 
             login(user, accessToken, refreshToken);
 
-            // Check if user is fully registered
+            // Check if user needs to complete profile
             if (!user.firstName || user.firstName === 'Utilisateur') {
                 setIsNewUser(true);
                 transitionTo('profile');
             } else {
-                // Logged in successfully, AppNavigator will handle routing
+                // If they are not a new user, update their local selection state to reflect their ACTUALL TRUE ROLE from the database
+                // BEFORE routing to the main app, to prevent a driver logging into passenger space if they chose passenger at step 1.
+                setSelectedRole(user.role);
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             }
 
         } catch (error: any) {
+            console.error('Verify OTP Error:', error);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert('Code incorrect', 'Veuillez vérifier et réessayer');
-            setOtp('');
+            Alert.alert('Erreur', error.response?.data?.message || 'Code incorrect', error.message ? [{ text: error.message }] : undefined);
+            setOtp('123456'); // Reset to the default for easy test
         } finally {
             setIsLoading(false);
         }
@@ -235,6 +281,16 @@ const AuthFlowScreen = () => {
             Alert.alert('Champs requis', 'Veuillez renseigner votre nom et prénom');
             return;
         }
+
+        // Validation simple pour Chauffeur
+        if (selectedRole === 'driver') {
+            if (!profile.wilayaCode.trim() || !profile.city.trim()) {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                Alert.alert('Champs chauffeurs requis', 'Veuillez renseigner votre wilaya et ville');
+                return;
+            }
+        }
+
         setIsLoading(true);
         try {
             const { data } = await userApi.updateProfile({
@@ -243,6 +299,10 @@ const AuthFlowScreen = () => {
                 gender: profile.gender || undefined,
                 dateOfBirth: profile.dateOfBirth || undefined,
                 role: selectedRole || 'passenger',
+                wilayaCode: profile.wilayaCode.trim() || undefined,
+                city: profile.city.trim() || undefined,
+                hasCar: profile.hasCar,
+                hasLicenseTwoYears: profile.hasLicenseTwoYears,
             });
 
             updateUser(data.data.user);
@@ -316,7 +376,7 @@ const AuthFlowScreen = () => {
                     onChangeText={setPhone}
                     keyboardType="phone-pad"
                     maxLength={10}
-                    autoFocus={Platform.OS !== 'web'}
+                    autoFocus={Platform.OS === 'ios'}
                     placeholderTextColor="#94A3B8"
                 />
             </View>
@@ -417,6 +477,48 @@ const AuthFlowScreen = () => {
                     maxLength={10}
                 />
 
+                {selectedRole === 'driver' && (
+                    <View style={{ marginTop: 20, paddingTop: 20, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
+                        <Typography variant="h3" style={{ marginBottom: 15, color: colors.primary }}>
+                            Informations Chauffeur
+                        </Typography>
+
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                            <TextInput
+                                style={[styles.inputField, { flex: 0.4 }]}
+                                placeholder="Code Wilaya (ex: 16)"
+                                placeholderTextColor="#94A3B8"
+                                value={profile.wilayaCode}
+                                onChangeText={(v) => setProfile(p => ({ ...p, wilayaCode: v.replace(/\D/g, '').slice(0, 2) }))}
+                                keyboardType="number-pad"
+                            />
+                            <TextInput
+                                style={[styles.inputField, { flex: 0.6 }]}
+                                placeholder="Ville"
+                                placeholderTextColor="#94A3B8"
+                                value={profile.city}
+                                onChangeText={(v) => setProfile(p => ({ ...p, city: v }))}
+                            />
+                        </View>
+
+                        <Typography variant="body" style={{ marginTop: 15, marginBottom: 8, color: colors.textSecondary }}>
+                            Avez-vous une voiture ?
+                        </Typography>
+                        <YesNoPicker
+                            value={profile.hasCar}
+                            onChange={(v) => setProfile(p => ({ ...p, hasCar: v }))}
+                        />
+
+                        <Typography variant="body" style={{ marginTop: 15, marginBottom: 8, color: colors.textSecondary }}>
+                            Permis depuis + de 2 ans ?
+                        </Typography>
+                        <YesNoPicker
+                            value={profile.hasLicenseTwoYears}
+                            onChange={(v) => setProfile(p => ({ ...p, hasLicenseTwoYears: v }))}
+                        />
+                    </View>
+                )}
+
                 <Button
                     title={selectedRole === 'driver' ? "Configurer profil Chauffeur" : "Commencer l'aventure"}
                     onPress={handleCompleteProfile}
@@ -454,10 +556,11 @@ const AuthFlowScreen = () => {
 
             {/* Main Card Content */}
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
                 style={{ flex: 1 }}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
             >
-                <View style={styles.card}>
+                <View style={[styles.card, Platform.OS === 'android' && { elevation: 0 }]}>
                     <Animated.View style={[{ flex: 1, opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
                         {step === 'role' && renderRoleStep()}
                         {step === 'phone' && renderPhoneStep()}

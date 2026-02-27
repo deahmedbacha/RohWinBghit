@@ -40,21 +40,8 @@ const AppNavigator = () => {
     );
   }
 
-  if (!isAuthenticated || !user) {
+  if (!isAuthenticated || !user || user.firstName === 'Utilisateur' || !user.firstName) {
     return <AuthStack />;
-  }
-
-  // Intercept users created via OTP placeholder who need to complete their profile
-  if (user.firstName === 'Utilisateur' || !user.firstName) {
-    return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen
-          name="ProfileSetup"
-          component={AuthFlowScreen}
-          initialParams={{ mode: user.role }}
-        />
-      </Stack.Navigator>
-    );
   }
 
   // Driver non vérifié → forcer documents
