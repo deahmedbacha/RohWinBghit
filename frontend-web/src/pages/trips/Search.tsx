@@ -92,7 +92,23 @@ const TripSearch = () => {
 
   const filteredTrips = useMemo(() => {
     if (!trips) return [];
-    let filtered = [...trips];
+    
+    // Normalize data structure for frontend (backend sends nested data now)
+    let filtered = trips.map((t: any) => ({
+      ...t,
+      from_city: t.from?.city || t.from_city,
+      to_city: t.to?.city || t.to_city,
+      price_per_seat: t.pricing?.perSeat || t.price_per_seat,
+      available_seats: t.seats?.available || t.available_seats,
+      departure_time: t.departure?.time || t.departure_time,
+      from_wilaya_id: t.from?.wilayaId || t.from_wilaya_id,
+      to_wilaya_id: t.to?.wilayaId || t.to_wilaya_id,
+      driver_name: t.driver?.fullName || t.driver_name || (t.driver_first_name ? `${t.driver_first_name} ${t.driver_last_name}` : 'Conducteur'),
+      driver_avatar: t.driver?.avatarUrl || t.driver_avatar,
+      duration: t.distance?.durationMinutes || t.duration,
+      estimated_arrival: t.estimatedArrival || t.estimated_arrival,
+      preferences: t.options ? Object.keys(t.options).filter(k => t.options[k]) : (t.preferences || [])
+    }));
 
     // Client-side fallback text matching in case the database search is too broad
     if (from) {

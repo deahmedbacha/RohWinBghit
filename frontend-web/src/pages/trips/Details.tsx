@@ -56,9 +56,9 @@ const TripDetails = () => {
         </div>
     );
 
-    const depTime = new Date(trip.departure_time);
-    const totalPrice = trip.price_per_seat * seats;
-    const avgRating = trip.driver_rating ? Number(trip.driver_rating).toFixed(1) : null;
+    const depTime = new Date(trip.departure?.time ? trip.departure.time : trip.departure_time);
+    const totalPrice = (trip.pricing?.perSeat ? parseFloat(trip.pricing.perSeat) : trip.price_per_seat) * seats;
+    const avgRating = trip.driver?.rating ? trip.driver.rating : (trip.driver_rating ? Number(trip.driver_rating).toFixed(1) : null);
 
     return (
         <div className="min-h-screen bg-gray-50 font-sans">
@@ -121,12 +121,12 @@ const TripDetails = () => {
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full border-2 border-blue-500 bg-white z-10" />
                                     <div>
                                         <p className="text-xl font-bold text-gray-900">{format(depTime, 'HH:mm')}</p>
-                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.from_wilaya_id))?.name || trip.from_city}</p>
-                                        <p className="text-sm text-gray-500 mt-0.5">{trip.from_city}</p>
-                                        {trip.pickup_address && (
+                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.from?.wilayaId || trip.from_wilaya_id))?.name || trip.from?.city || trip.from_city}</p>
+                                        <p className="text-sm text-gray-500 mt-0.5">{trip.from?.city || trip.from_city}</p>
+                                        {(trip.from?.address || trip.pickup_address) && (
                                             <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                                                 <span className="material-symbols-outlined text-sm text-gray-400">location_on</span>
-                                                {trip.pickup_address}
+                                                {trip.from?.address || trip.pickup_address}
                                             </p>
                                         )}
                                     </div>
@@ -138,7 +138,7 @@ const TripDetails = () => {
                                     <div className="ml-0">
                                         <span className="inline-flex items-center gap-1 text-xs text-gray-400 font-medium bg-gray-50 border border-gray-100 px-2 py-1 rounded-full">
                                             <span className="material-symbols-outlined text-xs">schedule</span>
-                                            {trip.est_duration ? `${Math.floor(trip.est_duration / 60)}h ${trip.est_duration % 60 > 0 ? trip.est_duration % 60 + 'min' : ''}` : 'Durée estimée'}
+                                            {trip.distance?.durationMinutes || trip.est_duration || trip.duration ? `${Math.floor((trip.distance?.durationMinutes || trip.est_duration || trip.duration) / 60)}h ${(trip.distance?.durationMinutes || trip.est_duration || trip.duration) % 60 > 0 ? (trip.distance?.durationMinutes || trip.est_duration || trip.duration) % 60 + 'min' : ''}` : 'Durée estimée'}
                                         </span>
                                     </div>
                                 </div>
@@ -148,16 +148,16 @@ const TripDetails = () => {
                                     <div className="absolute -left-6 top-1 w-3 h-3 rounded-full border-2 border-gray-400 bg-white z-10" />
                                     <div>
                                         <p className="text-xl font-bold text-gray-900">
-                                            {trip.estimated_arrival 
-                                              ? format(new Date(trip.estimated_arrival), 'HH:mm') 
-                                              : format(new Date(new Date(trip.departure_time).getTime() + ((trip.duration || trip.est_duration || 150) * 60000)), 'HH:mm')}
+                                            {trip.estimatedArrival || trip.estimated_arrival 
+                                              ? format(new Date(trip.estimatedArrival || trip.estimated_arrival), 'HH:mm') 
+                                              : format(new Date(depTime.getTime() + ((trip.distance?.durationMinutes || trip.duration || trip.est_duration || 150) * 60000)), 'HH:mm')}
                                         </p>
-                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.to_wilaya_id))?.name || trip.to_city}</p>
-                                        <p className="text-sm text-gray-500 mt-0.5">{trip.to_city}</p>
-                                        {trip.dropoff_address && (
+                                        <p className="text-base font-semibold text-gray-700 mt-0.5">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.to?.wilayaId || trip.to_wilaya_id))?.name || trip.to?.city || trip.to_city}</p>
+                                        <p className="text-sm text-gray-500 mt-0.5">{trip.to?.city || trip.to_city}</p>
+                                        {(trip.to?.address || trip.dropoff_address) && (
                                             <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
                                                 <span className="material-symbols-outlined text-sm text-gray-400">flag</span>
-                                                {trip.dropoff_address}
+                                                {trip.to?.address || trip.dropoff_address}
                                             </p>
                                         )}
                                     </div>
@@ -268,34 +268,34 @@ const TripDetails = () => {
                                         <div className="relative mb-4">
                                             <div className="absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-blue-500 bg-white" />
                                             <p className="text-sm font-bold text-gray-900">{format(depTime, 'HH:mm')}</p>
-                                            <p className="text-xs font-semibold text-gray-700">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.from_wilaya_id))?.name || trip.from_city}</p>
-                                            <p className="text-xs text-gray-500">{trip.from_city}</p>
-                                            {trip.pickup_address && <p className="text-xs text-gray-400 mt-0.5">{trip.pickup_address}</p>}
+                                            <p className="text-xs font-semibold text-gray-700">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.from?.wilayaId || trip.from_wilaya_id))?.name || trip.from?.city || trip.from_city}</p>
+                                            <p className="text-xs text-gray-500">{trip.from?.city || trip.from_city}</p>
+                                            {(trip.from?.address || trip.pickup_address) && <p className="text-xs text-gray-400 mt-0.5">{trip.from?.address || trip.pickup_address}</p>}
                                         </div>
                                         <div className="relative">
                                             <div className="absolute -left-5 top-1.5 w-2.5 h-2.5 rounded-full border-2 border-gray-400 bg-white" />
                                             <p className="text-sm font-bold text-gray-900">
-                                                {trip.estimated_arrival 
-                                                  ? format(new Date(trip.estimated_arrival), 'HH:mm') 
-                                                  : format(new Date(new Date(trip.departure_time).getTime() + ((trip.duration || trip.est_duration || 150) * 60000)), 'HH:mm')}
+                                                {trip.estimatedArrival || trip.estimated_arrival 
+                                                  ? format(new Date(trip.estimatedArrival || trip.estimated_arrival), 'HH:mm') 
+                                                  : format(new Date(depTime.getTime() + ((trip.distance?.durationMinutes || trip.duration || trip.est_duration || 150) * 60000)), 'HH:mm')}
                                             </p>
-                                            <p className="text-xs font-semibold text-gray-700">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.to_wilaya_id))?.name || trip.to_city}</p>
-                                            <p className="text-xs text-gray-500">{trip.to_city}</p>
-                                            {trip.dropoff_address && <p className="text-xs text-gray-400 mt-0.5">{trip.dropoff_address}</p>}
+                                            <p className="text-xs font-semibold text-gray-700">{WILAYAS_STR.find(w => Number(w.code) === Number(trip.to?.wilayaId || trip.to_wilaya_id))?.name || trip.to?.city || trip.to_city}</p>
+                                            <p className="text-xs text-gray-500">{trip.to?.city || trip.to_city}</p>
+                                            {(trip.to?.address || trip.dropoff_address) && <p className="text-xs text-gray-400 mt-0.5">{trip.to?.address || trip.dropoff_address}</p>}
                                         </div>
                                     </div>
 
                                     {/* Driver mini */}
                                     <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-50">
-                                        <img src={trip.driver_avatar || `https://ui-avatars.com/api/?name=${trip.driver_name}&background=random&size=32`}
-                                            className="w-8 h-8 rounded-full object-cover" alt={trip.driver_name} />
+                                        <img src={trip.driver?.avatarUrl || trip.driver_avatar || `https://ui-avatars.com/api/?name=${trip.driver?.fullName || trip.driver_name}&background=random&size=32`}
+                                            className="w-8 h-8 rounded-full object-cover" alt={trip.driver?.fullName || trip.driver_name} />
                                         <div className="flex-1 min-w-0">
-                                            <p className="text-xs font-semibold text-gray-800 truncate">{trip.driver_name?.split(' ')[0]}</p>
+                                            <p className="text-xs font-semibold text-gray-800 truncate">{trip.driver?.firstName || trip.driver_name?.split(' ')[0]}</p>
                                             {avgRating && (
                                                 <div className="flex items-center gap-0.5">
                                                     <span className="material-symbols-outlined text-yellow-400 text-xs fill-1">star</span>
                                                     <span className="text-xs text-gray-500">{avgRating}</span>
-                                                    {trip.driver_rating && Number(trip.driver_rating) >= 4.5 && (
+                                                    {(trip.driver?.rating || trip.driver_rating) && Number(trip.driver?.rating || trip.driver_rating) >= 4.5 && (
                                                         <span className="ml-1 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full">Super Driver</span>
                                                     )}
                                                 </div>
@@ -344,7 +344,7 @@ const TripDetails = () => {
                                                         <span className="material-symbols-outlined text-sm">remove</span>
                                                     </button>
                                                     <span className="w-6 text-center text-sm font-bold text-gray-900">{seats}</span>
-                                                    <button onClick={() => setSeats(Math.min(trip.available_seats, seats + 1))} disabled={seats >= trip.available_seats}
+                                                    <button onClick={() => setSeats(Math.min(trip.seats?.available || trip.available_seats, seats + 1))} disabled={seats >= (trip.seats?.available || trip.available_seats)}
                                                         className="w-7 h-7 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:border-gray-400 disabled:opacity-30 transition-colors">
                                                         <span className="material-symbols-outlined text-sm">add</span>
                                                     </button>
@@ -360,20 +360,20 @@ const TripDetails = () => {
                                                 </div>
                                             </div>
 
-                                            {/* Book Button */}
-                                            <button onClick={handleBooking} disabled={trip.available_seats === 0}
-                                                className={`w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${trip.available_seats === 0
+                                {/* Book Button */}
+                                            <button onClick={handleBooking} disabled={trip.seats?.available === 0 || trip.available_seats === 0}
+                                                className={`w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${(trip.seats?.available === 0 || trip.available_seats === 0)
                                                     ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                                                     : 'bg-brand-green hover:bg-brand-dark text-white shadow-md shadow-brand-green/20'
                                                     }`}>
                                                 <span className="material-symbols-outlined text-base">bookmark</span>
-                                                {trip.available_seats === 0 ? 'Complet' : 'Demande de réservation'}
+                                                {(trip.seats?.available === 0 || trip.available_seats === 0) ? 'Complet' : 'Demande de réservation'}
                                             </button>
 
                                             {/* Availability */}
-                                            {trip.available_seats > 0 && trip.available_seats <= 3 && (
+                                            {(trip.seats?.available || trip.available_seats) > 0 && (trip.seats?.available || trip.available_seats) <= 3 && (
                                                 <p className="text-xs text-orange-500 font-medium text-center mt-2">
-                                                    Plus que {trip.available_seats} place{trip.available_seats > 1 ? 's' : ''} disponible{trip.available_seats > 1 ? 's' : ''}
+                                                    Plus que {trip.seats?.available || trip.available_seats} place{(trip.seats?.available || trip.available_seats) > 1 ? 's' : ''} disponible{(trip.seats?.available || trip.available_seats) > 1 ? 's' : ''}
                                                 </p>
                                             )}
 
@@ -413,9 +413,9 @@ const TripDetails = () => {
                                 <p className="text-xl font-black text-gray-900">{totalPrice} <span className="text-sm font-bold text-gray-400">DA</span></p>
                                 <p className="text-xs text-gray-500">{seats} passager{seats > 1 ? 's' : ''}</p>
                             </div>
-                            <button onClick={handleBooking} disabled={trip.available_seats === 0}
-                                className={`flex-1 py-3 rounded-xl font-bold text-sm ${trip.available_seats === 0 ? 'bg-gray-100 text-gray-400' : 'bg-brand-green text-white'}`}>
-                                {trip.available_seats === 0 ? 'Complet' : 'Réserver'}
+                            <button onClick={handleBooking} disabled={trip.seats?.available === 0 || trip.available_seats === 0}
+                                className={`flex-1 py-3 rounded-xl font-bold text-sm ${(trip.seats?.available === 0 || trip.available_seats === 0) ? 'bg-gray-100 text-gray-400' : 'bg-brand-green text-white'}`}>
+                                {(trip.seats?.available === 0 || trip.available_seats === 0) ? 'Complet' : 'Réserver'}
                             </button>
                         </>
                     )}
