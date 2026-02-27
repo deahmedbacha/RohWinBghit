@@ -26,6 +26,13 @@ const path = require('path');
 const fs = require('fs');
 
 // ---------------------------------------------
+// Real-Time Services
+// ---------------------------------------------
+const { initWebSocketServer } = require('./services/matching.service');
+const SurgeService = require('./services/surge.service');
+const redis = require('./config/redis');
+
+// ---------------------------------------------
 // Configuration & Utilities
 // ---------------------------------------------
 const dbConfig = require('./config/database');
@@ -261,10 +268,24 @@ const startTripStatusScheduler = () => {
 // =============================================
 // Start Server
 // =============================================
-const PORT = process.env.PORT || 5000;
+const PORT = parseInt(process.env.PORT || '8080', 10);
 
 httpServer.listen(PORT, '0.0.0.0', () => {
+    // Scheduled trip status updates
     startTripStatusScheduler();
+
+    // Surge pricing worker — recomputes demand/supply every 60s
+    const surgeWorker = setInterval(async () => {
+        try {
+            await SurgeService.recomputeAndCache(db);
+        } catch (err) {
+            console.error('[SurgeWorker] Error:', err.message);
+        }
+    }, 60_000);
+
+    // Attach WebSocket server for real-time ride matching
+    initWebSocketServer(httpServer, db);
+
     console.log(`
 ╔══════════════════════════════════════════════╗
 ║     🚗 RohWinBghit Backend Server 🚗        ║
@@ -282,12 +303,14 @@ httpServer.listen(PORT, '0.0.0.0', () => {
 process.on('SIGTERM', async () => {
     console.log('SIGTERM received. Shutting down gracefully...');
     await db.destroy();
+    redis.disconnect();
     httpServer.close(() => { console.log('Server closed.'); process.exit(0); });
 });
 
 process.on('SIGINT', async () => {
     console.log('SIGINT received. Shutting down...');
     await db.destroy();
+    redis.disconnect();
     httpServer.close(() => { console.log('Server closed.'); process.exit(0); });
 });
 
