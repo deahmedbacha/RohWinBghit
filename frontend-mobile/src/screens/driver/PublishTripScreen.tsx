@@ -36,6 +36,7 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
@@ -396,7 +397,7 @@ const PublishTripScreen = () => {
             </Typography>
 
             <View style={styles.summaryCard}>
-                <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.summarySection}>
                     <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800' }}>ITINÉRAIRE</Typography>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
@@ -474,7 +475,7 @@ const PublishTripScreen = () => {
             />
 
             <View style={styles.headerWrapper}>
-                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.headerTop}>
                     <TouchableOpacity onPress={handleBack} style={styles.backBtn}>
                         <ArrowLeft size={22} color={colors.primary} />
@@ -494,7 +495,7 @@ const PublishTripScreen = () => {
 
             {/* Wilaya Selector Modal */}
             <Modal visible={modalVisible} animationType="slide" transparent>
-                <BlurView intensity={100} tint="light" style={StyleSheet.absoluteFill}>
+                <BlurBox intensity={100} tint="light" style={StyleSheet.absoluteFill}>
                     <Image
                         source={require('../../Image/full_page_zellige_background_image.png')}
                         style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
@@ -543,7 +544,7 @@ const PublishTripScreen = () => {
                             />
                         )}
                     </View>
-                </BlurView>
+                </BlurBox>
             </Modal>
         </View>
     );

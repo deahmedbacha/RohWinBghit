@@ -9,6 +9,10 @@ const updateProfileSchema = z.object({
     phone: z.string().max(20).optional(),
     dateOfBirth: z.string().optional(),
     gender: z.enum(['male', 'female', 'other']).optional(),
+    role: z.enum(['passenger', 'driver', 'admin']).optional(),
+    wilayaCode: z.string().max(2).optional(),
+    hasCar: z.boolean().optional(),
+    hasLicenseTwoYears: z.boolean().optional(),
 }).refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided',
 });

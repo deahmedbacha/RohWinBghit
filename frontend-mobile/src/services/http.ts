@@ -49,7 +49,12 @@ http.interceptors.response.use(
         const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
         // Handle 401 Unauthorized
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        const isAuthRoute = originalRequest.url?.includes('/auth/login') ||
+            originalRequest.url?.includes('/auth/verify-otp') ||
+            originalRequest.url?.includes('/auth/send-otp') ||
+            originalRequest.url?.includes('/auth/complete-registration');
+
+        if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
 
             if (isRefreshing) {
                 // If already refreshing, queue this request

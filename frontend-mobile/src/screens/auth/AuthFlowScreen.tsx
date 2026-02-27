@@ -11,6 +11,9 @@ import {
     Alert,
     ScrollView,
     Text,
+    BackHandler,
+    Modal,
+    FlatList,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,8 +22,10 @@ import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { authApi, userApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { API_URL } from '../../constants/config';
 import * as Haptics from 'expo-haptics';
-import { User, Car } from 'lucide-react-native';
+import { User, Car, ChevronDown, Search, X } from 'lucide-react-native';
+import { WILAYAS } from '../../constants/wilayas';
 
 const { width, height } = Dimensions.get('window');
 
@@ -128,6 +133,95 @@ const YesNoPicker = ({
     </View>
 );
 
+// ─── Composant Checkbox ──────────────────────────────────────────────────────
+const Checkbox = ({
+    label,
+    value,
+    onChange,
+}: {
+    label: string;
+    value: boolean;
+    onChange: (v: boolean) => void;
+}) => (
+    <TouchableOpacity
+        style={styles.checkboxContainer}
+        onPress={() => onChange(!value)}
+        activeOpacity={0.7}
+    >
+        <View style={[styles.checkbox, value && styles.checkboxChecked]}>
+            {value && <View style={styles.checkboxInner} />}
+        </View>
+        <Text style={styles.checkboxLabel}>{label}</Text>
+    </TouchableOpacity>
+);
+
+
+// ─── Composant Wilaya Picker Modal ──────────────────────────────────────────
+const WilayaPickerModal = ({
+    visible,
+    onClose,
+    onSelect,
+}: {
+    visible: boolean;
+    onClose: () => void;
+    onSelect: (code: string) => void;
+}) => {
+    const [search, setSearch] = useState('');
+    const filtered = WILAYAS.filter(w =>
+        w.name.toLowerCase().includes(search.toLowerCase()) ||
+        w.code.includes(search) ||
+        w.name_ar.includes(search)
+    );
+
+    return (
+        <Modal visible={visible} animationType="slide" transparent={false}>
+            <View style={{ flex: 1, backgroundColor: '#FFF', paddingTop: Platform.OS === 'ios' ? 60 : 20 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 20 }}>
+                    <Typography variant="h3" style={{ flex: 1 }}>Choisir une Wilaya</Typography>
+                    <TouchableOpacity onPress={onClose} style={{ padding: 8 }}>
+                        <X size={24} color={colors.textPrimary} />
+                    </TouchableOpacity>
+                </View>
+
+                <View style={{ paddingHorizontal: 20, marginBottom: 20 }}>
+                    <View style={styles.searchBar}>
+                        <Search size={20} color={colors.textMuted} />
+                        <TextInput
+                            placeholder="Rechercher une wilaya..."
+                            style={styles.searchInput}
+                            value={search}
+                            onChangeText={setSearch}
+                        />
+                    </View>
+                </View>
+
+                <FlatList
+                    data={filtered}
+                    keyExtractor={(item) => item.code}
+                    renderItem={({ item }) => (
+                        <TouchableOpacity
+                            style={styles.wilayaItem}
+                            onPress={() => {
+                                onSelect(item.code);
+                                onClose();
+                            }}
+                        >
+                            <View style={styles.wilayaBadge}>
+                                <Text style={styles.wilayaBadgeText}>{item.code}</Text>
+                            </View>
+                            <View style={{ flex: 1, marginLeft: 15 }}>
+                                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.textPrimary }}>{item.name}</Text>
+                            </View>
+                            <Text style={{ fontSize: 16, color: colors.textMuted }}>{item.name_ar}</Text>
+                        </TouchableOpacity>
+                    )}
+                    contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+                />
+            </View>
+        </Modal>
+    );
+};
+
 // ─── Écran Flow Unique (Wizard) ─────────────────────────────────────────────
 const AuthFlowScreen = () => {
     const navigation = useNavigation<any>();
@@ -150,11 +244,13 @@ const AuthFlowScreen = () => {
     });
 
     const [phone, setPhone] = useState('');
-    const [otp, setOtp] = useState('123456'); // Pre-filled for development
+    const [otp, setOtp] = useState('123456');
     const [isLoading, setIsLoading] = useState(false);
     const [isNewUser, setIsNewUser] = useState(false);
     const [countdown, setCountdown] = useState(60);
     const [canResend, setCanResend] = useState(false);
+    const [isWilayaPickerVisible, setIsWilayaPickerVisible] = useState(false);
+    const [registrationToken, setRegistrationToken] = useState<string | null>(null);
 
     // Profile Form
     const [profile, setProfile] = useState({
@@ -170,6 +266,29 @@ const AuthFlowScreen = () => {
     // Animations
     const fadeAnim = useRef(new Animated.Value(1)).current;
     const slideAnim = useRef(new Animated.Value(0)).current;
+
+    // Handle Android hardware back button
+    useEffect(() => {
+        const backAction = () => {
+            if (step === 'phone') {
+                transitionTo('role');
+                return true;
+            }
+            if (step === 'otp') {
+                transitionTo('phone');
+                return true;
+            }
+            // For profile step, if it's a new user, maybe back should do nothing 
+            // to avoid state loss, but they have the "Reset" button anyway.
+            if (step === 'profile') {
+                return true; // Consume the event to avoid "GO_BACK" error
+            }
+            return false; // Exit app or default behavior
+        };
+
+        const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+        return () => backHandler.remove();
+    }, [step]);
 
     // Countdown timer for OTP
     useEffect(() => {
@@ -192,6 +311,9 @@ const AuthFlowScreen = () => {
             Animated.timing(slideAnim, { toValue: 10, duration: 150, useNativeDriver: true }),
         ]).start(() => {
             setStep(nextStep);
+            if (nextStep === 'otp') {
+                setOtp('123456');
+            }
             Animated.parallel([
                 Animated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }),
                 Animated.timing(slideAnim, { toValue: 0, duration: 250, useNativeDriver: true }),
@@ -209,17 +331,20 @@ const AuthFlowScreen = () => {
     // ── 2. Envoyer OTP ────────────────────────────────────
     const handleSendOtp = async () => {
         const cleaned = phone.replace(/[\s-]/g, '');
-        if (cleaned.length < 8) {
+        if (cleaned.length !== 9) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert('Numéro invalide', 'Entrez un numéro valide (ex: 770123456 sans 0)');
+            Alert.alert('Numéro invalide', 'Veuillez saisir exactement 9 chiffres (ex: 770123456)');
             return;
         }
 
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setIsLoading(true);
 
+        console.log(`[DEBUG] Calling sendOtp for: "${cleaned}"`);
         try {
-            await authApi.sendOtp(cleaned);
+            await authApi.sendOtp(cleaned, selectedRole || 'passenger');
+            setCountdown(60);
+            setCanResend(false);
             transitionTo('otp');
         } catch (error: any) {
             console.error('Send OTP Error:', error);
@@ -232,35 +357,50 @@ const AuthFlowScreen = () => {
 
     // ── 3. Vérifier OTP ───────────────────────────────────
     const handleVerifyOtp = async () => {
-        if (otp.length !== 6) return;
+        if (otp.length !== 6 || isLoading) return;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setIsLoading(true);
 
+        const cleanedPhone = phone.replace(/[\s-]/g, '');
+        console.log(`[DEBUG] Calling verifyOtp at ${API_URL} for: "${cleanedPhone}" with code: "${otp}"`);
+
         try {
-            const response = await authApi.verifyOtp(phone.replace(/[\s-]/g, ''), otp);
-            const { user, accessToken, refreshToken } = response.data.data;
+            const response = await authApi.verifyOtp(cleanedPhone, otp);
+            const data = response.data.data;
 
-            // Keep the selectedRole (what they clicked on screen 1) intact.
-            // Do NOT overwrite selectedRole with user.role because new users are always 'passenger' by default in DB.
-
-            login(user, accessToken, refreshToken);
-
-            // Check if user needs to complete profile
-            if (!user.firstName || user.firstName === 'Utilisateur') {
+            if (data.needsRegistration) {
+                // NEW USER: User record does not exist yet in DB
+                setRegistrationToken(data.registrationToken);
                 setIsNewUser(true);
                 transitionTo('profile');
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             } else {
-                // If they are not a new user, update their local selection state to reflect their ACTUALL TRUE ROLE from the database
-                // BEFORE routing to the main app, to prevent a driver logging into passenger space if they chose passenger at step 1.
-                setSelectedRole(user.role);
+                // EXISTING USER: Login
+                const { user, accessToken, refreshToken } = data;
+                console.log('[DEBUG] Existing user data:', JSON.stringify(user, null, 2));
+                console.log(`[DEBUG] Comparing Roles: DB=${user.role} | Selected=${selectedRole}`);
+
+                // Security check
+                if (selectedRole && user.role !== selectedRole) {
+                    console.log(`[DEBUG] Role mismatch! Blocking login.`);
+                    setIsLoading(false);
+                    Alert.alert(
+                        'Accès refusé',
+                        `Ce numéro appartient à un compte ${user.role === 'driver' ? 'Chauffeur' : 'Passager'}.\n\nVeuillez retourner à l'accueil et choisir l'espace approprié.`
+                    );
+                    return;
+                }
+
+                console.log('[DEBUG] Role check passed. Calling login store action...');
+                login(user, accessToken, refreshToken);
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             }
-
         } catch (error: any) {
             console.error('Verify OTP Error:', error);
+            console.log('[DEBUG] Error Response Data:', JSON.stringify(error.response?.data, null, 2));
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert('Erreur', error.response?.data?.message || 'Code incorrect', error.message ? [{ text: error.message }] : undefined);
-            setOtp('123456'); // Reset to the default for easy test
+            Alert.alert('Erreur', error.response?.data?.message || 'Code incorrect');
+            setOtp(''); // Clear on error
         } finally {
             setIsLoading(false);
         }
@@ -271,7 +411,7 @@ const AuthFlowScreen = () => {
         if (otp.length === 6 && step === 'otp' && !isLoading) {
             handleVerifyOtp();
         }
-    }, [otp]);
+    }, [otp, step]);
 
     // ── 4. Compléter le Profil ────────────────────────────
     const handleCompleteProfile = async () => {
@@ -292,22 +432,42 @@ const AuthFlowScreen = () => {
 
         setIsLoading(true);
         try {
-            const { data } = await userApi.updateProfile({
-                firstName: profile.firstName.trim(),
-                lastName: profile.lastName.trim(),
-                gender: profile.gender || undefined,
-                dateOfBirth: profile.dateOfBirth || undefined,
-                role: selectedRole || 'passenger',
-                wilayaCode: profile.wilayaCode.trim() || undefined,
-                hasCar: profile.hasCar,
-                hasLicenseTwoYears: profile.hasLicenseTwoYears,
-            });
+            if (registrationToken) {
+                // CRÉATION RÉELLE DU COMPTE (Nouveau Flux)
+                const { data } = await authApi.completeRegistration({
+                    registrationToken,
+                    firstName: profile.firstName.trim(),
+                    lastName: profile.lastName.trim(),
+                    gender: profile.gender || undefined,
+                    dateOfBirth: profile.dateOfBirth || undefined,
+                    wilayaCode: profile.wilayaCode.trim() || undefined,
+                    hasCar: profile.hasCar,
+                    hasLicenseTwoYears: profile.hasLicenseTwoYears,
+                });
 
-            updateUser(data.data.user);
+                const { user, accessToken, refreshToken } = data.data;
+                login(user, accessToken, refreshToken);
+            } else {
+                // MISE À JOUR (Utilisateur existant qui n'avait pas fini)
+                const { data } = await userApi.updateProfile({
+                    firstName: profile.firstName.trim(),
+                    lastName: profile.lastName.trim(),
+                    gender: profile.gender || undefined,
+                    dateOfBirth: profile.dateOfBirth || undefined,
+                    role: selectedRole || 'passenger',
+                    wilayaCode: profile.wilayaCode.trim() || undefined,
+                    hasCar: profile.hasCar,
+                    hasLicenseTwoYears: profile.hasLicenseTwoYears,
+                });
+
+                updateUser(data.data.user);
+            }
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             // AppNavigator will handle routing since user state is updated
         } catch (error: any) {
-            Alert.alert('Erreur', 'Erreur lors de la mise à jour du profil');
+            console.error('Update Profile Error:', error);
+            const msg = error.response?.data?.message || error.message || 'Erreur lors de la mise à jour du profil';
+            Alert.alert('Erreur', msg);
         } finally {
             setIsLoading(false);
         }
@@ -371,9 +531,9 @@ const AuthFlowScreen = () => {
                     style={styles.inputField}
                     placeholder="7 70 00 00 00"
                     value={phone}
-                    onChangeText={setPhone}
+                    onChangeText={(v) => setPhone(v.replace(/[^0-9]/g, '').slice(0, 9))}
                     keyboardType="phone-pad"
-                    maxLength={10}
+                    maxLength={9}
                     autoFocus={Platform.OS === 'ios'}
                     placeholderTextColor="#94A3B8"
                 />
@@ -383,6 +543,7 @@ const AuthFlowScreen = () => {
                 title="Continuer"
                 onPress={handleSendOtp}
                 loading={isLoading}
+                disabled={phone.length !== 9}
                 style={{ marginTop: 20 }}
             />
 
@@ -429,93 +590,150 @@ const AuthFlowScreen = () => {
     const renderProfileStep = () => (
         <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.stepContainer}>
-                <Typography variant="h2" align="center" style={{ marginBottom: 10 }}>
-                    Informations
-                </Typography>
-                <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginBottom: 30 }}>
-                    Dites-nous un peu plus sur vous
-                </Typography>
-
-                <TextInput
-                    style={styles.inputField}
-                    placeholder="Prénom"
-                    placeholderTextColor="#94A3B8"
-                    value={profile.firstName}
-                    onChangeText={(v) => setProfile((p) => ({ ...p, firstName: v }))}
-                />
-
-                <TextInput
-                    style={[styles.inputField, { marginTop: 15 }]}
-                    placeholder="Nom de famille"
-                    placeholderTextColor="#94A3B8"
-                    value={profile.lastName}
-                    onChangeText={(v) => setProfile((p) => ({ ...p, lastName: v }))}
-                />
-
-                <View style={{ marginTop: 15 }}>
-                    <GenderPicker
-                        value={profile.gender}
-                        onChange={(v) => setProfile((p) => ({ ...p, gender: v }))}
-                    />
-                </View>
-
-                <TextInput
-                    style={[styles.inputField, { marginTop: 15 }]}
-                    placeholder="Date de naissance (JJ/MM/AAAA) optionnel"
-                    placeholderTextColor="#94A3B8"
-                    value={profile.dateOfBirth}
-                    onChangeText={(v) => {
-                        const nums = v.replace(/\D/g, '');
-                        let formatted = nums;
-                        if (nums.length > 2) formatted = nums.slice(0, 2) + '/' + nums.slice(2);
-                        if (nums.length > 4) formatted = nums.slice(0, 2) + '/' + nums.slice(2, 4) + '/' + nums.slice(4);
-                        setProfile((p) => ({ ...p, dateOfBirth: formatted.slice(0, 10) }));
-                    }}
-                    keyboardType="numeric"
-                    maxLength={10}
-                />
-
-                {selectedRole === 'driver' && (
-                    <View style={{ marginTop: 20, paddingTop: 20, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
-                        <Typography variant="h3" style={{ marginBottom: 15, color: colors.primary }}>
-                            Informations Chauffeur
+                {selectedRole === 'driver' ? (
+                    <>
+                        <Typography variant="h2" style={{ marginBottom: 16, fontSize: 32, fontWeight: '900', color: '#000', lineHeight: 38 }}>
+                            Inscrivez-vous sans vous déplacer
+                        </Typography>
+                        <Typography variant="body" color="#64748B" style={{ marginBottom: 35, lineHeight: 22, fontSize: 16 }}>
+                            Conduire avec RohWinBghit, c'est gérer son activité de façon autonome et augmenter ses revenus grâce à l'application leader du marché.
                         </Typography>
 
-                        <View style={{ flexDirection: 'row', gap: 10 }}>
-                            <TextInput
-                                style={[styles.inputField, { flex: 1 }]}
-                                placeholder="Code Wilaya (ex: 16)"
-                                placeholderTextColor="#94A3B8"
-                                value={profile.wilayaCode}
-                                onChangeText={(v) => setProfile(p => ({ ...p, wilayaCode: v.replace(/\D/g, '').slice(0, 2) }))}
-                                keyboardType="number-pad"
+                        <Text style={styles.inputLabel}>Nom</Text>
+                        <TextInput
+                            style={styles.inputFieldYassir}
+                            placeholder="Saisissez votre nom"
+                            placeholderTextColor="#94A3B8"
+                            value={profile.lastName}
+                            onChangeText={(v) => setProfile((p) => ({ ...p, lastName: v }))}
+                        />
+
+                        <Text style={[styles.inputLabel, { marginTop: 22 }]}>Prénom</Text>
+                        <TextInput
+                            style={styles.inputFieldYassir}
+                            placeholder="Saisissez votre prénom"
+                            placeholderTextColor="#94A3B8"
+                            value={profile.firstName}
+                            onChangeText={(v) => setProfile((p) => ({ ...p, firstName: v }))}
+                        />
+
+                        <View style={{ marginTop: 15 }}>
+                            <Text style={styles.inputLabel}>Wilaya</Text>
+                            <TouchableOpacity
+                                style={styles.wilayaPickerYassir}
+                                activeOpacity={0.7}
+                                onPress={() => setIsWilayaPickerVisible(true)}
+                            >
+                                <Text style={{ flex: 1, fontSize: 15, color: profile.wilayaCode ? colors.textPrimary : '#94A3B8', fontWeight: '600' }}>
+                                    {profile.wilayaCode ? `${profile.wilayaCode} - ${WILAYAS.find(w => w.code === profile.wilayaCode)?.name}` : "Choisir votre wilaya"}
+                                </Text>
+                                <ChevronDown size={18} color="#64748B" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <WilayaPickerModal
+                            visible={isWilayaPickerVisible}
+                            onClose={() => setIsWilayaPickerVisible(false)}
+                            onSelect={(code) => setProfile(p => ({ ...p, wilayaCode: code }))}
+                        />
+
+                        <View style={{ marginTop: 25, gap: 15 }}>
+                            <Checkbox
+                                label="J'ai ma propre voiture"
+                                value={profile.hasCar}
+                                onChange={(v) => setProfile(p => ({ ...p, hasCar: v }))}
+                            />
+                            <Checkbox
+                                label="J'ai un permis de conduire valide de plus de 2 ans"
+                                value={profile.hasLicenseTwoYears}
+                                onChange={(v) => setProfile(p => ({ ...p, hasLicenseTwoYears: v }))}
+                            />
+                        </View>
+                    </>
+                ) : (
+                    <>
+                        <Typography variant="h2" align="center" style={{ marginBottom: 10 }}>
+                            Informations
+                        </Typography>
+                        <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginBottom: 30 }}>
+                            Dites-nous un peu plus sur vous
+                        </Typography>
+
+                        <TextInput
+                            style={styles.inputField}
+                            placeholder="Prénom"
+                            placeholderTextColor="#94A3B8"
+                            value={profile.firstName}
+                            onChangeText={(v) => setProfile((p) => ({ ...p, firstName: v }))}
+                        />
+
+                        <TextInput
+                            style={[styles.inputField, { marginTop: 15 }]}
+                            placeholder="Nom de famille"
+                            placeholderTextColor="#94A3B8"
+                            value={profile.lastName}
+                            onChangeText={(v) => setProfile((p) => ({ ...p, lastName: v }))}
+                        />
+
+                        <View style={{ marginTop: 15 }}>
+                            <GenderPicker
+                                value={profile.gender}
+                                onChange={(v) => setProfile((p) => ({ ...p, gender: v }))}
                             />
                         </View>
 
-                        <Typography variant="body" style={{ marginTop: 15, marginBottom: 8, color: colors.textSecondary }}>
-                            Avez-vous une voiture ?
-                        </Typography>
-                        <YesNoPicker
-                            value={profile.hasCar}
-                            onChange={(v) => setProfile(p => ({ ...p, hasCar: v }))}
+                        <TextInput
+                            style={[styles.inputField, { marginTop: 15 }]}
+                            placeholder="Date de naissance (JJ/MM/AAAA) optionnel"
+                            placeholderTextColor="#94A3B8"
+                            value={profile.dateOfBirth}
+                            onChangeText={(v) => {
+                                const nums = v.replace(/\D/g, '');
+                                let formatted = nums;
+                                if (nums.length > 2) formatted = nums.slice(0, 2) + '/' + nums.slice(2);
+                                if (nums.length > 4) formatted = nums.slice(0, 2) + '/' + nums.slice(2, 4) + '/' + nums.slice(4);
+                                setProfile((p) => ({ ...p, dateOfBirth: formatted.slice(0, 10) }));
+                            }}
+                            keyboardType="numeric"
+                            maxLength={10}
                         />
-
-                        <Typography variant="body" style={{ marginTop: 15, marginBottom: 8, color: colors.textSecondary }}>
-                            Permis depuis + de 2 ans ?
-                        </Typography>
-                        <YesNoPicker
-                            value={profile.hasLicenseTwoYears}
-                            onChange={(v) => setProfile(p => ({ ...p, hasLicenseTwoYears: v }))}
-                        />
-                    </View>
+                    </>
                 )}
 
                 <Button
-                    title={selectedRole === 'driver' ? "Configurer profil Chauffeur" : "Commencer l'aventure"}
+                    title={selectedRole === 'driver' ? "S'inscrire" : "Commencer l'aventure"}
                     onPress={handleCompleteProfile}
                     loading={isLoading}
-                    style={{ marginTop: 30 }}
+                    style={{ marginTop: 40, borderRadius: 18 }}
                 />
+
+                {selectedRole === 'driver' && (
+                    <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 20 }}>
+                        En vous inscrivant à RohWinBghit vous acceptez <Text style={{ textDecorationLine: 'underline' }}>les conditions d'utilisations.</Text>
+                    </Typography>
+                )}
+
+                <TouchableOpacity
+                    onPress={() => {
+                        useAuthStore.getState().logout();
+                        setStep('role');
+                        setSelectedRole(null);
+                        setRegistrationToken(null);
+                        setIsNewUser(false);
+                        setProfile({
+                            firstName: '',
+                            lastName: '',
+                            gender: '',
+                            dateOfBirth: '',
+                            wilayaCode: '',
+                            hasCar: false,
+                            hasLicenseTwoYears: false
+                        });
+                    }}
+                    style={{ alignItems: 'center', marginTop: 20, paddingBottom: 30 }}
+                >
+                    <Text style={{ color: '#EF4444', fontSize: 14, fontWeight: '600' }}>Annuler et revenir au début</Text>
+                </TouchableOpacity>
             </View>
         </ScrollView>
     );
@@ -678,6 +896,126 @@ const styles = StyleSheet.create({
     // Shared
     linkButton: { alignItems: 'center', marginTop: 20 },
     linkText: { color: colors.textMuted, fontSize: 14, fontWeight: '500' },
+
+    // Yassir Redesign
+    inputLabel: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.textPrimary,
+        marginBottom: 8,
+        marginLeft: 2,
+    },
+    inputFieldYassir: {
+        height: 54,
+        borderWidth: 1,
+        borderColor: '#F1F5F9',
+        borderRadius: 14,
+        paddingHorizontal: 16,
+        fontSize: 16,
+        color: colors.textPrimary,
+        backgroundColor: '#FFF',
+    },
+    phoneRowYassir: {
+        flexDirection: 'row',
+        height: 54,
+        borderWidth: 1,
+        borderColor: '#F1F5F9',
+        borderRadius: 14,
+        backgroundColor: '#FFF',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+    },
+    countryCodeYassir: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        borderRightWidth: 1,
+        borderRightColor: '#F1F5F9',
+        paddingRight: 10,
+    },
+    phonePrefixYassir: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: colors.textPrimary,
+        marginLeft: 10,
+    },
+    wilayaPickerYassir: {
+        height: 54,
+        borderWidth: 1,
+        borderColor: '#F1F5F9',
+        borderRadius: 14,
+        backgroundColor: '#FFF',
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+    },
+    checkboxContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    checkbox: {
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        borderWidth: 1.5,
+        borderColor: '#CBD5E1',
+        backgroundColor: '#FFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    checkboxChecked: {
+        borderColor: colors.primary,
+        backgroundColor: colors.primary,
+    },
+    checkboxInner: {
+        width: 10,
+        height: 10,
+        borderRadius: 2,
+        backgroundColor: '#FFF',
+    },
+    checkboxLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: colors.textPrimary,
+        flex: 1,
+    },
+
+    // Wilaya Modal Extras
+    searchBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F1F5F9',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        height: 48,
+        gap: 10,
+    },
+    searchInput: {
+        flex: 1,
+        fontSize: 16,
+        color: colors.textPrimary,
+    },
+    wilayaItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 15,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F1F5F9',
+    },
+    wilayaBadge: {
+        width: 32,
+        height: 32,
+        borderRadius: 8,
+        backgroundColor: colors.primary + '15',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    wilayaBadgeText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.primary,
+    },
 });
 
 export default AuthFlowScreen;

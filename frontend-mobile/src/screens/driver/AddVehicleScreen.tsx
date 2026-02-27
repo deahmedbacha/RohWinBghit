@@ -29,6 +29,7 @@ import { Button } from '../../components/common/Button';
 import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
 import { vehiclesApi } from '../../services/api';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -119,7 +120,7 @@ const AddVehicleScreen = () => {
 
             {/* Premium Header */}
             <View style={styles.headerWrapper}>
-                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                         <ChevronLeft size={24} color={colors.primary} />

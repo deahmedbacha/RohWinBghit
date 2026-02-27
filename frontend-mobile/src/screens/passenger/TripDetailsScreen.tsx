@@ -10,6 +10,7 @@ import {
     Animated,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -125,7 +126,7 @@ const TripDetailsScreen = () => {
         <View style={styles.container}>
             {/* 0. Sticky Header */}
             <Animated.View style={[styles.stickyHeader, { opacity: headerOpacity }]}>
-                <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.stickyHeaderContent}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtnSmall}>
                         <ArrowLeft size={20} color={colors.textPrimary} />

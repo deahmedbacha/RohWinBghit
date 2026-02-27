@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -141,7 +142,7 @@ const HomeScreen = () => {
 
       {/* Sticky Header */}
       <Animated.View style={[styles.stickyHeader, { height: insets.top + 60, opacity: headerOpacity, transform: [{ translateY: headerTranslate }] }]}>
-        <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
         <View style={[styles.stickyHeaderContent, { paddingTop: insets.top }]}>
           <Typography variant="cardTitle" style={{ fontWeight: '800', color: colors.primary }}>RohWinBghit</Typography>
           <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
@@ -182,7 +183,7 @@ const HomeScreen = () => {
 
         {/* --- SEARCH CARD (Redesigned) --- */}
         <View style={styles.searchCardContainer}>
-          <BlurView intensity={60} tint="light" style={styles.glassCard}>
+          <BlurBox intensity={60} tint="light" style={styles.glassCard}>
 
             {/* Départ */}
             <TouchableOpacity style={styles.inputRow} onPress={() => { setSelectionType('from'); setModalVisible(true); }}>
@@ -250,7 +251,7 @@ const HomeScreen = () => {
               </LinearGradient>
             </TouchableOpacity>
 
-          </BlurView>
+          </BlurBox>
         </View>
 
         {/* --- POPULAR ROUTES --- */}
@@ -444,7 +445,7 @@ const HomeScreen = () => {
 
       <Modal visible={seatsModalVisible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
+          <BlurBox intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
           <View style={styles.seatsModal}>
             <View style={styles.seatsHeader}>
               <Typography variant="cardTitle" style={{ fontWeight: '800' }}>Nombre de places</Typography>

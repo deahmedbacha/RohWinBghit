@@ -29,6 +29,7 @@ import { Container } from '../../components/common/Container';
 import { LoadingState, EmptyState } from '../../components/common/States';
 import { driverApi } from '../../services/api';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
@@ -110,7 +111,7 @@ const DriverWalletScreen = () => {
 
             {/* Premium Header */}
             <View style={styles.headerWrapper}>
-                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                         <ChevronLeft size={24} color={colors.primary} />
@@ -129,7 +130,7 @@ const DriverWalletScreen = () => {
             >
                 {/* Main Balance Card (Premium Glassmorphism) */}
                 <View style={styles.balanceContainer}>
-                    <BlurView intensity={80} tint="dark" style={styles.balanceCard}>
+                    <BlurBox intensity={80} tint="dark" style={styles.balanceCard}>
                         <LinearGradient
                             colors={['rgba(30, 41, 59, 0.9)', 'rgba(15, 23, 42, 1)']}
                             style={StyleSheet.absoluteFill}
@@ -171,7 +172,7 @@ const DriverWalletScreen = () => {
                                 </View>
                             </View>
                         </View>
-                    </BlurView>
+                    </BlurBox>
                 </View>
 
                 {renderChart()}
@@ -217,7 +218,7 @@ const DriverWalletScreen = () => {
                                 ))
                             ) : (
                                 <View style={styles.emptyCard}>
-                                    <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                                    <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                                     <Calendar size={32} color={colors.border} />
                                     <Typography variant="caption" color={colors.textMuted} style={{ marginTop: 12 }}>Aucun historique pour le moment</Typography>
                                 </View>

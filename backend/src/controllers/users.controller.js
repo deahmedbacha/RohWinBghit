@@ -22,18 +22,34 @@ class UsersController {
             if (req.body.firstName !== undefined) mapped.first_name = req.body.firstName;
             if (req.body.lastName !== undefined) mapped.last_name = req.body.lastName;
             if (req.body.phone !== undefined) mapped.phone = req.body.phone;
-            if (req.body.dateOfBirth !== undefined) mapped.date_of_birth = req.body.dateOfBirth;
+            if (req.body.dateOfBirth !== undefined) {
+                const dob = req.body.dateOfBirth;
+                // Si le format est DD/MM/YYYY, on convertit en YYYY-MM-DD
+                if (dob && dob.includes('/')) {
+                    const parts = dob.split('/');
+                    if (parts.length === 3) {
+                        mapped.date_of_birth = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                    } else {
+                        mapped.date_of_birth = dob;
+                    }
+                } else {
+                    mapped.date_of_birth = dob;
+                }
+            }
             if (req.body.gender !== undefined) mapped.gender = req.body.gender;
             if (req.body.role !== undefined) mapped.role = req.body.role;
-            if (req.body.wilayaCode !== undefined) mapped.wilaya_code = req.body.wilayaCode;
-            if (req.body.city !== undefined) mapped.city = req.body.city;
+            if (req.body.wilayaCode !== undefined) {
+                mapped.wilaya_code = parseInt(req.body.wilayaCode, 10) || null;
+            }
             if (req.body.hasCar !== undefined) mapped.has_car = req.body.hasCar;
             if (req.body.hasLicenseTwoYears !== undefined) mapped.has_license_two_years = req.body.hasLicenseTwoYears;
 
             const safeData = pickAllowedFields(mapped, PROFILE_UPDATE_FIELDS);
+            console.log('Updating profile for user:', req.user.userId, 'Data:', safeData);
             const user = await this.userModel.update(req.user.userId, safeData);
             ResponseUtil.success(res, { user }, 'Profile updated successfully');
         } catch (error) {
+            console.error('Update profile error:', error);
             ResponseUtil.error(res, 'Failed to update profile: ' + error.message);
         }
     };

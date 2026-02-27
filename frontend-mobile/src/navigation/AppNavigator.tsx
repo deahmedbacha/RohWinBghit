@@ -44,19 +44,6 @@ const AppNavigator = () => {
     return <AuthStack />;
   }
 
-  // Driver non vérifié → forcer documents
-  if (user.role === 'driver' && user.verificationStatus !== 'approved') {
-    return (
-      <Stack.Navigator>
-        <Stack.Screen
-          name="DriverDocuments"
-          component={DriverDocumentsScreen}
-          options={{ title: 'Vérification Requise', headerLeft: () => null }}
-        />
-      </Stack.Navigator>
-    );
-  }
-
   // Explicit Role-Based Switch Case
   const renderRoleStack = () => {
     switch (user.role) {

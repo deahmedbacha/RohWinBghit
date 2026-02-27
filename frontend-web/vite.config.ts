@@ -39,7 +39,7 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/osrm/, ''),
       },
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'http://localhost:8080',
         changeOrigin: true,
       },
     },

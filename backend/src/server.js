@@ -114,13 +114,24 @@ if (isProduction) {
     }
     corsOptions.origin = allowedOrigins.length > 0 ? allowedOrigins : false;
 } else {
-    corsOptions.origin = ['http://localhost:5173', 'http://localhost:3000', 'http://localhost:3001', 'http://localhost:19006', 'http://localhost:8081', 'http://localhost:8082', 'http://localhost:8080', 'http://10.0.2.2:8081', 'http://10.0.2.2:8080'];
+    corsOptions.origin = true;
 }
 app.use(cors(corsOptions));
 
 // Body parsing
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// GLOBAL DEBUG LOGGER (After body parsing)
+app.use((req, res, next) => {
+    if (req.url.includes('/auth/')) {
+        console.log(`\n--- [INCOMING REQUEST] ---`);
+        console.log(`Method: ${req.method} | URL: ${req.url}`);
+        console.log(`Body:`, JSON.stringify(req.body, null, 2));
+        console.log(`--------------------------\n`);
+    }
+    next();
+});
 
 // Compression
 app.use(compression());

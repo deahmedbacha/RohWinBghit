@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
@@ -189,7 +190,7 @@ const TripsScreen = () => {
 
       {/* Header Fixe */}
       <View style={styles.headerWrapper}>
-        <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
         <View style={styles.header}>
           <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Mes Voyages</Typography>
           <TouchableOpacity style={styles.filterBtn}>

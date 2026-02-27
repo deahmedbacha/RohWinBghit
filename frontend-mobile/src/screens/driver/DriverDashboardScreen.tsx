@@ -27,6 +27,7 @@ import {
     TrendingUp
 } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
@@ -107,7 +108,7 @@ const DriverDashboardScreen = () => {
 
     const renderHeader = () => (
         <Animated.View style={[styles.stickyHeader, { height: insets.top + 65, opacity: headerOpacity }]}>
-            <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+            <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
             <View style={[styles.stickyHeaderContent, { paddingTop: insets.top }]}>
                 <Typography variant="cardTitle" style={{ fontWeight: '800', color: colors.primary }}>RohWinBghit</Typography>
                 <View style={styles.headerRight}>
@@ -165,7 +166,7 @@ const DriverDashboardScreen = () => {
 
                 {/* Earnings Card (Premium Glassmorphism) */}
                 <View style={styles.earningsSection}>
-                    <BlurView intensity={80} tint="dark" style={styles.earningsCard}>
+                    <BlurBox intensity={80} tint="dark" style={styles.earningsCard}>
                         <LinearGradient
                             colors={['rgba(30, 41, 59, 0.7)', 'rgba(15, 23, 42, 0.9)']}
                             style={StyleSheet.absoluteFill}
@@ -207,7 +208,7 @@ const DriverDashboardScreen = () => {
                                 </View>
                             </View>
                         </View>
-                    </BlurView>
+                    </BlurBox>
                 </View>
 
                 {/* Quick Actions Grid */}
@@ -287,7 +288,7 @@ const DriverDashboardScreen = () => {
                             style={styles.emptyTripCard}
                             onPress={() => navigation.navigate('PublishTrip')}
                         >
-                            <BlurView intensity={40} style={StyleSheet.absoluteFill} tint="light" />
+                            <BlurBox intensity={40} style={StyleSheet.absoluteFill} tint="light" />
                             <Calendar size={32} color={colors.textMuted} />
                             <Typography variant="bodyBold" style={{ marginTop: 12 }}>Aucun trajet prévu</Typography>
                             <Typography variant="caption" color={colors.textMuted} align="center" style={{ marginTop: 4 }}>

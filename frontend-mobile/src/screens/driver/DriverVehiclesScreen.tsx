@@ -31,6 +31,7 @@ import { colors, spacing, radius, shadows, gradients } from '../../constants/the
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -102,7 +103,7 @@ export default function DriverVehiclesScreen() {
 
             {/* Premium Header */}
             <View style={styles.headerWrapper}>
-                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                         <ChevronLeft size={24} color={colors.primary} />
@@ -191,7 +192,7 @@ export default function DriverVehiclesScreen() {
                 ) : (
                     <View style={styles.emptyStateContainer}>
                         <View style={styles.emptyIllustration}>
-                            <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                            <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                             <Car size={64} color={colors.border} />
                         </View>
                         <Typography variant="h3" style={{ fontWeight: '800', marginTop: 24 }}>Aucun véhicule</Typography>

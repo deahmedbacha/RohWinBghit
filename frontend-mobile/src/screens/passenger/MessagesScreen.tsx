@@ -21,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -162,7 +163,7 @@ const MessagesScreen = () => {
           colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.8)']}
           style={StyleSheet.absoluteFill}
         />
-        <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurBox intensity={30} tint="light" style={StyleSheet.absoluteFill} />
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <Typography variant="hero" style={{ fontSize: 28 }}>Messages</Typography>

@@ -26,8 +26,9 @@ module.exports = (controller) => {
     router.post('/logout', authenticate, controller.logout);
 
     // OTP auth routes
-    router.post('/send-otp', otpLimiter, validate(sendOtpSchema), controller.sendOtp);
-    router.post('/verify-otp', otpLimiter, validate(verifyOtpSchema), controller.verifyOtp);
+    router.post('/send-otp', validate(sendOtpSchema), controller.sendOtp);
+    router.post('/verify-otp', validate(verifyOtpSchema), controller.verifyOtp);
+    router.post('/complete-registration', controller.completeRegistration);
 
     return router;
 };

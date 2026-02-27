@@ -18,6 +18,7 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -152,7 +153,7 @@ const SearchResultsScreen = () => {
 
     const renderHeader = () => (
         <View style={styles.headerContainer}>
-            <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
+            <BlurBox intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
             <View style={styles.header}>
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}

@@ -31,6 +31,7 @@ import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { Container } from '../../components/common/Container';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { bookingsApi } from '../../services/api';
 
 const { width } = Dimensions.get('window');
@@ -274,7 +275,7 @@ const BookingScreen = () => {
 
     const renderHeader = () => (
         <View style={styles.headerWrapper}>
-            <BlurView intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+            <BlurBox intensity={80} tint="light" style={StyleSheet.absoluteFill} />
             <View style={styles.headerTop}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                     <ArrowLeft size={22} color={colors.textPrimary} strokeWidth={2.5} />

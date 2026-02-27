@@ -12,6 +12,7 @@ import { Image } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import {
     User,
@@ -107,7 +108,7 @@ const ProfileScreen = () => {
                             colors={[colors.primary, colors.primaryDark || colors.primary]}
                             style={styles.headerGradient}
                         />
-                        <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                        <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                     </View>
                     <View style={styles.headerTop}>
                         <Typography variant="sectionTitle" color={colors.textWhite} style={{ fontWeight: '900' }}>Mon Profil</Typography>

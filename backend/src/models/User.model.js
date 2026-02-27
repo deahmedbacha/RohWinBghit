@@ -30,7 +30,10 @@ class UserModel {
         gender: userData.gender,
         avatar_url: userData.avatarUrl,
         role: userData.role || 'passenger',
-        is_verified: false,
+        wilaya_code: userData.wilayaCode,
+        has_car: userData.hasCar,
+        has_license_two_years: userData.hasLicenseTwoYears,
+        is_verified: userData.isVerified || false,
         is_active: true,
         created_at: new Date(),
         updated_at: new Date()

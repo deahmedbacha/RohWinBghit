@@ -27,6 +27,7 @@ import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { Image as ExpoImage } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -96,7 +97,7 @@ const TechnicalVerificationScreen = () => {
                         <View style={styles.previewContainer}>
                             <Image source={{ uri: docs[key] as string }} style={styles.previewImage} />
                             <View style={styles.selectedOverlay}>
-                                <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+                                <BlurBox intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
                                 <CheckCircle2 size={24} color={colors.textWhite} />
                             </View>
                         </View>
@@ -124,7 +125,7 @@ const TechnicalVerificationScreen = () => {
 
             {/* Premium Header */}
             <View style={styles.headerWrapper}>
-                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                         <ChevronLeft size={24} color={colors.primary} />

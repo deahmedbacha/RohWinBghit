@@ -30,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { tripsApi, bookingsApi } from '../../services/api';
 import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
@@ -163,7 +164,7 @@ export default function TripManageScreen({ route, navigation }: any) {
 
             {/* Header with Glassmorphism */}
             <View style={styles.headerWrapper}>
-                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                         <ChevronLeft size={24} color={colors.primary} />
@@ -356,7 +357,7 @@ export default function TripManageScreen({ route, navigation }: any) {
                         ))
                     ) : (
                         <View style={styles.emptyCard}>
-                            <BlurView intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                            <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                             <Users size={32} color={colors.border} />
                             <Typography variant="caption" color={colors.textMuted} style={{ marginTop: 12 }}>Aucun passager pour le moment</Typography>
                         </View>

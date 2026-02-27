@@ -26,6 +26,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 
 // Tes imports existants...
@@ -321,7 +322,7 @@ const SearchScreen = () => {
 
       {/* Bouton Retour */}
       <TouchableOpacity style={styles.floatingBackBtn} onPress={() => navigation.goBack()}>
-        <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
+        <BlurBox intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
         <ArrowLeft size={24} color="#FFF" />
       </TouchableOpacity>
 
