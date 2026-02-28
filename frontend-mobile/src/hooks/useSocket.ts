@@ -42,6 +42,7 @@ let heartbeatTimer: ReturnType<typeof setInterval> | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let reconnectAttempts: number = 0
 let intentionalClose: boolean = false
+let pendingQueue: string[] = []   // messages buffered while socket is CONNECTING
 
 // ── Internal helpers ───────────────────────────────────────────────────────
 
@@ -66,6 +67,12 @@ function connect(setConnected: (v: boolean) => void, token: string) {
         console.log('[WS] Connected to', WS_URL)
         reconnectAttempts = 0
         setConnected(true)
+
+        // Flush any messages that were queued while connecting
+        if (pendingQueue.length > 0) {
+            pendingQueue.forEach(msg => ws.send(msg))
+            pendingQueue = []
+        }
 
         // Heartbeat — keeps connection alive + refreshes Redis driver TTL
         clearTimers()
@@ -122,16 +129,25 @@ function connect(setConnected: (v: boolean) => void, token: string) {
 function disconnect() {
     intentionalClose = true
     clearTimers()
+    pendingQueue = []   // discard buffered messages on deliberate close
     socketRef?.close(1000, 'App unmounted')
     socketRef = null
 }
 
 // ── Public API (used by child hooks) ───────────────────────────────────────
 
-/** Send a typed JSON event to the server */
+/** Send a typed JSON event to the server.
+ *  If the socket is CONNECTING, the message is queued and sent once open.
+ *  If the socket is CLOSED or null, the message is dropped with a warning.
+ */
 export function socketSend(event: string, payload: object = {}) {
+    const msg = JSON.stringify({ event, payload })
     if (socketRef?.readyState === WebSocket.OPEN) {
-        socketRef.send(JSON.stringify({ event, payload }))
+        socketRef.send(msg)
+    } else if (socketRef?.readyState === WebSocket.CONNECTING) {
+        // Buffer — will be flushed in ws.onopen
+        pendingQueue.push(msg)
+        console.log(`[WS] Queued '${event}' (connecting...)`)
     } else {
         console.warn(`[WS] Cannot send '${event}' — socket not ready`)
     }
