@@ -20,6 +20,7 @@ import AddVehicleScreen from '../screens/driver/AddVehicleScreen';
 import DriverDocumentsScreen from '../screens/driver/DriverDocumentsScreen';
 import TechnicalVerificationScreen from '../screens/driver/TechnicalVerificationScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
+import CreateTripRequestScreen from '../screens/passenger/CreateTripRequestScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -105,6 +106,11 @@ const AppNavigator = () => {
           name="TechnicalVerification"
           component={TechnicalVerificationScreen}
           options={{ title: 'Vérification technique' }}
+        />
+        <Stack.Screen
+          name="CreateTripRequest"
+          component={CreateTripRequestScreen}
+          options={{ headerShown: false }}
         />
       </Stack.Group>
 
