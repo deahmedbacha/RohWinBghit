@@ -233,6 +233,56 @@ class TripsController {
     };
 
     /**
+     * GET /api/trips/requests?fromWilayaCode=&toWilayaCode=&date=
+     * Driver fetches open passenger requests matching their route.
+     */
+    getRequests = async (req, res) => {
+        try {
+            const { fromWilayaCode, toWilayaCode, date } = req.query;
+
+            let query = this.db('trip_requests')
+                .join('users', 'trip_requests.passenger_id', 'users.id')
+                .select(
+                    'trip_requests.*',
+                    'users.first_name',
+                    'users.last_name',
+                    'users.avatar_url',
+                    'users.rating_avg',
+                )
+                .where('trip_requests.status', 'open')
+                .where('trip_requests.expires_at', '>', new Date());
+
+            if (fromWilayaCode) query = query.where('trip_requests.from_wilaya_code', fromWilayaCode);
+            if (toWilayaCode) query = query.where('trip_requests.to_wilaya_code', toWilayaCode);
+            if (date) query = query.where('trip_requests.date', date);
+
+            const requests = await query.orderBy('trip_requests.created_at', 'desc').limit(50);
+
+            const formatted = requests.map(r => ({
+                id: r.id,
+                fromWilayaCode: r.from_wilaya_code,
+                toWilayaCode: r.to_wilaya_code,
+                date: r.date,
+                seats: r.seats,
+                status: r.status,
+                createdAt: r.created_at,
+                passenger: {
+                    id: r.passenger_id,
+                    firstName: r.first_name,
+                    lastName: r.last_name,
+                    avatarUrl: r.avatar_url,
+                    rating: parseFloat(r.rating_avg ?? 5),
+                },
+            }));
+
+            ResponseUtil.success(res, formatted, 'Trip requests retrieved');
+        } catch (error) {
+            console.error('Get trip requests error:', error);
+            ResponseUtil.error(res, 'Failed to get trip requests: ' + error.message);
+        }
+    };
+
+    /**
      * POST /api/trips/request
      * Passenger posts a trip request when no driver offers this route.
      * Body: { fromWilayaCode, toWilayaCode, date, seats }

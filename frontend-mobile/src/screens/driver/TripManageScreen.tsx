@@ -33,6 +33,7 @@ import { BlurView } from 'expo-blur';
 import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { tripsApi, bookingsApi } from '../../services/api';
+import http from '../../services/http';
 import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
 import { Button } from '../../components/common/Button';
 import { Typography } from '../../components/common/Typography';
@@ -72,6 +73,25 @@ export default function TripManageScreen({ route, navigation }: any) {
         },
     });
 
+    // Passenger trip requests matching this trip's route + date
+    const { data: passengerRequests = [], refetch: refetchRequests } = useQuery({
+        queryKey: ['trip-requests', trip?.from_wilaya_id, trip?.to_wilaya_id, trip?.departure_date],
+        enabled: !!trip?.from_wilaya_id && !!trip?.to_wilaya_id,
+        queryFn: async () => {
+            const date = trip?.departure_date
+                ? new Date(trip.departure_date).toISOString().split('T')[0]
+                : undefined;
+            const res = await http.get('/trips/requests', {
+                params: {
+                    fromWilayaCode: trip?.from_wilaya_id,
+                    toWilayaCode: trip?.to_wilaya_id,
+                    date,
+                },
+            });
+            return res.data.data || [];
+        },
+    });
+
     const updateBookingMutation = useMutation({
         mutationFn: ({ id, status }: { id: string; status: string }) =>
             bookingsApi.updateStatus(id, status),
@@ -96,9 +116,9 @@ export default function TripManageScreen({ route, navigation }: any) {
 
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
-        await Promise.all([refetchTrip(), refetchBookings()]);
+        await Promise.all([refetchTrip(), refetchBookings(), refetchRequests()]);
         setRefreshing(false);
-    }, [refetchTrip, refetchBookings]);
+    }, [refetchTrip, refetchBookings, refetchRequests]);
 
     const handleAction = (bookingId: string, action: 'confirmed' | 'cancelled', name: string) => {
         const isConfirm = action === 'confirmed';
@@ -272,7 +292,55 @@ export default function TripManageScreen({ route, navigation }: any) {
                     </LinearGradient>
                 </TouchableOpacity>
 
-                {/* 3. Pending Requests */}
+                {/* 3. Passenger Requests matching this route */}
+                {passengerRequests.length > 0 && (
+                    <View style={styles.section}>
+                        <View style={styles.sectionHeader}>
+                            <View style={styles.sectionTitleRow}>
+                                <NavIcon size={14} color={colors.primary} />
+                                <Typography variant="bodyBold" style={{ letterSpacing: 0.5, marginLeft: 8 }}>
+                                    PASSAGERS QUI CHERCHENT
+                                </Typography>
+                                <View style={styles.countBadge}>
+                                    <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '900' }}>
+                                        {passengerRequests.length}
+                                    </Typography>
+                                </View>
+                            </View>
+                        </View>
+                        {passengerRequests.map((req: any) => (
+                            <View key={req.id} style={[styles.bookingCard, { borderLeftWidth: 3, borderLeftColor: colors.primary + '40' }]}>
+                                <View style={styles.passengerRow}>
+                                    <Image
+                                        source={{ uri: req.passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${req.passenger?.firstName}&background=B94059&color=fff` }}
+                                        style={styles.passengerAvatar}
+                                    />
+                                    <View style={[styles.passengerMeta, { marginLeft: 12 }]}>
+                                        <Typography variant="bodyBold">
+                                            {req.passenger?.firstName} {req.passenger?.lastName?.[0]}.
+                                        </Typography>
+                                        <Typography variant="micro" color={colors.textMuted}>
+                                            {req.seats} place{req.seats > 1 ? 's' : ''} · ⭐ {req.passenger?.rating?.toFixed(1)}
+                                        </Typography>
+                                        <Typography variant="micro" color={colors.textMuted}>
+                                            Demande publiée {
+                                                new Date(req.createdAt).toLocaleDateString('fr-DZ', { day: 'numeric', month: 'short' })
+                                            }
+                                        </Typography>
+                                    </View>
+                                    <TouchableOpacity
+                                        style={styles.chatIcon}
+                                        onPress={() => navigation.navigate('ChatDetail', { otherUser: req.passenger })}
+                                    >
+                                        <MessageCircle size={20} color={colors.primary} />
+                                    </TouchableOpacity>
+                                </View>
+                            </View>
+                        ))}
+                    </View>
+                )}
+
+                {/* 4. Pending Requests (bookings) */}
                 {pendingBookings.length > 0 && (
                     <View style={styles.section}>
                         <View style={styles.sectionHeader}>
