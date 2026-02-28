@@ -66,6 +66,7 @@ const AdminController = require('./controllers/admin.controller');
 const PaymentsController = require('./controllers/payments.controller');
 const WilayasController = require('./controllers/wilayas.controller');
 const EarningsController = require('./controllers/earnings.controller');
+const RatingsController = require('./controllers/ratings.controller');
 
 // ---------------------------------------------
 // Route Factories
@@ -82,6 +83,7 @@ const adminRoutes = require('./routes/admin.routes');
 const paymentsRoutes = require('./routes/payments.routes');
 const wilayasRoutes = require('./routes/wilayas.routes');
 const earningsRoutes = require('./routes/earnings.routes');
+const ratingsRoutes = require('./routes/ratings.routes');
 
 // =============================================
 // App Setup
@@ -206,6 +208,7 @@ const adminController = new AdminController(deps);
 const paymentsController = new PaymentsController();
 const wilayasController = new WilayasController(deps);
 const earningsController = new EarningsController(deps);
+const ratingsController = new RatingsController(deps);
 
 // =============================================
 // Routes
@@ -238,6 +241,7 @@ app.use(`${apiPrefix}/admin`, adminRoutes(adminController));
 app.use(`${apiPrefix}/payments`, paymentsRoutes(paymentsController));
 app.use(`${apiPrefix}/wilayas`, wilayasRoutes(wilayasController));
 app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));
+app.use(`${apiPrefix}/ratings`, ratingsRoutes(ratingsController));
 
 // Error handling
 app.use(notFoundHandler);
