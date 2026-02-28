@@ -231,6 +231,54 @@ class TripsController {
             ResponseUtil.error(res, 'Failed to cancel trip');
         }
     };
+
+    /**
+     * POST /api/trips/request
+     * Passenger posts a trip request when no driver offers this route.
+     * Body: { fromWilayaCode, toWilayaCode, date, seats }
+     */
+    createRequest = async (req, res) => {
+        try {
+            const { fromWilayaCode, toWilayaCode, date, seats = 1 } = req.body;
+            const passengerId = req.user.userId;
+
+            if (!fromWilayaCode || !toWilayaCode || !date) {
+                return ResponseUtil.badRequest(res, 'fromWilayaCode, toWilayaCode and date are required');
+            }
+
+            // Prevent duplicate open requests for the same passenger + route + date
+            const existing = await this.db('trip_requests')
+                .where({
+                    passenger_id: passengerId,
+                    from_wilaya_code: fromWilayaCode,
+                    to_wilaya_code: toWilayaCode,
+                    date,
+                    status: 'open',
+                })
+                .first();
+
+            if (existing) {
+                return ResponseUtil.success(res, existing, 'Demande déjà publiée pour ce trajet');
+            }
+
+            const [request] = await this.db('trip_requests')
+                .insert({
+                    passenger_id: passengerId,
+                    from_wilaya_code: fromWilayaCode,
+                    to_wilaya_code: toWilayaCode,
+                    date,
+                    seats: Math.min(Math.max(parseInt(seats) || 1, 1), 8),
+                    status: 'open',
+                    expires_at: this.db.raw("NOW() + INTERVAL '7 days'"),
+                })
+                .returning('*');
+
+            ResponseUtil.created(res, request, 'Demande publiée avec succès');
+        } catch (error) {
+            console.error('Create trip request error:', error);
+            ResponseUtil.error(res, 'Failed to create trip request: ' + error.message);
+        }
+    };
 }
 
 module.exports = TripsController;

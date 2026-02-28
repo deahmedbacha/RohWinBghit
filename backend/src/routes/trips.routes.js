@@ -11,6 +11,7 @@ module.exports = (controller) => {
 
     router.get('/search', optionalAuth, controller.search);
     router.get('/my-trips', authenticate, controller.myTrips);
+    router.post('/request', authenticate, controller.createRequest);  // ← passenger trip request
     router.get('/:id', optionalAuth, controller.getById);
     router.post('/', authenticate, validate(createTripSchema), controller.create);
     router.put('/:id', authenticate, validate(updateTripSchema), controller.update);
