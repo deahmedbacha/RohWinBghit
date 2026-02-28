@@ -25,6 +25,23 @@ const FareService = require('./fare.service');
 const SurgeService = require('./surge.service');
 const redis = require('../config/redis');
 
+// ── Mapbox Directions helper (mirrors rides.controller — shared logic) ───────
+const MAPBOX_DIRECTIONS_URL = 'https://api.mapbox.com/directions/v5/mapbox/driving';
+async function fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
+    const token = process.env.MAPBOX_TOKEN;
+    if (!token) throw new Error('MAPBOX_TOKEN not configured');
+    const url = `${MAPBOX_DIRECTIONS_URL}/${pickupLng},${pickupLat};${dropoffLng},${dropoffLat}` +
+        `?access_token=${token}&overview=false&annotations=duration,distance`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.code !== 'Ok' || !data.routes?.length)
+        throw new Error('Mapbox route unavailable');
+    return {
+        distanceMeters: Math.round(data.routes[0].distance),
+        durationSeconds: Math.round(data.routes[0].duration),
+    };
+}
+
 // ── Constants ──────────────────────────────────────────────────────────────
 const OFFER_TIMEOUT_MS = 30_000;  // 30s for driver to accept/decline
 const SEARCH_RADIUS_KM = 10;      // Initial search radius
@@ -116,16 +133,27 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
     const driver = candidates[0];
     console.log(`[Matching] Offering ride ${rideId} to driver ${driver.driverId} (${driver.distanceKm}km away)`);
 
-    // Send offer to driver
+    // Fetch passenger info for the offer card
+    let passengerData;
+    try {
+        passengerData = await db('users').where({ id: rideData.passengerId }).first();
+    } catch { passengerData = {}; }
+
+    // Send offer to driver — field names match IncomingOffer TypeScript type exactly
     emit(driver.driverId, 'ride:offer', {
         rideId,
-        passenger: { id: rideData.passengerId },  // Expand from DB if needed
+        passenger: {
+            id: rideData.passengerId,
+            firstName: passengerData?.first_name ?? 'Passager',
+            lastName: passengerData?.last_name ?? '',
+            avatarUrl: passengerData?.avatar_url ?? null,
+            rating: parseFloat(passengerData?.rating_avg) || 5.0,
+        },
         pickup: { lat: rideData.pickupLat, lng: rideData.pickupLng, address: rideData.pickupAddress },
         dropoff: { lat: rideData.dropoffLat, lng: rideData.dropoffLng, address: rideData.dropoffAddress },
-        fare: rideData.finalFare / 100,    // DA
-        fareFormatted: FareService.formatDA(rideData.finalFare),
+        fareDa: rideData.finalFare / 100,    // ← mobile reads fareDa
         surgeMultiplier: rideData.surgeMultiplier,
-        distanceToPickupKm: driver.distanceKm,
+        distanceToPickupM: Math.round(driver.distanceKm * 1000),  // ← mobile reads distanceToPickupM
         earnings: FareService.calculateEarnings(rideData.finalFare),
     });
 
@@ -158,20 +186,32 @@ async function handleMessage(userId, role, event, payload, db) {
 
             if (event === 'driver:go_online') {
                 const { vehicleId, lat, lng } = payload;
-                if (!vehicleId || !lat || !lng) return;
+                if (!vehicleId) {
+                    emit(userId, 'error', { code: 'MISSING_VEHICLE', message: 'vehicleId required to go online.' });
+                    return;
+                }
 
                 // Fetch driver meta from DB for rating snapshot
                 const user = await db('users').where({ id: userId }).first();
                 const vehicle = await db('vehicles').where({ id: vehicleId, owner_id: userId }).first();
-                if (!vehicle) return;
+                if (!vehicle) {
+                    emit(userId, 'error', { code: 'VEHICLE_NOT_FOUND', message: 'Vehicle not found or not owned by you.' });
+                    return;
+                }
 
-                await LocationService.setOnline({
-                    driverId: userId, lat, lng,
-                    vehicleId,
-                    seats: vehicle.seats_available || 4,
-                    rating: parseFloat(user.rating_avg) || 5.0,
-                });
-                console.log(`[WS] Driver ${userId} went online at (${lat}, ${lng})`);
+                // lat/lng optional — driver may go online before first GPS fix.
+                // First driver:location_update will register them in the GEO pool.
+                if (lat && lng) {
+                    await LocationService.setOnline({
+                        driverId: userId, lat, lng,
+                        vehicleId,
+                        seats: vehicle.seats_available || 4,
+                        rating: parseFloat(user.rating_avg) || 5.0,
+                    });
+                    console.log(`[WS] Driver ${userId} went online at (${lat}, ${lng})`);
+                } else {
+                    console.log(`[WS] Driver ${userId} went online (no GPS coords yet).`);
+                }
             }
 
             else if (event === 'driver:go_offline') {
@@ -180,20 +220,30 @@ async function handleMessage(userId, role, event, payload, db) {
             }
 
             else if (event === 'driver:location_update') {
-                const { lat, lng } = payload;
+                const { lat, lng, heading } = payload;
                 if (!lat || !lng) return;
 
                 await LocationService.updateLocation(userId, lat, lng);
 
-                // Broadcast to passenger if on an active ride
+                // Broadcast to passenger if on an active ride — include rough ETA
                 const client = getClient(userId);
                 if (client?.rideId) {
                     const ride = await db('rides').where({ id: client.rideId }).first();
                     if (ride?.passenger_id) {
-                        emit(ride.passenger_id, 'ride:driver_location', { lat, lng, heading: payload.heading });
+                        // Rough ETA: distance from driver to dropoff / avg 30km/h city speed
+                        const dLat = (ride.dropoff_lat - lat) * 111000;
+                        const dLng = (ride.dropoff_lng - lng) * 111000 * Math.cos(lat * Math.PI / 180);
+                        const distM = Math.sqrt(dLat * dLat + dLng * dLng);
+                        const etaSec = Math.round(distM / (30000 / 3600));  // 30km/h in m/s
+                        emit(ride.passenger_id, 'ride:driver_location', {
+                            lat, lng,
+                            heading: heading ?? 0,
+                            etaSec,   // ← mobile reads etaSec for ETA display + auto-promote
+                        });
                     }
                 }
             }
+
 
             else if (event === 'ride:accept') {
                 const { rideId } = payload;
@@ -223,15 +273,26 @@ async function handleMessage(userId, role, event, payload, db) {
                 const driverClient = getClient(userId);
                 if (driverClient) driverClient.rideId = rideId;
 
-                // Notify passenger
+                // Notify passenger — field names match DriverInfo TypeScript type exactly
                 const driver = await db('users').where({ id: userId }).first();
                 const vehicle = await db('vehicles').where({ id: ride.vehicle_id }).first();
                 emit(ride.passenger_id, 'ride:matched', {
                     rideId,
-                    driver: { id: userId, firstName: driver.first_name, lastName: driver.last_name, rating: driver.rating_avg, phone: driver.phone },
-                    vehicle: vehicle ? { make: vehicle.make, model: vehicle.model, color: vehicle.color, plate: vehicle.license_plate_encrypted } : null,
-                    fare: offerEntry.rideData.finalFare / 100,
-                    fareFormatted: FareService.formatDA(offerEntry.rideData.finalFare),
+                    driver: {
+                        id: userId,
+                        firstName: driver.first_name,
+                        lastName: driver.last_name,
+                        avatarUrl: driver.avatar_url ?? null,
+                        rating: parseFloat(driver.rating_avg) || 5.0,
+                    },
+                    vehicle: vehicle ? {
+                        make: vehicle.make,
+                        model: vehicle.model,
+                        color: vehicle.color,
+                        plateNumber: vehicle.plate_number,  // ← mobile reads plateNumber
+                    } : null,
+                    fareDa: offerEntry.rideData.finalFare / 100,  // ← mobile reads fareDa
+                    etaSec: 0,  // Will be refined by driver:location_update events
                 });
 
                 // Notify driver with full pickup details
@@ -316,10 +377,14 @@ async function handleMessage(userId, role, event, payload, db) {
                 const interval = locationBroadcasts.get(rideId);
                 if (interval) { clearInterval(interval); locationBroadcasts.delete(rideId); }
 
-                // Notify both parties
-                const fareInfo = { fare: ride.final_fare / 100, fareFormatted: FareService.formatDA(ride.final_fare), duration: ride.duration_seconds, distance: ride.distance_meters };
+                // Notify both parties — field names match CompletedRide TypeScript type
+                const fareInfo = {
+                    fareDa: ride.final_fare / 100,  // ← mobile reads fareDa
+                    durationSec: ride.duration_seconds,  // ← mobile reads durationSec
+                    distanceM: ride.distance_meters,   // ← mobile reads distanceM
+                };
                 emit(ride.passenger_id, 'ride:completed', { rideId, ...fareInfo });
-                emit(userId, 'ride:completed', { rideId, earnings: netAmount / 100, ...fareInfo });
+                emit(userId, 'ride:completed', { rideId, earningsDa: netAmount / 100, ...fareInfo });
 
                 console.log(`[WS] Ride ${rideId} completed. Driver earnings: ${netAmount / 100} DA`);
             }
@@ -329,7 +394,34 @@ async function handleMessage(userId, role, event, payload, db) {
         else if (role === 'passenger') {
 
             if (event === 'ride:request') {
-                const { pickupLat, pickupLng, pickupAddress, dropoffLat, dropoffLng, dropoffAddress, distanceMeters, durationSeconds, paymentMethod } = payload;
+                // Mobile sends pickupAddr/dropoffAddr — accept both spellings for robustness
+                const {
+                    pickupLat, pickupLng,
+                    dropoffLat, dropoffLng,
+                    paymentMethod,
+                } = payload;
+                const pickupAddress = payload.pickupAddress ?? payload.pickupAddr ?? null;
+                const dropoffAddress = payload.dropoffAddress ?? payload.dropoffAddr ?? null;
+
+                if (!pickupLat || !pickupLng || !dropoffLat || !dropoffLng) {
+                    emit(userId, 'error', { code: 'MISSING_COORDS', message: 'Pickup and dropoff coordinates are required.' });
+                    return;
+                }
+
+                // Get route from Mapbox (mobile may not send distanceMeters/durationSeconds)
+                let distanceMeters = payload.distanceMeters;
+                let durationSeconds = payload.durationSeconds;
+                if (!distanceMeters || !durationSeconds) {
+                    try {
+                        const route = await fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat);
+                        distanceMeters = route.distanceMeters;
+                        durationSeconds = route.durationSeconds;
+                    } catch (routeErr) {
+                        console.error('[Matching] Mapbox route error:', routeErr.message);
+                        emit(userId, 'error', { code: 'ROUTE_UNAVAILABLE', message: 'Route service unavailable. Please try again.' });
+                        return;
+                    }
+                }
 
                 // Get surge multiplier for this zone
                 const surgeMultiplier = await SurgeService.getMultiplier(db);
@@ -355,11 +447,10 @@ async function handleMessage(userId, role, event, payload, db) {
                     payment_method: paymentMethod || 'cash',
                 }).returning('*');
 
-                // Tell passenger we're searching
+                // Tell passenger we're searching — estimatedFareDa matches mobile field
                 emit(userId, 'ride:searching', {
                     rideId: ride.id,
-                    fare: fareCalc.finalFareDA,
-                    fareFormatted: FareService.formatDA(fareCalc.finalFareCentimes),
+                    estimatedFareDa: fareCalc.finalFareDA,  // ← mobile reads estimatedFareDa
                     breakdown: fareCalc.breakdown,
                     surgeMultiplier: fareCalc.surgeMultiplier,
                 });

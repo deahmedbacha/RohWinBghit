@@ -138,14 +138,15 @@ export function useDriverSession() {
         const onConfirmed = (p: {
             rideId: string
             passenger: any
-            pickupCoords: { lat: number; lng: number }
+            pickup: { lat: number; lng: number; address: string }  // server sends nested pickup object
+            dropoff: { lat: number; lng: number; address: string }
         }) => {
             clearOfferTimer()
             setIncomingOffer(null)
             setOfferStatus('accepted')
             setActiveRideId(p.rideId)
             setPassenger(p.passenger)
-            setPickupCoords(p.pickupCoords)
+            setPickupCoords({ lat: p.pickup.lat, lng: p.pickup.lng })  // fix: was p.pickupCoords (undefined)
             setDriverStatus('busy')
         }
 
@@ -192,7 +193,21 @@ export function useDriverSession() {
     /** Put driver online — joins Redis GEO pool, starts GPS stream */
     const goOnline = useCallback(async (vehicleId: string) => {
         currentVehicleId.current = vehicleId
-        socketSend('driver:go_online', { vehicleId })
+
+        // Try to get current position to send with go_online.
+        // Server now accepts go_online without coords (first location_update registers GEO).
+        let lat: number | undefined;
+        let lng: number | undefined;
+        try {
+            const { status } = await Location.requestForegroundPermissionsAsync()
+            if (status === 'granted') {
+                const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
+                lat = pos.coords.latitude
+                lng = pos.coords.longitude
+            }
+        } catch { /* GPS unavailable — server will get coords on first location_update */ }
+
+        socketSend('driver:go_online', { vehicleId, lat, lng })
         setDriverStatus('online')
         await startLocationStream()
     }, [setDriverStatus, startLocationStream])

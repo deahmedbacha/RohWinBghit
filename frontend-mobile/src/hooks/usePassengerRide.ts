@@ -46,7 +46,7 @@ export function usePassengerRide() {
         const onSearching = (p: { rideId: string; estimatedFareDa: number }) => {
             setRideId(p.rideId)
             setRideStatus('searching')
-            setEstimatedFare(p.estimatedFareDa)
+            setEstimatedFare(p.estimatedFareDa)  // server now emits estimatedFareDa
         }
 
         // Driver confirmed — show driver info + ETA card
@@ -58,15 +58,20 @@ export function usePassengerRide() {
             fareDa: number
         }) => {
             setRideStatus('matched')
-            setEstimatedFare(p.fareDa)
+            setEstimatedFare(p.fareDa)   // server now emits fareDa
             setDriver({
                 id: p.driver.id,
                 firstName: p.driver.firstName,
                 lastName: p.driver.lastName,
                 avatarUrl: p.driver.avatarUrl ?? null,
-                rating: p.driver.rating,
-                vehicle: p.vehicle,
-                eta: p.etaSec,
+                rating: parseFloat(p.driver.rating) || 5.0,
+                vehicle: p.vehicle ? {
+                    make: p.vehicle.make,
+                    model: p.vehicle.model,
+                    color: p.vehicle.color,
+                    plateNumber: p.vehicle.plateNumber,  // server now emits plateNumber
+                } : { make: '', model: '', color: '', plateNumber: '' },
+                eta: p.etaSec ?? 0,
             })
         }
 
@@ -95,9 +100,9 @@ export function usePassengerRide() {
         // Trip finished — triggers payment + RatingModal
         const onCompleted = (p: {
             rideId: string
-            fareDa: number
-            durationSec: number
-            distanceM: number
+            fareDa: number       // server emits fareDa
+            durationSec: number  // server emits durationSec
+            distanceM: number   // server emits distanceM
         }) => {
             setRideStatus('completed')
             setCompletedRide({
@@ -167,11 +172,13 @@ export function usePassengerRide() {
         socketSend('ride:request', {
             pickupLat: req.pickupLat,
             pickupLng: req.pickupLng,
-            pickupAddr: req.pickupAddr,
+            pickupAddress: req.pickupAddr,    // server reads pickupAddress (also accepts pickupAddr fallback)
             dropoffLat: req.dropoffLat,
             dropoffLng: req.dropoffLng,
-            dropoffAddr: req.dropoffAddr,
+            dropoffAddress: req.dropoffAddr,   // server reads dropoffAddress
             paymentMethod: req.paymentMethod,
+            // distanceMeters + durationSeconds intentionally omitted here —
+            // matching.service.js now calls Mapbox itself when these are missing.
         })
     }, [resetPassengerRide])
 
