@@ -37,10 +37,16 @@ const getBaseUrl = (): string => {
 export const API_URL = getBaseUrl()
 
 /**
+ * WebSocket URL — derived from API_URL by swapping http→ws scheme.
+ * The backend attaches its WS server at /ws on the same port.
+ * e.g.  http://10.0.2.2:8080/api  →  ws://10.0.2.2:8080/ws
+ */
+export const WS_URL = API_URL.replace(/^http/, 'ws').replace(/\/api$/, '/ws')
+
+/**
  * Quick setup for physical device testing:
  * 1. Find your machine's local IP:  macOS → System Settings → Wi-Fi → Details
  * 2. In frontend-mobile/.env (create if missing), add:
  *      EXPO_PUBLIC_API_URL=http://<YOUR_IP>:8080/api
  * 3. Restart Expo (npx expo start --clear)
  */
-
