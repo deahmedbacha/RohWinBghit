@@ -16,7 +16,7 @@
 
 import React, { useState, useRef, useCallback, useEffect } from 'react'
 import {
-    View, Text, StyleSheet, TouchableOpacity, TextInput,
+    View, Text, StyleSheet, TouchableOpacity,
     Animated, ActivityIndicator, KeyboardAvoidingView,
     Platform, StatusBar, Alert,
 } from 'react-native'
@@ -27,6 +27,7 @@ import * as Location from 'expo-location'
 import { usePassengerRide } from '../../hooks/usePassengerRide'
 import { useAuthStore } from '../../store/authStore'
 import RatingModal from '../../components/common/RatingModal'
+import LocationSearchInput from '../../components/common/LocationSearchInput'
 import http from '../../services/http'
 
 MapboxGL.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '')
@@ -157,7 +158,7 @@ function DriverCard({ onCancel }: { onCancel: () => void }) {
                 <View style={dc.info}>
                     <Text style={dc.name}>{driver.firstName} {driver.lastName}</Text>
                     <Text style={dc.vehicle}>
-                        {driver.vehicle.color} {driver.vehicle.label} · {driver.vehicle.plateNumber}
+                        {driver.vehicle.color} {driver.vehicle.make} {driver.vehicle.model} · {driver.vehicle.plateNumber}
                     </Text>
                     <Text style={dc.rating}>⭐ {driver.rating.toFixed(1)}</Text>
                 </View>
@@ -438,37 +439,46 @@ export default function PassengerHomeScreen() {
                         <>
                             <Text style={s.panelTitle}>Où allez-vous ?</Text>
 
-                            <View style={s.inputWrap}>
-                                <View style={[s.inputDot, { backgroundColor: C.green }]} />
-                                <TextInput
-                                    style={s.input}
-                                    placeholder="Lieu de départ"
-                                    placeholderTextColor={C.dim}
-                                    value={pickupAddr}
-                                    onChangeText={setPickupAddr}
-                                />
-                            </View>
+                            {/* Pickup — auto reverse-geocodes GPS on mount */}
+                            <LocationSearchInput
+                                label="Lieu de départ"
+                                dotColor={C.green}
+                                value={pickupAddr}
+                                autoReverseGPS
+                                userLocation={mapCenter}
+                                onSelect={(result) => {
+                                    setPickupAddr(result.fullAddress)
+                                    setPickupCoords({ lat: result.lat, lng: result.lng })
+                                    cameraRef.current?.setCamera({
+                                        centerCoordinate: [result.lng, result.lat],
+                                        zoomLevel: 15,
+                                        animationDuration: 600,
+                                    })
+                                }}
+                                testID="pickup-input"
+                            />
 
-                            <View style={s.inputWrap}>
-                                <View style={[s.inputDot, { backgroundColor: C.red }]} />
-                                <TextInput
-                                    style={s.input}
-                                    placeholder="Destination"
-                                    placeholderTextColor={C.dim}
-                                    value={dropoffAddr}
-                                    onChangeText={setDropoffAddr}
-                                    onEndEditing={() => {
-                                        /**
-                                         * TODO (production): replace with Mapbox Search geocoder.
-                                         * const result = await geocode(dropoffAddr)
-                                         * setDropoffCoords({ lat: result.lat, lng: result.lng })
-                                         */
-                                        if (dropoffAddr.length > 3) {
-                                            setDropoffCoords({ lat: 36.720, lng: 3.110 })
-                                        }
-                                    }}
-                                />
-                            </View>
+                            {/* Dropoff — triggers fare estimate fetch on selection */}
+                            <LocationSearchInput
+                                label="Destination"
+                                dotColor={C.red}
+                                value={dropoffAddr}
+                                onSelect={(result) => {
+                                    setDropoffAddr(result.fullAddress)
+                                    setDropoffCoords({ lat: result.lat, lng: result.lng })
+                                    if (pickupCoords) {
+                                        cameraRef.current?.setCamera({
+                                            centerCoordinate: [
+                                                (pickupCoords.lng + result.lng) / 2,
+                                                (pickupCoords.lat + result.lat) / 2,
+                                            ],
+                                            zoomLevel: 12,
+                                            animationDuration: 800,
+                                        })
+                                    }
+                                }}
+                                testID="dropoff-input"
+                            />
 
                             {estimateLoading && (
                                 <View style={s.loadingRow}>
@@ -563,14 +573,6 @@ const s = StyleSheet.create({
         shadowOpacity: 0.3, shadowRadius: 12, elevation: 20,
     },
     panelTitle: { color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 14 },
-
-    inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-    inputDot: { width: 10, height: 10, borderRadius: 5 },
-    input: {
-        flex: 1, backgroundColor: C.card, borderRadius: 12,
-        borderWidth: 1, borderColor: C.border,
-        color: C.text, fontSize: 14, padding: 12,
-    },
 
     loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
     loadingText: { color: C.sub, fontSize: 14 },
