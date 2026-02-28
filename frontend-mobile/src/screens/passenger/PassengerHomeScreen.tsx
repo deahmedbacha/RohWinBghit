@@ -342,10 +342,10 @@ export default function PassengerHomeScreen() {
         requestRide({
             pickupLat: pickupCoords.lat,
             pickupLng: pickupCoords.lng,
-            pickupAddr: pickupAddr || 'Lieu de départ',
+            pickupAddress: pickupAddr || 'Lieu de départ',  // FIX #8 — key renamed to match RideRequest
             dropoffLat: dropoffCoords.lat,
             dropoffLng: dropoffCoords.lng,
-            dropoffAddr: dropoffAddr || 'Destination',
+            dropoffAddress: dropoffAddr || 'Destination',     // FIX #8 — key renamed to match RideRequest
             paymentMethod: 'cash',
         })
         setEstimate(null)
