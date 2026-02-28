@@ -67,6 +67,7 @@ const PaymentsController = require('./controllers/payments.controller');
 const WilayasController = require('./controllers/wilayas.controller');
 const EarningsController = require('./controllers/earnings.controller');
 const RatingsController = require('./controllers/ratings.controller');
+const RidesController = require('./controllers/rides.controller');
 
 // ---------------------------------------------
 // Route Factories
@@ -84,6 +85,7 @@ const paymentsRoutes = require('./routes/payments.routes');
 const wilayasRoutes = require('./routes/wilayas.routes');
 const earningsRoutes = require('./routes/earnings.routes');
 const ratingsRoutes = require('./routes/ratings.routes');
+const ridesRoutes = require('./routes/rides.routes');
 
 // =============================================
 // App Setup
@@ -194,7 +196,7 @@ const upload = multer({
 // =============================================
 // Controller Initialization (Dependency Injection)
 // =============================================
-const deps = { db, userModel, tripModel, bookingModel, reviewModel, vehicleModel, wilayaModel, routeModel, chatModel, upload };
+const deps = { db, redis, userModel, tripModel, bookingModel, reviewModel, vehicleModel, wilayaModel, routeModel, chatModel, upload };
 
 const authController = new AuthController(deps);
 const tripsController = new TripsController(deps);
@@ -209,6 +211,7 @@ const paymentsController = new PaymentsController();
 const wilayasController = new WilayasController(deps);
 const earningsController = new EarningsController(deps);
 const ratingsController = new RatingsController(deps);
+const ridesController = new RidesController(deps);
 
 // =============================================
 // Routes
@@ -242,6 +245,7 @@ app.use(`${apiPrefix}/payments`, paymentsRoutes(paymentsController));
 app.use(`${apiPrefix}/wilayas`, wilayasRoutes(wilayasController));
 app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));
 app.use(`${apiPrefix}/ratings`, ratingsRoutes(ratingsController));
+app.use(`${apiPrefix}/rides`, ridesRoutes(ridesController));
 
 // Error handling
 app.use(notFoundHandler);
