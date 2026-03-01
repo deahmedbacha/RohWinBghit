@@ -6,8 +6,8 @@ import React from 'react';
 import { WILAYAS_STR } from '../constants/wilayas';
 
 // Import Assets
-import heroBg from '../Image/screen5.png';
-import securityImg from '../Image/screen6.png';
+const heroBg = 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=2000';
+const securityImg = 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1000';
 
 // ─── Wilaya Select ───────────────────────────────────────────
 const HeroWilayaSelect: React.FC<{
@@ -203,8 +203,8 @@ const Home = () => {
       <section className="relative bg-slate-900 pt-16 pb-20 overflow-visible">
         {/* Background image */}
         <div className="absolute inset-0">
-          <img src={heroBg} alt="Covoiturage" className="w-full h-full object-cover opacity-30" />
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-900/80 via-slate-900/60 to-slate-900/90" />
+          <img src={heroBg} alt="Covoiturage" className="w-full h-full object-cover opacity-20" />
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-900/90 via-slate-900/40 to-slate-900/90" />
         </div>
 
         {/* Hero text — centered */}

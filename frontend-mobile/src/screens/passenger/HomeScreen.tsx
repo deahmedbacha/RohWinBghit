@@ -134,8 +134,8 @@ const HomeScreen = () => {
       {/* Background Layer */}
       <View style={StyleSheet.absoluteFill}>
         <Image
-          source={require('../../Image/screen2.png')}
-          style={styles.fullPageBackground}
+          source={require('../../Image/full_page_zellige_background_image.png')}
+          style={[styles.fullPageBackground, { opacity: 0.1 }]}
           contentFit="cover"
         />
       </View>
@@ -162,9 +162,9 @@ const HomeScreen = () => {
         {/* Hero Illustration */}
         <View style={styles.heroIllustrationContainer}>
           <Image
-            source={require('../../Image/screen3.png')}
+            source={{ uri: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=2000' }}
             style={styles.heroIllustration}
-            contentFit="cover" // Important pour remplir la zone sans déformer
+            contentFit="cover"
             transition={1000}
           />
           {/* CORRECTION ICI */}
