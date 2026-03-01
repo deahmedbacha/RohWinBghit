@@ -135,7 +135,7 @@ const HomeScreen = () => {
       <View style={StyleSheet.absoluteFill}>
         <Image
           source={require('../../Image/full_page_zellige_background_image.png')}
-          style={[styles.fullPageBackground, { opacity: 0.1 }]}
+          style={styles.fullPageBackground}
           contentFit="cover"
         />
       </View>
@@ -162,7 +162,7 @@ const HomeScreen = () => {
         {/* Hero Illustration */}
         <View style={styles.heroIllustrationContainer}>
           <Image
-            source={{ uri: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=2000' }}
+            source={{ uri: 'https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?q=80&w=2070&auto=format&fit=crop' }}
             style={styles.heroIllustration}
             contentFit="cover"
             transition={1000}
@@ -505,7 +505,7 @@ const HomeScreen = () => {
 
 const styles = StyleSheet.create({
   mainContainer: { flex: 1, backgroundColor: 'transparent' },
-  fullPageBackground: { ...StyleSheet.absoluteFillObject, opacity: 1 },
+  fullPageBackground: { ...StyleSheet.absoluteFillObject, opacity: 0.05 },
   scrollContent: { paddingBottom: 100 },
 
   // Header

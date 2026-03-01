@@ -13,6 +13,7 @@ import {
     Text,
     BackHandler,
     Modal,
+    Image,
     FlatList,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -24,7 +25,22 @@ import { authApi, userApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { API_URL } from '../../constants/config';
 import * as Haptics from 'expo-haptics';
-import { User, Car, ChevronDown, Search, X } from 'lucide-react-native';
+import {
+    User,
+    Car,
+    ChevronDown,
+    Search,
+    X,
+    ArrowRight,
+    ArrowLeft,
+    Smartphone,
+    Info,
+    Check,
+    UserCircle,
+    Navigation,
+    UserCircle2,
+    CheckCircle2
+} from 'lucide-react-native';
 import { WILAYAS } from '../../constants/wilayas';
 
 const { width, height } = Dimensions.get('window');
@@ -231,9 +247,9 @@ const AuthFlowScreen = () => {
     // Initialise intelligemment selon l'état existant pour éviter les boucles au redémarrage/remount
     const user = useAuthStore((s) => s.user);
 
-    const [step, setStep] = useState<'role' | 'phone' | 'otp' | 'profile'>(() => {
+    const [step, setStep] = useState<'onboarding' | 'role' | 'phone' | 'otp' | 'profile'>(() => {
         if (user && (!user.firstName || user.firstName === 'Utilisateur')) return 'profile';
-        return 'role';
+        return 'onboarding';
     });
 
     // Instead of relying on user.role which often defaults to passenger in backend for new users, Let's maintain local state if it exists.
@@ -305,7 +321,7 @@ const AuthFlowScreen = () => {
     }, [step]);
 
     // Handle smooth step transitions
-    const transitionTo = (nextStep: 'role' | 'phone' | 'otp' | 'profile') => {
+    const transitionTo = (nextStep: 'onboarding' | 'role' | 'phone' | 'otp' | 'profile') => {
         Animated.parallel([
             Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
             Animated.timing(slideAnim, { toValue: 10, duration: 150, useNativeDriver: true }),
@@ -475,265 +491,315 @@ const AuthFlowScreen = () => {
 
     // ─── RENDUS DES ETAPES ──────────────────────────────────────────────────────
 
+    const renderOnboardingStep = () => (
+        <View style={styles.onboardingContainer}>
+            <View style={styles.zelligePattern} />
+
+            <View style={styles.headerAction}>
+                <TouchableOpacity onPress={() => transitionTo('role')}>
+                    <Typography variant="bodyBold" color={colors.primary} style={{ opacity: 0.8, letterSpacing: 1.2 }}>PASSER</Typography>
+                </TouchableOpacity>
+            </View>
+
+            <View style={styles.heroSection}>
+                <LinearGradient
+                    colors={['rgba(238, 17, 54, 0.1)', 'transparent']}
+                    style={styles.heroGradient}
+                />
+                <View style={styles.carIllustrationContainer}>
+                    <Animated.Image
+                        source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA_F7YLdj7xBmt-H8UPA0XOOSgIMAHSMNi3GXxxWl83RHfSAHWwUUivUM_p5-I5iBHczAomhRMvFuJi-BwEZ_ndr84C-RIO6ZZ9o15ANHMfl6_TAZz5CCE1MyuzQUPgIbrdQzcWbISkhyHgNDIIuJul3fuqYW__lqJ7c9OV7I2KQcSlYhfvKw5tCDvYV5BW8tAjZnDrlEduAHprVfasY8mKmHxHdNwqH77PcBTjZxwLaAKKBcSozDrAR0TQBnSHTsMgt_cA5TKflYA' }}
+                        style={styles.carIllustration}
+                        resizeMode="contain"
+                    />
+                </View>
+            </View>
+
+            <View style={styles.onboardingContent}>
+                <Typography variant="hero" align="center" style={{ fontSize: 36, lineHeight: 42 }}>Commandez un VTC</Typography>
+                <Typography variant="body" color={colors.textSecondary} align="center" style={styles.onboardingDesc}>
+                    Voyagez avec élégance et confort partout en Algérie avec nos chauffeurs partenaires.
+                </Typography>
+
+                <View style={styles.indicators}>
+                    <View style={styles.indicatorActive} />
+                    <View style={styles.indicatorDot} />
+                    <View style={styles.indicatorDot} />
+                </View>
+            </View>
+
+            <View style={styles.footerAction}>
+                <TouchableOpacity
+                    style={styles.primaryButton}
+                    onPress={() => transitionTo('role')}
+                >
+                    <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>Suivant</Typography>
+                    <ArrowRight size={20} color="white" strokeWidth={2.5} />
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+
     const renderRoleStep = () => (
-        <View style={styles.stepContainer}>
-            <Typography variant="h2" align="center" style={{ marginBottom: 30 }}>
-                Choisissez votre espace
-            </Typography>
+        <View style={styles.roleContainer}>
+            <View style={styles.stepHeader}>
+                <TouchableOpacity onPress={() => transitionTo('onboarding')} style={styles.backBtn}>
+                    <ArrowLeft size={24} color={colors.textPrimary} />
+                </TouchableOpacity>
+                <Typography variant="captionBold" color={colors.primary} style={{ letterSpacing: 2 }}>ROHWINBGHIT</Typography>
+                <View style={{ width: 44 }} />
+            </View>
 
-            <TouchableOpacity
-                style={styles.choiceBtn}
-                onPress={() => handleRoleSelect('passenger')}
-            >
-                <View style={styles.roleIcon}>
-                    <User size={32} color={colors.primary} />
-                </View>
-                <View style={styles.roleContent}>
-                    <Typography variant="h3">Je voyage</Typography>
-                    <Typography variant="caption" color={colors.textSecondary}>
-                        Trouvez un trajet (Passager)
-                    </Typography>
-                </View>
-            </TouchableOpacity>
+            <View style={styles.roleTitleContainer}>
+                <Typography variant="h2" align="center" style={{ fontSize: 32 }}>Choisissez votre rôle</Typography>
+                <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginTop: 8 }}>
+                    Comment souhaitez-vous utiliser RohWinBghit aujourd'hui ?
+                </Typography>
+            </View>
 
-            <TouchableOpacity
-                style={styles.choiceBtn}
-                onPress={() => handleRoleSelect('driver')}
-            >
-                <View style={styles.roleIcon}>
-                    <Car size={32} color={colors.primary} />
-                </View>
-                <View style={styles.roleContent}>
-                    <Typography variant="h3">Je conduis</Typography>
-                    <Typography variant="caption" color={colors.textSecondary}>
-                        Proposez un trajet (Chauffeur)
-                    </Typography>
-                </View>
-            </TouchableOpacity>
+            <View style={styles.roleGrid}>
+                <TouchableOpacity
+                    style={[styles.roleCard, selectedRole === 'passenger' && styles.roleCardActive]}
+                    onPress={() => handleRoleSelect('passenger')}
+                >
+                    <View style={[styles.roleIconCircle, selectedRole === 'passenger' && { backgroundColor: 'rgba(238, 17, 54, 0.1)' }]}>
+                        <UserCircle size={40} color={selectedRole === 'passenger' ? colors.primary : colors.textMuted} strokeWidth={1} />
+                    </View>
+                    <Typography variant="bodyBold" align="center" style={{ fontSize: 18 }}>Je suis Passager</Typography>
+                    {selectedRole === 'passenger' && (
+                        <View style={styles.selectionCheck}>
+                            <Check size={14} color="white" strokeWidth={3} />
+                        </View>
+                    )}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={[styles.roleCard, selectedRole === 'driver' && styles.roleCardActive]}
+                    onPress={() => handleRoleSelect('driver')}
+                >
+                    <View style={[styles.roleIconCircle, selectedRole === 'driver' && { backgroundColor: 'rgba(238, 17, 54, 0.1)' }]}>
+                        <Navigation size={40} color={selectedRole === 'driver' ? colors.primary : colors.textMuted} strokeWidth={1} />
+                    </View>
+                    <Typography variant="bodyBold" align="center" style={{ fontSize: 18 }}>Je suis Chauffeur</Typography>
+                    {selectedRole === 'driver' && (
+                        <View style={styles.selectionCheck}>
+                            <Check size={14} color="white" strokeWidth={3} />
+                        </View>
+                    )}
+                </TouchableOpacity>
+            </View>
+
+            <View style={styles.footerAction}>
+                <TouchableOpacity
+                    style={[styles.primaryButton, !selectedRole && styles.primaryButtonDisabled]}
+                    onPress={() => { if (selectedRole) transitionTo('phone'); }}
+                    disabled={!selectedRole}
+                >
+                    <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>Continuer</Typography>
+                    <ArrowRight size={20} color="white" strokeWidth={2.5} />
+                </TouchableOpacity>
+                <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 16, paddingHorizontal: 40 }}>
+                    Vous pourrez changer de rôle à tout moment depuis les paramètres.
+                </Typography>
+            </View>
         </View>
     );
 
     const renderPhoneStep = () => (
-        <View style={styles.stepContainer}>
-            <Typography variant="h2" align="center" style={{ marginBottom: 10 }}>
-                Bienvenue
-            </Typography>
-            <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginBottom: 30 }}>
-                Entrez votre numéro pour continuer
-            </Typography>
-
-            <View style={styles.phoneRow}>
-                <View style={styles.countryCode}>
-                    <Text style={styles.flag}>🇩🇿</Text>
-                    <Text style={styles.countryCodeText}>+213</Text>
+        <View style={styles.onboardingContainer}>
+            <View style={styles.stepHeader}>
+                <TouchableOpacity onPress={() => transitionTo('role')} style={styles.backBtn}>
+                    <ArrowLeft size={24} color={colors.textPrimary} />
+                </TouchableOpacity>
+                <View style={styles.progressLineContainer}>
+                    <View style={[styles.progressLineActive, { width: '33.3%' }]} />
+                    <View style={styles.progressLineBg} />
+                    <View style={styles.progressLineBg} />
                 </View>
-                <TextInput
-                    style={styles.inputField}
-                    placeholder="7 70 00 00 00"
-                    value={phone}
-                    onChangeText={(v) => setPhone(v.replace(/[^0-9]/g, '').slice(0, 9))}
-                    keyboardType="phone-pad"
-                    maxLength={9}
-                    autoFocus={Platform.OS === 'ios'}
-                    placeholderTextColor="#94A3B8"
-                />
+                <View style={{ width: 44 }} />
             </View>
 
-            <Button
-                title="Continuer"
-                onPress={handleSendOtp}
-                loading={isLoading}
-                disabled={phone.length !== 9}
-                style={{ marginTop: 20 }}
-            />
+            <View style={styles.phoneTitleContainer}>
+                <Typography variant="h2" style={{ fontSize: 32 }}>Quel est votre numéro ?</Typography>
+                <Typography variant="body" color={colors.textSecondary} style={{ marginTop: 12, fontSize: 18, lineHeight: 26 }}>
+                    Nous vous enverrons un code par SMS pour valider votre compte.
+                </Typography>
+            </View>
 
-            <TouchableOpacity onPress={() => transitionTo('role')} style={styles.linkButton}>
-                <Text style={styles.linkText}>Changer l'espace sélectionné</Text>
-            </TouchableOpacity>
+            <View style={styles.phoneInputSection}>
+                <Typography variant="micro" style={{ letterSpacing: 2, color: colors.primary, fontWeight: '800', marginBottom: 8, marginLeft: 4 }}>NUMÉRO DE TÉLÉPHONE</Typography>
+                <View style={styles.premiumInputWrapper}>
+                    <View style={styles.flagWrapper}>
+                        <Image
+                            source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDDxnL-fVkeRiiBrpF0La1PraPNv8ZCBmPSqun-MAcmUWdpJ2OCKmymyAXtY5k-wCiwYN-Peza7b8s7inVmIz-gRmsRa1_GS00Z5T51-D0g7aKrMoQ8Ey6FPCGiBtAMA-6T3pHiFXwgO2qVZw0XdxisuSozvZ48ah2wIZGNtzz7KW_KldcyC7UGo3iiD_RzGth-svdsdj0HvAEwhwg2v0BvBYWUa_nSvP1Zzghl3rtvDm402YuOEArBOEjDwv9k79kvqwFi6kGAClM' }}
+                            style={styles.flagIcon}
+                        />
+                        <Typography variant="bodyBold" style={{ fontSize: 18 }}>+213</Typography>
+                        <View style={styles.dividerV} />
+                    </View>
+                    <TextInput
+                        style={styles.premiumInput}
+                        placeholder="5 60 12 34 56"
+                        value={phone}
+                        onChangeText={(v) => setPhone(v.replace(/[^0-9]/g, '').slice(0, 9))}
+                        keyboardType="phone-pad"
+                        maxLength={9}
+                        autoFocus={Platform.OS === 'ios'}
+                        placeholderTextColor="#94A3B8"
+                    />
+                    <Smartphone size={20} color={colors.textMuted} style={{ marginRight: 16 }} />
+                </View>
+
+                <View style={styles.infoBox}>
+                    <Info size={18} color={colors.primary} style={{ marginTop: 2 }} />
+                    <Typography variant="caption" color={colors.textSecondary} style={{ flex: 1, lineHeight: 18 }}>
+                        Des frais de messagerie et de données peuvent s'appliquer. Vous recevrez un code à 6 chiffres.
+                    </Typography>
+                </View>
+            </View>
+
+            <View style={styles.footerAction}>
+                <TouchableOpacity
+                    style={[styles.primaryButton, phone.length !== 9 && styles.primaryButtonDisabled]}
+                    onPress={handleSendOtp}
+                    disabled={phone.length !== 9 || isLoading}
+                >
+                    <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>{isLoading ? "Envoi..." : "Continuer"}</Typography>
+                    {!isLoading && <ArrowRight size={20} color="white" strokeWidth={2.5} />}
+                </TouchableOpacity>
+                <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 24, paddingHorizontal: 40, lineHeight: 18 }}>
+                    En continuant, vous acceptez nos <Text style={{ textDecorationLine: 'underline', color: colors.textSecondary }}>Conditions d'utilisation</Text> et notre <Text style={{ textDecorationLine: 'underline', color: colors.textSecondary }}>Politique de confidentialité</Text>.
+                </Typography>
+            </View>
         </View>
     );
 
     const renderOtpStep = () => (
-        <View style={styles.stepContainer}>
-            <Text style={{ fontSize: 44, textAlign: 'center', marginBottom: 10 }}>✉️</Text>
-            <Typography variant="h2" align="center" style={{ marginBottom: 10 }}>
-                Vérification
-            </Typography>
-            <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginBottom: 30 }}>
-                Code envoyé au +213 {phone}
-            </Typography>
-
-            <OtpInput value={otp} onChange={setOtp} />
-
-            {isLoading && (
-                <Text style={{ textAlign: 'center', color: colors.primary, marginTop: 10 }}>
-                    Vérification en cours...
-                </Text>
-            )}
-
-            <View style={{ alignItems: 'center', marginTop: 20 }}>
-                {canResend ? (
-                    <TouchableOpacity onPress={() => { setOtp(''); handleSendOtp(); }}>
-                        <Text style={{ color: colors.primary, fontWeight: '600' }}>Renvoyer le code</Text>
-                    </TouchableOpacity>
-                ) : (
-                    <Text style={{ color: colors.textSecondary }}>Renvoyer dans {countdown}s</Text>
-                )}
+        <View style={styles.onboardingContainer}>
+            <View style={styles.stepHeader}>
+                <TouchableOpacity onPress={() => transitionTo('phone')} style={styles.backBtn}>
+                    <ArrowLeft size={24} color={colors.textPrimary} />
+                </TouchableOpacity>
+                <View style={styles.progressLineContainer}>
+                    <View style={[styles.progressLineActive, { width: '66.6%' }]} />
+                    <View style={styles.progressLineBg} />
+                    <View style={styles.progressLineBg} />
+                </View>
+                <View style={{ width: 44 }} />
             </View>
 
-            <TouchableOpacity onPress={() => transitionTo('phone')} style={[styles.linkButton, { marginTop: 30 }]}>
-                <Text style={styles.linkText}>Modifier le numéro</Text>
-            </TouchableOpacity>
+            <View style={styles.phoneTitleContainer}>
+                <Typography variant="h2" style={{ fontSize: 32 }}>Vérification</Typography>
+                <Typography variant="body" color={colors.textSecondary} style={{ marginTop: 12, fontSize: 18, lineHeight: 26 }}>
+                    Nous avons envoyé un code de vérification au <Typography variant="bodyBold">+213 {phone}</Typography>.
+                </Typography>
+            </View>
+
+            <View style={styles.otpSection}>
+                <OtpInput value={otp} onChange={setOtp} />
+                <View style={{ alignItems: 'center', marginTop: 32 }}>
+                    {canResend ? (
+                        <TouchableOpacity onPress={() => { setOtp(''); handleSendOtp(); }}>
+                            <Typography variant="bodyBold" color={colors.primary}>Renvoyer le code</Typography>
+                        </TouchableOpacity>
+                    ) : (
+                        <Typography variant="caption" color={colors.textSecondary}>Renvoyer dans {countdown}s</Typography>
+                    )}
+                </View>
+            </View>
+
+            <View style={styles.footerAction}>
+                <TouchableOpacity
+                    style={[styles.primaryButton, otp.length !== 6 && styles.primaryButtonDisabled]}
+                    onPress={handleVerifyOtp}
+                    disabled={otp.length !== 6 || isLoading}
+                >
+                    <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>{isLoading ? "Vérification..." : "Vérif-er"}</Typography>
+                    {!isLoading && <ArrowRight size={20} color="white" strokeWidth={2.5} />}
+                </TouchableOpacity>
+            </View>
         </View>
     );
 
     const renderProfileStep = () => (
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            <View style={styles.stepContainer}>
-                {selectedRole === 'driver' ? (
-                    <>
-                        <Typography variant="h2" style={{ marginBottom: 16, fontSize: 32, fontWeight: '900', color: '#000', lineHeight: 38 }}>
-                            Inscrivez-vous sans vous déplacer
-                        </Typography>
-                        <Typography variant="body" color="#64748B" style={{ marginBottom: 35, lineHeight: 22, fontSize: 16 }}>
-                            Conduire avec RohWinBghit, c'est gérer son activité de façon autonome et augmenter ses revenus grâce à l'application leader du marché.
-                        </Typography>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+            <View style={styles.onboardingContainer}>
+                <View style={styles.stepHeader}>
+                    <TouchableOpacity onPress={() => { useAuthStore.getState().logout(); transitionTo('role'); }} style={styles.backBtn}>
+                        <ArrowLeft size={24} color={colors.textPrimary} />
+                    </TouchableOpacity>
+                    <Typography variant="cardTitle" style={{ fontWeight: '800' }}>RohWinBghit</Typography>
+                    <View style={{ width: 44 }} />
+                </View>
 
-                        <Text style={styles.inputLabel}>Nom</Text>
-                        <TextInput
-                            style={styles.inputFieldYassir}
-                            placeholder="Saisissez votre nom"
-                            placeholderTextColor="#94A3B8"
-                            value={profile.lastName}
-                            onChangeText={(v) => setProfile((p) => ({ ...p, lastName: v }))}
-                        />
+                <View style={styles.phoneTitleContainer}>
+                    <Typography variant="h2" style={{ fontSize: 32 }}>Presque arrivé !</Typography>
+                    <Typography variant="body" color={colors.textSecondary} style={{ marginTop: 8, fontSize: 18 }}>
+                        Dites-nous en plus sur vous pour personnaliser votre expérience.
+                    </Typography>
+                </View>
 
-                        <Text style={[styles.inputLabel, { marginTop: 22 }]}>Prénom</Text>
+                <View style={styles.formSection}>
+                    <View style={styles.inputGroup}>
+                        <Typography variant="captionBold" style={{ marginLeft: 4, marginBottom: 8, color: colors.textSecondary }}>Prénom</Typography>
                         <TextInput
-                            style={styles.inputFieldYassir}
-                            placeholder="Saisissez votre prénom"
+                            style={styles.premiumInputSmall}
+                            placeholder="Ex: Mohamed"
                             placeholderTextColor="#94A3B8"
                             value={profile.firstName}
                             onChangeText={(v) => setProfile((p) => ({ ...p, firstName: v }))}
                         />
-
-                        <View style={{ marginTop: 15 }}>
-                            <Text style={styles.inputLabel}>Wilaya</Text>
-                            <TouchableOpacity
-                                style={styles.wilayaPickerYassir}
-                                activeOpacity={0.7}
-                                onPress={() => setIsWilayaPickerVisible(true)}
-                            >
-                                <Text style={{ flex: 1, fontSize: 15, color: profile.wilayaCode ? colors.textPrimary : '#94A3B8', fontWeight: '600' }}>
-                                    {profile.wilayaCode ? `${profile.wilayaCode} - ${WILAYAS.find(w => w.code === profile.wilayaCode)?.name}` : "Choisir votre wilaya"}
-                                </Text>
-                                <ChevronDown size={18} color="#64748B" />
+                    </View>
+                    <View style={styles.inputGroup}>
+                        <Typography variant="captionBold" style={{ marginLeft: 4, marginBottom: 8, color: colors.textSecondary }}>Nom</Typography>
+                        <TextInput
+                            style={styles.premiumInputSmall}
+                            placeholder="Ex: Benali"
+                            placeholderTextColor="#94A3B8"
+                            value={profile.lastName}
+                            onChangeText={(v) => setProfile((p) => ({ ...p, lastName: v }))}
+                        />
+                    </View>
+                    <View style={styles.inputGroup}>
+                        <Typography variant="captionBold" style={{ marginLeft: 4, marginBottom: 8, color: colors.textSecondary }}>Genre</Typography>
+                        <View style={styles.segmentedControl}>
+                            <TouchableOpacity style={[styles.segmentBtn, profile.gender === 'male' && styles.segmentBtnActive]} onPress={() => setProfile(p => ({ ...p, gender: 'male' }))}>
+                                <Typography variant="bodyBold" color={profile.gender === 'male' ? colors.textPrimary : colors.textSecondary}>Homme</Typography>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.segmentBtn, profile.gender === 'female' && styles.segmentBtnActive]} onPress={() => setProfile(p => ({ ...p, gender: 'female' }))}>
+                                <Typography variant="bodyBold" color={profile.gender === 'female' ? colors.textPrimary : colors.textSecondary}>Femme</Typography>
                             </TouchableOpacity>
                         </View>
-
-                        <WilayaPickerModal
-                            visible={isWilayaPickerVisible}
-                            onClose={() => setIsWilayaPickerVisible(false)}
-                            onSelect={(code) => setProfile(p => ({ ...p, wilayaCode: code }))}
-                        />
-
-                        <View style={{ marginTop: 25, gap: 15 }}>
-                            <Checkbox
-                                label="J'ai ma propre voiture"
-                                value={profile.hasCar}
-                                onChange={(v) => setProfile(p => ({ ...p, hasCar: v }))}
-                            />
-                            <Checkbox
-                                label="J'ai un permis de conduire valide de plus de 2 ans"
-                                value={profile.hasLicenseTwoYears}
-                                onChange={(v) => setProfile(p => ({ ...p, hasLicenseTwoYears: v }))}
-                            />
+                    </View>
+                    <View style={styles.inputGroup}>
+                        <Typography variant="captionBold" style={{ marginLeft: 4, marginBottom: 8, color: colors.textSecondary }}>Wilaya</Typography>
+                        <TouchableOpacity style={styles.premiumInputSmall} activeOpacity={0.7} onPress={() => setIsWilayaPickerVisible(true)}>
+                            <Text style={{ flex: 1, fontSize: 16, color: profile.wilayaCode ? colors.textPrimary : '#94A3B8', fontWeight: '500' }}>
+                                {profile.wilayaCode ? `${profile.wilayaCode} - ${WILAYAS.find(w => w.code === profile.wilayaCode)?.name}` : "Sélectionnez votre Wilaya"}
+                            </Text>
+                            <ChevronDown size={20} color={colors.textMuted} />
+                        </TouchableOpacity>
+                    </View>
+                    {selectedRole === 'driver' && (
+                        <View style={{ marginTop: 10, gap: 12 }}>
+                            <Checkbox label="J'ai ma propre voiture" value={profile.hasCar} onChange={(v) => setProfile(p => ({ ...p, hasCar: v }))} />
+                            <Checkbox label="Permis de + de 2 ans" value={profile.hasLicenseTwoYears} onChange={(v) => setProfile(p => ({ ...p, hasLicenseTwoYears: v }))} />
                         </View>
-                    </>
-                ) : (
-                    <>
-                        <Typography variant="h2" align="center" style={{ marginBottom: 10 }}>
-                            Informations
-                        </Typography>
-                        <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginBottom: 30 }}>
-                            Dites-nous un peu plus sur vous
-                        </Typography>
+                    )}
+                </View>
 
-                        <TextInput
-                            style={styles.inputField}
-                            placeholder="Prénom"
-                            placeholderTextColor="#94A3B8"
-                            value={profile.firstName}
-                            onChangeText={(v) => setProfile((p) => ({ ...p, firstName: v }))}
-                        />
+                <WilayaPickerModal visible={isWilayaPickerVisible} onClose={() => setIsWilayaPickerVisible(false)} onSelect={(code) => setProfile(p => ({ ...p, wilayaCode: code }))} />
 
-                        <TextInput
-                            style={[styles.inputField, { marginTop: 15 }]}
-                            placeholder="Nom de famille"
-                            placeholderTextColor="#94A3B8"
-                            value={profile.lastName}
-                            onChangeText={(v) => setProfile((p) => ({ ...p, lastName: v }))}
-                        />
-
-                        <View style={{ marginTop: 15 }}>
-                            <GenderPicker
-                                value={profile.gender}
-                                onChange={(v) => setProfile((p) => ({ ...p, gender: v }))}
-                            />
-                        </View>
-
-                        <TextInput
-                            style={[styles.inputField, { marginTop: 15 }]}
-                            placeholder="Date de naissance (JJ/MM/AAAA) optionnel"
-                            placeholderTextColor="#94A3B8"
-                            value={profile.dateOfBirth}
-                            onChangeText={(v) => {
-                                const nums = v.replace(/\D/g, '');
-                                let formatted = nums;
-                                if (nums.length > 2) formatted = nums.slice(0, 2) + '/' + nums.slice(2);
-                                if (nums.length > 4) formatted = nums.slice(0, 2) + '/' + nums.slice(2, 4) + '/' + nums.slice(4);
-                                setProfile((p) => ({ ...p, dateOfBirth: formatted.slice(0, 10) }));
-                            }}
-                            keyboardType="numeric"
-                            maxLength={10}
-                        />
-                    </>
-                )}
-
-                <Button
-                    title={selectedRole === 'driver' ? "S'inscrire" : "Commencer l'aventure"}
-                    onPress={handleCompleteProfile}
-                    loading={isLoading}
-                    style={{ marginTop: 40, borderRadius: 18 }}
-                />
-
-                {selectedRole === 'driver' && (
-                    <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 20 }}>
-                        En vous inscrivant à RohWinBghit vous acceptez <Text style={{ textDecorationLine: 'underline' }}>les conditions d'utilisations.</Text>
-                    </Typography>
-                )}
-
-                <TouchableOpacity
-                    onPress={() => {
-                        useAuthStore.getState().logout();
-                        setStep('role');
-                        setSelectedRole(null);
-                        setRegistrationToken(null);
-                        setIsNewUser(false);
-                        setProfile({
-                            firstName: '',
-                            lastName: '',
-                            gender: '',
-                            dateOfBirth: '',
-                            wilayaCode: '',
-                            hasCar: false,
-                            hasLicenseTwoYears: false
-                        });
-                    }}
-                    style={{ alignItems: 'center', marginTop: 20, paddingBottom: 30 }}
-                >
-                    <Text style={{ color: '#EF4444', fontSize: 14, fontWeight: '600' }}>Annuler et revenir au début</Text>
-                </TouchableOpacity>
+                <View style={styles.footerAction}>
+                    <TouchableOpacity
+                        style={[styles.primaryButton, (!profile.firstName || !profile.lastName) && styles.primaryButtonDisabled]}
+                        onPress={handleCompleteProfile}
+                        disabled={!profile.firstName || !profile.lastName || isLoading}
+                    >
+                        <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>{isLoading ? "Enregistrement..." : "C'est parti"}</Typography>
+                        {!isLoading && <ArrowRight size={20} color="white" strokeWidth={2.5} />}
+                    </TouchableOpacity>
+                </View>
             </View>
         </ScrollView>
     );
@@ -741,142 +807,81 @@ const AuthFlowScreen = () => {
     // ─── Rendu Principal ────────────────────────────────────────────────────────
     return (
         <View style={styles.container}>
-            {/* Dynamic Header */}
-            <LinearGradient
-                colors={colors.primaryGradient as [string, string]}
-                style={styles.heroWrapper}
-            >
-                <Typography variant="hero" color={colors.textWhite} align="center">
-                    {step === 'role' ? 'RohWinBghit' : selectedRole === 'driver' ? '🚗 Espace Chauffeur' : '🧍 Espace Passager'}
-                </Typography>
-                <Typography variant="body" color={colors.textWhite} align="center" style={{ marginTop: 5, opacity: 0.9 }}>
-                    {step === 'role' ? 'Voyagez ensemble, vivez mieux 🇩🇿' : 'Connexion sécurisée sans mot de passe'}
-                </Typography>
-
-                {/* Progress Dots (Optional visualization) */}
-                {step !== 'role' && (
-                    <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: 20, gap: 8 }}>
-                        <View style={[styles.dot, step === 'phone' && styles.dotActive]} />
-                        <View style={[styles.dot, step === 'otp' && styles.dotActive]} />
-                        {isNewUser && <View style={[styles.dot, step === 'profile' && styles.dotActive]} />}
-                    </View>
-                )}
-            </LinearGradient>
-
-            {/* Main Card Content */}
-            <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-                style={{ flex: 1 }}
-                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-            >
-                <View style={[styles.card, Platform.OS === 'android' && { elevation: 0 }]}>
-                    <Animated.View style={[{ flex: 1, opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-                        {step === 'role' && renderRoleStep()}
-                        {step === 'phone' && renderPhoneStep()}
-                        {step === 'otp' && renderOtpStep()}
-                        {step === 'profile' && renderProfileStep()}
-                    </Animated.View>
-                </View>
-            </KeyboardAvoidingView>
+            <View style={{ flex: 1 }}>
+                <Animated.View style={[{ flex: 1, opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+                    {step === 'onboarding' && renderOnboardingStep()}
+                    {step === 'role' && renderRoleStep()}
+                    {step === 'phone' && renderPhoneStep()}
+                    {step === 'otp' && renderOtpStep()}
+                    {step === 'profile' && renderProfileStep()}
+                </Animated.View>
+            </View>
         </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.backgroundLight },
-    heroWrapper: {
-        paddingTop: 80,
-        paddingBottom: 60,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-    },
-    card: {
-        flex: 1,
-        marginTop: -30,
-        backgroundColor: colors.backgroundCard,
-        borderTopLeftRadius: radius.xxl,
-        borderTopRightRadius: radius.xxl,
-        ...shadows.lg,
-    },
-    stepContainer: {
-        padding: spacing.xl,
-        paddingTop: 30,
-        flex: 1,
-    },
-
-    // Progress Dots
-    dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
-    dotActive: { width: 24, backgroundColor: '#FFF' },
-
-    // Role Selection
-    choiceBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: spacing.lg,
-        borderRadius: radius.xl,
-        borderWidth: 2,
-        borderColor: colors.border,
-        backgroundColor: '#F8FAFC',
-        marginBottom: 15,
-    },
-    roleIcon: {
-        width: 60,
-        height: 60,
-        borderRadius: radius.lg,
-        backgroundColor: colors.backgroundCard,
-        justifyContent: 'center',
-        alignItems: 'center',
-        ...shadows.sm,
-    },
-    roleContent: { flex: 1, marginLeft: spacing.lg },
-
-    // Inputs
-    phoneRow: { flexDirection: 'row', gap: 10 },
-    countryCode: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        height: 56,
-        paddingHorizontal: 12,
-        borderWidth: 1.5,
-        borderColor: colors.border,
-        borderRadius: radius.lg,
-        backgroundColor: '#F8FAFC',
-        gap: 6,
-    },
-    flag: { fontSize: 18 },
-    countryCodeText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    inputField: {
-        flex: 1,
-        height: 56,
-        borderWidth: 1.5,
-        borderColor: colors.primary,
-        borderRadius: radius.lg,
-        paddingHorizontal: spacing.md,
-        fontSize: 18,
-        fontWeight: '600',
-        color: colors.textPrimary,
-    },
-
-    // OTP
-    otpRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
-    otpBox: {
-        width: 45,
-        height: 56,
-        borderWidth: 1.5,
-        borderColor: '#CBD5E1',
-        borderRadius: 12,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#F8FAFC',
-    },
-    otpBoxActive: { borderColor: colors.primary, borderWidth: 2, backgroundColor: '#FFF' },
-    otpBoxFilled: { borderColor: colors.primary, backgroundColor: '#FFF' },
-    otpDigit: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
-    otpCursor: { position: 'absolute', width: 2, height: 24, backgroundColor: colors.primary },
+    onboardingContainer: { flex: 1, backgroundColor: colors.backgroundLight, paddingBottom: 40 },
+    zelligePattern: { ...StyleSheet.absoluteFillObject, opacity: 0.03, backgroundColor: colors.primary },
+    headerAction: { paddingTop: Platform.OS === 'ios' ? 60 : 40, paddingHorizontal: 24, alignItems: 'flex-end', zIndex: 10 },
+    heroSection: { width: '100%', paddingHorizontal: 24, paddingVertical: 16, alignItems: 'center' },
+    heroGradient: { ...StyleSheet.absoluteFillObject, top: 20, height: '80%', borderRadius: 32 },
+    carIllustrationContainer: { width: '100%', aspectRatio: 1, backgroundColor: 'rgba(238, 17, 54, 0.02)', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(238, 17, 54, 0.05)', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+    carIllustration: { width: '90%', height: '90%' },
+    onboardingContent: { paddingHorizontal: 32, marginTop: 24, alignItems: 'center' },
+    onboardingDesc: { marginTop: 16, fontSize: 17, lineHeight: 26, maxWidth: 300 },
+    indicators: { flexDirection: 'row', gap: 8, marginTop: 32, justifyContent: 'center' },
+    indicatorActive: { width: 24, height: 6, borderRadius: 3, backgroundColor: colors.primary },
+    indicatorDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(238, 17, 54, 0.2)' },
+    footerAction: { paddingHorizontal: 24, marginTop: 'auto' },
+    primaryButton: { backgroundColor: colors.primary, height: 64, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, ...shadows.lg, shadowColor: colors.primary, shadowOpacity: 0.3 },
+    primaryButtonDisabled: { backgroundColor: '#E2E8F0', shadowOpacity: 0, elevation: 0 },
+    roleContainer: { flex: 1, backgroundColor: colors.backgroundLight, paddingBottom: 40 },
+    stepHeader: { paddingTop: Platform.OS === 'ios' ? 60 : 40, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
+    backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.03)', justifyContent: 'center', alignItems: 'center' },
+    roleTitleContainer: { paddingHorizontal: 24, marginVertical: 20 },
+    roleGrid: { flexDirection: 'row', paddingHorizontal: 24, gap: 16, marginTop: 20 },
+    roleCard: { flex: 1, aspectRatio: 1, backgroundColor: 'white', borderRadius: 24, padding: 16, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: 'transparent', ...shadows.md },
+    roleCardActive: { borderColor: colors.primary, shadowColor: colors.primary, shadowOpacity: 0.1 },
+    roleIconCircle: { width: 70, height: 70, borderRadius: 35, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
+    selectionCheck: { position: 'absolute', top: 12, right: 12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center' },
+    phoneTitleContainer: { paddingHorizontal: 24, marginTop: 10 },
+    progressLineContainer: { flex: 1, marginHorizontal: 30, height: 6, backgroundColor: '#F1F5F9', borderRadius: 3, flexDirection: 'row', overflow: 'hidden' },
+    progressLineBg: { flex: 1 },
+    progressLineActive: { position: 'absolute', top: 0, left: 0, height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
+    phoneInputSection: { paddingHorizontal: 24, marginTop: 40 },
+    premiumInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderWidth: 2, borderColor: '#F1F5F9', borderRadius: 20, height: 72, ...shadows.sm },
+    flagWrapper: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, gap: 10 },
+    flagIcon: { width: 32, height: 20, borderRadius: 4, borderWidth: 1, borderColor: '#F1F5F9' },
+    dividerV: { width: 1, height: 30, backgroundColor: '#F1F5F9', marginLeft: 10 },
+    premiumInput: { flex: 1, height: '100%', fontSize: 22, fontWeight: '800', color: colors.textPrimary, paddingHorizontal: 16, letterSpacing: 2 },
+    infoBox: { flexDirection: 'row', gap: 12, backgroundColor: 'rgba(238, 17, 54, 0.05)', padding: 16, borderRadius: 16, marginTop: 24, borderWidth: 1, borderColor: 'rgba(238, 17, 54, 0.1)' },
+    otpSection: { paddingHorizontal: 24, marginTop: 40 },
+    otpRow: { flexDirection: 'row', gap: 12, justifyContent: 'center' },
+    otpBox: { width: 50, height: 64, borderRadius: 12, backgroundColor: 'white', borderWidth: 2, borderColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center', ...shadows.sm },
+    otpBoxActive: { borderColor: colors.primary },
+    otpBoxFilled: { backgroundColor: 'white' },
+    otpDigit: { fontSize: 24, fontWeight: '800', color: colors.textPrimary },
     otpHiddenInput: { position: 'absolute', opacity: 0, width: 1, height: 1 },
-
-    // Gender
+    otpCursor: { width: 2, height: 24, backgroundColor: colors.primary, position: 'absolute' },
+    formSection: { paddingHorizontal: 24, marginTop: 32, gap: 20 },
+    inputGroup: { gap: 4 },
+    premiumInputSmall: { backgroundColor: 'white', height: 64, borderRadius: 16, paddingHorizontal: 20, fontSize: 16, fontWeight: '600', color: colors.textPrimary, flexDirection: 'row', alignItems: 'center', ...shadows.sm },
+    segmentedControl: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.05)', padding: 6, borderRadius: 16, height: 64 },
+    segmentBtn: { flex: 1, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+    segmentBtnActive: { backgroundColor: 'white', ...shadows.sm },
+    checkboxContainer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'white', padding: 16, borderRadius: 16, ...shadows.sm },
+    checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: '#CBD5E1', justifyContent: 'center', alignItems: 'center' },
+    checkboxChecked: { borderColor: colors.primary, backgroundColor: colors.primary },
+    checkboxInner: { width: 10, height: 10, borderRadius: 2, backgroundColor: 'white' },
+    checkboxLabel: { fontSize: 14, fontWeight: '600', color: colors.textSecondary, flex: 1 },
+    searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F1F5F9', paddingHorizontal: 15, borderRadius: 12, height: 50 },
+    searchInput: { flex: 1, marginLeft: 10, fontSize: 16, color: colors.textPrimary },
+    wilayaItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+    wilayaBadge: { width: 40, height: 40, borderRadius: 10, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
+    wilayaBadgeText: { fontWeight: '800', color: colors.primary, fontSize: 14 },
+    // Gender Styles
     genderRow: { flexDirection: 'row', gap: 12 },
     genderBtn: {
         flex: 1,
@@ -892,130 +897,6 @@ const styles = StyleSheet.create({
     genderAr: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
     genderFr: { fontSize: 11, color: colors.textSecondary, marginTop: 2 },
     genderTextActive: { color: '#FFF' },
-
-    // Shared
-    linkButton: { alignItems: 'center', marginTop: 20 },
-    linkText: { color: colors.textMuted, fontSize: 14, fontWeight: '500' },
-
-    // Yassir Redesign
-    inputLabel: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: colors.textPrimary,
-        marginBottom: 8,
-        marginLeft: 2,
-    },
-    inputFieldYassir: {
-        height: 54,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-        borderRadius: 14,
-        paddingHorizontal: 16,
-        fontSize: 16,
-        color: colors.textPrimary,
-        backgroundColor: '#FFF',
-    },
-    phoneRowYassir: {
-        flexDirection: 'row',
-        height: 54,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-        borderRadius: 14,
-        backgroundColor: '#FFF',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-    },
-    countryCodeYassir: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        borderRightWidth: 1,
-        borderRightColor: '#F1F5F9',
-        paddingRight: 10,
-    },
-    phonePrefixYassir: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: colors.textPrimary,
-        marginLeft: 10,
-    },
-    wilayaPickerYassir: {
-        height: 54,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-        borderRadius: 14,
-        backgroundColor: '#FFF',
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-    },
-    checkboxContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-    },
-    checkbox: {
-        width: 22,
-        height: 22,
-        borderRadius: 6,
-        borderWidth: 1.5,
-        borderColor: '#CBD5E1',
-        backgroundColor: '#FFF',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    checkboxChecked: {
-        borderColor: colors.primary,
-        backgroundColor: colors.primary,
-    },
-    checkboxInner: {
-        width: 10,
-        height: 10,
-        borderRadius: 2,
-        backgroundColor: '#FFF',
-    },
-    checkboxLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colors.textPrimary,
-        flex: 1,
-    },
-
-    // Wilaya Modal Extras
-    searchBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F1F5F9',
-        borderRadius: 12,
-        paddingHorizontal: 12,
-        height: 48,
-        gap: 10,
-    },
-    searchInput: {
-        flex: 1,
-        fontSize: 16,
-        color: colors.textPrimary,
-    },
-    wilayaItem: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 15,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
-    },
-    wilayaBadge: {
-        width: 32,
-        height: 32,
-        borderRadius: 8,
-        backgroundColor: colors.primary + '15',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    wilayaBadgeText: {
-        fontSize: 14,
-        fontWeight: '700',
-        color: colors.primary,
-    },
 });
 
 export default AuthFlowScreen;
