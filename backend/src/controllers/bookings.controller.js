@@ -4,6 +4,7 @@
  */
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
+const { emit } = require('../services/matching.service');
 
 const BOOKING_CREATE_FIELDS = ['trip_id', 'num_seats', 'payment_method'];
 
@@ -71,6 +72,28 @@ class BookingsController {
 
                 return booking;
             });
+
+            // Notify driver in real-time if online
+            try {
+                const passenger = await this.db('users').where({ id: req.user.userId }).first();
+                const trip = await this.db('trips').where({ id: result.trip_id }).first();
+
+                if (trip && passenger) {
+                    emit(trip.driver_id, 'booking:new', {
+                        bookingId: result.id,
+                        tripId: trip.id,
+                        passengerName: passenger.first_name,
+                        numSeats: result.num_seats,
+                        totalPriceDa: result.total_price,
+                        fromCity: trip.from_city,
+                        toCity: trip.to_city,
+                        departureDate: trip.departure_date,
+                        departureTime: trip.departure_time
+                    });
+                }
+            } catch (notifyError) {
+                console.error('Failed to emit booking notification:', notifyError);
+            }
 
             ResponseUtil.created(res, result, 'Booking created successfully');
         } catch (error) {

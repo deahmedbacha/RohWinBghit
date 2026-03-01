@@ -69,6 +69,7 @@ const DriverProfileScreen = () => {
             title: 'Gestion Conducteur',
             items: [
                 { id: 'wallet', label: 'Mon Portefeuille', icon: Wallet, color: colors.success },
+                { id: 'earnings', label: 'Mes Gains', icon: Activity, color: colors.primary },
                 { id: 'docs', label: 'Documents & Assurance', icon: FileCheck, color: colors.info },
             ]
         },
@@ -103,6 +104,7 @@ const DriverProfileScreen = () => {
             case 'car': navigation.navigate('DriverVehicles'); break;
             case 'wallet': navigation.navigate('Wallet'); break;
             case 'docs': navigation.navigate('DriverDocuments'); break;
+            case 'earnings': navigation.navigate('DriverEarnings'); break;
             case 'edit': navigation.navigate('EditProfile'); break;
             default: console.log('Press:', itemId);
         }

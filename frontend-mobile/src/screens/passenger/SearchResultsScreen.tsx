@@ -143,7 +143,8 @@ const SearchResultsScreen = () => {
     const handlePublishRequest = () => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         // On navigue vers l'écran de création de demande avec les paramètres pré-remplis
-        navigation.navigate('CreateTripRequest', {
+        const rootNav = navigation.getParent() || navigation;
+        rootNav.navigate('CreateTripRequest', {
             initialFrom: params.from,
             initialTo: params.to,
             initialDate: params.date,

@@ -92,6 +92,7 @@ interface RideState {
     pickupCoords: { lat: number; lng: number } | null
     incomingOffer: IncomingOffer | null
     offerStatus: OfferStatus
+    activeRideStatus: RideStatus | null
 
     // Actions — shared
     setSocketConnected: (v: boolean) => void
@@ -113,6 +114,7 @@ interface RideState {
     setPickupCoords: (c: { lat: number; lng: number } | null) => void
     setIncomingOffer: (o: IncomingOffer | null) => void
     setOfferStatus: (s: OfferStatus) => void
+    setActiveRideStatus: (s: RideStatus | null) => void
     resetDriverSession: () => void
 }
 
@@ -133,7 +135,7 @@ const passengerInitial: Pick<
 
 const driverInitial: Pick<
     RideState,
-    'driverStatus' | 'activeRideId' | 'passenger' | 'pickupCoords' | 'incomingOffer' | 'offerStatus'
+    'driverStatus' | 'activeRideId' | 'passenger' | 'pickupCoords' | 'incomingOffer' | 'offerStatus' | 'activeRideStatus'
 > = {
     driverStatus: 'offline',
     activeRideId: null,
@@ -141,6 +143,7 @@ const driverInitial: Pick<
     pickupCoords: null,
     incomingOffer: null,
     offerStatus: 'idle',
+    activeRideStatus: null,
 }
 
 // ── Store ──────────────────────────────────────────────────────────────────
@@ -169,5 +172,6 @@ export const useRideStore = create<RideState>((set) => ({
     setPickupCoords: (c) => set({ pickupCoords: c }),
     setIncomingOffer: (o) => set({ incomingOffer: o }),
     setOfferStatus: (s) => set({ offerStatus: s }),
+    setActiveRideStatus: (s) => set({ activeRideStatus: s }),
     resetDriverSession: () => set({ ...driverInitial }),
 }))

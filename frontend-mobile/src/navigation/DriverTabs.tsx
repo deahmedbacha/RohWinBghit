@@ -11,7 +11,8 @@ import DriverTripsScreen from '../screens/driver/DriverTripsScreen';
 import PublishTripScreen from '../screens/driver/PublishTripScreen';
 import DriverVehiclesScreen from '../screens/driver/DriverVehiclesScreen';
 import ProfileScreen from '../screens/driver/ProfileScreen';
-import EarningsScreen from '../screens/driver/EarningsScreen';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
 
@@ -34,6 +35,8 @@ const TabIcon = ({ imageSource, focused, isMain = false }: any) => (
 );
 
 const DriverTabs = () => {
+    const insets = useSafeAreaInsets();
+
     return (
         <Tab.Navigator
             screenOptions={{
@@ -50,15 +53,16 @@ const DriverTabs = () => {
                 tabBarStyle: {
                     backgroundColor: colors.backgroundCard,
                     borderTopWidth: 0,
-                    height: 70,
+                    height: 70 + (Platform.OS === 'ios' ? 0 : 0),
                     paddingBottom: 12,
                     paddingTop: 10,
                     position: 'absolute',
-                    bottom: 20,
+                    bottom: Math.max(insets.bottom, 20),
                     left: 20,
                     right: 20,
                     borderRadius: 25,
                     ...shadows.xl,
+                    elevation: 5,
                 },
             }}
             screenListeners={{
@@ -85,19 +89,6 @@ const DriverTabs = () => {
                 component={DriverTripsScreen}
                 options={{
                     tabBarLabel: 'Trajets',
-                    tabBarIcon: (props) => (
-                        <TabIcon
-                            imageSource={require('../Image/zellige_icons/trips.png')}
-                            {...props}
-                        />
-                    ),
-                }}
-            />
-            <Tab.Screen
-                name="DriverEarnings"
-                component={EarningsScreen}
-                options={{
-                    tabBarLabel: 'Gains',
                     tabBarIcon: (props) => (
                         <TabIcon
                             imageSource={require('../Image/zellige_icons/trips.png')}
@@ -174,3 +165,6 @@ const styles = StyleSheet.create({
 });
 
 export default DriverTabs;
+
+
+

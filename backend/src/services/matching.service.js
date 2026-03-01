@@ -273,6 +273,9 @@ async function handleMessage(userId, role, event, payload, db) {
                 const driverClient = getClient(userId);
                 if (driverClient) driverClient.rideId = rideId;
 
+                // Fetch current driver location for immediate display
+                const driverLoc = await LocationService.getDriverLocation(userId);
+
                 // Notify passenger — field names match DriverInfo TypeScript type exactly
                 const driver = await db('users').where({ id: userId }).first();
                 const vehicle = await db('vehicles').where({ id: ride.vehicle_id }).first();
@@ -290,6 +293,10 @@ async function handleMessage(userId, role, event, payload, db) {
                         model: vehicle.model,
                         color: vehicle.color,
                         plateNumber: vehicle.plate_number,  // ← mobile reads plateNumber
+                    } : null,
+                    driverLoc: driverLoc ? {
+                        lat: driverLoc.lat,
+                        lng: driverLoc.lng,
                     } : null,
                     fareDa: offerEntry.rideData.finalFare / 100,  // ← mobile reads fareDa
                     etaSec: 0,  // Will be refined by driver:location_update events
@@ -598,4 +605,13 @@ function initWebSocketServer(httpServer, db) {
     return wss;
 }
 
-module.exports = { initWebSocketServer, clients, emit };
+/** Broadcast an event to all connected drivers */
+function broadcastToDrivers(event, payload) {
+    clients.forEach((client, userId) => {
+        if (client.role === 'driver') {
+            send(client.ws, event, payload);
+        }
+    });
+}
+
+module.exports = { initWebSocketServer, clients, emit, broadcastToDrivers };

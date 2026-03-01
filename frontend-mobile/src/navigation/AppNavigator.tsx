@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
 
+import { useSocket } from '../hooks/useSocket';
+import { useBookingNotifications } from '../hooks/useBookingNotifications';
 // Navigators
 import AuthStack from './AuthStack';
 import PassengerTabs from './PassengerTabs';
@@ -21,10 +23,14 @@ import DriverDocumentsScreen from '../screens/driver/DriverDocumentsScreen';
 import TechnicalVerificationScreen from '../screens/driver/TechnicalVerificationScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import CreateTripRequestScreen from '../screens/passenger/CreateTripRequestScreen';
+import TripRequestsScreen from '../screens/driver/TripRequestsScreen';
+import EarningsScreen from '../screens/driver/EarningsScreen';
 
 const Stack = createNativeStackNavigator();
 
 const AppNavigator = () => {
+  useSocket(); // Initialize global singleton socket
+  useBookingNotifications(); // Listener for carpool bookings
   const { isAuthenticated, isLoading, user } = useAuthStore();
   const [showSplash, setShowSplash] = useState(true);
 
@@ -110,6 +116,16 @@ const AppNavigator = () => {
         <Stack.Screen
           name="CreateTripRequest"
           component={CreateTripRequestScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="DriverEarnings"
+          component={EarningsScreen}
+          options={{ title: 'Mes gains' }}
+        />
+        <Stack.Screen
+          name="TripRequests"
+          component={TripRequestsScreen}
           options={{ headerShown: false }}
         />
       </Stack.Group>

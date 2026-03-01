@@ -11,12 +11,14 @@ import {
     Modal,
     Platform,
     Alert,
+    ScrollView,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft,
+    ArrowRight,
     MapPin,
     Car,
     Users,
@@ -36,8 +38,12 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
 import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
+import http from '../../services/http';
+
+
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -69,6 +75,9 @@ const PublishTripScreen = () => {
         luggage: true,
     });
 
+    const [routeGeometry, setRouteGeometry] = useState<any>(null);
+    const cameraRef = useRef<MapboxCameraRef>(null);
+
     const [modalVisible, setModalVisible] = useState(false);
     const [selectionType, setSelectionType] = useState<'from' | 'to'>('from');
     const [searchQuery, setSearchQuery] = useState('');
@@ -93,6 +102,13 @@ const PublishTripScreen = () => {
         },
     });
 
+    // Auto-select vehicle if only one exists
+    useEffect(() => {
+        if (vehicles && vehicles.length === 1 && !formData.vehicleId) {
+            setFormData(prev => ({ ...prev, vehicleId: vehicles[0].id }));
+        }
+    }, [vehicles]);
+
     const filteredWilayas = useMemo(() => {
         if (!wilayasData) return [];
         return wilayasData.filter((w: any) =>
@@ -109,6 +125,29 @@ const PublishTripScreen = () => {
             friction: 8,
         }).start();
     }, [step]);
+
+    // Fetch route for inter-city preview
+    useEffect(() => {
+        const fromLat = formData.from?.latitude ?? formData.from?.lat;
+        const fromLng = formData.from?.longitude ?? formData.from?.lng;
+        const toLat = formData.to?.latitude ?? formData.to?.lat;
+        const toLng = formData.to?.longitude ?? formData.to?.lng;
+
+        if (fromLat != null && fromLng != null && toLat != null && toLng != null) {
+            http.get('/rides/estimate', {
+                params: {
+                    pickupLat: fromLat,
+                    pickupLng: fromLng,
+                    dropoffLat: toLat,
+                    dropoffLng: toLng,
+                }
+            })
+                .then(r => setRouteGeometry(r.data?.geometry || r.data?.data?.geometry))
+                .catch(() => { });
+        } else {
+            setRouteGeometry(null);
+        }
+    }, [formData.from, formData.to]);
 
     const publishMutation = useMutation({
         mutationFn: tripsApi.create,
@@ -166,13 +205,58 @@ const PublishTripScreen = () => {
     );
 
     const renderStep1 = () => (
-        <View style={styles.stepPage}>
+        <ScrollView
+            style={styles.stepPage}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+        >
             <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Où allez-vous ?</Typography>
             <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
                 Définissez l'itinéraire et la date de votre voyage.
             </Typography>
 
             <View style={styles.inputGroup}>
+                <View style={styles.mapPreview}>
+                    {isMapboxAvailable() ? (
+                        <Mapbox.MapView
+                            style={StyleSheet.absoluteFill}
+                            styleURL="mapbox://styles/mapbox/streets-v12"
+                            logoEnabled={false}
+                            attributionEnabled={false}
+                            scrollEnabled={false}
+                            pitchEnabled={false}
+                            rotateEnabled={false}
+                        >
+                            <Mapbox.Camera
+                                ref={cameraRef}
+                                centerCoordinate={[3.0588, 36.7538]}
+                                zoomLevel={5}
+                            />
+                            {formData.from?.latitude && (
+                                <Mapbox.PointAnnotation id="from" coordinate={[Number(formData.from.longitude), Number(formData.from.latitude)]}>
+                                    <View style={styles.marker}><MapPin size={24} color={colors.primary} /></View>
+                                </Mapbox.PointAnnotation>
+                            )}
+                            {formData.to?.latitude && (
+                                <Mapbox.PointAnnotation id="to" coordinate={[Number(formData.to.longitude), Number(formData.to.latitude)]}>
+                                    <View style={styles.marker}><MapPin size={24} color={colors.warning} /></View>
+                                </Mapbox.PointAnnotation>
+                            )}
+                            {routeGeometry && (
+                                <Mapbox.ShapeSource id="route" shape={routeGeometry}>
+                                    <Mapbox.LineLayer id="routeLayer" style={{ lineColor: colors.primary, lineWidth: 3 }} />
+                                </Mapbox.ShapeSource>
+                            )}
+                        </Mapbox.MapView>
+                    ) : (
+                        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.dark }]} />
+                    )}
+                    <View style={styles.mapOverlay}>
+                        <BlurBox intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
+                        <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '800' }}>APERÇU DE L'ITINÉRAIRE</Typography>
+                    </View>
+                </View>
+
                 <TouchableOpacity
                     style={styles.inputBox}
                     onPress={() => { setSelectionType('from'); setModalVisible(true); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
@@ -252,12 +336,15 @@ const PublishTripScreen = () => {
                 />
             )}
 
-            <Button title="Continuer" onPress={() => { handleNext(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }} style={styles.footerBtn} />
-        </View>
+        </ScrollView>
     );
 
     const renderStep2 = () => (
-        <View style={styles.stepPage}>
+        <ScrollView
+            style={styles.stepPage}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+        >
             <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Votre véhicule</Typography>
             <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
                 Sélectionnez le véhicule et le nombre de places.
@@ -280,16 +367,27 @@ const PublishTripScreen = () => {
                                 <Car size={24} color={formData.vehicleId === item.id ? colors.primary : colors.textMuted} />
                             </View>
                             <Typography variant="bodyBold" color={formData.vehicleId === item.id ? colors.textWhite : colors.textPrimary} style={{ marginTop: 12 }}>{item.model}</Typography>
-                            <Typography variant="micro" color={formData.vehicleId === item.id ? 'rgba(255,255,255,0.7)' : colors.textMuted}>{item.registration_number}</Typography>
+                            <Typography variant="micro" color={formData.vehicleId === item.id ? 'rgba(255,255,255,0.7)' : colors.textMuted}>{item.licensePlate || item.license_plate}</Typography>
                             {formData.vehicleId === item.id && <View style={styles.checkBadge}><Check size={10} color={colors.primary} /></View>}
                         </TouchableOpacity>
                     )}
+                    ListFooterComponent={
+                        vehicles && vehicles.length > 0 ? (
+                            <TouchableOpacity
+                                style={[styles.vehicleCard, { borderStyle: 'dashed', borderWidth: 2, borderColor: colors.border, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center' }]}
+                                onPress={() => navigation.navigate('AddVehicle')}
+                            >
+                                <Plus size={32} color={colors.border} />
+                                <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 8 }}>Nouveau</Typography>
+                            </TouchableOpacity>
+                        ) : null
+                    }
                     ListEmptyComponent={
                         <TouchableOpacity
                             style={styles.emptyVehicles}
-                            onPress={() => navigation.navigate('DriverVehicles')}
+                            onPress={() => navigation.navigate('AddVehicle')}
                         >
-                            <Car size={32} color={colors.border} />
+                            <Plus size={32} color={colors.border} />
                             <Typography variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>Ajouter un véhicule</Typography>
                         </TouchableOpacity>
                     }
@@ -320,12 +418,15 @@ const PublishTripScreen = () => {
                 </View>
             </View>
 
-            <Button title="Continuer" onPress={() => { handleNext(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }} style={styles.footerBtn} />
-        </View>
+        </ScrollView>
     );
 
     const renderStep3 = () => (
-        <View style={styles.stepPage}>
+        <ScrollView
+            style={styles.stepPage}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+        >
             <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Options & Prix</Typography>
             <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
                 Quelles sont vos préférences de voyage ?
@@ -385,12 +486,15 @@ const PublishTripScreen = () => {
                 </Typography>
             </View>
 
-            <Button title="Continuer" onPress={() => { handleNext(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }} style={styles.footerBtn} />
-        </View>
+        </ScrollView>
     );
 
     const renderStep4 = () => (
-        <View style={styles.stepPage}>
+        <ScrollView
+            style={styles.stepPage}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+        >
             <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Récapitulatif</Typography>
             <Typography variant="body" color={colors.textMuted} style={{ marginBottom: spacing.xl, marginTop: 4 }}>
                 Dernière vérification avant publication.
@@ -437,32 +541,7 @@ const PublishTripScreen = () => {
                 </Typography>
             </View>
 
-            <Button
-                title="Publier mon trajet"
-                onPress={() => {
-                    if (!formData.from || !formData.to) {
-                        return;
-                    }
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    publishMutation.mutate({
-                        fromWilayaId: parseInt(formData.from?.id || formData.from?.code),
-                        fromCity: formData.from?.name,
-                        toWilayaId: parseInt(formData.to?.id || formData.to?.code),
-                        toCity: formData.to?.name,
-                        departureDate: format(formData.date, 'yyyy-MM-dd'),
-                        departureTime: format(formData.time, 'HH:mm'),
-                        availableSeats: formData.seats,
-                        pricePerSeat: parseInt(formData.price || '0'),
-                        vehicleId: formData.vehicleId || undefined,
-                        smokingAllowed: formData.smoking,
-                        petsAllowed: formData.pets,
-                        luggageAllowed: formData.luggage
-                    });
-                }}
-                loading={publishMutation.isPending}
-                style={styles.footerBtn}
-            />
-        </View>
+        </ScrollView>
     );
 
     return (
@@ -492,6 +571,78 @@ const PublishTripScreen = () => {
                 {renderStep3()}
                 {renderStep4()}
             </Animated.View>
+
+            {/* Fixed Premium Footer Button */}
+            <View style={styles.fixedFooter}>
+                <Button
+                    title={step === 4 ? "Publier mon trajet" : "Continuer"}
+                    loading={publishMutation.isPending}
+                    onPress={() => {
+                        if (step === 4) {
+                            // Validations
+                            if (!formData.from || !formData.to) {
+                                Alert.alert('Attention', 'Veuillez sélectionner une ville de départ et une destination.');
+                                return;
+                            }
+                            if (!formData.price || parseInt(formData.price) <= 0) {
+                                Alert.alert('Attention', 'Veuillez indiquer un prix valide supérieur à 0 DA.');
+                                return;
+                            }
+                            if (!formData.vehicleId) {
+                                Alert.alert('Attention', 'Veuillez sélectionner un véhicule pour ce trajet.');
+                                setStep(2); // Redirect to vehicle selection
+                                return;
+                            }
+
+                            const payload: any = {
+                                fromWilayaId: parseInt(formData.from?.code || formData.from?.id),
+                                fromCity: formData.from?.name,
+                                fromAddress: `${formData.from?.name}, Algérie`,
+                                toWilayaId: parseInt(formData.to?.code || formData.to?.id),
+                                toCity: formData.to?.name,
+                                toAddress: `${formData.to?.name}, Algérie`,
+                                departureDate: format(formData.date, 'yyyy-MM-dd'),
+                                departureTime: format(formData.time, 'HH:mm'),
+                                availableSeats: formData.seats,
+                                pricePerSeat: parseInt(formData.price),
+                                vehicleId: formData.vehicleId,
+                                smokingAllowed: formData.smoking,
+                                petsAllowed: formData.pets,
+                                luggageAllowed: formData.luggage
+                            };
+
+                            // Only add coordinates if they are valid numbers
+                            const fLat = Number(formData.from?.latitude);
+                            const fLng = Number(formData.from?.longitude);
+                            const tLat = Number(formData.to?.latitude);
+                            const tLng = Number(formData.to?.longitude);
+
+                            if (!isNaN(fLat) && !isNaN(fLng)) {
+                                payload.fromLatitude = fLat;
+                                payload.fromLongitude = fLng;
+                            }
+                            if (!isNaN(tLat) && !isNaN(tLng)) {
+                                payload.toLatitude = tLat;
+                                payload.toLongitude = tLng;
+                            }
+
+                            publishMutation.mutate(payload);
+                        } else {
+                            // Step validations
+                            if (step === 1 && (!formData.from || !formData.to)) {
+                                Alert.alert('Attention', 'Veuillez choisir le départ et la destination.');
+                                return;
+                            }
+                            handleNext();
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        }
+                    }}
+                    size="lg"
+                    leftIcon={step === 4 ? <Check size={22} color="#FFF" /> : undefined}
+                    rightIcon={step < 4 ? <ArrowRight size={22} color="#FFF" /> : undefined}
+                    style={styles.mainActionBtn}
+                />
+            </View>
 
             {/* Wilaya Selector Modal */}
             <Modal visible={modalVisible} animationType="slide" transparent>
@@ -605,12 +756,45 @@ const styles = StyleSheet.create({
     },
     stepPage: {
         width: width,
-        padding: spacing.xl,
         flex: 1,
+    },
+    scrollContent: {
+        padding: spacing.xl,
+        paddingBottom: 180, // Augmenté pour laisser la place au bouton fixe et à la barre
+    },
+    fixedFooter: {
+        position: 'absolute',
+        bottom: 110, // Revenons à 110 pour être bien au-dessus de la barre
+        left: spacing.xl,
+        right: spacing.xl,
+        zIndex: 100,
+        backgroundColor: 'transparent', // Garanti sans fond
+    },
+
+    mainActionBtn: {
+        // Ombre minimale pour éviter l'effet "halo gris"
+        ...shadows.sm,
     },
     inputGroup: {
         gap: spacing.md,
-        marginBottom: spacing.lg,
+        marginVertical: spacing.lg,
+    },
+    mapPreview: {
+        height: 180,
+        borderRadius: radius.xxl,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.05)',
+        marginBottom: spacing.xs,
+    },
+    mapOverlay: {
+        position: 'absolute',
+        top: 12,
+        left: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 8,
+        overflow: 'hidden',
     },
     inputBox: {
         flexDirection: 'row',
@@ -622,6 +806,12 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: 'rgba(0,0,0,0.03)',
         ...shadows.md,
+    },
+    marker: {
+        width: 30,
+        height: 30,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     iconBox: {
         width: 48,

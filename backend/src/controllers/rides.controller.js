@@ -10,6 +10,7 @@
 
 const FareService = require('../services/fare.service');
 const ResponseUtil = require('../utils/response.util');
+const encryptionService = require('../services/encryption.service');
 
 const MAPBOX_URL = 'https://api.mapbox.com/directions/v5/mapbox/driving';
 const SURGE_CAP = 3.0;
@@ -27,7 +28,7 @@ async function fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
 
     const url =
         `${MAPBOX_URL}/${pickupLng},${pickupLat};${dropoffLng},${dropoffLat}` +
-        `?access_token=${token}&overview=false&annotations=duration,distance`;
+        `?access_token=${token}&overview=full&geometries=geojson`;
 
     const res = await fetch(url);
     const data = await res.json();
@@ -38,6 +39,7 @@ async function fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
     return {
         distanceM: Math.round(data.routes[0].distance),
         durationS: Math.round(data.routes[0].duration),
+        geometry: data.routes[0].geometry,
     };
 }
 
@@ -91,8 +93,28 @@ function rideQuery(db) {
             // Vehicle
             db.raw(`v.make || ' ' || v.model AS vehicle_label`),
             'v.color as vehicle_color',
-            'v.plate_number as vehicle_plate',
+            'v.license_plate_encrypted',
+            'v.license_plate_iv',
+            'v.license_plate_auth_tag',
+            'v.license_plate_salt',
         );
+}
+
+function decryptPlateInline(row) {
+    if (!row.license_plate_encrypted) return null;
+    try {
+        if (!row.license_plate_iv || !row.license_plate_auth_tag) {
+            return row.license_plate_encrypted;
+        }
+        return encryptionService.decrypt({
+            encrypted: row.license_plate_encrypted,
+            iv: row.license_plate_iv,
+            authTag: row.license_plate_auth_tag,
+            salt: row.license_plate_salt || ''
+        });
+    } catch (e) {
+        return row.license_plate_encrypted;
+    }
 }
 
 /** Shape a raw DB row into the canonical API ride object */
@@ -129,7 +151,7 @@ function formatRide(row) {
             vehicle: {
                 label: row.vehicle_label,
                 color: row.vehicle_color,
-                plate: row.vehicle_plate,
+                plate: decryptPlateInline(row),
             },
         } : null,
         passenger: row.passenger_id ? {
@@ -249,6 +271,7 @@ class RidesController {
             return ResponseUtil.success(res, {
                 distanceM: route.distanceM,
                 durationS: route.durationS,
+                geometry: route.geometry,
                 finalFareDa: estimate.finalFareDA,
                 platformFeeDa: earnings.platformFee / 100,
                 driverNetDa: earnings.netAmount / 100,

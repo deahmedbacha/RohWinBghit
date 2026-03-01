@@ -10,16 +10,28 @@
  *   IdleCard     — shown when online but no active offer/ride
  */
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import {
-    View, Text, StyleSheet, TouchableOpacity, ScrollView,
+    View, Text, StyleSheet, TouchableOpacity,
     Switch, Animated, ActivityIndicator, Alert, StatusBar,
+    Platform,
 } from 'react-native'
+import { Map as MapIcon, Megaphone } from 'lucide-react-native'
+import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
+import * as Location from 'expo-location'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useNavigation } from '@react-navigation/native'
+import { shadows } from '../../constants/theme'
 import { useDriverSession } from '../../hooks/useDriverSession'
 import { useRideStore } from '../../store/rideStore'
 import { useAuthStore } from '../../store/authStore'
+import { BlurView } from 'expo-blur'
+if (Mapbox && typeof Mapbox.setAccessToken === 'function') {
+    Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '');
+}
 import http from '../../services/http'
+
+const ALGIERS: [number, number] = [3.0865, 36.7372]
 
 // ── Palette ────────────────────────────────────────────────────────────────
 
@@ -175,19 +187,22 @@ const oc = StyleSheet.create({
 // ── ActiveTripCard ─────────────────────────────────────────────────────────
 
 function ActiveTripCard() {
-    const { activeRideId, passenger, notifyArrived, startTrip, completeTrip } = useDriverSession()
-    const [step, setStep] = useState<'enroute' | 'arrived' | 'inprogress'>('enroute')
+    const { activeRideId, passenger, activeRideStatus, notifyArrived, startTrip, completeTrip } = useDriverSession()
     const [loading, setLoading] = useState(false)
 
     if (!activeRideId) return null
 
-    const handleArrived = () => { notifyArrived(activeRideId); setStep('arrived') }
-    const handleStart = () => { startTrip(activeRideId); setStep('inprogress') }
+    // Map backend/store status to UI steps
+    const step = activeRideStatus === 'in_progress' ? 'inprogress'
+        : activeRideStatus === 'driver_arriving' ? 'arrived'
+            : 'enroute'
+
+    const handleArrived = () => notifyArrived(activeRideId)
+    const handleStart = () => startTrip(activeRideId)
     const handleComplete = async () => {
         setLoading(true)
         await completeTrip(activeRideId)
         setLoading(false)
-        setStep('enroute')
     }
 
     const cfg = {
@@ -264,25 +279,119 @@ function EarningsWidget() {
 }
 
 const ew = StyleSheet.create({
-    card: { backgroundColor: C.card, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: C.border, alignItems: 'center' },
-    label: { color: C.sub, fontSize: 12, marginBottom: 4 },
-    value: { color: C.green, fontSize: 28, fontWeight: '800' },
-    sub: { color: C.dim, fontSize: 12, marginTop: 2 },
+    card: { backgroundColor: 'rgba(26, 39, 51, 0.9)', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: C.border, alignItems: 'center', width: 140 },
+    label: { color: C.sub, fontSize: 10, marginBottom: 2 },
+    value: { color: C.green, fontSize: 20, fontWeight: '800' },
+    sub: { color: C.dim, fontSize: 10 },
 })
 
 // ── Main Screen ────────────────────────────────────────────────────────────
 
 export default function DriverDashboardScreen() {
     const insets = useSafeAreaInsets()
+    const navigation = useNavigation<any>()
     const user = useAuthStore(s => s.user)
+
     const socketConnected = useRideStore(s => s.socketConnected)
 
     const {
         isOnline, isBusy, hasOffer, isOnActiveRide,
-        goOnline, goOffline,
+        incomingOffer, activeRideId, pickupCoords,
+        goOnline, goOffline, fetchActiveRide,
     } = useDriverSession()
 
+    // Fetch active ride on mount
+    useEffect(() => {
+        fetchActiveRide()
+    }, [])
+
+    // ── Map State ──────────────────────────────────────────────────────────
+    const [currentLoc, setCurrentLoc] = useState<[number, number] | null>(null)
+    const [mapCenter, setMapCenter] = useState<[number, number]>(ALGIERS)
+    const [routeGeometry, setRouteGeometry] = useState<any>(null)
+    const cameraRef = useRef<MapboxCameraRef>(null)
     const [toggling, setToggling] = useState(false)
+
+    // Get user location on mount (aligned with Passenger pattern)
+    useEffect(() => {
+        ; (async () => {
+            const { status } = await Location.requestForegroundPermissionsAsync()
+            if (status !== 'granted') return
+            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
+            const coords: [number, number] = [loc.coords.longitude, loc.coords.latitude]
+            setMapCenter(coords)
+            setCurrentLoc(coords)
+        })()
+    }, [])
+
+    // Watch location when online
+    useEffect(() => {
+        let sub: Location.LocationSubscription | null = null;
+
+        if (isOnline || isBusy) {
+            Location.requestForegroundPermissionsAsync().then(({ status }) => {
+                if (status !== 'granted') {
+                    console.warn('[Location] Permission refusée');
+                    return;
+                }
+                Location.watchPositionAsync(
+                    { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
+                    (loc) => {
+                        // Vérification défensive avant d'accéder aux coords
+                        if (!loc?.coords) return;
+                        const coords: [number, number] = [loc.coords.longitude, loc.coords.latitude];
+                        setCurrentLoc(coords);
+                        if (!hasOffer && !isOnActiveRide) {
+                            cameraRef.current?.setCamera({
+                                centerCoordinate: coords,
+                                zoomLevel: 15,
+                                animationDuration: 1000,
+                            });
+                        }
+                    }
+                ).then(s => { sub = s; });
+            });
+        }
+
+        return () => { sub?.remove(); };
+    }, [isOnline, isBusy, hasOffer, isOnActiveRide]);
+
+    // Fetch route geometry for offer
+    useEffect(() => {
+        if (
+            hasOffer &&
+            incomingOffer?.pickup?.lat != null &&
+            incomingOffer?.pickup?.lng != null &&
+            incomingOffer?.dropoff?.lat != null &&
+            incomingOffer?.dropoff?.lng != null
+        ) {
+            http.get('/rides/estimate', {
+                params: {
+                    pickupLat: incomingOffer.pickup.lat,
+                    pickupLng: incomingOffer.pickup.lng,
+                    dropoffLat: incomingOffer.dropoff.lat,
+                    dropoffLng: incomingOffer.dropoff.lng,
+                }
+            })
+                .then(r => {
+                    const d = r.data?.data ?? r.data;
+                    const geo = d?.geometry;
+                    if (geo && incomingOffer.pickup && incomingOffer.dropoff) {
+                        setRouteGeometry({
+                            ...geo,
+                            coordinates: [
+                                [incomingOffer.pickup.lng, incomingOffer.pickup.lat],
+                                ...geo.coordinates,
+                                [incomingOffer.dropoff.lng, incomingOffer.dropoff.lat]
+                            ]
+                        });
+                    }
+                })
+                .catch(() => { });
+        } else if (!isOnActiveRide) {
+            setRouteGeometry(null);
+        }
+    }, [hasOffer, incomingOffer, isOnActiveRide]);
 
     const handleToggle = useCallback(async (val: boolean) => {
         if (toggling) return
@@ -295,95 +404,164 @@ export default function DriverDashboardScreen() {
         }
     }, [toggling, goOnline, goOffline, user])
 
-    const statusLabel = isBusy ? 'En course'
-        : isOnline ? 'En ligne — disponible'
-            : 'Hors ligne'
-    const statusColor = isBusy ? C.orange
-        : isOnline ? C.green
-            : C.dim
+    const statusLabel = isBusy ? 'En course' : isOnline ? 'Disponible' : 'Hors ligne'
+    const statusColor = isBusy ? C.orange : isOnline ? C.green : C.dim
 
     return (
-        <View style={[s.root, { paddingTop: insets.top }]}>
-            <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+        <View style={s.root}>
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-            <ScrollView
-                style={s.scroll}
-                contentContainerStyle={s.content}
-                showsVerticalScrollIndicator={false}
-            >
-                {/* Header */}
-                <View style={s.header}>
+            {/* ── Mapbox Map ── */}
+            {isMapboxAvailable() ? (
+                <Mapbox.MapView
+                    style={StyleSheet.absoluteFill}
+                    styleURL="mapbox://styles/mapbox/streets-v12"
+                    logoEnabled={false}
+                    attributionEnabled={false}
+                    compassEnabled={false}
+                >
+                    <Mapbox.Camera
+                        ref={cameraRef}
+                        centerCoordinate={mapCenter}
+                        zoomLevel={14}
+                        animationDuration={0}
+                    />
+
+                    <Mapbox.UserLocation visible animated />
+
+                    {/* Route */}
+                    {routeGeometry && (
+                        <Mapbox.ShapeSource id="routeSource" shape={routeGeometry}>
+                            <Mapbox.LineLayer
+                                id="routeFill"
+                                style={{
+                                    lineColor: C.blue,
+                                    lineWidth: 6,
+                                    lineJoin: 'round',
+                                    lineCap: 'round',
+                                    lineOpacity: 0.85,
+                                }}
+                            />
+                        </Mapbox.ShapeSource>
+                    )}
+
+                    {/* Offer Markers */}
+                    {incomingOffer && (
+                        <>
+                            <Mapbox.PointAnnotation id="pickup" coordinate={[incomingOffer.pickup.lng, incomingOffer.pickup.lat]}>
+                                <View style={s.marker}><Text style={{ fontSize: 28 }}>📍</Text></View>
+                            </Mapbox.PointAnnotation>
+                            <Mapbox.PointAnnotation id="dropoff" coordinate={[incomingOffer.dropoff.lng, incomingOffer.dropoff.lat]}>
+                                <View style={s.marker}><Text style={{ fontSize: 28 }}>🏁</Text></View>
+                            </Mapbox.PointAnnotation>
+                        </>
+                    )}
+                </Mapbox.MapView>
+            ) : (
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: 'center', paddingTop: '40%' }]}>
+                    <MapIcon size={48} color={C.border} />
+                    <Text style={{ marginTop: 12, color: C.dim, fontSize: 16, fontWeight: '600' }}>
+                        Carte non disponible (Expo Go)
+                    </Text>
+                    <Text style={{ marginTop: 8, color: C.dim, fontSize: 13, textAlign: 'center', paddingHorizontal: 40 }}>
+                        Pour afficher la carte de navigation en temps réel, lancez une compilation native ("Development Build").
+                    </Text>
+                </View>
+            )}
+
+            <View style={[s.uiOverlay, { paddingTop: insets.top + 10, paddingBottom: 110 }]}>
+                {/* Header Overlay */}
+                <BlurView intensity={80} tint="dark" style={s.header}>
                     <View>
-                        <Text style={s.greeting}>Bonjour, {user?.firstName ?? 'Chauffeur'} 👋</Text>
+                        <Text style={s.greeting}>Bonjour, {user?.firstName}</Text>
                         <View style={s.statusRow}>
                             <View style={[s.statusDot, { backgroundColor: statusColor }]} />
                             <Text style={[s.statusLabel, { color: statusColor }]}>{statusLabel}</Text>
-                            {!socketConnected && <Text style={s.wsOffline}> · WS déconnecté</Text>}
                         </View>
                     </View>
                     <View style={s.toggleWrap}>
-                        {toggling
-                            ? <ActivityIndicator color={C.green} />
-                            : (
-                                <Switch
-                                    value={isOnline || isBusy}
-                                    onValueChange={handleToggle}
-                                    disabled={isBusy}
-                                    trackColor={{ false: C.border, true: C.greenDim }}
-                                    thumbColor={isOnline ? C.green : C.dim}
-                                    ios_backgroundColor={C.border}
-                                />
-                            )
-                        }
+                        <Switch
+                            value={isOnline || isBusy}
+                            onValueChange={handleToggle}
+                            disabled={isBusy || toggling}
+                            trackColor={{ false: C.border, true: C.greenDim }}
+                            thumbColor={isOnline ? C.green : C.dim}
+                        />
                     </View>
+                </BlurView>
+
+                {/* Widgets */}
+                <View style={s.topWidgets}>
+                    <EarningsWidget />
                 </View>
 
-                {/* Earnings */}
-                <EarningsWidget />
-                <View style={s.spacer} />
+                {/* Bottom Panel */}
+                <View style={s.bottomPanel}>
+                    {hasOffer && <OfferCard />}
+                    {isOnActiveRide && <ActiveTripCard />}
 
-                {/* Panels */}
-                {hasOffer && <OfferCard />}
-                {isOnActiveRide && <ActiveTripCard />}
-
-                {/* Idle state */}
-                {!hasOffer && !isOnActiveRide && (
-                    <View style={s.idleCard}>
-                        <Text style={s.idleIcon}>{isOnline ? '🟢' : '⚫'}</Text>
-                        <Text style={s.idleTitle}>
-                            {isOnline ? 'En attente de courses...' : 'Vous êtes hors ligne'}
-                        </Text>
-                        <Text style={s.idleSub}>
-                            {isOnline
-                                ? 'Les nouvelles courses apparaîtront ici automatiquement.'
-                                : 'Activez le bouton pour commencer à recevoir des courses.'
-                            }
-                        </Text>
-                    </View>
-                )}
-            </ScrollView>
+                    {!hasOffer && !isOnActiveRide && (
+                        <BlurView intensity={40} tint="dark" style={s.idleCard}>
+                            <Text style={s.idleTitle}>
+                                {isOnline ? 'Prêt à rouler ? 🚗' : 'Déconnecté'}
+                            </Text>
+                            <Text style={s.idleSub}>
+                                {isOnline ? 'Restez sur cette page pour recevoir des courses.' : 'Passez en ligne pour commencer à gagner.'}
+                            </Text>
+                            <TouchableOpacity
+                                style={s.requestBtn}
+                                onPress={() => navigation.navigate('TripRequests')}
+                            >
+                                <Megaphone size={18} color="#fff" />
+                                <Text style={s.requestBtnText}>Voir les demandes passagers</Text>
+                            </TouchableOpacity>
+                        </BlurView>
+                    )}
+                </View>
+            </View>
         </View>
     )
 }
 
 const s = StyleSheet.create({
     root: { flex: 1, backgroundColor: C.bg },
-    scroll: { flex: 1 },
-    content: { padding: 20, paddingBottom: 40 },
-    header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 },
-    greeting: { color: C.text, fontSize: 20, fontWeight: '700' },
-    statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-    statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
-    statusLabel: { fontSize: 13, fontWeight: '600' },
-    wsOffline: { color: C.red, fontSize: 12 },
-    toggleWrap: { height: 36, justifyContent: 'center' },
-    spacer: { height: 16 },
-    idleCard: {
-        alignItems: 'center', padding: 40,
-        backgroundColor: C.card, borderRadius: 20,
-        borderWidth: 1, borderColor: C.border, marginTop: 8,
+    uiOverlay: { ...StyleSheet.absoluteFillObject, paddingHorizontal: 20, justifyContent: 'space-between' },
+    header: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        padding: 16, borderRadius: 20, overflow: 'hidden',
+        borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
     },
-    idleIcon: { fontSize: 48, marginBottom: 16 },
-    idleTitle: { color: C.text, fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
-    idleSub: { color: C.sub, fontSize: 14, textAlign: 'center', lineHeight: 20 },
+    greeting: { color: C.text, fontSize: 16, fontWeight: '700' },
+    statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+    statusDot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
+    statusLabel: { fontSize: 12, fontWeight: '600' },
+    toggleWrap: { height: 36, justifyContent: 'center' },
+
+    topWidgets: { marginTop: 12, alignItems: 'flex-start' },
+
+    bottomPanel: { marginBottom: 10 },
+    idleCard: {
+        padding: 20, borderRadius: 24, overflow: 'hidden',
+        borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+        alignItems: 'center',
+    },
+    idleTitle: { color: C.text, fontSize: 18, fontWeight: '800', marginBottom: 4 },
+    idleSub: { color: C.sub, fontSize: 13, textAlign: 'center', marginBottom: 16 },
+    requestBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        backgroundColor: C.blue,
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderRadius: 14,
+        marginTop: 10,
+        ...shadows.md,
+    },
+    requestBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+
+    marker: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    markerContainer: { alignItems: 'center', justifyContent: 'center' },
+    markerCenter: { width: 14, height: 14, borderRadius: 7, borderWidth: 3, borderColor: '#fff' },
+    markerBeam: { position: 'absolute', width: 40, height: 40, borderRadius: 20, opacity: 0.2 },
 })

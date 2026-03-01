@@ -11,9 +11,11 @@ import {
   Keyboard,
   ScrollView,
   SafeAreaView,
-  Modal
+  Modal,
+  Text
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, MapViewDirections } from '../../components/common/MapView';
+import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
+import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -34,25 +36,21 @@ import { colors, spacing, radius, typography, shadows } from '../../constants/th
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { wilayasApi } from '../../services/api';
+import http from '../../services/http';
 
-// 🔑 TA CLÉ GOOGLE MAPS ICI (Indispensable pour le tracé de la route)
-const GOOGLE_MAPS_APIKEY = 'AIzaSyCGEBSpyaoyttiF6mbgtjF1d21JWw54vAg';
+// On retire Google Maps API au profit de Mapbox Directions
+// EXPO_PUBLIC_MAPBOX_TOKEN est utilisé pour les services
 
 const { width, height } = Dimensions.get('window');
 
 const COLLAPSED_HEIGHT = Platform.OS === 'ios' ? 400 : 400;
 const EXPANDED_HEIGHT = height * 0.85;
 
-const INITIAL_REGION = {
-  latitude: 36.7525,
-  longitude: 3.0420,
-  latitudeDelta: 5.0,
-  longitudeDelta: 5.0,
-};
+const ALGIERS: [number, number] = [3.0865, 36.7372];
 
 const SearchScreen = () => {
   const navigation = useNavigation<any>();
-  const mapRef = useRef<any>(null);
+  const cameraRef = useRef<MapboxCameraRef>(null);
 
   // --- States ---
   const [from, setFrom] = useState<any>(null);
@@ -65,9 +63,15 @@ const SearchScreen = () => {
   const [activeField, setActiveField] = useState<'from' | 'to' | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Map State
+  const [mapCenter, setMapCenter] = useState<[number, number]>(ALGIERS);
+  const [currentLoc, setCurrentLoc] = useState<[number, number] | null>(null);
+  const [routeGeometry, setRouteGeometry] = useState<any>(null);
+
   // Exact Place Search States (Google Places API)
   const [placesData, setPlacesData] = useState<any[]>([]);
   const [isFetchingPlaces, setIsFetchingPlaces] = useState(false);
+  const [isRouteLoading, setIsRouteLoading] = useState(false);
 
   // Modals States
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -81,25 +85,33 @@ const SearchScreen = () => {
     queryKey: ['wilayas'],
     queryFn: async () => {
       const res = await wilayasApi.getAll();
-      return res.data.data; // Assure-toi que chaque wilaya a { latitude, longitude }
+      return res.data?.data || res.data;
     },
   });
+
+  // Get user location on mount
+  useEffect(() => {
+    ; (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync()
+      if (status !== 'granted') return
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
+      const coords: [number, number] = [loc.coords.longitude, loc.coords.latitude]
+      setMapCenter(coords)
+      setCurrentLoc(coords)
+    })()
+  }, [])
 
   // --- Exact Places Fetcher ---
   useEffect(() => {
     if (searchQuery.length > 2) {
       setIsFetchingPlaces(true);
       const timer = setTimeout(async () => {
-        const url = `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(searchQuery)}&key=${GOOGLE_MAPS_APIKEY}&language=fr&components=country:dz`;
+        const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?country=dz&access_token=${process.env.EXPO_PUBLIC_MAPBOX_TOKEN}`;
         try {
           const res = await fetch(url);
           const data = await res.json();
 
-          if (data.status !== 'OK' && data.status !== 'ZERO_RESULTS') {
-            console.error("Erreur Google Places :", data.error_message || data.status);
-          }
-
-          setPlacesData(data.predictions || []);
+          setPlacesData(data.features || []);
         } catch (e) {
           console.error("Erreur Fetch Places :", e);
         } finally {
@@ -114,50 +126,109 @@ const SearchScreen = () => {
   }, [searchQuery]);
 
   const filteredWilayas = useMemo(() => {
-    if (!wilayasData) return [];
-    if (!searchQuery) return wilayasData; // Affiche les wilayas par défaut
+    if (isLoadingWilayas) return [];
 
-    // 1. Si on a des lieux exacts trouvés via Google
-    if (placesData.length > 0) {
-      return placesData.map(p => ({
-        _isPlace: true,
-        place_id: p.place_id,
-        name: p.structured_formatting?.main_text || p.description,
-        subtitle: p.structured_formatting?.secondary_text || 'Algérie',
-      }));
-    }
+    // 1. Résultats Mapbox (Lieux précis)
+    const places = placesData.map(p => ({
+      _isPlace: true,
+      id: p.id,
+      name: p.text,
+      subtitle: p.place_name,
+      coordinates: p.center, // [lng, lat]
+    }));
 
-    // 2. Sinon, on limite aux wilayas qui matchent le nom
+    // 2. Filtre les Wilayas locales
     const query = searchQuery.toLowerCase();
-    return wilayasData.filter((w: any) =>
+    const locals = (wilayasData || []).filter((w: any) =>
       (w.name && w.name.toLowerCase().includes(query)) ||
+      (w.name_fr && w.name_fr.toLowerCase().includes(query)) ||
       (w.name_ar && w.name_ar.includes(query)) ||
       (w.code && w.code.toString().includes(query))
-    );
-  }, [wilayasData, searchQuery, placesData]);
+    ).map((w: any) => ({
+      ...w,
+      _isWilaya: true,
+      id: `wilaya-${w.code}`,
+      name: w.name_fr || w.name,
+      subtitle: `Wilaya ${w.code}`,
+      coordinates: w.longitude && w.latitude ? [w.longitude, w.latitude] : null
+    }));
 
-  // --- Logic : Focus sur le trajet (Zoom) ---
+    // Fusion des listes : on montre les wilayas d'abord si la recherche est courte,
+    // sinon on montre les résultats Mapbox plus précis en haut.
+    if (searchQuery.length < 3) return locals;
+    return [...places, ...locals.filter(l => !places.some(p => p.name.toLowerCase() === l.name.toLowerCase()))];
+  }, [wilayasData, searchQuery, placesData, isLoadingWilayas]);
+
+  // --- Logic : Focus sur le trajet (Zoom) et tracé de la route ---
   useEffect(() => {
-    // Si on a les deux points, on zoom pour montrer le trajet
-    if (from && to && mapRef.current) {
-      mapRef.current.fitToCoordinates([
-        { latitude: from.latitude, longitude: from.longitude },
-        { latitude: to.latitude, longitude: to.longitude },
-      ], {
-        edgePadding: { top: 100, right: 50, bottom: 350, left: 50 }, // Bottom élevé pour ne pas cacher sous le panneau
-        animated: true,
+    // Si on change l'un des points, on reset la route précédente
+    setRouteGeometry(null);
+
+    if (!from || !to || !cameraRef.current) return;
+
+    // 1. Fit camera to bounds
+    const lats = [from.latitude, to.latitude];
+    const lngs = [from.longitude, to.longitude];
+    const minLat = Math.min(...lats);
+    const maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs);
+    const maxLng = Math.max(...lngs);
+
+    cameraRef.current.fitBounds(
+      [maxLng, maxLat], // NorthEast
+      [minLng, minLat], // SouthWest
+      Platform.OS === 'ios' ? [120, 40, 420, 40] : [100, 40, 400, 40], // Padding to avoid overlap with UI
+      1000
+    );
+
+    // 2. Fetch Route Geometry
+    const fetchRoute = async () => {
+      setIsRouteLoading(true);
+      try {
+        const res = await http.get('/rides/estimate', {
+          params: {
+            pickupLat: from.latitude,
+            pickupLng: from.longitude,
+            dropoffLat: to.latitude,
+            dropoffLng: to.longitude
+          }
+        });
+
+        // Unwrapping response data properly
+        const data = res.data?.data || res.data;
+        const geo = data?.geometry;
+
+        if (geo && from && to) {
+          // Injection des points précis de départ/arrivée pour connecter les marqueurs à la route
+          setRouteGeometry({
+            ...geo,
+            coordinates: [
+              [from.longitude, from.latitude],
+              ...geo.coordinates,
+              [to.longitude, to.latitude]
+            ]
+          });
+        }
+      } catch (err) {
+        console.warn("[Search] Echec fetching estimate/route", err);
+      } finally {
+        setIsRouteLoading(false);
+      }
+    };
+
+    fetchRoute();
+  }, [from, to]);
+
+  // Si juste un point est défini, on recentre la caméra
+  useEffect(() => {
+    if (from && !to && cameraRef.current) {
+      cameraRef.current.setCamera({
+        centerCoordinate: [from.longitude, from.latitude],
+        zoomLevel: 14,
+        animationDuration: 1000,
       });
     }
-    // Si on a juste le départ, on zoom dessus
-    else if (from && mapRef.current) {
-      mapRef.current.animateToRegion({
-        latitude: from.latitude,
-        longitude: from.longitude,
-        latitudeDelta: 0.1,
-        longitudeDelta: 0.1,
-      }, 1000);
-    }
-  }, [from, to]);
+  }, [from]);
 
   // --- Handlers ---
   const handleFieldFocus = (field: 'from' | 'to') => {
@@ -202,45 +273,31 @@ const SearchScreen = () => {
       handleCloseSearch();
     }
   };
-
   // Traitement d'un clic sur la liste
   const handleSelectItem = async (item: any) => {
-    if (item._isPlace) {
-      // Récupération des Coordonnées GPS du lieu exact
-      try {
-        const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${item.place_id}&key=${GOOGLE_MAPS_APIKEY}&fields=geometry,address_component,name`;
-        const res = await fetch(url);
-        const data = await res.json();
+    if (item._isPlace || item._isWilaya) {
+      let coords = item.coordinates;
+      let code = item.code;
 
-        if (data.result) {
-          const { lat, lng } = data.result.geometry.location;
-          let matchedWilaya = wilayasData?.[0]; // Fallback au cas-où
+      // Si c'est un lieu Mapbox, on essaie de deviner la Wilaya pour le filtrage backend
+      if (item._isPlace) {
+        const query = (item.subtitle || '').toLowerCase();
+        const matched = (wilayasData || []).find((w: any) =>
+          (w.name_fr && query.includes(w.name_fr.toLowerCase())) ||
+          (w.name_ar && query.includes(w.name_ar))
+        );
+        if (matched) code = matched.code;
+      }
 
-          // Trouver la wilaya parente pour que le backend (fromWilayaId) fonctionne !
-          const adminComp = data.result.address_components?.find((c: any) => c.types.includes('administrative_area_level_1'));
-          if (adminComp) {
-            const wilayaName = adminComp.long_name.replace('Province', '').trim();
-            const found = wilayasData?.find((w: any) => w.name.toLowerCase().includes(wilayaName.toLowerCase()) || wilayaName.toLowerCase().includes(w.name.toLowerCase()));
-            if (found) matchedWilaya = found;
-          }
+      // Si toujours pas de coordonnées, fallback
+      if (!coords) coords = [3.04, 36.75];
 
-          selectWilaya({
-            ...matchedWilaya, // code wilaya inclus
-            exact_name: item.name,
-            name: item.name,
-            latitude: lat,
-            longitude: lng,
-          });
-        }
-      } catch (e) { console.log("Place details error", e); }
-    } else {
-      // Standard Wilaya selection
-      const location = {
+      selectWilaya({
         ...item,
-        latitude: item.coordinates?.latitude || item.latitude || 36.75,
-        longitude: item.coordinates?.longitude || item.longitude || 3.04
-      };
-      selectWilaya(location);
+        code,
+        latitude: coords[1],
+        longitude: coords[0]
+      });
     }
   };
 
@@ -264,59 +321,58 @@ const SearchScreen = () => {
     <View style={styles.container}>
 
       {/* 1. MAP AVEC ROUTE ET MARQUEURS */}
-      {!isWeb ? (
-        <MapView
-          ref={mapRef}
+      {!isWeb && isMapboxAvailable() ? (
+        <Mapbox.MapView
           style={StyleSheet.absoluteFill}
-          initialRegion={INITIAL_REGION}
-          provider={PROVIDER_GOOGLE}
-          customMapStyle={mapStyle} // Style gris épuré
+          styleURL="mapbox://styles/mapbox/streets-v12"
+          logoEnabled={false}
+          attributionEnabled={false}
+          compassEnabled={false}
         >
-          {/* Marqueur DÉPART (Vert ou Primaire) */}
+          <Mapbox.Camera
+            ref={cameraRef}
+            centerCoordinate={mapCenter}
+            zoomLevel={14}
+            animationDuration={0}
+          />
+
+          <Mapbox.UserLocation visible animated />
+
+          {/* Route */}
+          {routeGeometry && (
+            <Mapbox.ShapeSource id="routeSource" shape={routeGeometry}>
+              <Mapbox.LineLayer
+                id="routeFill"
+                style={{
+                  lineColor: colors.info, // Bleu pour l'itinéraire passager
+                  lineWidth: 6,
+                  lineJoin: 'round',
+                  lineCap: 'round',
+                  lineOpacity: 0.85,
+                }}
+              />
+            </Mapbox.ShapeSource>
+          )}
+
+          {/* Marqueur DÉPART */}
           {from && (
-            <Marker
-              coordinate={{ latitude: from.latitude, longitude: from.longitude }}
-              title={from.name}
-              identifier="origin"
-            >
-              <View style={[styles.markerPin, { backgroundColor: colors.primary }]}>
-                <View style={styles.markerDot} />
-              </View>
-            </Marker>
+            <Mapbox.PointAnnotation id="pickup" coordinate={[from.longitude, from.latitude]}>
+              <View style={styles.marker}><Text style={{ fontSize: 28 }}>📍</Text></View>
+            </Mapbox.PointAnnotation>
           )}
 
-          {/* Marqueur ARRIVÉE (Rouge ou Secondaire) */}
+          {/* Marqueur ARRIVÉE */}
           {to && (
-            <Marker
-              coordinate={{ latitude: to.latitude, longitude: to.longitude }}
-              title={to.name}
-              identifier="destination"
-            >
-              <View style={[styles.markerPin, { backgroundColor: colors.secondary }]}>
-                <MapPin size={12} color="#FFF" />
-              </View>
-            </Marker>
+            <Mapbox.PointAnnotation id="dropoff" coordinate={[to.longitude, to.latitude]}>
+              <View style={styles.marker}><Text style={{ fontSize: 28 }}>🏁</Text></View>
+            </Mapbox.PointAnnotation>
           )}
-
-          {/* LE TRACÉ DE LA ROUTE (Ligne bleue GPS) */}
-          {from && to && (
-            <MapViewDirections
-              origin={{ latitude: from.latitude, longitude: from.longitude }}
-              destination={{ latitude: to.latitude, longitude: to.longitude }}
-              apikey={GOOGLE_MAPS_APIKEY} // Nécessaire pour suivre la route
-              strokeWidth={4}
-              strokeColor={colors.primary}
-              lineDashPattern={[0]}
-              onError={(errorMessage) => {
-                console.log("Erreur Directions API:", errorMessage);
-              }}
-            />
-          )}
-        </MapView>
+        </Mapbox.MapView>
       ) : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: '#f0f0f0', justifyContent: 'center', alignItems: 'center' }]}>
-          <MapPin size={48} color={colors.primary} />
-          <Typography variant="bodyMedium" style={{ marginTop: 16 }}>Carte indisponible sur Web</Typography>
+          <Typography variant="bodyMedium" style={{ marginTop: 16 }}>
+            {isWeb ? "Carte indisponible sur Web" : "Carte non disponible (Lancez en mode natif)"}
+          </Typography>
         </View>
       )}
 
@@ -396,12 +452,14 @@ const SearchScreen = () => {
                   <Typography variant="bodyMedium" style={styles.chipText}>{seats} pers.</Typography>
                 </TouchableOpacity>
               </View>
-              <TouchableOpacity style={styles.searchButton3D} onPress={handleSearch} disabled={!from || !to}>
-                <LinearGradient colors={[colors.primary, '#A33B53']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.searchGradient}>
-                  <Search size={22} color="#FFF" strokeWidth={2.5} />
-                  <Typography variant="body" style={styles.searchBtnText}>Rechercher</Typography>
-                </LinearGradient>
-              </TouchableOpacity>
+              <Button
+                title="Rechercher"
+                onPress={handleSearch}
+                disabled={!from || !to}
+                leftIcon={<Search size={22} color="#FFF" strokeWidth={2.5} />}
+                size="lg"
+                style={{ marginTop: 20 }}
+              />
             </View>
           ) : (
             <View style={{ flex: 1, marginTop: spacing.md }}>
@@ -416,7 +474,7 @@ const SearchScreen = () => {
               ) : (
                 <FlatList
                   data={filteredWilayas}
-                  keyExtractor={(item, index) => item.place_id || item.code?.toString() || index.toString()}
+                  keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
                   keyboardShouldPersistTaps="always"
                   showsVerticalScrollIndicator={false}
                   style={{ flex: 1 }}
@@ -492,14 +550,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', ...shadows.md
   },
   // MARKERS PERSO
-  markerPin: {
-    width: 32, height: 32, borderRadius: 16,
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: 3, borderColor: '#FFF', ...shadows.md
-  },
-  markerDot: {
-    width: 10, height: 10, borderRadius: 10, backgroundColor: '#FFF'
-  },
+  marker: { alignItems: 'center', justifyContent: 'center' },
   // PANNEAU
   bottomPanel: {
     position: 'absolute', bottom: 100, left: 16, right: 16,
@@ -570,20 +621,6 @@ const styles = StyleSheet.create({
   },
   chipText: { marginLeft: 10, fontWeight: '800', color: '#334155', fontSize: 15 },
 
-  // SEARCH BUTTON
-  searchButton3D: {
-    marginTop: 20, borderRadius: 20,
-    overflow: 'hidden',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.4,
-    shadowRadius: 15,
-    elevation: 8,
-  },
-  searchGradient: {
-    paddingVertical: 18, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12
-  },
-  searchBtnText: { color: '#FFF', fontWeight: '900', fontSize: 18, letterSpacing: -0.5 },
 
   modalOverlay: {
     flex: 1,

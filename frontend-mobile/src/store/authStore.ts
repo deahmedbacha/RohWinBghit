@@ -15,6 +15,7 @@ export interface User {
   role: 'passenger' | 'driver' | 'admin'
   isVerified: boolean
   verificationStatus?: 'pending' | 'approved' | 'rejected'
+  vehicleId?: string
 }
 
 interface AuthState {

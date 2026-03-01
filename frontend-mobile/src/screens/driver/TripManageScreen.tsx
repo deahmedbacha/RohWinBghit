@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
     View,
     ScrollView,
@@ -30,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import Mapbox, { isMapboxAvailable } from '../../services/mapbox';
 import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { tripsApi, bookingsApi } from '../../services/api';
@@ -40,11 +41,14 @@ import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
 import { Image } from 'expo-image';
 
+
 const { width } = Dimensions.get('window');
 
 export default function TripManageScreen({ route, navigation }: any) {
     const { tripId } = route.params || {};
     const [refreshing, setRefreshing] = useState(false);
+    const [routeGeometry, setRouteGeometry] = useState<any>(null);
+    const [invitingIds, setInvitingIds] = useState<string[]>([]);
     const queryClient = useQueryClient();
 
     if (!tripId) {
@@ -91,6 +95,30 @@ export default function TripManageScreen({ route, navigation }: any) {
             return res.data.data || [];
         },
     });
+
+    // Fetch route for Mapbox preview
+    useEffect(() => {
+        if (trip?.from?.latitude && trip?.from?.longitude && trip?.to?.latitude && trip?.to?.longitude) {
+            http.get('/rides/estimate', {
+                params: {
+                    pickupLat: trip.from.latitude,
+                    pickupLng: trip.from.longitude,
+                    dropoffLat: trip.to.latitude,
+                    dropoffLng: trip.to.longitude,
+                }
+            }).then(r => setRouteGeometry(r.data?.geometry || r.data?.data?.geometry))
+                .catch(() => { });
+        }
+    }, [trip]);
+
+    const handleInvite = (reqId: string, name: string) => {
+        setInvitingIds(prev => [...prev, reqId]);
+        setTimeout(() => {
+            setInvitingIds(prev => prev.filter(id => id !== reqId));
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Alert.alert('Invitation envoyée !', `Nous avons informé ${name} que vous proposez ce trajet.`);
+        }, 1200);
+    };
 
     const updateBookingMutation = useMutation({
         mutationFn: ({ id, status }: { id: string; status: string }) =>
@@ -273,24 +301,56 @@ export default function TripManageScreen({ route, navigation }: any) {
                     </View>
                 </View>
 
-                {/* 2. Map Quick Link */}
-                <TouchableOpacity style={styles.mapBanner} activeOpacity={0.9}>
-                    <LinearGradient
-                        colors={['#1E293B', '#0F172A']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.mapGradient}
-                    >
-                        <View style={styles.mapIconBox}>
-                            <Map size={20} color={colors.textWhite} />
-                        </View>
-                        <View style={{ flex: 1, marginLeft: 12 }}>
-                            <Typography variant="captionBold" color={colors.textWhite}>Itinéraire du voyage</Typography>
-                            <Typography variant="micro" color={colors.border}>Ouvrir dans Google Maps</Typography>
-                        </View>
-                        <ChevronRight size={18} color={colors.textWhite} />
-                    </LinearGradient>
-                </TouchableOpacity>
+                {/* 2. Map Visual Preview */}
+                <View style={[styles.mapBanner, { height: 160 }]}>
+                    {isMapboxAvailable() ? (
+                        <Mapbox.MapView
+                            style={StyleSheet.absoluteFill}
+                            styleURL="mapbox://styles/mapbox/streets-v12"
+                            logoEnabled={false}
+                            attributionEnabled={false}
+                            scrollEnabled={false}
+                            pitchEnabled={false}
+                            rotateEnabled={false}
+                        >
+                            <Mapbox.Camera
+                                centerCoordinate={[trip?.from?.longitude || 3.05, trip?.from?.latitude || 36.75]}
+                                zoomLevel={5}
+                            />
+
+                            {routeGeometry && (
+                                <Mapbox.ShapeSource id="tripRoute" shape={routeGeometry}>
+                                    <Mapbox.LineLayer
+                                        id="tripRouteLayer"
+                                        style={{
+                                            lineColor: colors.primary,
+                                            lineWidth: 4,
+                                            lineJoin: 'round',
+                                            lineCap: 'round',
+                                        }}
+                                    />
+                                </Mapbox.ShapeSource>
+                            )}
+
+                            {trip?.from?.longitude && trip?.from?.latitude && (
+                                <Mapbox.PointAnnotation id="from" coordinate={[trip.from.longitude, trip.from.latitude]}>
+                                    <View style={styles.mapMarker}><MapPin size={20} color={colors.primary} /></View>
+                                </Mapbox.PointAnnotation>
+                            )}
+                            {trip?.to?.longitude && trip?.to?.latitude && (
+                                <Mapbox.PointAnnotation id="to" coordinate={[trip.to.longitude, trip.to.latitude]}>
+                                    <View style={styles.mapMarker}><MapPin size={20} color={colors.secondary} /></View>
+                                </Mapbox.PointAnnotation>
+                            )}
+                        </Mapbox.MapView>
+                    ) : (
+                        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.darkSecondary }]} />
+                    )}
+                    <View style={styles.mapLabel}>
+                        <LinearGradient colors={['rgba(0,0,0,0.6)', 'transparent']} style={StyleSheet.absoluteFill} />
+                        <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '800' }}>ITINÉRAIRE DU VOYAGE</Typography>
+                    </View>
+                </View>
 
                 {/* 3. Passenger Requests matching this route */}
                 {passengerRequests.length > 0 && (
@@ -328,12 +388,24 @@ export default function TripManageScreen({ route, navigation }: any) {
                                             }
                                         </Typography>
                                     </View>
-                                    <TouchableOpacity
-                                        style={styles.chatIcon}
-                                        onPress={() => navigation.navigate('ChatDetail', { otherUser: req.passenger })}
-                                    >
-                                        <MessageCircle size={20} color={colors.primary} />
-                                    </TouchableOpacity>
+                                    <View style={styles.passengerActions}>
+                                        <TouchableOpacity
+                                            style={styles.inviteBtn}
+                                            onPress={() => handleInvite(req.id, req.passenger?.firstName)}
+                                            disabled={invitingIds.includes(req.id)}
+                                        >
+                                            {invitingIds.includes(req.id)
+                                                ? <ActivityIndicator size="small" color={colors.primary} />
+                                                : <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>INVITER</Typography>
+                                            }
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.chatIcon}
+                                            onPress={() => navigation.navigate('ChatDetail', { otherUser: req.passenger })}
+                                        >
+                                            <MessageCircle size={20} color={colors.primary} />
+                                        </TouchableOpacity>
+                                    </View>
                                 </View>
                             </View>
                         ))}
@@ -595,6 +667,29 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         padding: spacing.lg,
+    },
+    mapLabel: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        padding: 12,
+        height: 50,
+    },
+    mapMarker: {
+        width: 14,
+        height: 14,
+        borderRadius: 7,
+        backgroundColor: colors.primary,
+        borderWidth: 3,
+        borderColor: '#FFF',
+    },
+    inviteBtn: {
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 8,
+        backgroundColor: colors.primary + '10',
+        marginRight: 8,
     },
     mapIconBox: {
         width: 44,

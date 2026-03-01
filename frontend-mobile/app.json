@@ -19,7 +19,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "package": "com.anonymous.rohwinbghitmobile"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -31,7 +32,19 @@
       "web"
     ],
     "plugins": [
-      "@sentry/react-native"
-    ]
+      "@sentry/react-native",
+      [
+        "@rnmapbox/maps",
+        {
+          "RNMapboxMapsImpl": "mapbox",
+          "RNMapboxMapsDownloadToken": "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tNzNrcXNhMGl5YTJzc2c3MXdsdzV2byJ9.mIhIf4isE7u2DRwWx7TmHQ"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7e33bff3-a1d8-4dac-9f3c-dd74dba75eae"
+      }
+    }
   }
 }

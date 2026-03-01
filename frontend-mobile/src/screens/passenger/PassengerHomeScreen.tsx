@@ -20,9 +20,10 @@ import {
     Animated, ActivityIndicator, KeyboardAvoidingView,
     Platform, StatusBar, Alert,
 } from 'react-native'
-import MapboxGL from '@rnmapbox/maps'
+import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
+import { Map as MapIcon } from 'lucide-react-native'
 
 import { usePassengerRide } from '../../hooks/usePassengerRide'
 import { useAuthStore } from '../../store/authStore'
@@ -30,7 +31,7 @@ import RatingModal from '../../components/common/RatingModal'
 import LocationSearchInput from '../../components/common/LocationSearchInput'
 import http from '../../services/http'
 
-MapboxGL.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '')
+
 
 // ── Palette ────────────────────────────────────────────────────────────────
 
@@ -62,6 +63,7 @@ interface FareEstimate {
     isSurge: boolean
     distanceM: number
     durationS: number
+    geometry: any
     breakdown: { baseFareDa: number; distanceFareDa: number; timeFareDa: number }
 }
 
@@ -253,7 +255,9 @@ export default function PassengerHomeScreen() {
     const [dropoffAddr, setDropoffAddr] = useState('')
     const [pickupCoords, setPickupCoords] = useState<{ lat: number; lng: number } | null>(null)
     const [dropoffCoords, setDropoffCoords] = useState<{ lat: number; lng: number } | null>(null)
-    const [mapCenter, setMapCenter] = useState<[number, number]>(ALGIERS as [number, number])
+    const [routeGeometry, setRouteGeometry] = useState<any>(null)
+    const [mapCenter, setMapCenter] = useState<[number, number]>([3.0865, 36.7372])
+    const cameraRef = useRef<MapboxCameraRef>(null)
 
     // ── Estimate state ─────────────────────────────────────────────────────
     const [estimate, setEstimate] = useState<FareEstimate | null>(null)
@@ -263,8 +267,6 @@ export default function PassengerHomeScreen() {
 
     // ── Rating modal ───────────────────────────────────────────────────────
     const [showRating, setShowRating] = useState(false)
-
-    const cameraRef = useRef<MapboxGL.Camera>(null)
 
     // Get user location on mount
     useEffect(() => {
@@ -321,8 +323,19 @@ export default function PassengerHomeScreen() {
                 isSurge: d.isSurge,
                 distanceM: d.distanceM,
                 durationS: d.durationS,
+                geometry: d.geometry,
                 breakdown: d.breakdown,
             })
+            if (d.geometry && pickupCoords && dropoffCoords) {
+                setRouteGeometry({
+                    ...d.geometry,
+                    coordinates: [
+                        [pickupCoords.lng, pickupCoords.lat],
+                        ...d.geometry.coordinates,
+                        [dropoffCoords.lng, dropoffCoords.lat]
+                    ]
+                })
+            }
         } catch {
             setEstimateError('Impossible de calculer le tarif. Réessayez.')
         } finally {
@@ -366,6 +379,7 @@ export default function PassengerHomeScreen() {
     const handleReset = useCallback(() => {
         resetRide()
         setEstimate(null)
+        setRouteGeometry(null)
         setDropoffAddr('')
         setDropoffCoords(null)
         setShowRating(false)
@@ -378,53 +392,83 @@ export default function PassengerHomeScreen() {
             <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
             {/* ── Mapbox Map ── */}
-            <MapboxGL.MapView
-                style={StyleSheet.absoluteFill}
-                styleURL="mapbox://styles/mapbox/dark-v11"
-                logoEnabled={false}
-                attributionEnabled={false}
-                compassEnabled={false}
-            >
-                <MapboxGL.Camera
-                    ref={cameraRef}
-                    centerCoordinate={mapCenter}
-                    zoomLevel={14}
-                    animationDuration={0}
-                />
+            {isMapboxAvailable() ? (
+                <Mapbox.MapView
+                    style={StyleSheet.absoluteFill}
+                    styleURL="mapbox://styles/mapbox/streets-v12"
+                    logoEnabled={false}
+                    attributionEnabled={false}
+                    compassEnabled={false}
+                >
+                    <Mapbox.Camera
+                        ref={cameraRef}
+                        centerCoordinate={mapCenter}
+                        zoomLevel={14}
+                        animationDuration={0}
+                    />
 
-                <MapboxGL.UserLocation visible animated />
+                    <Mapbox.UserLocation visible animated />
 
-                {pickupCoords && (
-                    <MapboxGL.PointAnnotation
-                        id="pickup"
-                        coordinate={[pickupCoords.lng, pickupCoords.lat]}
-                    >
-                        <View style={m.marker}>
-                            <Text style={{ fontSize: 28 }}>📍</Text>
-                        </View>
-                    </MapboxGL.PointAnnotation>
-                )}
+                    {pickupCoords && (
+                        <Mapbox.PointAnnotation
+                            id="pickup"
+                            coordinate={[pickupCoords.lng, pickupCoords.lat]}
+                        >
+                            <View style={m.marker}>
+                                <Text style={{ fontSize: 28 }}>📍</Text>
+                            </View>
+                        </Mapbox.PointAnnotation>
+                    )}
 
-                {dropoffCoords && (
-                    <MapboxGL.PointAnnotation
-                        id="dropoff"
-                        coordinate={[dropoffCoords.lng, dropoffCoords.lat]}
-                    >
-                        <View style={m.marker}>
-                            <Text style={{ fontSize: 28 }}>🏁</Text>
-                        </View>
-                    </MapboxGL.PointAnnotation>
-                )}
+                    {dropoffCoords && (
+                        <Mapbox.PointAnnotation
+                            id="dropoff"
+                            coordinate={[dropoffCoords.lng, dropoffCoords.lat]}
+                        >
+                            <View style={m.marker}>
+                                <Text style={{ fontSize: 28 }}>🏁</Text>
+                            </View>
+                        </Mapbox.PointAnnotation>
+                    )}
 
-                {driverLoc && (
-                    <MapboxGL.PointAnnotation
-                        id="driver"
-                        coordinate={[driverLoc.lng, driverLoc.lat]}
-                    >
-                        <Text style={{ fontSize: 24 }}>🚗</Text>
-                    </MapboxGL.PointAnnotation>
-                )}
-            </MapboxGL.MapView>
+                    {routeGeometry && (
+                        <Mapbox.ShapeSource
+                            id="routeSource"
+                            shape={routeGeometry}
+                        >
+                            <Mapbox.LineLayer
+                                id="routeFill"
+                                style={{
+                                    lineColor: C.blue,
+                                    lineWidth: 6,
+                                    lineJoin: 'round',
+                                    lineCap: 'round',
+                                    lineOpacity: 0.85,
+                                }}
+                            />
+                        </Mapbox.ShapeSource>
+                    )}
+
+                    {driverLoc && (
+                        <Mapbox.PointAnnotation
+                            id="driver"
+                            coordinate={[driverLoc.lng, driverLoc.lat]}
+                        >
+                            <Text style={{ fontSize: 24 }}>🚗</Text>
+                        </Mapbox.PointAnnotation>
+                    )}
+                </Mapbox.MapView>
+            ) : (
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, justifyContent: 'center', alignItems: 'center' }]}>
+                    <MapIcon size={48} color={C.border} />
+                    <Text style={{ marginTop: 12, color: C.dim, fontSize: 16, fontWeight: '600' }}>
+                        Carte non disponible (Expo Go)
+                    </Text>
+                    <Text style={{ marginTop: 8, color: C.dim, fontSize: 13, textAlign: 'center', paddingHorizontal: 40 }}>
+                        Pour afficher la carte de navigation en temps réel, lancez une compilation native ("Development Build").
+                    </Text>
+                </View>
+            )}
 
             {/* ── Bottom Sliding Panel ── */}
             <KeyboardAvoidingView

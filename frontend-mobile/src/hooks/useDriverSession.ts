@@ -11,6 +11,7 @@ import { AppState, Alert } from 'react-native';
 import * as Location from 'expo-location';
 import { useRideStore } from '../store/rideStore';
 import { socketSend, socketOn, socketOff } from './useSocket';
+import http from '../services/http';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 const LOCATION_INTERVAL_MS = 2_000;
@@ -20,9 +21,11 @@ const LOCATION_INTERVAL_MS = 2_000;
 export function useDriverSession() {
     const {
         driverStatus, activeRideId, passenger, pickupCoords,
-        incomingOffer, offerStatus,
+        incomingOffer, offerStatus, activeRideStatus,
+        socketConnected,
         setDriverStatus, setActiveRideId, setPassenger,
         setPickupCoords, setIncomingOffer, setOfferStatus,
+        setActiveRideStatus,
         resetDriverSession,
     } = useRideStore();
 
@@ -45,11 +48,13 @@ export function useDriverSession() {
                 const loc = await Location.getCurrentPositionAsync({
                     accuracy: Location.Accuracy.High,
                 });
-                socketSend('driver:location_update', {
-                    lat: loc.coords.latitude,
-                    lng: loc.coords.longitude,
-                    heading: loc.coords.heading ?? 0,
-                });
+                if (socketConnected) {
+                    socketSend('driver:location_update', {
+                        lat: loc.coords.latitude,
+                        lng: loc.coords.longitude,
+                        heading: loc.coords.heading ?? 0,
+                    });
+                }
             } catch {
                 // GPS momentarily unavailable — skip this tick
             }
@@ -136,7 +141,8 @@ export function useDriverSession() {
             setOfferStatus('accepted');
             setActiveRideId(p.rideId);
             setPassenger(p.passenger);
-            setPickupCoords({ lat: p.pickup.lat, lng: p.pickup.lng });  // FIX #6 — was p.pickupCoords (undefined)
+            setPickupCoords({ lat: p.pickup.lat, lng: p.pickup.lng });
+            setActiveRideStatus('matched');
             setDriverStatus('busy');
         };
 
@@ -144,6 +150,7 @@ export function useDriverSession() {
             setActiveRideId(null);
             setPassenger(null);
             setPickupCoords(null);
+            setActiveRideStatus(null);
             setOfferStatus('idle');
             setDriverStatus('online');
         };
@@ -194,6 +201,29 @@ export function useDriverSession() {
             clearOfferTimer();
         };
     }, []);
+
+    const fetchActiveRide = useCallback(async () => {
+        try {
+            const res = await http.get('/rides/active');
+            const ride = res.data?.ride || res.data?.data?.ride;
+            if (ride) {
+                setActiveRideId(ride.id);
+                setPassenger({
+                    id: ride.passenger_id,
+                    firstName: ride.passenger_name?.split(' ')[0] || 'Passager',
+                    lastName: ride.passenger_name?.split(' ')[1] || '',
+                    avatarUrl: ride.passenger_avatar,
+                    rating: ride.passenger_rating || 5.0,
+                });
+                setPickupCoords({ lat: ride.pickup_lat, lng: ride.pickup_lng });
+                setActiveRideStatus(ride.status);
+                setDriverStatus('busy');
+                await startLocationStream();
+            }
+        } catch (err) {
+            console.warn('[Driver] Fetch active ride failed:', err);
+        }
+    }, [setActiveRideId, setPassenger, setPickupCoords, setActiveRideStatus, setDriverStatus, startLocationStream]);
 
     // ── Actions ───────────────────────────────────────────────────────────────
 
@@ -255,11 +285,13 @@ export function useDriverSession() {
 
     const notifyArrived = useCallback((rideId: string) => {
         socketSend('ride:arrived', { rideId });
-    }, []);
+        setActiveRideStatus('driver_arriving');
+    }, [setActiveRideStatus]);
 
     const startTrip = useCallback((rideId: string) => {
         socketSend('ride:start', { rideId });
-    }, []);
+        setActiveRideStatus('in_progress');
+    }, [setActiveRideStatus]);
 
     // FIX W3 — wrap GPS restart in try/catch so a temporary GPS failure doesn't
     // leave the driver showing "online" in UI while server has no location stream.
@@ -308,9 +340,10 @@ export function useDriverSession() {
 
     return {
         driverStatus, activeRideId, passenger, pickupCoords,
-        incomingOffer, offerStatus,
+        incomingOffer, offerStatus, activeRideStatus,
         isOnline, isBusy, hasOffer, isOnActiveRide,
         goOnline, goOffline, acceptOffer, declineOffer,
         notifyArrived, startTrip, completeTrip,
+        fetchActiveRide,
     };
 }

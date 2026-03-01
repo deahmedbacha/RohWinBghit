@@ -41,19 +41,19 @@ const AddVehicleScreen = () => {
     const queryClient = useQueryClient();
 
     const [form, setForm] = useState({
-        brand: '',
+        make: '',
         model: '',
         color: '',
         year: '',
-        license_plate: '',
-        capacity: '4',
+        licensePlate: '',
+        seats: '4',
     });
 
     const addMutation = useMutation({
         mutationFn: (data: any) => vehiclesApi.create(data),
         onSuccess: () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] });
+            queryClient.invalidateQueries({ queryKey: ['my-vehicles'] });
             navigation.goBack();
         },
         onError: (error) => {
@@ -61,20 +61,26 @@ const AddVehicleScreen = () => {
             Alert.alert('Erreur', 'Impossible d\'ajouter le véhicule.');
         }
     });
-
     const handleSubmit = () => {
-        if (!form.brand || !form.model || !form.license_plate) {
+        if (!form.make || !form.model || !form.licensePlate) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             Alert.alert('Erreur', 'Veuillez remplir les champs obligatoires (*).');
             return;
         }
 
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        addMutation.mutate({
+        const data: any = {
             ...form,
-            year: parseInt(form.year) || undefined,
-            capacity: parseInt(form.capacity) || 4,
-        });
+            seats: parseInt(form.seats) || 4,
+        };
+
+        if (form.year) {
+            data.year = parseInt(form.year);
+        } else {
+            delete data.year;
+        }
+
+        addMutation.mutate(data);
     };
 
     const renderInput = (
@@ -143,12 +149,12 @@ const AddVehicleScreen = () => {
                 </View>
 
                 <View style={styles.formContainer}>
-                    {renderInput('Marque', form.brand, (t) => setForm({ ...form, brand: t }), 'Ex: Toyota', Tag, true)}
+                    {renderInput('Marque', form.make, (t) => setForm({ ...form, make: t }), 'Ex: Toyota', Tag, true)}
                     {renderInput('Modèle', form.model, (t) => setForm({ ...form, model: t }), 'Ex: Corolla', Car, true)}
                     {renderInput('Couleur', form.color, (t) => setForm({ ...form, color: t }), 'Ex: Blanc', Palette)}
                     {renderInput('Année', form.year, (t) => setForm({ ...form, year: t.replace(/[^0-9]/g, '') }), 'Ex: 2020', Calendar, false, 'numeric')}
-                    {renderInput('Plaque', form.license_plate, (t) => setForm({ ...form, license_plate: t }), 'Ex: 123456-116-31', Hash, true)}
-                    {renderInput('Places', form.capacity, (t) => setForm({ ...form, capacity: t.replace(/[^0-9]/g, '') }), '4', Users, true, 'numeric')}
+                    {renderInput('Plaque', form.licensePlate, (t) => setForm({ ...form, licensePlate: t }), 'Ex: 123456-116-31', Hash, true)}
+                    {renderInput('Places', form.seats, (t) => setForm({ ...form, seats: t.replace(/[^0-9]/g, '') }), '4', Users, true, 'numeric')}
                 </View>
 
                 <View style={styles.footer}>

@@ -270,6 +270,8 @@ const EarningsScreen = () => {
                         data={chartData}
                         width={SCREEN_W - 48}
                         height={170}
+                        yAxisLabel=""
+                        yAxisSuffix=" DA"
                         fromZero
                         showValuesOnTopOfBars={false}
                         withInnerLines={false}
@@ -280,9 +282,10 @@ const EarningsScreen = () => {
                             decimalPlaces: 0,
                             color: (opacity = 1) => `rgba(185, 64, 89, ${opacity})`,
                             labelColor: () => colors.textMuted,
-                            propsForBars: { rx: 5 },
-                            propsForBackgroundLines: { stroke: colors.border + '40' },
-                        }}
+                            propsForBars: {
+                                borderRadius: 6,
+                            },
+                        } as any}
                         style={styles.chart}
                         showBarTops={false}
                         flatColor

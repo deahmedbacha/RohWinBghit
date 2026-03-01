@@ -4,6 +4,7 @@
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { assertTransition, terminalStatuses } = require('../utils/trip-state-machine');
+const { broadcastToDrivers } = require('../services/matching.service');
 
 const TRIP_CREATE_FIELDS = [
     'fromWilayaId', 'fromCity', 'fromAddress', 'fromLatitude', 'fromLongitude',
@@ -322,6 +323,17 @@ class TripsController {
                     expires_at: this.db.raw("NOW() + INTERVAL '7 days'"),
                 })
                 .returning('*');
+
+            // Notify all online drivers of the new request
+            const passenger = await this.db('users').where({ id: passengerId }).first();
+            broadcastToDrivers('trip_request:new', {
+                id: request.id,
+                passengerName: passenger?.first_name || 'Passager',
+                fromWilayaCode: fromWilayaCode,
+                toWilayaCode: toWilayaCode,
+                date,
+                seats,
+            });
 
             ResponseUtil.created(res, request, 'Demande publiée avec succès');
         } catch (error) {

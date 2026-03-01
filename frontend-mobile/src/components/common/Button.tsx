@@ -204,35 +204,38 @@ const styles = StyleSheet.create({
         height: '100%',
         justifyContent: 'center',
         alignItems: 'center',
+        borderRadius: radius.full,
     },
     content: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        paddingHorizontal: spacing.lg,
     },
     gradient: {
         width: '100%',
         height: '100%',
         justifyContent: 'center',
         alignItems: 'center',
+        borderRadius: radius.full,
     },
     sizeSm: {
-        height: 36,
-        paddingHorizontal: spacing.md,
+        height: 40,
+        paddingHorizontal: spacing.lg,
     },
     sizeMd: {
-        height: 48,
+        height: 52,
         paddingHorizontal: spacing.xl,
     },
     sizeLg: {
-        height: 56,
+        height: 60,
         paddingHorizontal: spacing.xxl,
     },
     primary: {
         // Gradient handles background
     },
     secondary: {
-        backgroundColor: '#F1F5F9', // Light gray background for secondary
+        backgroundColor: '#F1F5F9',
     },
     outline: {
         backgroundColor: 'transparent',
@@ -251,15 +254,17 @@ const styles = StyleSheet.create({
     },
     textWhite: {
         color: colors.textWhite,
+        fontWeight: '700',
     },
     textPrimary: {
         color: colors.textPrimary,
+        fontWeight: '700',
     },
     iconLeft: {
-        marginRight: spacing.sm,
+        marginRight: 10,
     },
     iconRight: {
-        marginLeft: spacing.sm,
+        marginLeft: 10,
     },
     disabled: {
         opacity: 0.5,
