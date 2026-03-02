@@ -48,7 +48,7 @@ const MessagesScreen = () => {
 
   const recentUsers = useMemo(() => {
     if (!chats) return [];
-    return chats.slice(0, 8).map((c: any) =>
+    return (chats || []).slice(0, 8).map((c: any) =>
       c.participants?.find((p: any) => p.id !== currentUser?.id)
     ).filter(Boolean);
   }, [chats, currentUser]);
@@ -135,7 +135,7 @@ const MessagesScreen = () => {
               </View>
               <Typography variant="micro" style={{ marginTop: 8, fontWeight: '600' }}>Nouveau</Typography>
             </TouchableOpacity>
-            {recentUsers.map((u, i) => (
+            {recentUsers?.map((u, i) => (
               <TouchableOpacity key={i} style={styles.recentUser} onPress={() => onChatPress('', u)}>
                 <View style={[styles.recentAvatarRing, { borderColor: i % 2 === 0 ? colors.primary : colors.border }]}>
                   <Image source={{ uri: u.avatarUrl || `https://ui-avatars.com/api/?name=${u.firstName}` }} style={styles.recentAvatar} cachePolicy="memory-disk" />

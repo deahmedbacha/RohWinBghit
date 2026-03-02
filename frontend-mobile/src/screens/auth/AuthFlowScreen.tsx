@@ -16,6 +16,7 @@ import {
     Image,
     FlatList,
 } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, radius, shadows } from '../../constants/theme';
@@ -493,7 +494,11 @@ const AuthFlowScreen = () => {
 
     const renderOnboardingStep = () => (
         <View style={styles.onboardingContainer}>
-            <View style={styles.zelligePattern} />
+            <ExpoImage
+                source={require('../../Image/background.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.1 }]}
+                contentFit="cover"
+            />
 
             <View style={styles.headerAction}>
                 <TouchableOpacity onPress={() => transitionTo('role')}>
@@ -503,7 +508,7 @@ const AuthFlowScreen = () => {
 
             <View style={styles.heroSection}>
                 <LinearGradient
-                    colors={['rgba(238, 17, 54, 0.1)', 'transparent']}
+                    colors={['rgba(70, 201, 107, 0.1)', 'transparent']}
                     style={styles.heroGradient}
                 />
                 <View style={styles.carIllustrationContainer}>
@@ -562,7 +567,7 @@ const AuthFlowScreen = () => {
                     style={[styles.roleCard, selectedRole === 'passenger' && styles.roleCardActive]}
                     onPress={() => handleRoleSelect('passenger')}
                 >
-                    <View style={[styles.roleIconCircle, selectedRole === 'passenger' && { backgroundColor: 'rgba(238, 17, 54, 0.1)' }]}>
+                    <View style={[styles.roleIconCircle, selectedRole === 'passenger' && { backgroundColor: 'rgba(70, 201, 107, 0.1)' }]}>
                         <UserCircle size={40} color={selectedRole === 'passenger' ? colors.primary : colors.textMuted} strokeWidth={1} />
                     </View>
                     <Typography variant="bodyBold" align="center" style={{ fontSize: 18 }}>Je suis Passager</Typography>
@@ -577,7 +582,7 @@ const AuthFlowScreen = () => {
                     style={[styles.roleCard, selectedRole === 'driver' && styles.roleCardActive]}
                     onPress={() => handleRoleSelect('driver')}
                 >
-                    <View style={[styles.roleIconCircle, selectedRole === 'driver' && { backgroundColor: 'rgba(238, 17, 54, 0.1)' }]}>
+                    <View style={[styles.roleIconCircle, selectedRole === 'driver' && { backgroundColor: 'rgba(70, 201, 107, 0.1)' }]}>
                         <Navigation size={40} color={selectedRole === 'driver' ? colors.primary : colors.textMuted} strokeWidth={1} />
                     </View>
                     <Typography variant="bodyBold" align="center" style={{ fontSize: 18 }}>Je suis Chauffeur</Typography>
@@ -630,11 +635,12 @@ const AuthFlowScreen = () => {
                 <Typography variant="micro" style={{ letterSpacing: 2, color: colors.primary, fontWeight: '800', marginBottom: 8, marginLeft: 4 }}>NUMÉRO DE TÉLÉPHONE</Typography>
                 <View style={styles.premiumInputWrapper}>
                     <View style={styles.flagWrapper}>
-                        <Image
-                            source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDDxnL-fVkeRiiBrpF0La1PraPNv8ZCBmPSqun-MAcmUWdpJ2OCKmymyAXtY5k-wCiwYN-Peza7b8s7inVmIz-gRmsRa1_GS00Z5T51-D0g7aKrMoQ8Ey6FPCGiBtAMA-6T3pHiFXwgO2qVZw0XdxisuSozvZ48ah2wIZGNtzz7KW_KldcyC7UGo3iiD_RzGth-svdsdj0HvAEwhwg2v0BvBYWUa_nSvP1Zzghl3rtvDm402YuOEArBOEjDwv9k79kvqwFi6kGAClM' }}
+                        <ExpoImage
+                            source={{ uri: 'https://flagcdn.com/w80/dz.png' }}
                             style={styles.flagIcon}
+                            contentFit="cover"
                         />
-                        <Typography variant="bodyBold" style={{ fontSize: 18 }}>+213</Typography>
+                        <Typography variant="bodyBold" style={{ fontSize: 18, marginLeft: 4, color: colors.textPrimary }}>+213</Typography>
                         <View style={styles.dividerV} />
                     </View>
                     <TextInput
@@ -821,23 +827,23 @@ const AuthFlowScreen = () => {
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.backgroundLight },
-    onboardingContainer: { flex: 1, backgroundColor: colors.backgroundLight, paddingBottom: 40 },
+    container: { flex: 1, backgroundColor: colors.background },
+    onboardingContainer: { flex: 1, backgroundColor: colors.background, paddingBottom: 40 },
     zelligePattern: { ...StyleSheet.absoluteFillObject, opacity: 0.03, backgroundColor: colors.primary },
     headerAction: { paddingTop: Platform.OS === 'ios' ? 60 : 40, paddingHorizontal: 24, alignItems: 'flex-end', zIndex: 10 },
     heroSection: { width: '100%', paddingHorizontal: 24, paddingVertical: 16, alignItems: 'center' },
     heroGradient: { ...StyleSheet.absoluteFillObject, top: 20, height: '80%', borderRadius: 32 },
-    carIllustrationContainer: { width: '100%', aspectRatio: 1, backgroundColor: 'rgba(238, 17, 54, 0.02)', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(238, 17, 54, 0.05)', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+    carIllustrationContainer: { width: '100%', aspectRatio: 1, backgroundColor: 'rgba(70, 201, 107, 0.02)', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(70, 201, 107, 0.05)', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
     carIllustration: { width: '90%', height: '90%' },
     onboardingContent: { paddingHorizontal: 32, marginTop: 24, alignItems: 'center' },
     onboardingDesc: { marginTop: 16, fontSize: 17, lineHeight: 26, maxWidth: 300 },
     indicators: { flexDirection: 'row', gap: 8, marginTop: 32, justifyContent: 'center' },
     indicatorActive: { width: 24, height: 6, borderRadius: 3, backgroundColor: colors.primary },
-    indicatorDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(238, 17, 54, 0.2)' },
+    indicatorDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(70, 201, 107, 0.2)' },
     footerAction: { paddingHorizontal: 24, marginTop: 'auto' },
     primaryButton: { backgroundColor: colors.primary, height: 64, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, ...shadows.lg, shadowColor: colors.primary, shadowOpacity: 0.3 },
     primaryButtonDisabled: { backgroundColor: '#E2E8F0', shadowOpacity: 0, elevation: 0 },
-    roleContainer: { flex: 1, backgroundColor: colors.backgroundLight, paddingBottom: 40 },
+    roleContainer: { flex: 1, backgroundColor: colors.background, paddingBottom: 40 },
     stepHeader: { paddingTop: Platform.OS === 'ios' ? 60 : 40, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
     backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.03)', justifyContent: 'center', alignItems: 'center' },
     roleTitleContainer: { paddingHorizontal: 24, marginVertical: 20 },
@@ -852,11 +858,11 @@ const styles = StyleSheet.create({
     progressLineActive: { position: 'absolute', top: 0, left: 0, height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
     phoneInputSection: { paddingHorizontal: 24, marginTop: 40 },
     premiumInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderWidth: 2, borderColor: '#F1F5F9', borderRadius: 20, height: 72, ...shadows.sm },
-    flagWrapper: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, gap: 10 },
-    flagIcon: { width: 32, height: 20, borderRadius: 4, borderWidth: 1, borderColor: '#F1F5F9' },
-    dividerV: { width: 1, height: 30, backgroundColor: '#F1F5F9', marginLeft: 10 },
+    flagWrapper: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, gap: 8 },
+    flagIcon: { width: 36, height: 24, borderRadius: 4, borderWidth: 1, borderColor: '#E2E8F0', overflow: 'hidden', backgroundColor: '#F8FAFC' },
+    dividerV: { width: 1, height: 32, backgroundColor: '#F1F5F9', marginLeft: 8 },
     premiumInput: { flex: 1, height: '100%', fontSize: 22, fontWeight: '800', color: colors.textPrimary, paddingHorizontal: 16, letterSpacing: 2 },
-    infoBox: { flexDirection: 'row', gap: 12, backgroundColor: 'rgba(238, 17, 54, 0.05)', padding: 16, borderRadius: 16, marginTop: 24, borderWidth: 1, borderColor: 'rgba(238, 17, 54, 0.1)' },
+    infoBox: { flexDirection: 'row', gap: 12, backgroundColor: 'rgba(70, 201, 107, 0.05)', padding: 16, borderRadius: 16, marginTop: 24, borderWidth: 1, borderColor: 'rgba(70, 201, 107, 0.1)' },
     otpSection: { paddingHorizontal: 24, marginTop: 40 },
     otpRow: { flexDirection: 'row', gap: 12, justifyContent: 'center' },
     otpBox: { width: 50, height: 64, borderRadius: 12, backgroundColor: 'white', borderWidth: 2, borderColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center', ...shadows.sm },

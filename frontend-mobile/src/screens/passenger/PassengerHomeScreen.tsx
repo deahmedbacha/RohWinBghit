@@ -1,17 +1,6 @@
 /**
  * PassengerHomeScreen.tsx
  * Full passenger ride flow — Mapbox map + sliding panel.
- *
- * Flow:
- *   Idle (inputs + estimate card)
- *   → Searching (pulsing overlay)
- *   → Matched/In-progress (DriverCard + live map tracking)
- *   → Completed (fare receipt → auto-show RatingModal after 800ms)
- *   → Cancelled (reason + retry button)
- *
- * Prerequisites:
- *   EXPO_PUBLIC_MAPBOX_TOKEN=pk.xxx in frontend-mobile/.env
- *   Replace onEndEditing stub with Mapbox Search geocoder in production.
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react'
@@ -21,33 +10,35 @@ import {
     Platform, StatusBar, Alert,
 } from 'react-native'
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
+import { Image } from 'expo-image'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Location from 'expo-location'
-import { Map as MapIcon } from 'lucide-react-native'
+import { Map as MapIcon, ArrowLeft } from 'lucide-react-native'
+import { useNavigation } from '@react-navigation/native'
 
 import { usePassengerRide } from '../../hooks/usePassengerRide'
 import { useAuthStore } from '../../store/authStore'
+import { colors, spacing, radius, shadows } from '../../constants/theme'
 import RatingModal from '../../components/common/RatingModal'
 import LocationSearchInput from '../../components/common/LocationSearchInput'
 import http from '../../services/http'
 
-
-
 // ── Palette ────────────────────────────────────────────────────────────────
 
 const C = {
-    bg: '#0F1923',
-    card: '#1A2733',
-    border: '#243447',
-    green: '#2ECC71',
+    bg: '#F2F2F2',
+    card: '#FFFFFF',
+    border: 'rgba(0,0,0,0.05)',
+    primary: '#46C96B',
+    green: '#46C96B',
     red: '#E74C3C',
-    orange: '#E67E22',
-    blue: '#2E86AB',
-    text: '#FFFFFF',
-    sub: '#8899AA',
-    dim: '#4A6070',
-    surge: '#F39C12',
-    mapBg: '#1A2A3A',
+    orange: '#F59E0B',
+    blue: '#3B82F6',
+    text: '#232323',
+    sub: '#8E8E8E',
+    dim: '#C8C8C8',
+    surge: '#46C96B',
+    mapBg: '#F2F2F2',
 }
 
 const ALGIERS = [3.0865, 36.7372]  // [lng, lat]
@@ -69,6 +60,47 @@ interface FareEstimate {
 
 // ── FareEstimateCard ───────────────────────────────────────────────────────
 
+function AddressSummary({ pickup, dropoff }: { pickup: string; dropoff: string }) {
+    return (
+        <View style={as.card}>
+            <View style={as.content}>
+                <View style={as.indicatorCol}>
+                    <View style={as.dotPrimary} />
+                    <View style={as.line} />
+                    <View style={as.dotSquare} />
+                </View>
+                <View style={as.addressCol}>
+                    <Text numberOfLines={1} style={as.pickupText}>{pickup || "Alger Centre"}</Text>
+                    <View style={as.divider} />
+                    <Text numberOfLines={1} style={as.dropoffText}>{dropoff || "Destination"}</Text>
+                </View>
+            </View>
+        </View>
+    )
+}
+
+const as = StyleSheet.create({
+    card: {
+        backgroundColor: 'rgba(255, 255, 255, 0.95)',
+        borderRadius: 20,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.05)',
+        marginHorizontal: 16,
+        marginTop: 10,
+        ...Platform.select({ ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20 }, android: { elevation: 10 } })
+    },
+    content: { flexDirection: 'row', gap: 12 },
+    indicatorCol: { alignItems: 'center', justifyContent: 'center', width: 12 },
+    dotPrimary: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.primary },
+    line: { width: 1, height: 24, backgroundColor: 'rgba(70, 201, 107, 0.2)', marginVertical: 4 },
+    dotSquare: { width: 8, height: 8, borderRadius: 2, borderWidth: 2, borderColor: '#94A3B8' },
+    addressCol: { flex: 1, gap: 10 },
+    pickupText: { color: '#8E8E8E', fontSize: 13, fontWeight: '500' },
+    dropoffText: { color: '#232323', fontSize: 14, fontWeight: '600' },
+    divider: { height: 1, backgroundColor: 'rgba(0,0,0,0.05)', width: '100%' },
+})
+
 function FareEstimateCard({
     estimate, onBook, onCancel, loading,
 }: {
@@ -77,64 +109,111 @@ function FareEstimateCard({
     onCancel: () => void
     loading: boolean
 }) {
+    const [selectedType, setSelectedType] = useState('confort')
+
+    const options = [
+        { id: 'eco', name: 'Eco', price: Math.round(estimate.finalFareDa * 0.8), time: '4 min', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDFyNewga7crTROBQ59N9i4VhMgyTYhmorEPYWZ0aTUC2ikb1HK8Yoi7Wn7PZEm8ackjXEqjIqLpQCa67iWpRLVQSa9OIqDurToXtymIp8hCnR4cV2HCCBZ4H33rW0yIWv4oyryWm35xYeqImB44NAsQx4nWJ433cY8qfrRSqjQvbPuL-4xd5fKzs1miDJI0EiBpaCKSUEV_KmAogvdP1pzcsvw9YChvQDaaFsPO7L5HMQ_57KfDnI_elJdtqN9iaom8xCf-v1j5Xs' },
+        { id: 'confort', name: 'Confort', price: Math.round(estimate.finalFareDa), time: '6 min', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDIoStKjaGpXNc6QxfNjqqxyjKtO-EPIjwsl0woz2pru9_pmyckLK1ZHxp7IKlaD4VvOpRRooFpKsajyfXeIKcHQN0W_wfJ9ulvWjL7qYGqTmMwCTdC3O0vghK0lfNj69ZC49_k3p0N6Y2KMsua5FByXJRFo2VqSUGAqH0MePcxpfs5t05XR9YWtSxxesJgWrzxCYiaddRR03JWOX_0AyZxmJEo2rDvmCxhaBlwOrgp12AJM5TITfw5tAA6iAcxZa5pF8A7PoL_B1w', promo: 'MEILLEUR PRIX' },
+        { id: 'premium', name: 'Premium', price: Math.round(estimate.finalFareDa * 1.5), time: '9 min', image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBVi-rjm_6KzmhPa72SPDfcP-QxLjtcwm1XyfThGoNXfuUTXSfZXD-7iyYxne9qERz4UOaHNZcWIkij5I5kwDc2KHA11rxwXBSxGC1qvBfQ5fMiLAYvXKFmunJoEM6mYdw-HjFh1oSh2mKSRGGsheV8uoraCHzD6u1-SmtkD_N8Uy29akopuWSxsqMnkITQwK1LxS6fwJ1Pj_5TA-0i2D0J-mKpUphOnKK2mnLMVUV3RYiZLWLbQZ7zMoxCh0JlWE39M7TBQGwKipk' },
+    ]
+
     return (
-        <View style={fe.card}>
-            <View style={fe.topRow}>
-                <View>
-                    <Text style={fe.fareLabel}>Tarif estimé</Text>
-                    <View style={fe.fareRow}>
-                        <Text style={fe.fare}>{Math.round(estimate.finalFareDa)} DA</Text>
-                        {estimate.isSurge && (
-                            <View style={fe.surgeBadge}>
-                                <Text style={fe.surgeText}>×{estimate.surgeMultiplier.toFixed(1)}</Text>
+        <View style={fe.container}>
+            <Text style={fe.title}>Choisissez votre trajet</Text>
+
+            <View style={fe.optionsList}>
+                {options?.map((opt) => (
+                    <TouchableOpacity
+                        key={opt.id}
+                        style={[fe.optCard, selectedType === opt.id && fe.optCardSelected]}
+                        onPress={() => setSelectedType(opt.id)}
+                    >
+                        <View style={[fe.iconWrap, selectedType === opt.id && fe.iconWrapSelected]}>
+                            <Image source={{ uri: opt.image }} style={fe.carImg} contentFit="contain" />
+                        </View>
+                        <View style={fe.optInfo}>
+                            <View style={fe.optMain}>
+                                <Text style={fe.optName}>{opt.name}</Text>
+                                <Text style={[fe.optTime, selectedType === opt.id && { color: C.sub }]}>Arrivée {opt.time}</Text>
                             </View>
-                        )}
-                    </View>
+                            <View style={fe.optPriceCol}>
+                                <Text style={fe.optPrice}>{opt.price} DA</Text>
+                                {opt.promo && <View style={fe.promoBadge}><Text style={fe.promoText}>CONSEILLÉ</Text></View>}
+                            </View>
+                        </View>
+                    </TouchableOpacity>
+                ))}
+            </View>
+
+            <View style={fe.bottomBar}>
+                <View style={fe.paymentType}>
+                    <Text style={{ color: C.primary, fontSize: 18 }}>💵</Text>
+                    <Text style={fe.paymentLabel}>Espèces</Text>
+                    <Text style={{ color: C.sub, fontSize: 10 }}>▼</Text>
                 </View>
-                <View style={fe.metaCol}>
-                    <Text style={fe.meta}>{fmtDist(estimate.distanceM)}</Text>
-                    <Text style={fe.meta}>~{fmtEta(estimate.durationS)}</Text>
+                <View style={fe.promoAction}>
+                    <Text style={{ fontSize: 16 }}>🎟️</Text>
+                    <Text style={fe.paymentLabel}>Promo</Text>
                 </View>
             </View>
 
-            <View style={fe.breakdown}>
-                <Text style={fe.bdItem}>Base: {estimate.breakdown.baseFareDa} DA</Text>
-                <Text style={fe.bdItem}>Distance: {Math.round(estimate.breakdown.distanceFareDa)} DA</Text>
-                <Text style={fe.bdItem}>Temps: {Math.round(estimate.breakdown.timeFareDa)} DA</Text>
-            </View>
-
-            <View style={fe.btnRow}>
-                <TouchableOpacity style={fe.cancelBtn} onPress={onCancel} disabled={loading}>
-                    <Text style={fe.cancelText}>Annuler</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={fe.bookBtn} onPress={onBook} disabled={loading}>
-                    {loading
-                        ? <ActivityIndicator color="#fff" />
-                        : <Text style={fe.bookText}>Commander</Text>
-                    }
-                </TouchableOpacity>
-            </View>
+            <TouchableOpacity style={fe.mainBtn} onPress={onBook} disabled={loading}>
+                {loading ? <ActivityIndicator color="#fff" /> : (
+                    <>
+                        <Text style={fe.mainBtnText}>Commander maintenant</Text>
+                        <Text style={{ color: '#fff', fontSize: 18 }}>→</Text>
+                    </>
+                )}
+            </TouchableOpacity>
         </View>
     )
 }
 
 const fe = StyleSheet.create({
-    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: C.border },
-    topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
-    fareLabel: { color: C.sub, fontSize: 12, marginBottom: 2 },
-    fareRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    fare: { color: C.green, fontSize: 34, fontWeight: '800' },
-    surgeBadge: { backgroundColor: C.surge, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-    surgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-    metaCol: { alignItems: 'flex-end', gap: 4 },
-    meta: { color: C.sub, fontSize: 14 },
-    breakdown: { flexDirection: 'row', gap: 8, marginBottom: 16, flexWrap: 'wrap' },
-    bdItem: { color: C.dim, fontSize: 12 },
-    btnRow: { flexDirection: 'row', gap: 10 },
-    cancelBtn: { flex: 1, borderWidth: 1, borderColor: C.border, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-    cancelText: { color: C.sub, fontSize: 15, fontWeight: '600' },
-    bookBtn: { flex: 2, backgroundColor: C.green, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-    bookText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+    container: { gap: 16 },
+    title: { color: C.text, fontSize: 20, fontWeight: '700', marginBottom: 4 },
+    optionsList: { gap: 10 },
+    optCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        backgroundColor: C.card,
+        padding: 12,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: 'rgba(0,0,0,0.05)'
+    },
+    optCardSelected: {
+        borderColor: C.primary,
+        borderWidth: 2,
+        backgroundColor: 'rgba(70, 201, 107, 0.05)'
+    },
+    iconWrap: { width: 56, height: 56, borderRadius: 12, backgroundColor: 'rgba(70, 201, 107, 0.08)', alignItems: 'center', justifyContent: 'center' },
+    iconWrapSelected: { backgroundColor: C.primary },
+    carImg: { width: 44, height: 44 },
+    optInfo: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    optMain: { gap: 2 },
+    optName: { color: C.text, fontSize: 17, fontWeight: '700' },
+    optTime: { color: C.sub, fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+    optPriceCol: { alignItems: 'flex-end', gap: 2 },
+    optPrice: { color: C.text, fontSize: 17, fontWeight: '700' },
+    promoBadge: { backgroundColor: C.primary, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2 },
+    promoText: { color: '#fff', fontSize: 8, fontWeight: '800' },
+    bottomBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 8, marginTop: 4 },
+    paymentType: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    paymentLabel: { color: C.text, fontSize: 14, fontWeight: '500' },
+    promoAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    mainBtn: {
+        backgroundColor: C.primary,
+        borderRadius: 18,
+        paddingVertical: 18,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        ...Platform.select({ ios: { shadowColor: C.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 15 }, android: { elevation: 8 } })
+    },
+    mainBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
 })
 
 // ── DriverCard ─────────────────────────────────────────────────────────────
@@ -240,6 +319,7 @@ const so = StyleSheet.create({
 // ── Main Screen ────────────────────────────────────────────────────────────
 
 export default function PassengerHomeScreen() {
+    const navigation = useNavigation()
     const insets = useSafeAreaInsets()
     const user = useAuthStore(s => s.user)
 
@@ -331,7 +411,7 @@ export default function PassengerHomeScreen() {
                     ...d.geometry,
                     coordinates: [
                         [pickupCoords.lng, pickupCoords.lat],
-                        ...d.geometry.coordinates,
+                        ...(d.geometry.coordinates ?? []),
                         [dropoffCoords.lng, dropoffCoords.lat]
                     ]
                 })
@@ -355,10 +435,10 @@ export default function PassengerHomeScreen() {
         requestRide({
             pickupLat: pickupCoords.lat,
             pickupLng: pickupCoords.lng,
-            pickupAddress: pickupAddr || 'Lieu de départ',  // FIX #8 — key renamed to match RideRequest
+            pickupAddress: pickupAddr || 'Lieu de départ',
             dropoffLat: dropoffCoords.lat,
             dropoffLng: dropoffCoords.lng,
-            dropoffAddress: dropoffAddr || 'Destination',     // FIX #8 — key renamed to match RideRequest
+            dropoffAddress: dropoffAddr || 'Destination',
             paymentMethod: 'cash',
         })
         setEstimate(null)
@@ -389,13 +469,35 @@ export default function PassengerHomeScreen() {
 
     return (
         <View style={s.root}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+
+            {/* Top Navigation */}
+            <View style={[s.topNav, { paddingTop: insets.top + (Platform.OS === 'ios' ? 10 : 15) }]}>
+                <TouchableOpacity
+                    style={s.backNavBtn}
+                    onPress={() => navigation.goBack()}
+                >
+                    <ArrowLeft size={24} color={C.text} />
+                </TouchableOpacity>
+
+                <View style={s.brandBadge}>
+                    <Text style={s.brandText}>ROHWINBGHIT</Text>
+                </View>
+
+                <View style={{ width: 44 }} />
+            </View>
+
+            {estimate && (
+                <View style={[s.addressOverlay, { top: insets.top + 70 }]}>
+                    <AddressSummary pickup={pickupAddr} dropoff={dropoffAddr} />
+                </View>
+            )}
 
             {/* ── Mapbox Map ── */}
             {isMapboxAvailable() ? (
                 <Mapbox.MapView
                     style={StyleSheet.absoluteFill}
-                    styleURL="mapbox://styles/mapbox/streets-v12"
+                    styleURL="mapbox://styles/mapbox/light-v11"
                     logoEnabled={false}
                     attributionEnabled={false}
                     compassEnabled={false}
@@ -460,12 +562,9 @@ export default function PassengerHomeScreen() {
                 </Mapbox.MapView>
             ) : (
                 <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, justifyContent: 'center', alignItems: 'center' }]}>
-                    <MapIcon size={48} color={C.border} />
-                    <Text style={{ marginTop: 12, color: C.dim, fontSize: 16, fontWeight: '600' }}>
-                        Carte non disponible (Expo Go)
-                    </Text>
-                    <Text style={{ marginTop: 8, color: C.dim, fontSize: 13, textAlign: 'center', paddingHorizontal: 40 }}>
-                        Pour afficher la carte de navigation en temps réel, lancez une compilation native ("Development Build").
+                    <MapIcon size={48} color={C.dim} />
+                    <Text style={{ marginTop: 12, color: C.sub, fontSize: 16, fontWeight: '600' }}>
+                        Carte non disponible
                     </Text>
                 </View>
             )}
@@ -483,7 +582,6 @@ export default function PassengerHomeScreen() {
                         <>
                             <Text style={s.panelTitle}>Où allez-vous ?</Text>
 
-                            {/* Pickup — auto reverse-geocodes GPS on mount */}
                             <LocationSearchInput
                                 label="Lieu de départ"
                                 dotColor={C.green}
@@ -502,7 +600,6 @@ export default function PassengerHomeScreen() {
                                 testID="pickup-input"
                             />
 
-                            {/* Dropoff — triggers fare estimate fetch on selection */}
                             <LocationSearchInput
                                 label="Destination"
                                 dotColor={C.red}
@@ -606,28 +703,48 @@ const m = StyleSheet.create({
 })
 
 const s = StyleSheet.create({
-    root: { flex: 1, backgroundColor: C.mapBg },
+    root: { flex: 1, backgroundColor: C.bg },
+    topNav: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        zIndex: 100,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+    },
+    backNavBtn: {
+        width: 44, height: 44, borderRadius: 14,
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center', justifyContent: 'center',
+        ...shadows.sm,
+    },
+    brandBadge: {
+        backgroundColor: '#FFFFFF',
+        paddingHorizontal: 16, paddingVertical: 8,
+        borderRadius: 20,
+        ...shadows.sm,
+    },
+    brandText: { color: C.text, fontSize: 13, fontWeight: '800', letterSpacing: 1 },
+    addressOverlay: { position: 'absolute', left: 0, right: 0, zIndex: 100 },
     kavWrap: { position: 'absolute', bottom: 0, left: 0, right: 0 },
     panel: {
         backgroundColor: C.bg,
-        borderTopLeftRadius: 24, borderTopRightRadius: 24,
-        padding: 20,
-        borderTopWidth: 1, borderColor: C.border,
-        shadowColor: '#000', shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.3, shadowRadius: 12, elevation: 20,
+        borderTopLeftRadius: 32, borderTopRightRadius: 32,
+        padding: 24,
+        borderTopWidth: 1, borderColor: '#fff',
+        ...shadows.lg,
     },
     panelTitle: { color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 14 },
-
     loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
     loadingText: { color: C.sub, fontSize: 14 },
     errorText: { color: C.red, fontSize: 13, marginBottom: 8 },
-
     resultCard: { alignItems: 'center', paddingVertical: 16 },
     resultIcon: { fontSize: 48, marginBottom: 12 },
     resultTitle: { color: C.text, fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
     resultFare: { color: C.green, fontSize: 32, fontWeight: '800', marginBottom: 4 },
     resultMeta: { color: C.sub, fontSize: 14, marginBottom: 20 },
-
     actionBtn: { backgroundColor: C.green, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 40, alignItems: 'center' },
     actionBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 })

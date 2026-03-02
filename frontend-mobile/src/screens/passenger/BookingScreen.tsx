@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.success,
         justifyContent: 'center',
         alignItems: 'center',
-        ...shadows.bordeaux,
+        ...shadows.primary,
     },
     successTitle: {
         marginBottom: spacing.md,

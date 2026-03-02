@@ -46,7 +46,8 @@ const TripsScreen = () => {
     queryKey: ['my-bookings'],
     queryFn: async () => {
       const res = await bookingsApi.getMyBookings();
-      return res.data.data;
+      const data = res.data?.data || res.data;
+      return Array.isArray(data) ? data : [];
     },
     enabled: !!user,
   });
@@ -91,7 +92,13 @@ const TripsScreen = () => {
             <View style={styles.dateBadge}>
               <Calendar size={14} color={colors.primary} />
               <Typography variant="captionBold" color={colors.primary} style={{ marginLeft: 6 }}>
-                {trip.departure?.time ? format(new Date(trip.departure.time), 'EEE d MMM', { locale: fr }).toUpperCase() : 'DATE INC.'}
+                {(() => {
+                  try {
+                    return format(new Date(trip.departure.time), 'EEE d MMM', { locale: fr }).toUpperCase();
+                  } catch (e) {
+                    return 'DATE PROCHE';
+                  }
+                })()}
               </Typography>
             </View>
 

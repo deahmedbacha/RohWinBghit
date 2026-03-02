@@ -8,11 +8,14 @@ try {
 
     // Initialize token only if the native module loaded successfully
     if (Mapbox?.setAccessToken) {
-        const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '';
-        if (token) {
+        // Clean token: remove potential quotes or surrounding whitespace from .env
+        const rawToken = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '';
+        const token = rawToken.replace(/["']/g, '').trim();
+
+        if (token && token.startsWith('pk.')) {
             Mapbox.setAccessToken(token);
         } else {
-            console.warn('[MapboxService] EXPO_PUBLIC_MAPBOX_TOKEN is not set in .env');
+            console.warn('[MapboxService] EXPO_PUBLIC_MAPBOX_TOKEN is invalid or not set in .env');
         }
     }
 } catch (e) {

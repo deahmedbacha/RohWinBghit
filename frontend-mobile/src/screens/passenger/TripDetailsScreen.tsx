@@ -85,7 +85,8 @@ const TripDetailsScreen = () => {
         enabled: !!trip?.driverId,
         queryFn: async () => {
             const response = await reviewsApi.getByUser(trip.driverId);
-            return response.data.data;
+            const data = response.data?.data || response.data;
+            return Array.isArray(data) ? data : [];
         },
     });
 
@@ -259,7 +260,7 @@ const TripDetailsScreen = () => {
                                     <Typography variant="bodyMedium" style={{ fontWeight: '800', marginRight: 12, color: colors.textSecondary }}>
                                         ~ {formatDuration(trip.distance?.durationMinutes)}
                                     </Typography>
-                                    <View style={[styles.dot, { backgroundColor: colors.secondary }]} />
+                                    <View style={[styles.dot, { backgroundColor: colors.info }]} />
                                 </View>
                             </View>
 
@@ -525,7 +526,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        ...shadows.bordeaux,
+        ...shadows.primary,
     },
     itineraryCard: {
         backgroundColor: colors.backgroundCard,

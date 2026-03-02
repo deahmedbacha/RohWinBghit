@@ -112,10 +112,10 @@ const DriverProfileScreen = () => {
 
     return (
         <View style={styles.container}>
-            {/* Zellige Background */}
+            {/* Premium Background */}
             <Image
-                source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                source={require('../../Image/background.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.35 }]}
                 contentFit="cover"
             />
 
@@ -124,13 +124,13 @@ const DriverProfileScreen = () => {
                 <View style={styles.headerContainer}>
                     <View style={styles.glassOverlay}>
                         <LinearGradient
-                            colors={['#0F172A', '#1E293B']}
+                            colors={['rgba(50, 168, 85, 0.85)', 'rgba(22, 101, 52, 0.95)']}
                             style={styles.headerGradient}
                         />
-                        <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                        <BlurBox intensity={80} tint="dark" style={StyleSheet.absoluteFill} />
                     </View>
                     <View style={styles.headerTop}>
-                        <Typography variant="sectionTitle" color={colors.textWhite} style={{ fontWeight: '900' }}>Profil Conducteur</Typography>
+                        <Typography variant="sectionTitle" color={colors.white} style={[{ fontWeight: '900' }, styles.textShadow]}>Profil Conducteur</Typography>
                         <TouchableOpacity style={styles.settingsBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}>
                             <Settings size={22} color={colors.textWhite} />
                         </TouchableOpacity>
@@ -150,12 +150,12 @@ const DriverProfileScreen = () => {
                         </View>
                         <View style={styles.heroText}>
                             <View style={styles.nameRow}>
-                                <Typography variant="cardTitle" color={colors.textWhite}>{displayName}</Typography>
-                                <CheckCircle2 size={16} color={colors.textWhite} style={{ marginLeft: 6 }} />
+                                <Typography variant="cardTitle" color={colors.white} style={styles.textShadow}>{displayName}</Typography>
+                                <CheckCircle2 size={16} color={colors.white} style={{ marginLeft: 6 }} />
                             </View>
                             <View style={styles.locationRow}>
-                                <MapPin size={12} color={colors.textWhite + 'AA'} />
-                                <Typography variant="micro" color={colors.textWhite + 'AA'} style={{ marginLeft: 4 }}>Conducteur Certifié</Typography>
+                                <MapPin size={12} color={colors.white} />
+                                <Typography variant="micro" color={colors.white} style={[{ marginLeft: 4 }, styles.textShadow]}>Conducteur Certifié</Typography>
                             </View>
                         </View>
                     </View>
@@ -200,13 +200,13 @@ const DriverProfileScreen = () => {
 
                 {/* 3. Menu Sections */}
                 <View style={styles.menuContainer}>
-                    {menuSections.map((section, idx) => (
+                    {menuSections?.map((section, idx) => (
                         <View key={idx} style={styles.section}>
                             <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>
                                 {section.title.toUpperCase()}
                             </Typography>
                             <View style={styles.sectionCard}>
-                                {section.items.map((item, iidx) => (
+                                {section.items?.map((item, iidx) => (
                                     <View key={item.id}>
                                         <TouchableOpacity
                                             style={styles.menuItem}
@@ -265,7 +265,7 @@ const DriverProfileScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FAFAFA',
+        backgroundColor: colors.background,
     },
     scrollContent: {
         paddingBottom: 40,
@@ -277,13 +277,14 @@ const styles = StyleSheet.create({
     },
     headerGradient: {
         ...StyleSheet.absoluteFillObject,
-        opacity: 0.9,
+        opacity: 1,
     },
     glassOverlay: {
         ...StyleSheet.absoluteFillObject,
         borderBottomLeftRadius: 40,
         borderBottomRightRadius: 40,
         overflow: 'hidden',
+        backgroundColor: '#064E3B',
     },
     headerTop: {
         flexDirection: 'row',
@@ -296,7 +297,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.2)',
+        backgroundColor: 'rgba(255,255,255,0.25)',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -341,12 +342,14 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     levelCard: {
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
         marginHorizontal: spacing.xl,
         marginTop: -50,
         borderRadius: radius.xxl,
         padding: spacing.xl,
         ...shadows.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.5)',
     },
     statsRow: {
         flexDirection: 'row',
@@ -397,11 +400,11 @@ const styles = StyleSheet.create({
         letterSpacing: 1.5,
     },
     sectionCard: {
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: 'rgba(255, 255, 255, 0.8)',
         borderRadius: radius.xxl,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: colors.border + '40',
+        borderColor: 'rgba(255, 255, 255, 0.4)',
     },
     menuItem: {
         flexDirection: 'row',
@@ -449,6 +452,11 @@ const styles = StyleSheet.create({
     version: {
         marginTop: spacing.xxl,
         marginBottom: spacing.lg,
+    },
+    textShadow: {
+        textShadowColor: 'rgba(0, 0, 0, 0.3)',
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 3,
     },
 });
 

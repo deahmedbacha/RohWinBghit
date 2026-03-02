@@ -25,11 +25,11 @@ const TabIcon = ({ imageSource, focused, isMain = false }: any) => (
         <Image
             source={imageSource}
             style={{
-                width: isMain ? 32 : 24,
-                height: isMain ? 32 : 24,
+                width: isMain ? 32 : 28,
+                height: isMain ? 32 : 28,
             }}
             contentFit="contain"
-            tintColor={focused || isMain ? (isMain ? colors.textWhite : colors.primary) : colors.textMuted}
+            tintColor={focused || isMain ? (isMain ? colors.white : colors.primary) : colors.textMuted}
         />
     </View>
 );
@@ -47,22 +47,25 @@ const DriverTabs = () => {
                 tabBarLabelStyle: {
                     fontSize: 10,
                     fontWeight: '800',
-                    marginBottom: 4,
+                    marginBottom: 6,
                     letterSpacing: 0.2,
                 },
                 tabBarStyle: {
-                    backgroundColor: colors.backgroundCard,
+                    backgroundColor: colors.white,
                     borderTopWidth: 0,
-                    height: 70 + (Platform.OS === 'ios' ? 0 : 0),
-                    paddingBottom: 12,
-                    paddingTop: 10,
+                    height: 75 + (Platform.OS === 'ios' ? insets.bottom : 10),
+                    paddingBottom: Platform.OS === 'ios' ? insets.bottom : 12,
+                    paddingTop: 12,
                     position: 'absolute',
-                    bottom: Math.max(insets.bottom, 20),
-                    left: 20,
-                    right: 20,
-                    borderRadius: 25,
-                    ...shadows.xl,
-                    elevation: 5,
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    borderTopLeftRadius: 30,
+                    borderTopRightRadius: 30,
+                    ...shadows.lg,
+                    elevation: 10,
+                    shadowColor: '#000',
+                    shadowOpacity: 0.1,
                 },
             }}
             screenListeners={{
@@ -144,7 +147,7 @@ const DriverTabs = () => {
 const styles = StyleSheet.create({
     iconContainer: {
         width: 44,
-        height: 32,
+        height: 36,
         justifyContent: 'center',
         alignItems: 'center',
         borderRadius: radius.md,
@@ -153,18 +156,17 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primary + '10',
     },
     mainIconContainer: {
-        width: 58,
-        height: 58,
-        borderRadius: 29,
+        width: 60,
+        height: 60,
+        borderRadius: 30,
         backgroundColor: colors.primary,
-        marginTop: -25,
-        ...shadows.bordeaux,
-        borderWidth: 4,
-        borderColor: colors.backgroundCard,
+        marginTop: -35,
+        ...shadows.primary,
+        borderWidth: 5,
+        borderColor: colors.white,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });
 
 export default DriverTabs;
-
-
-

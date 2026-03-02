@@ -1,13 +1,6 @@
 /**
  * DriverDashboardScreen.tsx
  * Full driver dashboard — 4 panels wired to useDriverSession + rideStore.
- *
- * Panels compose based on state (never shown simultaneously):
- *   Header       — greeting, live status dot, online/offline Switch
- *   EarningsWidget — fetches GET /api/earnings/summary
- *   OfferCard    — animated progress bar countdown (green→orange→red)
- *   ActiveTripCard — 3-step FSM: enroute → arrived → inprogress
- *   IdleCard     — shown when online but no active offer/ride
  */
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
@@ -36,18 +29,19 @@ const ALGIERS: [number, number] = [3.0865, 36.7372]
 // ── Palette ────────────────────────────────────────────────────────────────
 
 const C = {
-    bg: '#0F1923',
-    card: '#1A2733',
-    border: '#243447',
-    green: '#2ECC71',
-    greenDim: '#1A7A44',
+    bg: '#F2F2F2',
+    card: '#FFFFFF',
+    border: '#E8E8E8',
+    green: '#46C96B',
+    greenDim: 'rgba(70,201,107,0.15)',
     red: '#E74C3C',
-    orange: '#E67E22',
-    blue: '#2E86AB',
-    text: '#FFFFFF',
-    sub: '#8899AA',
-    dim: '#4A6070',
-    surge: '#F39C12',
+    orange: '#F59E0B',
+    blue: '#3B82F6',
+    yellow: '#F59E0B',
+    text: '#232323',
+    sub: '#8E8E8E',
+    dim: '#C8C8C8',
+    surge: '#F59E0B',
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -165,7 +159,7 @@ function OfferCard() {
 }
 
 const oc = StyleSheet.create({
-    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: C.green },
+    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: C.green, ...shadows.md },
     title: { color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 12 },
     fareRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
     fare: { color: C.green, fontSize: 32, fontWeight: '800' },
@@ -239,7 +233,7 @@ function ActiveTripCard() {
 }
 
 const at = StyleSheet.create({
-    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1 },
+    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1, ...shadows.md },
     header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
     dot: { width: 10, height: 10, borderRadius: 5 },
     status: { color: C.text, fontSize: 16, fontWeight: '700' },
@@ -279,10 +273,19 @@ function EarningsWidget() {
 }
 
 const ew = StyleSheet.create({
-    card: { backgroundColor: 'rgba(26, 39, 51, 0.9)', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: C.border, alignItems: 'center', width: 140 },
-    label: { color: C.sub, fontSize: 10, marginBottom: 2 },
-    value: { color: C.green, fontSize: 20, fontWeight: '800' },
-    sub: { color: C.dim, fontSize: 10 },
+    card: {
+        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+        borderRadius: 20,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.5)',
+        alignItems: 'center',
+        minWidth: 160,
+        ...shadows.md
+    },
+    label: { color: C.sub, fontSize: 12, fontWeight: '700', marginBottom: 6, letterSpacing: 0.5, textTransform: 'uppercase' },
+    value: { color: C.green, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
+    sub: { color: C.text, fontSize: 11, fontWeight: '600', marginTop: 4, opacity: 0.6 },
 })
 
 // ── Main Screen ────────────────────────────────────────────────────────────
@@ -312,7 +315,7 @@ export default function DriverDashboardScreen() {
     const cameraRef = useRef<MapboxCameraRef>(null)
     const [toggling, setToggling] = useState(false)
 
-    // Get user location on mount (aligned with Passenger pattern)
+    // Get user location on mount 
     useEffect(() => {
         ; (async () => {
             const { status } = await Location.requestForegroundPermissionsAsync()
@@ -330,14 +333,10 @@ export default function DriverDashboardScreen() {
 
         if (isOnline || isBusy) {
             Location.requestForegroundPermissionsAsync().then(({ status }) => {
-                if (status !== 'granted') {
-                    console.warn('[Location] Permission refusée');
-                    return;
-                }
+                if (status !== 'granted') return;
                 Location.watchPositionAsync(
                     { accuracy: Location.Accuracy.Balanced, distanceInterval: 10 },
                     (loc) => {
-                        // Vérification défensive avant d'accéder aux coords
                         if (!loc?.coords) return;
                         const coords: [number, number] = [loc.coords.longitude, loc.coords.latitude];
                         setCurrentLoc(coords);
@@ -381,7 +380,7 @@ export default function DriverDashboardScreen() {
                             ...geo,
                             coordinates: [
                                 [incomingOffer.pickup.lng, incomingOffer.pickup.lat],
-                                ...geo.coordinates,
+                                ...(geo.coordinates ?? []),
                                 [incomingOffer.dropoff.lng, incomingOffer.dropoff.lat]
                             ]
                         });
@@ -409,13 +408,13 @@ export default function DriverDashboardScreen() {
 
     return (
         <View style={s.root}>
-            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
             {/* ── Mapbox Map ── */}
             {isMapboxAvailable() ? (
                 <Mapbox.MapView
                     style={StyleSheet.absoluteFill}
-                    styleURL="mapbox://styles/mapbox/streets-v12"
+                    styleURL="mapbox://styles/mapbox/light-v11"
                     logoEnabled={false}
                     attributionEnabled={false}
                     compassEnabled={false}
@@ -426,10 +425,7 @@ export default function DriverDashboardScreen() {
                         zoomLevel={14}
                         animationDuration={0}
                     />
-
                     <Mapbox.UserLocation visible animated />
-
-                    {/* Route */}
                     {routeGeometry && (
                         <Mapbox.ShapeSource id="routeSource" shape={routeGeometry}>
                             <Mapbox.LineLayer
@@ -444,8 +440,6 @@ export default function DriverDashboardScreen() {
                             />
                         </Mapbox.ShapeSource>
                     )}
-
-                    {/* Offer Markers */}
                     {incomingOffer && (
                         <>
                             <Mapbox.PointAnnotation id="pickup" coordinate={[incomingOffer.pickup.lng, incomingOffer.pickup.lat]}>
@@ -461,31 +455,29 @@ export default function DriverDashboardScreen() {
                 <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: 'center', paddingTop: '40%' }]}>
                     <MapIcon size={48} color={C.border} />
                     <Text style={{ marginTop: 12, color: C.dim, fontSize: 16, fontWeight: '600' }}>
-                        Carte non disponible (Expo Go)
-                    </Text>
-                    <Text style={{ marginTop: 8, color: C.dim, fontSize: 13, textAlign: 'center', paddingHorizontal: 40 }}>
-                        Pour afficher la carte de navigation en temps réel, lancez une compilation native ("Development Build").
+                        Carte non disponible
                     </Text>
                 </View>
             )}
 
             <View style={[s.uiOverlay, { paddingTop: insets.top + 10, paddingBottom: 110 }]}>
                 {/* Header Overlay */}
-                <BlurView intensity={80} tint="dark" style={s.header}>
-                    <View>
-                        <Text style={s.greeting}>Bonjour, {user?.firstName}</Text>
+                <BlurView intensity={90} tint="light" style={s.header}>
+                    <View style={s.headerLeft}>
+                        <Text style={s.greeting}>Bonjour, {user?.firstName || 'Partenaire'}</Text>
                         <View style={s.statusRow}>
                             <View style={[s.statusDot, { backgroundColor: statusColor }]} />
                             <Text style={[s.statusLabel, { color: statusColor }]}>{statusLabel}</Text>
                         </View>
                     </View>
-                    <View style={s.toggleWrap}>
+                    <View style={s.toggleContainer}>
                         <Switch
                             value={isOnline || isBusy}
                             onValueChange={handleToggle}
                             disabled={isBusy || toggling}
-                            trackColor={{ false: C.border, true: C.greenDim }}
-                            thumbColor={isOnline ? C.green : C.dim}
+                            trackColor={{ false: '#CBD5E1', true: C.greenDim }}
+                            thumbColor={isOnline ? C.green : '#F8FAFC'}
+                            ios_backgroundColor="#CBD5E1"
                         />
                     </View>
                 </BlurView>
@@ -501,7 +493,7 @@ export default function DriverDashboardScreen() {
                     {isOnActiveRide && <ActiveTripCard />}
 
                     {!hasOffer && !isOnActiveRide && (
-                        <BlurView intensity={40} tint="dark" style={s.idleCard}>
+                        <BlurView intensity={60} tint="light" style={s.idleCard}>
                             <Text style={s.idleTitle}>
                                 {isOnline ? 'Prêt à rouler ? 🚗' : 'Déconnecté'}
                             </Text>
@@ -528,40 +520,40 @@ const s = StyleSheet.create({
     uiOverlay: { ...StyleSheet.absoluteFillObject, paddingHorizontal: 20, justifyContent: 'space-between' },
     header: {
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-        padding: 16, borderRadius: 20, overflow: 'hidden',
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+        paddingHorizontal: 20, paddingVertical: 14, borderRadius: 24, overflow: 'hidden',
+        borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)',
+        ...shadows.lg,
     },
-    greeting: { color: C.text, fontSize: 16, fontWeight: '700' },
-    statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-    statusDot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
-    statusLabel: { fontSize: 12, fontWeight: '600' },
-    toggleWrap: { height: 36, justifyContent: 'center' },
+    headerLeft: { flex: 1 },
+    greeting: { color: C.text, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+    statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+    statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
+    statusLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+    toggleContainer: { paddingLeft: 12 },
 
-    topWidgets: { marginTop: 12, alignItems: 'flex-start' },
+    topWidgets: { marginTop: 16, alignItems: 'flex-start' },
 
-    bottomPanel: { marginBottom: 10 },
+    bottomPanel: { marginBottom: 12 },
     idleCard: {
-        padding: 20, borderRadius: 24, overflow: 'hidden',
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
+        padding: 32, borderRadius: 40, overflow: 'hidden',
+        borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)',
         alignItems: 'center',
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
+        ...shadows.xl,
     },
-    idleTitle: { color: C.text, fontSize: 18, fontWeight: '800', marginBottom: 4 },
-    idleSub: { color: C.sub, fontSize: 13, textAlign: 'center', marginBottom: 16 },
+    idleTitle: { color: C.text, fontSize: 22, fontWeight: '900', marginBottom: 8, letterSpacing: -0.5 },
+    idleSub: { color: C.sub, fontSize: 15, textAlign: 'center', marginBottom: 24, lineHeight: 22 },
     requestBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 10,
-        backgroundColor: C.blue,
-        paddingHorizontal: 20,
-        paddingVertical: 12,
-        borderRadius: 14,
-        marginTop: 10,
-        ...shadows.md,
+        gap: 12,
+        backgroundColor: C.green,
+        paddingHorizontal: 28,
+        paddingVertical: 16,
+        borderRadius: 18,
+        ...shadows.primary,
     },
-    requestBtnText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+    requestBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
 
     marker: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-    markerContainer: { alignItems: 'center', justifyContent: 'center' },
-    markerCenter: { width: 14, height: 14, borderRadius: 7, borderWidth: 3, borderColor: '#fff' },
-    markerBeam: { position: 'absolute', width: 40, height: 40, borderRadius: 20, opacity: 0.2 },
 })

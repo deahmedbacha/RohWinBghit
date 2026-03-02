@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        ...shadows.bordeaux,
+        ...shadows.primary,
     },
     scrollContent: {
         padding: spacing.xl,

@@ -99,7 +99,7 @@ const TripRequestCard = ({ params, onPublish }: { params: any, onPublish: () => 
                     activeOpacity={0.8}
                 >
                     <LinearGradient
-                        colors={[colors.primary, '#A01B44']}
+                        colors={[colors.primary, '#32A855']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.publishButtonGradient}
@@ -134,9 +134,8 @@ const SearchResultsScreen = () => {
                 date: params.date,
                 seats: params.seats
             });
-            console.log('Search API params:', params);
-            console.log('Search API response data:', response.data);
-            return response.data.data || response.data || [];
+            const data = response.data?.data || response.data;
+            return Array.isArray(data) ? data : [];
         },
     });
 
@@ -276,7 +275,7 @@ const SearchResultsScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FCFCFC',
+        backgroundColor: colors.background,
     },
     headerContainer: {
         backgroundColor: 'rgba(255, 255, 255, 0.8)',
@@ -321,7 +320,7 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: radius.xl,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: colors.background,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1,
@@ -346,7 +345,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         borderRadius: radius.full,
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: colors.card,
         borderWidth: 1,
         borderColor: colors.border,
         minHeight: 36,
@@ -407,7 +406,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     routeSummary: {
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: colors.background,
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.xs,
         borderRadius: radius.sm,
@@ -445,7 +444,7 @@ const styles = StyleSheet.create({
     // --- STYLES SKELETON ---
     skeletonCard: {
         height: 140,
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: colors.card,
         borderRadius: radius.xxl,
         padding: spacing.lg,
         marginBottom: spacing.lg,

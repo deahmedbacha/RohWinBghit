@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, StyleSheet, TextStyle, StyleProp } from 'react-native';
 import { typography, colors } from '../../constants/theme';
+import { Fonts } from '../../constants/fonts';
 
 type TypographyVariant = keyof typeof typography;
 
@@ -21,13 +22,25 @@ export const Typography: React.FC<TypographyProps> = ({
     children,
     style,
 }) => {
+    const variantStyle = typography[variant] as any;
+
+    // Map FontWeight to OpenSans Font Family
+    let fontFamily = Fonts.regular;
+    if (variantStyle.fontWeight === '700' || variantStyle.fontWeight === '800') {
+        fontFamily = Fonts.bold;
+    } else if (variantStyle.fontWeight === '600') {
+        fontFamily = Fonts.semiBold;
+    } else if (variantStyle.fontWeight === '300') {
+        fontFamily = Fonts.light;
+    }
+
     return (
         <Text
             numberOfLines={numberOfLines}
             style={[
-                styles.text,
-                typography[variant],
-                { color, textAlign: align },
+                styles.base,
+                variantStyle,
+                { color, textAlign: align, fontFamily },
                 style,
             ]}
         >
@@ -37,7 +50,7 @@ export const Typography: React.FC<TypographyProps> = ({
 };
 
 const styles = StyleSheet.create({
-    text: {
-        // Default styles if any
+    base: {
+        fontFamily: Fonts.regular,
     },
 });

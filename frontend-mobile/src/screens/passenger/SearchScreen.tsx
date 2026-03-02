@@ -129,7 +129,7 @@ const SearchScreen = () => {
     if (isLoadingWilayas) return [];
 
     // 1. Résultats Mapbox (Lieux précis)
-    const places = placesData.map(p => ({
+    const places = (placesData || []).map(p => ({
       _isPlace: true,
       id: p.id,
       name: p.text,
@@ -204,7 +204,7 @@ const SearchScreen = () => {
             ...geo,
             coordinates: [
               [from.longitude, from.latitude],
-              ...geo.coordinates,
+              ...(geo.coordinates ?? []),
               [to.longitude, to.latitude]
             ]
           });

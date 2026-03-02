@@ -1,58 +1,55 @@
 import { Platform } from 'react-native';
 import { MD3LightTheme } from 'react-native-paper';
 
-
 export const colors = {
-  primary: '#881337', // Bordeaux/Burgundy
-  primaryLight: '#BE123C',
-  primaryDark: '#4C0519',
-  primaryGradient: ['#881337', '#BE123C'],
-
-  secondary: '#6366F1', // Indigo for secondary actions
-  secondaryLight: '#818CF8',
-
-  dark: '#0F172A',
-  darkSecondary: '#1E293B',
-  darkTertiary: '#334155',
-
-  backgroundLight: '#F8FAFC',
-  backgroundCard: '#FFFFFF',
-  backgroundDark: '#0B1220',
-
-  textPrimary: '#0F172A',
-  textSecondary: '#64748B',
-  textMuted: '#94A3B8',
-  textWhite: '#FFFFFF',
-
-  danger: '#EF4444',
+  primary: '#46C96B',
+  primaryDark: '#32A855',
+  primaryLight: '#D0F2DA',
+  primaryDim: 'rgba(70,201,107,0.12)',
+  primaryBorder: 'rgba(70,201,107,0.25)',
+  white: '#FFFFFF',
+  offWhite: '#F2F2F2',
+  border: '#E8E8E8',
+  grey: '#8E8E8E',
+  greyLight: '#C8C8C8',
+  dark: '#232323',
+  darkMid: '#4A4A4A',
+  success: '#46C96B',
+  successLight: '#D0F2DA',
+  danger: '#E74C3C',
+  dangerLight: 'rgba(231,76,60,0.10)',
   warning: '#F59E0B',
-  success: '#10B981',
+  warningLight: 'rgba(245,158,11,0.10)',
   info: '#3B82F6',
+  infoLight: 'rgba(59,130,246,0.10)',
+  background: '#F2F2F2',
+  surface: '#FFFFFF',
+  card: '#FFFFFF',
+  textPrimary: '#232323',
+  textSecondary: '#4A4A4A',
+  textMuted: '#8E8E8E',
+  textWhite: '#FFFFFF',
+  textDisabled: '#C8C8C8',
 
-  border: '#E2E8F0',
-  borderDark: '#334155',
-  overlay: 'rgba(15,23,42,0.6)',
-
-  // Glassmorphism colors
-  glassBackground: 'rgba(255, 255, 255, 0.7)',
-  glassBorder: 'rgba(255, 255, 255, 0.3)',
-  glassDark: 'rgba(15, 23, 42, 0.6)',
-
-  // Brand Accents
-  accentGold: '#FCD34D',
-  accentPink: '#EC4899',
-  accentCyan: '#06B6D4',
-  accentViolet: '#8B5CF6',
+  // Legacy rouge aliases → green (backward compat, no rename needed)
+  rouge: '#46C96B',
+  rougeSoft: '#3DB85F',
+  rougeDim: 'rgba(70,201,107,0.12)',
+  rougeDark: '#32A855',
+  rougeLight: '#D0F2DA',
+  rougeFade: 'rgba(70,201,107,0.08)',
+  sand: '#F0FAF3',
+  sandDark: '#D0F2DA',
+  cream: '#F9FFF9',
+  backgroundCard: '#FFFFFF',
+  backgroundLight: '#FFFFFF',
 };
 
 export const gradients = {
-  primary: ['#881337', '#BE123C'] as const,
-  secondary: ['#6366F1', '#818CF8'] as const,
-  dark: ['#0F172A', '#1E293B', '#334155'] as const,
-  sunset: ['#F59E0B', '#EF4444'] as const,
-  ocean: ['#3B82F6', '#2DD4BF'] as const,
-  royal: ['#8B5CF6', '#EC4899'] as const,
-  mesh: ['#0F172A', '#0F172A', '#1E293B', '#1E1B4B'] as const, // Cinematic Mesh
+  primary: ['#46C96B', '#32A855'] as const,
+  primarySoft: ['#D0F2DA', '#F0FAF3'] as const,
+  card: ['#FFFFFF', '#F9FFF9'] as const,
+  dark: ['#232323', '#1A1A1A'] as const,
 };
 
 export const spacing = {
@@ -96,10 +93,10 @@ export const shadows = {
       shadowOpacity: 0.15, shadowRadius: 40, elevation: 20,
     }
   }),
-  bordeaux: Platform.select({
-    web: { boxShadow: '0px 10px 20px rgba(136, 19, 55, 0.25)' },
+  primary: Platform.select({
+    web: { boxShadow: '0px 10px 20px rgba(70, 201, 107, 0.30)' },
     default: {
-      shadowColor: '#881337', shadowOffset: { width: 0, height: 10 },
+      shadowColor: 'rgba(70, 201, 107, 0.30)', shadowOffset: { width: 0, height: 10 },
       shadowOpacity: 0.25, shadowRadius: 20, elevation: 10,
     }
   }),
@@ -119,13 +116,13 @@ export const shadows = {
 
 export const glassmorphism = {
   light: {
-    backgroundColor: colors.glassBackground,
+    backgroundColor: 'rgba(255, 255, 255, 0.7)',
     backdropFilter: 'blur(10px)',
     borderWidth: 1,
-    borderColor: colors.glassBorder,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
   dark: {
-    backgroundColor: colors.glassDark,
+    backgroundColor: 'rgba(35, 35, 35, 0.6)',
     backdropFilter: 'blur(10px)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -155,15 +152,15 @@ export const theme = {
     onPrimary: colors.textWhite,
     primaryContainer: colors.primaryLight,
     onPrimaryContainer: colors.textPrimary,
-    secondary: colors.secondary,
+    secondary: colors.dark,
     onSecondary: colors.textWhite,
-    secondaryContainer: colors.backgroundLight,
+    secondaryContainer: colors.background,
     onSecondaryContainer: colors.textPrimary,
-    background: colors.backgroundLight,
+    background: colors.background,
     onBackground: colors.textPrimary,
-    surface: colors.backgroundCard,
+    surface: colors.surface,
     onSurface: colors.textPrimary,
-    surfaceVariant: colors.backgroundLight,
+    surfaceVariant: colors.background,
     onSurfaceVariant: colors.textSecondary,
     outline: colors.border,
     error: colors.danger,

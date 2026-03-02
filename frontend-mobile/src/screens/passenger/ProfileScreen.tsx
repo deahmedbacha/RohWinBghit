@@ -183,13 +183,13 @@ const ProfileScreen = () => {
 
                 {/* 3. Menu Sections */}
                 <View style={styles.menuContainer}>
-                    {menuSections.map((section, idx) => (
+                    {menuSections?.map((section, idx) => (
                         <View key={idx} style={styles.section}>
                             <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>
                                 {section.title.toUpperCase()}
                             </Typography>
                             <View style={styles.sectionCard}>
-                                {section.items.map((item, iidx) => (
+                                {section.items?.map((item, iidx) => (
                                     <View key={item.id}>
                                         <TouchableOpacity
                                             style={styles.menuItem}

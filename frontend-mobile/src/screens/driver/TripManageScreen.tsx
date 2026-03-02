@@ -787,7 +787,7 @@ const styles = StyleSheet.create({
     },
     confirmBtn: {
         backgroundColor: colors.primary,
-        ...shadows.bordeaux,
+        ...shadows.primary,
     },
     rejectBtn: {
         backgroundColor: colors.danger + '08',

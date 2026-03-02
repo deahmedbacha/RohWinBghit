@@ -4,10 +4,10 @@ import { View, StyleSheet, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { colors, radius, shadows } from '../constants/theme';
 import * as Haptics from 'expo-haptics';
-import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Screens
-import HomeScreen from '../screens/passenger/HomeScreen';
+import VoyageSearchScreen from '../screens/passenger/VoyageSearchScreen';
 import SearchScreen from '../screens/passenger/SearchScreen';
 import TripsScreen from '../screens/passenger/TripsScreen';
 import MessagesScreen from '../screens/passenger/MessagesScreen';
@@ -17,7 +17,7 @@ const Tab = createBottomTabNavigator();
 
 const TabIcon = ({ imageSource, focused }: any) => {
     return (
-        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <View style={styles.iconContainer}>
             <Image
                 source={imageSource}
                 style={{
@@ -32,6 +32,8 @@ const TabIcon = ({ imageSource, focused }: any) => {
 };
 
 const PassengerTabs = () => {
+    const insets = useSafeAreaInsets();
+
     return (
         <Tab.Navigator
             screenOptions={{
@@ -41,29 +43,26 @@ const PassengerTabs = () => {
                 tabBarInactiveTintColor: colors.textMuted,
                 tabBarLabelStyle: {
                     fontSize: 10,
-                    fontWeight: '700',
-                    marginTop: 4,
-                    marginBottom: Platform.OS === 'ios' ? 0 : 4,
+                    fontWeight: '800',
+                    marginBottom: 6,
                 },
                 tabBarStyle: {
-                    position: 'absolute',
-                    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                    backgroundColor: colors.white,
                     borderTopWidth: 0,
-                    elevation: 5,
-                    bottom: 25,
-                    left: 20,
-                    right: 20,
-                    height: 65,
-                    paddingBottom: 8,
-                    paddingTop: 8,
-                    borderRadius: 35,
-                    borderWidth: 1,
-                    borderColor: 'rgba(255, 255, 255, 0.5)',
-                    ...shadows.xl,
+                    height: 75 + (Platform.OS === 'ios' ? insets.bottom : 10),
+                    paddingBottom: Platform.OS === 'ios' ? insets.bottom : 12,
+                    paddingTop: 12,
+                    position: 'absolute',
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    borderTopLeftRadius: 30,
+                    borderTopRightRadius: 30,
+                    ...shadows.lg,
+                    elevation: 10,
+                    shadowColor: '#000',
+                    shadowOpacity: 0.1,
                 },
-                tabBarBackground: () => (
-                    <BlurView intensity={60} tint="light" style={[StyleSheet.absoluteFill, { borderRadius: 35, overflow: 'hidden' }]} />
-                ),
             }}
             screenListeners={{
                 state: () => {
@@ -73,7 +72,7 @@ const PassengerTabs = () => {
         >
             <Tab.Screen
                 name="Home"
-                component={HomeScreen}
+                component={VoyageSearchScreen}
                 options={{
                     tabBarLabel: 'Accueil',
                     tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/home.png')} {...props} />
@@ -118,5 +117,12 @@ const PassengerTabs = () => {
         </Tab.Navigator>
     );
 };
+
+const styles = StyleSheet.create({
+    iconContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    }
+});
 
 export default PassengerTabs;

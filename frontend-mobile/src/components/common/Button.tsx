@@ -12,7 +12,7 @@ import {
     Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radius, shadows, typography, glassmorphism } from '../../constants/theme';
+import { colors, spacing, radius, shadows, typography, glassmorphism, gradients } from '../../constants/theme';
 import * as Haptics from 'expo-haptics';
 
 interface ButtonProps {
@@ -72,7 +72,7 @@ export const Button: React.FC<ButtonProps> = ({
         switch (variant) {
             case 'primary':
                 return {
-                    container: [styles.primary, shadows.bordeaux],
+                    container: [styles.primary, shadows.primary],
                     text: styles.textWhite,
                     loaderColor: colors.textWhite,
                 };
@@ -179,7 +179,7 @@ export const Button: React.FC<ButtonProps> = ({
             >
                 {variant === 'primary' ? (
                     <LinearGradient
-                        colors={colors.primaryGradient as [string, string]}
+                        colors={gradients.primary as [string, string]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
                         style={[styles.gradient, sizeStyles.container]}

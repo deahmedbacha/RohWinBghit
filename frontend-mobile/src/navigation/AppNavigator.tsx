@@ -25,6 +25,8 @@ import ChatDetailScreen from '../screens/ChatDetailScreen';
 import CreateTripRequestScreen from '../screens/passenger/CreateTripRequestScreen';
 import TripRequestsScreen from '../screens/driver/TripRequestsScreen';
 import EarningsScreen from '../screens/driver/EarningsScreen';
+import PassengerHomeScreen from '../screens/passenger/PassengerHomeScreen';
+import VoyageSearchScreen from '../screens/passenger/VoyageSearchScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -126,6 +128,16 @@ const AppNavigator = () => {
         <Stack.Screen
           name="TripRequests"
           component={TripRequestsScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="VTC"
+          component={PassengerHomeScreen}
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="VoyageSearch"
+          component={VoyageSearchScreen}
           options={{ headerShown: false }}
         />
       </Stack.Group>
