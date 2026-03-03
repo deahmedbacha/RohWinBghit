@@ -395,6 +395,46 @@ async function handleMessage(userId, role, event, payload, db) {
 
                 console.log(`[WS] Ride ${rideId} completed. Driver earnings: ${netAmount / 100} DA`);
             }
+
+            // ── C1 FIX: Driver cancels an on-demand ride ─────────────────────
+            else if (event === 'ride:cancel') {
+                const { rideId, reason } = payload;
+
+                const ride = await db('rides')
+                    .where({ id: rideId, driver_id: userId })
+                    .whereIn('status', ['matched', 'driver_arriving', 'in_progress'])
+                    .first();
+
+                if (!ride) {
+                    emit(userId, 'error', { code: 'RIDE_NOT_FOUND', message: 'Course introuvable ou déjà terminée.' });
+                    return;
+                }
+
+                await db('rides').where({ id: rideId }).update({
+                    status: 'cancelled',
+                    cancelled_by: 'driver',
+                    cancel_reason: reason || 'Annulé par le chauffeur.',
+                    updated_at: new Date(),
+                });
+
+                // Notify passenger
+                emit(ride.passenger_id, 'ride:cancelled', {
+                    rideId,
+                    by: 'driver',
+                    reason: reason || 'Le chauffeur a annulé la course.',
+                });
+
+                // Free driver
+                await LocationService.setAvailable(userId);
+                const driverClient = getClient(userId);
+                if (driverClient) driverClient.rideId = null;
+
+                // Stop location broadcast if active
+                const interval = locationBroadcasts.get(rideId);
+                if (interval) { clearInterval(interval); locationBroadcasts.delete(rideId); }
+
+                console.log(`[WS] Ride ${rideId} cancelled by driver ${userId}`);
+            }
         }
 
         // ── PASSENGER EVENTS ────────────────────────────────────────────────
@@ -412,6 +452,25 @@ async function handleMessage(userId, role, event, payload, db) {
 
                 if (!pickupLat || !pickupLng || !dropoffLat || !dropoffLng) {
                     emit(userId, 'error', { code: 'MISSING_COORDS', message: 'Pickup and dropoff coordinates are required.' });
+                    return;
+                }
+
+                // ── W2 FIX: Prevent double booking ───────────────────────────
+                const existingRide = await db('rides')
+                    .where({ passenger_id: userId })
+                    .whereIn('status', ['searching', 'matched', 'driver_arriving', 'in_progress'])
+                    .first();
+                if (existingRide) {
+                    emit(userId, 'error', {
+                        code: 'RIDE_ALREADY_ACTIVE',
+                        message: 'Vous avez déjà une course en cours.',
+                    });
+                    // Re-emit the active ride's search event so mobile can sync
+                    emit(userId, 'ride:searching', {
+                        rideId: existingRide.id,
+                        estimatedFareDa: existingRide.final_fare / 100,
+                        surgeMultiplier: parseFloat(existingRide.surge_multiplier || 1),
+                    });
                     return;
                 }
 

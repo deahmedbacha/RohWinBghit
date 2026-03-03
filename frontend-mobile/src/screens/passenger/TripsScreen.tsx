@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,13 +6,16 @@ import {
   FlatList,
   Animated,
   Platform,
-  Dimensions
+  Dimensions,
+  Alert,
+  StatusBar
 } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import BlurBox from '../../components/common/BlurBox';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import {
   Calendar,
@@ -24,15 +27,14 @@ import {
   XCircle,
   History
 } from 'lucide-react-native';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import { useNavigation } from '@react-navigation/native';
+import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
 import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
 import { LoadingState, EmptyState } from '../../components/common/States';
 import { bookingsApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { useWebSocket } from '../../hooks/useWebSocket';
 
 const { width } = Dimensions.get('window');
 const TABS = ['À venir', 'Passés', 'Annulés'];
@@ -50,6 +52,38 @@ const TripsScreen = () => {
       return Array.isArray(data) ? data : [];
     },
     enabled: !!user,
+  });
+
+  // Force refetch when screen gains focus
+  useFocusEffect(
+    useCallback(() => {
+      refetch();
+    }, [refetch])
+  );
+
+  // --- REAL-TIME UPDATES ---
+  const { connect } = useWebSocket({
+    enabled: !!user,
+    onMessage: (event, payload) => {
+      if (event === 'booking:cancelled') {
+        refetch();
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        if (activeTab === 0) {
+          Alert.alert(
+            "Trajet Annulé",
+            "Un de vos trajets a été annulé par le conducteur.",
+            [{ text: "OK", onPress: () => setActiveTab(2) }]
+          );
+        }
+      }
+      if (event === 'booking:confirmed') {
+        refetch();
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      if (event === 'booking:new') {
+        refetch();
+      }
+    }
   });
 
   const filteredBookings = useMemo(() => {
@@ -91,14 +125,8 @@ const TripsScreen = () => {
           <View style={styles.ticketHeader}>
             <View style={styles.dateBadge}>
               <Calendar size={14} color={colors.primary} />
-              <Typography variant="captionBold" color={colors.primary} style={{ marginLeft: 6 }}>
-                {(() => {
-                  try {
-                    return format(new Date(trip.departure.time), 'EEE d MMM', { locale: fr }).toUpperCase();
-                  } catch (e) {
-                    return 'DATE PROCHE';
-                  }
-                })()}
+              <Typography variant="captionBold" color={colors.primary} style={{ marginLeft: 6, textTransform: 'capitalize' }}>
+                {formatDateDDMonth(trip.departure_time || trip.departure?.date || trip.departure_date) || "Date à venir"}
               </Typography>
             </View>
 
@@ -108,36 +136,62 @@ const TripsScreen = () => {
                 {statusLabel}
               </Typography>
             </View>
+
+            <View style={[styles.statusBadge, { backgroundColor: colors.primary + '10', borderColor: colors.primary + '20' }]}>
+              <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>
+                {Number(item.totalPrice || 0).toFixed(2)} DA
+              </Typography>
+            </View>
           </View>
 
           {/* Body: Horaires & Villes */}
           <View style={styles.ticketBody}>
-            {/* Départ */}
-            <View style={{ alignItems: 'flex-start' }}>
+            {/* Départ (Gauche) */}
+            <View style={{ flex: 1.2, alignItems: 'flex-start' }}>
               <Typography variant="h2" style={styles.bigTime}>
-                {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '08:00'}
+                {formatTimeHHmm(trip.departure?.time || trip.departure_time)}
               </Typography>
               <Typography variant="bodyBold" color={colors.textPrimary}>{trip.from?.city}</Typography>
-              <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 2 }}>Gare Agha</Typography>
+              <Typography variant="micro" color={colors.textMuted}>{trip.from?.address || 'Départ'}</Typography>
             </View>
 
-            {/* Connecteur Visuel */}
-            <View style={styles.connector}>
-              <Typography variant="micro" color={colors.textMuted} style={{ marginBottom: 4 }}>4h 30m</Typography>
-              <View style={styles.line}>
-                <View style={styles.dotStart} />
-                <View style={styles.dotEnd} />
+            {/* Connecteur Visuel (Centre) */}
+            <View style={styles.connectorCenter}>
+              <View style={styles.durationTagSmall}>
+                <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>
+                  {(() => {
+                    const mins = trip.durationMinutes || trip.distance?.durationMinutes || trip.duration_minutes;
+                    if (!mins) return '—';
+                    const h = Math.floor(mins / 60);
+                    const m = mins % 60;
+                    return h > 0 ? `${h}h${m > 0 ? (m < 10 ? `0${m}` : m) : '00'}` : `${m}min`;
+                  })()}
+                </Typography>
               </View>
-              <ArrowRight size={14} color={colors.border} style={{ marginTop: 4 }} />
+              <View style={styles.lineWrapper}>
+                <View style={styles.dotStart} />
+                <View style={[styles.dashedConnector, { flex: 1 }]} />
+                <ArrowRight size={12} color={colors.primary} />
+              </View>
             </View>
 
-            {/* Arrivée */}
-            <View style={{ alignItems: 'flex-end' }}>
-              <Typography variant="h2" style={styles.bigTime}>
-                12:30
+            {/* Arrivée (Droite) */}
+            <View style={{ flex: 1.2, alignItems: 'flex-end' }}>
+              <Typography variant="h2" style={[styles.bigTime, { color: colors.textMuted, fontSize: 26 }]}>
+                {(() => {
+                  const arrRaw = trip.estimatedArrival || trip.arrival?.time;
+                  if (arrRaw) return formatTimeHHmm(arrRaw);
+
+                  const depRaw = trip.departure?.time || trip.departure_time;
+                  const mins = trip.durationMinutes || trip.distance?.durationMinutes || trip.duration_minutes;
+                  if (depRaw && mins) {
+                    return formatTimeHHmm(new Date(new Date(depRaw).getTime() + mins * 60000));
+                  }
+                  return '--:--';
+                })()}
               </Typography>
               <Typography variant="bodyBold" color={colors.textPrimary}>{trip.to?.city}</Typography>
-              <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 2 }}>Centre ville</Typography>
+              <Typography variant="micro" color={colors.textMuted} style={{ textAlign: 'right' }}>{trip.to?.address || "Arrivée"}</Typography>
             </View>
           </View>
         </View>
@@ -158,7 +212,7 @@ const TripsScreen = () => {
             />
             <View style={{ marginLeft: 10 }}>
               <Typography variant="captionBold">{trip.driver?.fullName}</Typography>
-              <Typography variant="caption" color={colors.primary} style={{ fontWeight: '700' }}>{item.totalPrice} DA</Typography>
+              <Typography variant="micro" color={colors.textMuted}>{trip.vehicle?.model || 'Logan'}</Typography>
             </View>
           </View>
 
@@ -188,6 +242,7 @@ const TripsScreen = () => {
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
       {/* Fond Global */}
       <Image
         source={require('../../Image/full_page_zellige_background_image.png')}
@@ -284,11 +339,6 @@ const styles = StyleSheet.create({
   tabContainer: { flexDirection: 'row', paddingHorizontal: spacing.xl },
   tab: { paddingRight: spacing.xl, paddingVertical: spacing.md, position: 'relative' },
   activeTab: {},
-  indicator: {
-    position: 'absolute', bottom: 0, left: 0, right: spacing.xl,
-    height: 3, backgroundColor: colors.primary, borderRadius: 2
-  },
-  list: { padding: spacing.xl, paddingBottom: 120 },
 
   // --- STYLES TICKET ---
   ticketContainer: {
@@ -325,31 +375,61 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: spacing.sm,
   },
   bigTime: {
-    fontSize: 28, // Très grand pour l'heure
-    fontWeight: '800',
+    fontSize: 32,
+    fontWeight: '900',
     color: colors.textPrimary,
-    lineHeight: 32,
+    letterSpacing: -0.5,
   },
-  connector: {
+  arrivalTime: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.textMuted,
+    marginTop: -2,
+  },
+  connectorCenter: {
+    flex: 1,
     alignItems: 'center',
-    width: 80,
+    marginHorizontal: spacing.sm,
+    justifyContent: 'center',
+    paddingTop: 10,
   },
-  line: {
-    width: '100%', height: 2, backgroundColor: '#E2E8F0',
-    position: 'relative', borderRadius: 1,
+  lineWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    height: 10,
+    marginTop: 2,
+  },
+  dashedConnector: {
+    height: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    borderRadius: 1,
+    marginHorizontal: 4,
+  },
+  durationTagSmall: {
+    fontWeight: '800',
+    fontSize: 10,
+    backgroundColor: colors.primary + '10',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    marginBottom: 4,
+    overflow: 'hidden',
   },
   dotStart: {
-    position: 'absolute', left: 0, top: -3,
-    width: 8, height: 8, borderRadius: 4,
-    backgroundColor: '#FFF', borderWidth: 2, borderColor: '#CBD5E1'
+    width: 6, height: 6, borderRadius: 3,
+    backgroundColor: colors.border,
   },
-  dotEnd: {
-    position: 'absolute', right: 0, top: -3,
-    width: 8, height: 8, borderRadius: 4,
-    backgroundColor: colors.primary, borderWidth: 2, borderColor: '#FFF'
+  indicator: {
+    position: 'absolute', bottom: 0, left: 0, right: spacing.xl,
+    height: 3, backgroundColor: colors.primary, borderRadius: 2
   },
+  list: { padding: spacing.xl, paddingBottom: 120 },
 
   // --- SEPARATOR (Encoches) ---
   separatorContainer: {
@@ -359,17 +439,15 @@ const styles = StyleSheet.create({
     position: 'relative',
     height: 20,
     backgroundColor: '#FFF',
-    overflow: 'hidden', // Cache ce qui dépasse
   },
   notchLeft: {
     width: 20, height: 20, borderRadius: 10,
-    backgroundColor: '#FAFAFA', // DOIT MATCHER LE BACKGROUND DE L'ÉCRAN
+    backgroundColor: '#FAFAFA',
     position: 'absolute', left: -10,
-    // Ombre intérieure simulée (optionnel)
   },
   notchRight: {
     width: 20, height: 20, borderRadius: 10,
-    backgroundColor: '#FAFAFA', // DOIT MATCHER LE BACKGROUND DE L'ÉCRAN
+    backgroundColor: '#FAFAFA',
     position: 'absolute', right: -10,
   },
   dashedLine: {
@@ -383,7 +461,7 @@ const styles = StyleSheet.create({
   ticketBottom: {
     padding: spacing.md,
     paddingHorizontal: spacing.lg,
-    backgroundColor: '#F8FAFC', // Fond légèrement gris pour le bas
+    backgroundColor: '#F8FAFC',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

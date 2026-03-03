@@ -116,7 +116,14 @@ const DriverTripsScreen = () => {
 
                         <View style={{ alignItems: 'flex-end' }}>
                             <Typography variant="h2" style={styles.bigTime}>
-                                {item.arrival?.time ? format(new Date(item.arrival.time), 'HH:mm') : '--:--'}
+                                {(() => {
+                                    if (item.arrival?.time) return format(new Date(item.arrival.time), 'HH:mm');
+                                    if (item.departure?.time && item.distance?.durationMinutes) {
+                                        const arr = new Date(new Date(item.departure.time).getTime() + item.distance.durationMinutes * 60 * 1000);
+                                        return format(arr, 'HH:mm');
+                                    }
+                                    return '--:--';
+                                })()}
                             </Typography>
                             <Typography variant="bodyBold" color={colors.textPrimary}>{item.to?.city || item.to_city}</Typography>
                         </View>

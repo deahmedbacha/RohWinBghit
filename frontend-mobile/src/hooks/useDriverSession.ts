@@ -202,28 +202,55 @@ export function useDriverSession() {
         };
     }, []);
 
+    // ── C3 FIX: State Recovery — fetch active ride from REST on mount/reconnect ──
+
+    const hasRecoveredDriver = useRef(false);
+
     const fetchActiveRide = useCallback(async () => {
+        if (hasRecoveredDriver.current) return;
         try {
             const res = await http.get('/rides/active');
-            const ride = res.data?.ride || res.data?.data?.ride;
-            if (ride) {
-                setActiveRideId(ride.id);
-                setPassenger({
-                    id: ride.passenger_id,
-                    firstName: ride.passenger_name?.split(' ')[0] || 'Passager',
-                    lastName: ride.passenger_name?.split(' ')[1] || '',
-                    avatarUrl: ride.passenger_avatar,
-                    rating: ride.passenger_rating || 5.0,
-                });
-                setPickupCoords({ lat: ride.pickup_lat, lng: ride.pickup_lng });
-                setActiveRideStatus(ride.status);
-                setDriverStatus('busy');
-                await startLocationStream();
+            const ride = res.data?.data?.ride ?? res.data?.ride;
+            if (!ride) return;
+
+            hasRecoveredDriver.current = true;
+            setActiveRideId(ride.id);
+            setPassenger({
+                id: ride.passenger?.id || '',
+                firstName: ride.passenger?.name?.split(' ')[0] || 'Passager',
+                lastName: ride.passenger?.name?.split(' ')[1] || '',
+                avatarUrl: ride.passenger?.avatar ?? null,
+                rating: 5.0,
+            });
+            setPickupCoords({
+                lat: ride.pickup?.lat,
+                lng: ride.pickup?.lng,
+            });
+            setActiveRideStatus(ride.status);
+            setDriverStatus('busy');
+            await startLocationStream();
+            console.log(`[DriverSession] Recovered active ride: ${ride.id} (${ride.status})`);
+        } catch (err: any) {
+            if (err?.response?.status !== 401 && err?.response?.status !== 404) {
+                console.warn('[Driver] Fetch active ride failed:', err?.message);
             }
-        } catch (err) {
-            console.warn('[Driver] Fetch active ride failed:', err);
         }
     }, [setActiveRideId, setPassenger, setPickupCoords, setActiveRideStatus, setDriverStatus, startLocationStream]);
+
+    // Auto-recover on mount
+    useEffect(() => {
+        if (driverStatus !== 'busy' && !activeRideId) {
+            fetchActiveRide();
+        }
+    }, []);
+
+    // Re-check on WS reconnect
+    useEffect(() => {
+        if (socketConnected && !activeRideId) {
+            hasRecoveredDriver.current = false;
+            fetchActiveRide();
+        }
+    }, [socketConnected]);
 
     // ── Actions ───────────────────────────────────────────────────────────────
 
@@ -331,6 +358,17 @@ export function useDriverSession() {
         }
     }, [stopLocationStream, startLocationStream, setActiveRideId, setPassenger, setPickupCoords, setDriverStatus]);
 
+    // ── C1 FIX: Driver cancel an on-demand ride ───────────────────────────────
+    const cancelRide = useCallback((rideId: string, reason?: string) => {
+        socketSend('ride:cancel', { rideId, reason: reason ?? 'Annulé par le chauffeur.' });
+        stopLocationStream();
+        setActiveRideId(null);
+        setPassenger(null);
+        setPickupCoords(null);
+        setActiveRideStatus(null);
+        setDriverStatus('online');
+    }, [stopLocationStream, setActiveRideId, setPassenger, setPickupCoords, setActiveRideStatus, setDriverStatus]);
+
     // ── Derived state ─────────────────────────────────────────────────────────
 
     const isOnline = driverStatus === 'online';
@@ -343,7 +381,7 @@ export function useDriverSession() {
         incomingOffer, offerStatus, activeRideStatus,
         isOnline, isBusy, hasOffer, isOnActiveRide,
         goOnline, goOffline, acceptOffer, declineOffer,
-        notifyArrived, startTrip, completeTrip,
+        notifyArrived, startTrip, completeTrip, cancelRide,
         fetchActiveRide,
     };
 }

@@ -12,6 +12,7 @@ import {
     Platform,
     Alert,
     ScrollView,
+    ActivityIndicator,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useNavigation } from '@react-navigation/native';
@@ -34,6 +35,7 @@ import {
     Info,
     Minus,
     Plus,
+    Zap,
     ChevronDown
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -53,6 +55,7 @@ import { Button } from '../../components/common/Button';
 import { Container } from '../../components/common/Container';
 import { LoadingState } from '../../components/common/States';
 import { tripsApi, wilayasApi, vehiclesApi } from '../../services/api';
+import { FareService } from '../../services/fare.service';
 
 const { width } = Dimensions.get('window');
 
@@ -92,9 +95,11 @@ const PublishTripScreen = () => {
         smoking: false,
         pets: false,
         luggage: true,
+        driverTip: 0, // 0, 0.05, 0.10
     });
 
     const [routeGeometry, setRouteGeometry] = useState<any>(null);
+    const [routeInfo, setRouteInfo] = useState<{ distanceM: number; durationS: number } | null>(null);
     const cameraRef = useRef<MapboxCameraRef>(null);
 
     const [modalVisible, setModalVisible] = useState(false);
@@ -161,12 +166,80 @@ const PublishTripScreen = () => {
                     dropoffLng: toLng,
                 }
             })
-                .then(r => setRouteGeometry(r.data?.geometry || r.data?.data?.geometry))
+                .then(r => {
+                    const data = r.data?.data || r.data;
+                    const geo = data?.geometry;
+                    const distanceM = data?.distanceM || data?.distance_meters;
+                    const durationS = data?.durationS || data?.duration_seconds;
+
+                    if (distanceM && durationS) {
+                        setRouteInfo({ distanceM, durationS });
+                    }
+
+                    if (geo) {
+                        // Ensure the line touches markers
+                        setRouteGeometry({
+                            ...geo,
+                            coordinates: [
+                                [Number(fromLng), Number(fromLat)],
+                                ...(geo.coordinates ?? []),
+                                [Number(toLng), Number(toLat)]
+                            ]
+                        });
+                    }
+                })
                 .catch(() => { });
+
+            // Fit camera to bounds
+            if (cameraRef.current) {
+                const minLat = Math.min(Number(fromLat), Number(toLat));
+                const maxLat = Math.max(Number(fromLat), Number(toLat));
+                const minLng = Math.min(Number(fromLng), Number(toLng));
+                const maxLng = Math.max(Number(fromLng), Number(toLng));
+
+                cameraRef.current.fitBounds(
+                    [maxLng, maxLat],
+                    [minLng, minLat],
+                    [50, 50, 50, 50],
+                    1000
+                );
+            }
         } else {
             setRouteGeometry(null);
+            if (fromLat && fromLng && cameraRef.current) {
+                cameraRef.current.setCamera({
+                    centerCoordinate: [Number(fromLng), Number(fromLat)],
+                    zoomLevel: 12,
+                    animationDuration: 1000
+                });
+            }
         }
     }, [formData.from, formData.to]);
+
+    // Recalculate and apply price whenever route, tip OR vehicle changes
+    useEffect(() => {
+        if (routeInfo) {
+            // Find selected vehicle to get its condition
+            const selectedVehicle = vehicles?.find((v: any) => v.id === formData.vehicleId);
+            const condition = selectedVehicle?.condition || 'bon';
+
+            const fareResult = FareService.calculateCarpoolFare({
+                distanceM: routeInfo.distanceM,
+                driverTip: formData.driverTip,
+                vehicleCondition: condition,
+            });
+            const newPrice = fareResult.farePerSeatDa.toString();
+            if (formData.price !== newPrice) {
+                setFormData(prev => ({ ...prev, price: newPrice }));
+            }
+        }
+    }, [routeInfo, formData.driverTip, formData.vehicleId, vehicles]);
+
+    // Calculate arrival time based on duration
+    const arrivalTime = useMemo(() => {
+        if (!routeInfo || !routeInfo.durationS) return null;
+        return new Date(formData.time.getTime() + routeInfo.durationS * 1000);
+    }, [formData.time, routeInfo]);
 
     const publishMutation = useMutation({
         mutationFn: tripsApi.create,
@@ -174,7 +247,27 @@ const PublishTripScreen = () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             queryClient.invalidateQueries({ queryKey: ['driver-trips'] });
             queryClient.invalidateQueries({ queryKey: ['driver-upcoming'] });
-            navigation.navigate('Main', { screen: 'DriverTrips' });
+
+            // Navigate first to see the change
+            navigation.navigate('DriverTrips');
+
+            // Reset state after a short delay so the user doesn't see the screen flip back to Step 1 during transition
+            setTimeout(() => {
+                setStep(1);
+                setFormData({
+                    from: null,
+                    to: null,
+                    date: new Date(),
+                    time: new Date(),
+                    seats: 4,
+                    price: '',
+                    vehicleId: vehicles && vehicles.length > 0 ? vehicles[0].id : null,
+                    smoking: false,
+                    pets: false,
+                    luggage: true,
+                    driverTip: 0,
+                });
+            }, 500);
         },
         onError: (error: any) => {
             console.warn('[PublishTrip Error]', error.response?.data || error.message);
@@ -263,7 +356,16 @@ const PublishTripScreen = () => {
                             )}
                             {routeGeometry && (
                                 <Mapbox.ShapeSource id="route" shape={routeGeometry}>
-                                    <Mapbox.LineLayer id="routeLayer" style={{ lineColor: D.primary, lineWidth: 3 }} />
+                                    <Mapbox.LineLayer
+                                        id="routeLayer"
+                                        style={{
+                                            lineColor: D.primary,
+                                            lineWidth: 5,
+                                            lineJoin: 'round',
+                                            lineCap: 'round',
+                                            lineOpacity: 0.8
+                                        }}
+                                    />
                                 </Mapbox.ShapeSource>
                             )}
                         </Mapbox.MapView>
@@ -327,11 +429,20 @@ const PublishTripScreen = () => {
                     <View style={styles.miniIconBox}>
                         <Clock size={16} color={D.primary} />
                     </View>
-                    <View style={{ marginLeft: 12 }}>
+                    <View style={{ marginLeft: 12, flex: 1 }}>
                         <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '700' }}>HEURE</Typography>
-                        <Typography variant="captionBold">
-                            {format(formData.time, 'HH:mm')}
-                        </Typography>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Typography variant="captionBold">
+                                {format(formData.time, 'HH:mm')}
+                            </Typography>
+                            {arrivalTime && (
+                                <View style={{ backgroundColor: D.fade, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                                    <Typography variant="micro" color={D.primary} style={{ fontWeight: '800' }}>
+                                        ~{format(arrivalTime, 'HH:mm')}
+                                    </Typography>
+                                </View>
+                            )}
+                        </View>
                     </View>
                 </TouchableOpacity>
             </View>
@@ -489,20 +600,87 @@ const PublishTripScreen = () => {
 
             <View style={styles.priceSection}>
                 <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>PRIX PAR PLACE</Typography>
-                <View style={styles.priceInputWrapper}>
-                    <TextInput
-                        style={styles.priceInput}
-                        value={formData.price}
-                        onChangeText={t => setFormData({ ...formData, price: t })}
-                        placeholder="1200"
-                        placeholderTextColor={D.border}
-                        keyboardType="numeric"
-                    />
-                    <Typography variant="h2" color={D.primary} style={{ fontWeight: '900', marginLeft: 8 }}>DA</Typography>
+                <View style={[styles.priceInputWrapper, { pointerEvents: 'none' }]}>
+                    <Typography
+                        variant="hero"
+                        color={D.primary}
+                        style={{ fontSize: 52, fontWeight: '800', textAlign: 'center' }}
+                    >
+                        {formData.price || '0'}
+                    </Typography>
+                    <Typography variant="h2" color={D.primary} style={{ fontWeight: '900', marginLeft: 8, marginTop: 10 }}>DA</Typography>
                 </View>
-                <Typography variant="micro" color={D.inkFaint} align="center" style={{ marginTop: 10, paddingHorizontal: 40 }}>
-                    Nous recommandons un prix entre 800 DA et 1500 DA pour ce trajet.
-                </Typography>
+
+
+
+                {routeInfo ? (() => {
+                    const fareResult = FareService.calculateCarpoolFare({
+                        distanceM: routeInfo.distanceM,
+                        driverTip: formData.driverTip,
+                    });
+
+                    return (
+                        <>
+
+
+                            {/* Tip Selection - Now with direct application */}
+                            <View style={{ marginTop: 24, width: '100%', marginBottom: 10 }}>
+                                <Typography variant="micro" color={D.inkMid} style={{ fontWeight: '800', marginBottom: 16, textAlign: 'center', letterSpacing: 0.5 }}>CHOISIR VOTRE COMMISSION</Typography>
+                                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
+                                    {[0, 0.05, 0.10].map(val => {
+                                        const result = FareService.calculateCarpoolFare({
+                                            distanceM: routeInfo.distanceM,
+                                            driverTip: val,
+                                        });
+                                        const isSelected = formData.driverTip === val;
+
+                                        return (
+                                            <TouchableOpacity
+                                                key={val}
+                                                onPress={() => {
+                                                    setFormData({
+                                                        ...formData,
+                                                        driverTip: val,
+                                                        price: result.farePerSeatDa.toString()
+                                                    });
+                                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                                }}
+                                                style={{
+                                                    flex: 1,
+                                                    paddingVertical: 14,
+                                                    borderRadius: 16,
+                                                    backgroundColor: isSelected ? D.primary : D.white,
+                                                    borderWidth: 1.5,
+                                                    borderColor: isSelected ? D.primary : D.border,
+                                                    alignItems: 'center',
+                                                    ...shadows.sm
+                                                }}
+                                            >
+                                                <Typography
+                                                    variant="captionBold"
+                                                    color={isSelected ? D.white : D.inkMid}
+                                                >
+                                                    +{Math.round(val * 100)}%
+                                                </Typography>
+                                                <Typography
+                                                    variant="micro"
+                                                    color={isSelected ? 'rgba(255,255,255,0.8)' : D.inkFaint}
+                                                    style={{ marginTop: 2 }}
+                                                >
+                                                    {result.farePerSeatDa} DA
+                                                </Typography>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            </View>
+                        </>
+                    );
+                })() : (
+                    <Typography variant="micro" color={D.inkFaint} align="center" style={{ marginTop: 10, paddingHorizontal: 40 }}>
+                        Nous recommandons un prix juste pour ce trajet basé sur la distance.
+                    </Typography>
+                )}
             </View>
 
         </ScrollView>
@@ -533,10 +711,19 @@ const PublishTripScreen = () => {
                 <View style={styles.summaryDivider} />
 
                 <View style={styles.summarySection}>
-                    <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>DÉPART</Typography>
-                    <Typography variant="bodyBold" style={{ marginTop: 4 }}>
-                        {format(formData.date, 'eeee d MMMM', { locale: fr })} à {format(formData.time, 'HH:mm')}
+                    <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>DÉPART & ARRIVÉE</Typography>
+                    <Typography variant="bodyBold" style={{ marginTop: 4, textTransform: 'capitalize' }}>
+                        {format(formData.date, 'eeee d MMMM', { locale: fr })}
                     </Typography>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                        <Clock size={14} color={D.primary} style={{ marginRight: 6 }} />
+                        <Typography variant="bodyBold">
+                            {format(formData.time, 'HH:mm')}
+                            {arrivalTime && (
+                                <Typography color={D.inkFaint}> → Arrivée estimée à <Typography color={D.primary} style={{ fontWeight: '800' }}>{format(arrivalTime, 'HH:mm')}</Typography></Typography>
+                            )}
+                        </Typography>
+                    </View>
                 </View>
 
                 <View style={styles.summaryDivider} />
@@ -547,10 +734,54 @@ const PublishTripScreen = () => {
                         <Typography variant="bodyBold" style={{ marginTop: 4 }}>{formData.seats} places disponibles</Typography>
                     </View>
                     <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                        <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>PRIX TOTAL ESTIMÉ</Typography>
-                        <Typography variant="h3" color={D.primary} style={{ fontWeight: '900', marginTop: 2 }}>{parseInt(formData.price || '0') * formData.seats} DA</Typography>
+                        <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>PRIX PAR PASSAGER</Typography>
+                        <Typography variant="h3" color={D.primary} style={{ fontWeight: '900', marginTop: 2 }}>{formData.price || '0'} DA</Typography>
                     </View>
                 </View>
+
+                {routeInfo && (
+                    <>
+                        <View style={styles.summaryDivider} />
+                        <View style={{ marginTop: spacing.md }}>
+                            <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800', marginBottom: 8 }}>VOTRE GAIN ESTIMÉ</Typography>
+                            {(() => {
+                                const fareResult = FareService.calculateCarpoolFare({
+                                    distanceM: routeInfo.distanceM,
+                                    driverTip: formData.driverTip,
+                                });
+
+                                const currentPrice = parseInt(formData.price || '0');
+                                const totalRevenue = currentPrice * formData.seats;
+                                const platformFee = Math.round(totalRevenue * 0.15);
+                                const driverGross = totalRevenue - platformFee;
+                                const fuelCost = fareResult.fuelCostDa;
+                                const driverNet = driverGross - fuelCost;
+
+                                return (
+                                    <View style={{ backgroundColor: 'rgba(70,201,107,0.05)', padding: 12, borderRadius: 12 }}>
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                            <Typography variant="caption" color={D.inkMid}>Recette ({formData.seats} places)</Typography>
+                                            <Typography variant="captionBold">{totalRevenue} DA</Typography>
+                                        </View>
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                            <Typography variant="caption" color={D.inkMid}>Commission RohWin (15%)</Typography>
+                                            <Typography variant="captionBold" color="#E74C3C">-{platformFee} DA</Typography>
+                                        </View>
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+                                            <Typography variant="caption" color={D.inkMid}>Coût carburant estimé</Typography>
+                                            <Typography variant="captionBold" color="#E74C3C">-{fuelCost} DA</Typography>
+                                        </View>
+                                        <View style={{ height: 1, backgroundColor: 'rgba(0,0,0,0.05)', marginVertical: 8 }} />
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <Typography variant="bodyBold" color={D.ink}>Gain Net Chauffeur</Typography>
+                                            <Typography variant="h3" color={D.primary} style={{ fontWeight: '900' }}>{Math.max(0, driverNet)} DA</Typography>
+                                        </View>
+                                    </View>
+                                );
+                            })()}
+                        </View>
+                    </>
+                )}
             </View>
 
             <View style={styles.infoBanner}>
@@ -591,12 +822,13 @@ const PublishTripScreen = () => {
                 {renderStep4()}
             </Animated.View>
 
-            {/* Fixed Premium Footer Button */}
+            {/* ── PREMIUM REDESIGNED FOOTER ── */}
             <View style={styles.fixedFooter}>
-                <Button
-                    title={step === 4 ? "Publier mon trajet" : "Continuer"}
-                    loading={publishMutation.isPending}
+                <TouchableOpacity
+                    activeOpacity={0.8}
                     onPress={() => {
+                        if (publishMutation.isPending) return;
+
                         if (step === 4) {
                             // Validations
                             if (!formData.from || !formData.to) {
@@ -627,7 +859,11 @@ const PublishTripScreen = () => {
                                 vehicleId: formData.vehicleId,
                                 smokingAllowed: formData.smoking,
                                 petsAllowed: formData.pets,
-                                luggageAllowed: formData.luggage
+                                luggageAllowed: formData.luggage,
+                                // Advanced route info
+                                distanceKm: routeInfo ? Math.round(routeInfo.distanceM / 1000) : null,
+                                durationMinutes: routeInfo ? Math.round(routeInfo.durationS / 60) : null,
+                                estimatedArrival: arrivalTime ? format(arrivalTime, 'yyyy-MM-dd HH:mm:ss') : null
                             };
 
                             // Only add coordinates if they are valid numbers
@@ -656,11 +892,24 @@ const PublishTripScreen = () => {
                             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                         }
                     }}
-                    size="lg"
-                    leftIcon={step === 4 ? <Check size={22} color={D.white} /> : undefined}
-                    rightIcon={step < 4 ? <ArrowRight size={22} color={D.white} /> : undefined}
-                    style={styles.mainActionBtn}
-                />
+                    style={styles.premiumButton}
+                >
+                    <View style={styles.premiumContent}>
+                        <Typography
+                            variant="bodyBold"
+                            color={D.primary}
+                            style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.4 }}
+                        >
+                            {step === 4 ? "Publier le trajet" : "Continuer"}
+                        </Typography>
+                        <View style={[styles.premiumIconCircle, { backgroundColor: D.primary }]}>
+                            <ArrowRight size={18} color="#FFFFFF" strokeWidth={3} />
+                        </View>
+                        {publishMutation.isPending && (
+                            <ActivityIndicator size="small" color={D.primary} style={{ marginLeft: 10 }} />
+                        )}
+                    </View>
+                </TouchableOpacity>
             </View>
 
             {/* Wilaya Selector Modal */}
@@ -716,7 +965,7 @@ const PublishTripScreen = () => {
                     </View>
                 </BlurBox>
             </Modal>
-        </View>
+        </View >
     );
 };
 
@@ -779,19 +1028,39 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         padding: spacing.xl,
-        paddingBottom: 180,
+        paddingBottom: 220,
     },
     fixedFooter: {
         position: 'absolute',
-        bottom: 110,
+        bottom: 110, // Moved slightly down per user request
         left: spacing.xl,
         right: spacing.xl,
         zIndex: 100,
-        backgroundColor: 'transparent',
+        alignItems: 'flex-end',
     },
-
+    premiumButton: {
+        borderRadius: radius.full,
+        overflow: 'hidden',
+    },
+    premiumContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 12,
+        paddingLeft: 20,
+        paddingRight: 0,
+    },
+    premiumIconCircle: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: D.primary,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginLeft: 12,
+        ...shadows.primary,
+    },
     mainActionBtn: {
-        ...shadows.sm,
+        // Shadow removed for a cleaner pill look
     },
     inputGroup: {
         gap: spacing.md,

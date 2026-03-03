@@ -44,7 +44,7 @@ const AddVehicleScreen = () => {
         make: '',
         model: '',
         color: '',
-        year: '',
+        condition: 'bon',
         licensePlate: '',
         seats: '4',
     });
@@ -53,7 +53,7 @@ const AddVehicleScreen = () => {
         mutationFn: (data: any) => vehiclesApi.create(data),
         onSuccess: () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            queryClient.invalidateQueries({ queryKey: ['my-vehicles'] });
+            queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] });
             navigation.goBack();
         },
         onError: (error) => {
@@ -73,12 +73,6 @@ const AddVehicleScreen = () => {
             ...form,
             seats: parseInt(form.seats) || 4,
         };
-
-        if (form.year) {
-            data.year = parseInt(form.year);
-        } else {
-            delete data.year;
-        }
 
         addMutation.mutate(data);
     };
@@ -152,7 +146,42 @@ const AddVehicleScreen = () => {
                     {renderInput('Marque', form.make, (t) => setForm({ ...form, make: t }), 'Ex: Toyota', Tag, true)}
                     {renderInput('Modèle', form.model, (t) => setForm({ ...form, model: t }), 'Ex: Corolla', Car, true)}
                     {renderInput('Couleur', form.color, (t) => setForm({ ...form, color: t }), 'Ex: Blanc', Palette)}
-                    {renderInput('Année', form.year, (t) => setForm({ ...form, year: t.replace(/[^0-9]/g, '') }), 'Ex: 2020', Calendar, false, 'numeric')}
+
+                    {/* Vehicle Condition Selector */}
+                    <View style={styles.inputGroup}>
+                        <Typography variant="micro" color={colors.textMuted} style={styles.label}>
+                            ÉTAT DU VÉHICULE <Typography color={colors.primary}>*</Typography>
+                        </Typography>
+                        <View style={styles.conditionRow}>
+                            {[
+                                { id: 'excellent', label: 'Excellent' },
+                                { id: 'bon', label: 'Bon' },
+                                { id: 'moyen', label: 'Moyen' },
+                                { id: 'mauvais', label: 'Mauvais' }
+                            ].map((item) => (
+                                <TouchableOpacity
+                                    key={item.id}
+                                    onPress={() => {
+                                        setForm({ ...form, condition: item.id });
+                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                    }}
+                                    style={[
+                                        styles.conditionBtn,
+                                        form.condition === item.id && styles.conditionBtnActive
+                                    ]}
+                                >
+                                    <Typography
+                                        variant="micro"
+                                        color={form.condition === item.id ? colors.white : colors.textPrimary}
+                                        style={{ fontWeight: '700' }}
+                                    >
+                                        {item.label}
+                                    </Typography>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    </View>
+
                     {renderInput('Plaque', form.licensePlate, (t) => setForm({ ...form, licensePlate: t }), 'Ex: 123456-116-31', Hash, true)}
                     {renderInput('Places', form.seats, (t) => setForm({ ...form, seats: t.replace(/[^0-9]/g, '') }), '4', Users, true, 'numeric')}
                 </View>
@@ -257,6 +286,24 @@ const styles = StyleSheet.create({
     footer: {
         marginTop: 40,
         marginBottom: 50,
+    },
+    conditionRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    conditionBtn: {
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        borderRadius: 12,
+        backgroundColor: '#FFF',
+        borderWidth: 1.5,
+        borderColor: 'rgba(0,0,0,0.05)',
+        ...shadows.sm,
+    },
+    conditionBtnActive: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
     },
 });
 

@@ -9,26 +9,42 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import QRCode from 'react-native-qrcode-svg';
 import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
 import { colors, spacing, radius, shadows, typography } from '../../constants/theme';
 import { Container } from '../../components/common/Container';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { bookingsApi } from '../../services/api';
+import { useWebSocket } from '../../hooks/useWebSocket';
+import { useAuthStore } from '../../store/authStore';
 
 const TicketScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute();
   const { bookingId } = route.params as any || {};
 
-  const { data: booking, isLoading } = useQuery({
+  const { user } = useAuthStore();
+  const { data: booking, isLoading, refetch } = useQuery({
     queryKey: ['booking-detail', bookingId],
     queryFn: async () => {
       const res = await bookingsApi.getById(bookingId);
       return res.data.data;
     },
     enabled: !!bookingId,
+  });
+
+  useWebSocket({
+    enabled: !!user,
+    onMessage: (event, payload) => {
+      if ((event === 'booking:cancelled' || event === 'booking:confirmed') && payload.bookingId === bookingId) {
+        refetch();
+        if (event === 'booking:cancelled') {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        } else {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+      }
+    }
   });
 
   const handleShare = async () => {
@@ -70,7 +86,7 @@ const TicketScreen = () => {
       {/* Ambient Background Sparkles */}
       <View style={styles.ambientOverlay}>
         <Sparkles size={120} color={colors.primary + '10'} strokeWidth={0.5} style={styles.ambientIcon1} />
-        <Sparkles size={80} color={colors.secondary + '10'} strokeWidth={0.5} style={styles.ambientIcon2} />
+        <Sparkles size={80} color={colors.primaryLight + '10'} strokeWidth={0.5} style={styles.ambientIcon2} />
       </View>
 
       <View style={styles.mainContainer}>
@@ -101,29 +117,61 @@ const TicketScreen = () => {
                   <Car size={20} color={colors.textWhite} fill={colors.textWhite} />
                 </View>
                 <Typography variant="bodyMedium" color={colors.textPrimary} style={{ fontWeight: '900', marginLeft: 10 }}>RohWinBghit</Typography>
-                <View style={styles.statusBadgePill}>
-                  <View style={styles.pulseDot} />
-                  <Typography variant="micro" color={colors.success} style={{ fontWeight: '800', marginLeft: 6 }}>CONFIRMÉ</Typography>
+                <View style={[
+                  styles.statusBadgePill,
+                  booking.status === 'cancelled' && { backgroundColor: colors.danger + '15' },
+                  booking.status === 'pending' && { backgroundColor: colors.warning + '15' }
+                ]}>
+                  <View style={[
+                    styles.pulseDot,
+                    booking.status === 'cancelled' && { backgroundColor: colors.danger },
+                    booking.status === 'pending' && { backgroundColor: colors.warning }
+                  ]} />
+                  <Typography
+                    variant="micro"
+                    color={booking.status === 'cancelled' ? colors.danger : booking.status === 'pending' ? colors.warning : colors.success}
+                    style={{ fontWeight: '800', marginLeft: 6 }}
+                  >
+                    {booking.status === 'cancelled' ? 'ANNULÉ' : booking.status === 'pending' ? 'ATTENTE' : 'CONFIRMÉ'}
+                  </Typography>
                 </View>
               </View>
 
               <View style={styles.mainRouteRow}>
                 <View style={styles.cityBlock}>
-                  <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>DÉPART</Typography>
-                  <Typography variant="sectionTitle" style={styles.cityNameLarge}>{trip?.from?.city || 'Alger'}</Typography>
-                  <Typography variant="bodyMedium" color={colors.primary} style={{ fontWeight: '800' }}>{trip?.departure?.time || '08:00'}</Typography>
+                  <View style={styles.dateBadge}>
+                    <Typography variant="micro" style={styles.dateBadgeText}>
+                      {formatDateDDMonth(trip?.departure?.time || trip?.departure_time)}
+                    </Typography>
+                  </View>
+                  <Typography variant="h2" style={styles.prominentTime}>
+                    {formatTimeHHmm(trip?.departure?.time || trip?.departure_time)}
+                  </Typography>
+                  <Typography variant="sectionTitle" style={styles.cityNameSub}>{trip?.from?.city || 'Alger'}</Typography>
+                  <Typography variant="micro" color={colors.textMuted}>{trip?.from?.address || 'Départ'}</Typography>
                 </View>
 
-                <View style={styles.planeIconBox}>
-                  <View style={styles.horizontalDashed} />
-                  <Car size={20} color={colors.primary} />
-                  <View style={styles.horizontalDashed} />
+                <View style={styles.routeConnectorLine}>
+                  <View style={styles.durationTagSmall}>
+                    <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>
+                      {(() => {
+                        const mins = trip?.durationMinutes || trip?.distance?.durationMinutes || trip?.duration_minutes;
+                        if (!mins) return '—';
+                        const h = Math.floor(mins / 60);
+                        const m = mins % 60;
+                        return h > 0 ? `${h}h${m > 0 ? (m < 10 ? `0${m}` : m) : '00'}` : `${m}min`;
+                      })()}
+                    </Typography>
+                  </View>
+                  <View style={styles.dashedBase} />
                 </View>
 
                 <View style={[styles.cityBlock, { alignItems: 'flex-end' }]}>
-                  <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>ARRIVÉE</Typography>
-                  <Typography variant="sectionTitle" style={styles.cityNameLarge}>{trip?.to?.city || 'Oran'}</Typography>
-                  <Typography variant="bodyMedium" color={colors.textMuted}>—:—</Typography>
+                  <Typography variant="h3" style={styles.arrivalInfoTime}>
+                    {formatTimeHHmm(trip?.arrival?.time || trip?.estimatedArrival)}
+                  </Typography>
+                  <Typography variant="sectionTitle" style={styles.cityNameSub}>{trip?.to?.city || 'Oran'}</Typography>
+                  <Typography variant="micro" color={colors.textMuted} style={{ textAlign: 'right' }}>{trip?.to?.address || "Arrivée"}</Typography>
                 </View>
               </View>
 
@@ -131,7 +179,7 @@ const TicketScreen = () => {
                 <View style={styles.gridItem}>
                   <Typography variant="micro" color={colors.textMuted}>DATE</Typography>
                   <Typography variant="bodyMedium" style={styles.gridValue}>
-                    {trip?.departure?.date ? format(new Date(trip.departure.date), 'dd MMM yyyy', { locale: fr }) : '—'}
+                    {formatDateDDMonth(trip?.departure?.date || trip?.departure_date)}
                   </Typography>
                 </View>
                 <View style={styles.gridItem}>
@@ -162,9 +210,16 @@ const TicketScreen = () => {
                 <QRCode
                   value={bookingId || 'TEST_CODE'}
                   size={150}
-                  color="#000"
+                  color={booking.status === 'cancelled' ? colors.textMuted : "#000"}
                   backgroundColor="transparent"
                 />
+                {booking.status === 'cancelled' && (
+                  <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]}>
+                    <View style={{ backgroundColor: 'rgba(239, 68, 68, 0.9)', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 10, transform: [{ rotate: '-15deg' }] }}>
+                      <Typography variant="bodyBold" color="#FFF">ANNULÉ</Typography>
+                    </View>
+                  </View>
+                )}
               </View>
               <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 15 }}>
                 Scanner ce code au moment du départ
@@ -318,24 +373,46 @@ const styles = StyleSheet.create({
   cityBlock: {
     flex: 1,
   },
-  cityNameLarge: {
-    fontSize: 26,
-    fontWeight: '900',
-    letterSpacing: -1,
-    marginVertical: 4,
+  cityNameSub: {
+    fontSize: 22,
+    fontWeight: '800',
     color: colors.textPrimary,
+    letterSpacing: -0.5,
   },
-  planeIconBox: {
-    flexDirection: 'row',
+  prominentTime: {
+    fontSize: 36,
+    fontWeight: '900',
+    color: colors.textPrimary,
+    lineHeight: 40,
+    marginBottom: 2,
+  },
+  arrivalInfoTime: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: colors.textMuted,
+    lineHeight: 32,
+    marginBottom: 2,
+  },
+  routeConnectorLine: {
+    flex: 1,
     alignItems: 'center',
-    marginHorizontal: 10,
-    opacity: 0.4,
+    marginHorizontal: 15,
+    paddingTop: 10,
   },
-  horizontalDashed: {
-    width: 15,
+  durationTagSmall: {
+    backgroundColor: colors.primary + '10',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    marginBottom: 5,
+  },
+  dashedBase: {
+    width: '100%',
     height: 1,
-    backgroundColor: colors.primary,
-    marginHorizontal: 5,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    borderRadius: 1,
   },
   detailsGrid: {
     flexDirection: 'row',
@@ -433,6 +510,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 30,
     opacity: 0.6,
+  },
+  dateBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginBottom: 4,
+    alignSelf: 'flex-start',
+  },
+  dateBadgeText: {
+    color: '#64748B',
+    fontWeight: '700',
+    fontSize: 10,
+    textTransform: 'capitalize',
   },
 });
 

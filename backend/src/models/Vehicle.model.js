@@ -25,15 +25,16 @@ class VehicleModel {
         owner_id: vehicleData.driverId || vehicleData.ownerId,
         make: vehicleData.make,
         model: vehicleData.model,
-        year: vehicleData.year,
+        condition: vehicleData.condition || 'bon',
         color: vehicleData.color,
         license_plate_encrypted: encryptedPlate.encrypted,
         license_plate_iv: encryptedPlate.iv,
         license_plate_auth_tag: encryptedPlate.authTag,
+        license_plate_salt: encryptedPlate.salt,
         vehicle_type: vehicleData.vehicleType || 'standard',
         seats: vehicleData.seats || 4,
         luggage_capacity: vehicleData.luggageCapacity || 2,
-        has_ac: vehicleData.hasAc || false,
+        has_ac: vehicleData.hasAc || true,
         has_wifi: vehicleData.hasWifi || false,
         allows_pets: vehicleData.allowsPets || false,
         allows_smoking: vehicleData.allowsSmoking || false,
@@ -109,13 +110,14 @@ class VehicleModel {
       data.license_plate_encrypted = encryptedPlate.encrypted;
       data.license_plate_iv = encryptedPlate.iv;
       data.license_plate_auth_tag = encryptedPlate.authTag;
+      data.license_plate_salt = encryptedPlate.salt;
     }
 
     // Map other fields
     const fieldMapping = {
       make: 'make',
       model: 'model',
-      year: 'year',
+      condition: 'condition',
       color: 'color',
       vehicleType: 'vehicle_type',
       seats: 'seats',
@@ -183,20 +185,21 @@ class VehicleModel {
   decryptLicensePlate(vehicle) {
     if (!vehicle.license_plate_encrypted) return null;
 
-    try {
-      // If iv and authTag are missing, it's likely plain text or old format
-      if (!vehicle.license_plate_iv || !vehicle.license_plate_auth_tag) {
-        return vehicle.license_plate_encrypted;
-      }
+    // Si nous n'avons pas d'IV ou de Tag, c'est que la donnée n'est pas chiffrée (ancien format ou texte clair)
+    if (!vehicle.license_plate_iv || !vehicle.license_plate_auth_tag) {
+      return vehicle.license_plate_encrypted;
+    }
 
+    try {
       return encryptionService.decrypt({
         encrypted: vehicle.license_plate_encrypted,
         iv: vehicle.license_plate_iv,
         authTag: vehicle.license_plate_auth_tag,
-        salt: vehicle.license_plate_salt || '' // Handle potential missing salt
+        salt: vehicle.license_plate_salt || ''
       });
     } catch (error) {
-      console.warn('Decryption failed for vehicle ID:', vehicle.id, '- Returning raw value');
+      // Si le déchiffrement échoue, on renvoie la valeur brute au lieu de planter
+      // ou de renvoyer un hexadécimal si on peut l'éviter.
       return vehicle.license_plate_encrypted;
     }
   }
@@ -214,9 +217,10 @@ class VehicleModel {
       ownerId: vehicle.owner_id,
       make: vehicle.make,
       model: vehicle.model,
-      year: vehicle.year,
+      condition: vehicle.condition,
       color: vehicle.color,
       licensePlate: this.decryptLicensePlate(vehicle),
+      licensePlateRaw: vehicle.license_plate_encrypted,
       licensePlateMasked: this.maskLicensePlate(this.decryptLicensePlate(vehicle)),
       vehicleType: vehicle.vehicle_type,
       seats: vehicle.seats,

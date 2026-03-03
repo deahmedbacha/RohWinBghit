@@ -132,16 +132,14 @@ export default function DriverVehiclesScreen() {
                     </View>
                 ) : vehicles.length > 0 ? (
                     vehicles.map((v: any) => {
-                        const status = v.verification_status || (v.is_verified ? 'verified' : 'unverified');
+                        const status = v.verificationStatus || (v.isVerified ? 'verified' : 'unverified');
                         const statusInfo = verificationInfos[status] || verificationInfos.unverified;
                         const StatusIcon = statusInfo.icon;
 
                         return (
-                            <TouchableOpacity
+                            <View
                                 key={v.id}
                                 style={styles.vehicleCard}
-                                activeOpacity={0.9}
-                                onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
                             >
                                 <View style={styles.cardHeader}>
                                     <View style={styles.vehicleMainInfo}>
@@ -149,20 +147,28 @@ export default function DriverVehiclesScreen() {
                                             <Car size={24} color={colors.primary} />
                                         </View>
                                         <View style={{ marginLeft: 15 }}>
-                                            <Typography variant="bodyBold">{v.brand} {v.model}</Typography>
-                                            <Typography variant="micro" color={colors.textMuted} style={{ textTransform: 'uppercase', fontWeight: '800', letterSpacing: 0.5 }}>{v.license_plate || v.plate || 'NB-L-77'}</Typography>
+                                            <Typography variant="bodyBold">{v.make} {v.model}</Typography>
+                                            <Typography
+                                                variant="micro"
+                                                color={/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? colors.warning : colors.textMuted}
+                                                style={{ textTransform: 'uppercase', fontWeight: '800', letterSpacing: 0.5 }}
+                                            >
+                                                {/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? 'Plaque à configurer' : (v.licensePlate || 'NB-L-77')}
+                                            </Typography>
                                         </View>
                                     </View>
                                     <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '10', borderColor: statusInfo.color + '30' }]}>
                                         <StatusIcon size={12} color={statusInfo.color} />
-                                        <Typography variant="micro" color={statusInfo.color} style={{ fontWeight: '900', marginLeft: 4 }}>{statusInfo.label.toUpperCase()}</Typography>
+                                        <Typography variant="micro" color={statusInfo.label.toUpperCase() === 'VÉRIFIÉ' ? colors.success : statusInfo.color} style={{ fontWeight: '900', marginLeft: 4 }}>{statusInfo.label.toUpperCase()}</Typography>
                                     </View>
                                 </View>
 
                                 <View style={styles.detailGrid}>
                                     <View style={styles.detailItem}>
-                                        <Calendar size={14} color={colors.textMuted} />
-                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.year || '2022'}</Typography>
+                                        <ShieldCheck size={14} color={colors.textMuted} />
+                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6, textTransform: 'capitalize' }}>
+                                            {v.condition || 'Bon'}
+                                        </Typography>
                                     </View>
                                     <View style={styles.detailItem}>
                                         <Palette size={14} color={colors.textMuted} />
@@ -170,23 +176,37 @@ export default function DriverVehiclesScreen() {
                                     </View>
                                     <View style={styles.detailItem}>
                                         <Users size={14} color={colors.textMuted} />
-                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.seats || v.capacity || '4'} places</Typography>
+                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.seats || '4'} places</Typography>
                                     </View>
                                 </View>
 
                                 <View style={styles.cardFooter}>
-                                    <TouchableOpacity style={styles.footerAction}>
-                                        <Edit3 size={16} color={colors.info} />
-                                        <Typography variant="captionBold" color={colors.info} style={{ marginLeft: 8 }}>Modifier</Typography>
-                                    </TouchableOpacity>
+                                    {!v.isVerified && (
+                                        <TouchableOpacity
+                                            style={styles.footerAction}
+                                            onPress={() => {
+                                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                                navigation.navigate('EditVehicle', { vehicle: v });
+                                            }}
+                                        >
+                                            <Edit3 size={16} color={colors.info} />
+                                            <Typography variant="captionBold" color={colors.info} style={{ marginLeft: 8 }}>Modifier</Typography>
+                                        </TouchableOpacity>
+                                    )}
+                                    {v.isVerified && (
+                                        <View style={[styles.footerAction, { backgroundColor: 'transparent', opacity: 0.6 }]}>
+                                            <ShieldCheck size={16} color={colors.success} />
+                                            <Typography variant="captionBold" color={colors.textMuted} style={{ marginLeft: 8 }}>Véhicule Certifié</Typography>
+                                        </View>
+                                    )}
                                     <TouchableOpacity
                                         style={styles.deleteCircle}
-                                        onPress={() => handleDelete(v.id, `${v.brand} ${v.model}`)}
+                                        onPress={() => handleDelete(v.id, `${v.make} ${v.model}`)}
                                     >
                                         <Trash2 size={16} color={colors.danger} />
                                     </TouchableOpacity>
                                 </View>
-                            </TouchableOpacity>
+                            </View>
                         );
                     })
                 ) : (

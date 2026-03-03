@@ -54,6 +54,8 @@ class BookingModel {
       .select(
         'bookings.*',
         'trips.departure_time',
+        'trips.estimated_arrival',
+        'trips.duration_minutes',
         'trips.from_city',
         'trips.to_city',
         'passenger.first_name as passenger_first_name',
@@ -81,6 +83,8 @@ class BookingModel {
         date: booking.departure_time,
         time: booking.departure_time
       },
+      estimatedArrival: booking.estimated_arrival,
+      durationMinutes: booking.duration_minutes,
       from: { city: booking.from_city },
       to: { city: booking.to_city },
       driverId: booking.driver_id,
@@ -141,6 +145,8 @@ class BookingModel {
       .select(
         'bookings.*',
         'trips.departure_time',
+        'trips.estimated_arrival',
+        'trips.duration_minutes',
         'trips.from_city',
         'trips.to_city',
         'driver.id as driver_id',
@@ -170,6 +176,8 @@ class BookingModel {
           date: booking.departure_time,
           time: booking.departure_time
         },
+        estimatedArrival: booking.estimated_arrival,
+        durationMinutes: booking.duration_minutes,
         from: {
           city: booking.from_city
         },

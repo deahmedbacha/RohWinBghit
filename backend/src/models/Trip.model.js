@@ -381,6 +381,9 @@ class TripModel {
         date: trip.departure_date,
         time: trip.departure_time
       },
+      arrival: {
+        time: trip.estimated_arrival
+      },
       estimatedArrival: trip.estimated_arrival,
       distance: {
         km: trip.distance_km,

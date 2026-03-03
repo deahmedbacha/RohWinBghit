@@ -1,13 +1,25 @@
 import React, { useRef, useMemo } from 'react';
 import { StyleSheet, View, Animated, Pressable, Platform, Dimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { Star, CheckCircle2, Clock, ArrowRight } from 'lucide-react-native';
+import { Star, CheckCircle2, Clock, ArrowRight, Calendar } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { format, addMinutes, parseISO } from 'date-fns';
+import { parseISO, addMinutes } from 'date-fns';
+import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
 import { colors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../common/Typography';
 
 const { width } = Dimensions.get('window');
+
+const D = {
+    primary: '#0F172A',
+    accent: '#00D084',
+    bg: '#F8FAFC',
+    border: '#E2E8F0',
+    slate: '#64748B',
+    slateLight: '#94A3B8',
+    slateSoft: '#F1F5F9',
+};
+
 
 interface TripCardProps {
     trip: any;
@@ -56,18 +68,9 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) 
             // 3. Calcul de l'arrivée
             const arrDate = addMinutes(depDate, duration);
 
-            // Formatage sécurisé
-            const formatSafe = (date: Date) => {
-                try {
-                    return format(date, 'HH:mm');
-                } catch (e) {
-                    return '00:00';
-                }
-            };
-
             return {
-                departureTime: formatSafe(depDate),
-                arrivalTime: formatSafe(arrDate),
+                departureTime: formatTimeHHmm(depDate),
+                arrivalTime: formatTimeHHmm(arrDate),
                 durationFormatted: `${Math.floor(duration / 60)}h ${duration % 60 > 0 ? (duration % 60) + 'm' : ''}`
             };
         } catch (e) {
@@ -78,100 +81,84 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) 
 
     return (
         <Animated.View style={[styles.containerWrapper, { transform: [{ scale: scaleAnim }] }]}>
-            <View style={styles.glassContainer}>
-                {/* 1. Couche de fond blanc */}
-                <View style={styles.backgroundLayer} />
-
-                {/* 2. Motif Zellige par-dessus */}
-                <Image
-                    source={require('../../Image/full_page_zellige_background_image.png')}
-                    style={{ ...StyleSheet.absoluteFillObject, opacity: 0.15 }}
-                    contentFit="cover"
-                />
-
-                <Pressable
-                    onPress={onPress}
-                    onPressIn={handlePressIn}
-                    onPressOut={handlePressOut}
-                    style={styles.cardContent}
-                >
-                    {/* --- HEADER : Chauffeur & Prix --- */}
-                    <View style={styles.headerRow}>
-                        <View style={styles.driverInfo}>
-                            <View style={styles.avatarContainer}>
-                                <Image
-                                    source={{ uri: driver?.avatarUrl || `https://ui-avatars.com/api/?name=${driver?.firstName}+${driver?.lastName}&background=random&color=fff&background=651328` }}
-                                    style={styles.avatar}
-                                    contentFit="cover"
-                                />
-                                {driver?.isVerified && (
-                                    <View style={styles.verifiedBadge}>
-                                        <CheckCircle2 size={10} color="#FFF" strokeWidth={3} />
-                                    </View>
-                                )}
-                            </View>
-                            <View style={{ marginLeft: 12 }}>
-                                <Typography variant="body" style={{ color: colors.textPrimary, fontSize: 16, fontWeight: '700' }}>
-                                    {driver?.firstName} {driver?.lastName?.charAt(0)}.
-                                </Typography>
-                                <View style={styles.ratingRow}>
-                                    <Star size={14} fill="#EAB308" color="#EAB308" />
-                                    <Typography variant="captionBold" style={{ color: '#475569', marginLeft: 4 }}>
-                                        {driver?.rating || '4.9'}
-                                    </Typography>
-                                    <Typography variant="micro" style={{ color: '#94A3B8', marginLeft: 6 }}>
-                                        • {vehicle?.model || 'Voiture'}
-                                    </Typography>
-                                </View>
-                            </View>
+            <Pressable
+                onPress={onPress}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                style={styles.card}
+            >
+                {/* --- TOP ROW : SERVICE & PRICE --- */}
+                <View style={styles.topRow}>
+                    <View style={styles.serviceBox}>
+                        <View style={styles.serviceIcon}>
+                            <Image
+                                source={require('../../Image/zellige_icons/dashboard.png')}
+                                style={{ width: 14, height: 14 }}
+                                tintColor="#FFF"
+                            />
                         </View>
+                        <View>
+                            <Typography variant="bodyBold" style={styles.serviceName}>
+                                {driver?.isVerified ? 'RohWinBghit Premium' : 'Voyage Standard'}
+                            </Typography>
+                            {driver?.isVerified && (
+                                <Typography variant="micro" style={styles.recommendedBadge}>
+                                    RECOMMANDÉ
+                                </Typography>
+                            )}
+                        </View>
+                    </View>
+                    <Typography variant="h2" style={styles.priceText}>
+                        {Number(pricing?.perSeat || trip.price || 0).toFixed(2)} <Typography variant="micro" color={D.slate}>DA</Typography>
+                    </Typography>
+                </View>
 
-                        <View style={styles.priceInfo}>
-                            <Typography variant="body" style={{ color: colors.primary, fontWeight: '800', fontSize: 18 }}>
-                                {pricing?.perSeat || '500'} DA
+                {/* --- MIDDLE ROW : JOURNEY --- */}
+                <View style={styles.journeyRow}>
+                    <View style={styles.timeBlock}>
+                        <View style={styles.dateBadge}>
+                            <Calendar size={12} color="#64748B" />
+                            <Typography variant="micro" style={styles.dateBadgeText}>
+                                {formatDateDDMonth(departure?.date || trip.departure_time) || "Prochainement"}
                             </Typography>
-                            <Typography variant="micro" style={{ color: '#94A3B8', fontWeight: '800', letterSpacing: 0.5, textAlign: 'right' }}>
-                                PAR PLACE
-                            </Typography>
+                        </View>
+                        <Typography variant="h3" style={styles.timeVal}>{departureTime}</Typography>
+                        <Typography variant="caption" style={styles.cityLabel}>{from?.city}</Typography>
+                        <Typography variant="micro" style={styles.addressLabel} numberOfLines={1}>{from?.address || 'Centre Ville'}</Typography>
+                    </View>
+
+                    <View style={styles.timelineContainer}>
+                        <View style={styles.timelineInner}>
+                            <View style={styles.line} />
+                            <View style={styles.durationBadge}>
+                                <Typography variant="micro" style={styles.durationText}>{durationFormatted}</Typography>
+                            </View>
                         </View>
                     </View>
 
-                    {/* --- SÉPARATEUR --- */}
-                    <View style={styles.divider} />
-
-                    {/* --- FOOTER : Trajet (Timeline) --- */}
-                    <View style={styles.tripFooter}>
-
-                        {/* Bloc Gauche : Départ */}
-                        <View style={styles.timeLocationBlock}>
-                            <Typography variant="body" style={styles.timeText}>{departureTime}</Typography>
-                            <Typography variant="micro" style={styles.cityText} numberOfLines={1}>{from?.city}</Typography>
-                        </View>
-
-                        {/* Timeline Visuelle */}
-                        <View style={styles.timelineContainer}>
-                            <View style={styles.durationChip}>
-                                <Clock size={10} color="#64748B" />
-                                <Typography variant="micro" style={{ color: '#64748B', fontWeight: '800', marginLeft: 4 }}>
-                                    {durationFormatted}
-                                </Typography>
-                            </View>
-                            <View style={styles.timelineLine}>
-                                <View style={styles.dotStart} />
-                                <View style={styles.lineBg} />
-                                <View style={styles.dotEnd} />
-                            </View>
-                        </View>
-
-                        {/* Bloc Droite : Arrivée */}
-                        <View style={[styles.timeLocationBlock, { alignItems: 'flex-end' }]}>
-                            <Typography variant="body" style={styles.timeText}>{arrivalTime}</Typography>
-                            <Typography variant="micro" style={styles.cityText} numberOfLines={1}>{to?.city}</Typography>
-                        </View>
-
+                    <View style={[styles.timeBlock, { alignItems: 'flex-end' }]}>
+                        <Typography variant="h3" style={styles.timeVal}>{arrivalTime}</Typography>
+                        <Typography variant="caption" style={styles.cityLabel} align="right">{to?.city}</Typography>
+                        <Typography variant="micro" style={styles.addressLabel} align="right" numberOfLines={1}>{to?.address || 'Arrivée'}</Typography>
                     </View>
-                </Pressable>
-            </View>
+                </View>
+
+                {/* --- BOTTOM ROW : CHIPS --- */}
+                <View style={styles.bottomRow}>
+                    <View style={styles.chip}>
+                        <Typography variant="micro" style={styles.chipText}>Direct</Typography>
+                        <Image source={require('../../Image/zellige_icons/dashboard.png')} style={{ width: 10, height: 10, marginLeft: 4 }} tintColor={D.slate} />
+                    </View>
+                    <View style={styles.chip}>
+                        <Image source={require('../../Image/zellige_icons/user.png')} style={{ width: 10, height: 10, marginRight: 4 }} tintColor={D.slate} />
+                        <Typography variant="micro" style={styles.chipText}>{trip.seats?.available || 1} places</Typography>
+                    </View>
+                    <View style={[styles.chip, { marginLeft: 'auto' }]}>
+                        <Typography variant="micro" style={styles.chipText}>Détails</Typography>
+                        <Image source={require('../../Image/zellige_icons/dashboard.png')} style={{ width: 10, height: 10, marginLeft: 4, transform: [{ rotate: '180deg' }] }} tintColor={D.slate} />
+                    </View>
+                </View>
+            </Pressable>
         </Animated.View>
     );
 });
@@ -179,55 +166,141 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) 
 const styles = StyleSheet.create({
     containerWrapper: {
         marginBottom: 16,
-        borderRadius: 24,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
-        elevation: 4,
     },
-    glassContainer: {
-        backgroundColor: 'transparent',
-        borderRadius: 24,
+    card: {
+        backgroundColor: '#FFF',
+        borderRadius: 16,
+        padding: 20,
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.7)',
-        overflow: 'hidden',
+        borderColor: D.border,
+        ...shadows.sm,
     },
-    backgroundLayer: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    topRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 12,
     },
-    cardContent: {
-        padding: 18,
+    serviceBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
     },
-    // HEADER
-    headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    driverInfo: { flexDirection: 'row', alignItems: 'center' },
-    avatarContainer: { position: 'relative' },
-    avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0' },
-    verifiedBadge: { position: 'absolute', bottom: -2, right: -2, backgroundColor: '#3B82F6', borderRadius: 10, width: 16, height: 16, justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#FFF' },
-    ratingRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-    priceInfo: { alignItems: 'flex-end' },
-
-    // DIVIDER
-    divider: { height: 1, backgroundColor: 'rgba(0,0,0,0.06)', marginVertical: 14, width: '100%' },
-
-    // FOOTER (Timeline)
-    tripFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-    timeLocationBlock: { minWidth: 65 },
-    timeText: { color: '#0F172A', fontSize: 17, fontWeight: '800', lineHeight: 22 },
-    cityText: { color: '#64748B', fontSize: 12, marginTop: 2, fontWeight: '700' },
-
-    // Timeline Center
-    timelineContainer: { flex: 1, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-    durationChip: {
-        flexDirection: 'row', alignItems: 'center',
-        backgroundColor: 'rgba(241, 245, 249, 0.7)',
-        paddingHorizontal: 8, paddingVertical: 3,
-        borderRadius: 10, marginBottom: 8, borderWidth: 1, borderColor: 'rgba(0,0,0,0.04)'
+    serviceIcon: {
+        backgroundColor: D.primary,
+        padding: 6,
+        borderRadius: 6,
     },
-    timelineLine: { flexDirection: 'row', alignItems: 'center', width: '100%', height: 8, justifyContent: 'center' },
-    lineBg: { flex: 1, height: 2, backgroundColor: '#E2E8F0', borderRadius: 1 },
-    dotStart: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FFF', borderWidth: 2, borderColor: '#CBD5E1', marginRight: -2, zIndex: 1 },
-    dotEnd: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, borderWidth: 2, borderColor: '#FFF', marginLeft: -2, zIndex: 1 },
+    serviceName: {
+        fontSize: 14,
+        color: D.primary,
+        lineHeight: 14,
+    },
+    recommendedBadge: {
+        color: D.accent,
+        fontWeight: '800',
+        fontSize: 10,
+        marginTop: 2,
+    },
+    priceText: {
+        fontSize: 22,
+        fontWeight: '800',
+        color: '#0F172A',
+        letterSpacing: -0.5,
+    },
+    journeyRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 10,
+    },
+    timeBlock: {
+        flex: 1,
+    },
+    timeVal: {
+        fontSize: 20,
+        fontWeight: '800',
+        color: '#0F172A',
+    },
+    cityLabel: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: D.slate,
+        marginTop: 2,
+    },
+    addressLabel: {
+        fontSize: 10,
+        color: D.slateLight,
+        marginTop: 1,
+    },
+    timelineContainer: {
+        flex: 1.2,
+        paddingHorizontal: 15,
+        alignItems: 'center',
+    },
+    timelineInner: {
+        width: '100%',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    line: {
+        width: '100%',
+        height: 1,
+        backgroundColor: D.border,
+        position: 'absolute',
+    },
+    durationBadge: {
+        backgroundColor: D.slateSoft,
+        borderWidth: 1,
+        borderColor: D.border,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: radius.full,
+    },
+    durationText: {
+        color: D.slate,
+        fontWeight: '600',
+        fontSize: 10,
+    },
+    bottomRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: '#F8FAFC',
+        marginTop: 4,
+    },
+    chip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: D.slateSoft,
+        borderWidth: 1,
+        borderColor: D.border,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 8,
+    },
+    chipText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    dateBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F1F5F9',
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: radius.full,
+        marginBottom: 8,
+        alignSelf: 'flex-start',
+        gap: 6,
+    },
+    dateBadgeText: {
+        color: '#64748B',
+        fontWeight: '700',
+        fontSize: 11,
+        textTransform: 'capitalize',
+    },
 });

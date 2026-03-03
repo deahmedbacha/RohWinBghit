@@ -201,12 +201,15 @@ const SearchScreen = () => {
         if (geo && from && to) {
           // Injection des points précis de départ/arrivée pour connecter les marqueurs à la route
           setRouteGeometry({
-            ...geo,
-            coordinates: [
-              [from.longitude, from.latitude],
-              ...(geo.coordinates ?? []),
-              [to.longitude, to.latitude]
-            ]
+            type: 'Feature',
+            geometry: {
+              ...geo,
+              coordinates: [
+                [Number(from.longitude), Number(from.latitude)],
+                ...(geo.coordinates ?? []),
+                [Number(to.longitude), Number(to.latitude)]
+              ]
+            }
           });
         }
       } catch (err) {
@@ -340,15 +343,19 @@ const SearchScreen = () => {
 
           {/* Route */}
           {routeGeometry && (
-            <Mapbox.ShapeSource id="routeSource" shape={routeGeometry}>
+            <Mapbox.ShapeSource
+              id="routeSource"
+              key={JSON.stringify(routeGeometry.geometry?.coordinates || routeGeometry)}
+              shape={routeGeometry}
+            >
               <Mapbox.LineLayer
                 id="routeFill"
                 style={{
-                  lineColor: colors.info, // Bleu pour l'itinéraire passager
-                  lineWidth: 6,
+                  lineColor: colors.primary, // Vert (couleur de l'app)
+                  lineWidth: 5,
                   lineJoin: 'round',
                   lineCap: 'round',
-                  lineOpacity: 0.85,
+                  lineOpacity: 0.8,
                 }}
               />
             </Mapbox.ShapeSource>
@@ -553,7 +560,7 @@ const styles = StyleSheet.create({
   marker: { alignItems: 'center', justifyContent: 'center' },
   // PANNEAU
   bottomPanel: {
-    position: 'absolute', bottom: 100, left: 16, right: 16,
+    position: 'absolute', bottom: 120, left: 16, right: 16,
     borderRadius: 40,
     backgroundColor: 'transparent',
     ...shadows.xl,

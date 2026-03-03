@@ -17,14 +17,14 @@ const Tab = createBottomTabNavigator();
 
 const TabIcon = ({ imageSource, focused }: any) => {
     return (
-        <View style={styles.iconContainer}>
+        <View style={[styles.iconContainer, focused && styles.focusedIcon]}>
             <Image
                 source={imageSource}
                 style={{
-                    width: 28,
-                    height: 28,
+                    width: 26,
+                    height: 26,
                 }}
-                tintColor={focused ? colors.primary : colors.textMuted}
+                tintColor={focused ? colors.primary : colors.textSecondary}
                 contentFit="contain"
             />
         </View>
@@ -40,28 +40,27 @@ const PassengerTabs = () => {
                 headerShown: false,
                 tabBarShowLabel: true,
                 tabBarActiveTintColor: colors.primary,
-                tabBarInactiveTintColor: colors.textMuted,
+                tabBarInactiveTintColor: colors.textSecondary, // Remplacé textMuted pour plus de contraste
                 tabBarLabelStyle: {
-                    fontSize: 10,
+                    fontSize: 11, // Légèrement plus grand
                     fontWeight: '800',
                     marginBottom: 6,
                 },
                 tabBarStyle: {
-                    backgroundColor: colors.white,
+                    backgroundColor: '#FFFFFF',
                     borderTopWidth: 0,
-                    height: 75 + (Platform.OS === 'ios' ? insets.bottom : 10),
-                    paddingBottom: Platform.OS === 'ios' ? insets.bottom : 12,
-                    paddingTop: 12,
+                    height: 65,
+                    paddingBottom: 6,
+                    paddingTop: 6,
                     position: 'absolute',
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    borderTopLeftRadius: 30,
-                    borderTopRightRadius: 30,
+                    bottom: Platform.OS === 'ios' ? insets.bottom || 40 : 50, // Support Android Nav Bar
+                    left: 20,
+                    right: 20,
+                    borderRadius: 32, // Floating pill
                     ...shadows.lg,
-                    elevation: 10,
+                    elevation: 15,
                     shadowColor: '#000',
-                    shadowOpacity: 0.1,
+                    shadowOpacity: 0.12,
                 },
             }}
             screenListeners={{
@@ -83,7 +82,7 @@ const PassengerTabs = () => {
                 name="Search"
                 component={SearchScreen}
                 options={{
-                    tabBarLabel: 'Rechercher',
+                    tabBarLabel: 'Recherche',
                     tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/search.png')} {...props} />
                 }}
             />
@@ -92,7 +91,7 @@ const PassengerTabs = () => {
                 name="Trips"
                 component={TripsScreen}
                 options={{
-                    tabBarLabel: 'Mes Trajets',
+                    tabBarLabel: 'Trajets',
                     tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/marker.png')} {...props} />
                 }}
             />
@@ -120,8 +119,14 @@ const PassengerTabs = () => {
 
 const styles = StyleSheet.create({
     iconContainer: {
+        width: 44,
+        height: 38,
         alignItems: 'center',
         justifyContent: 'center',
+        borderRadius: radius.md,
+    },
+    focusedIcon: {
+        backgroundColor: colors.primary + '15', // Un fond léger pour l'icône active
     }
 });
 

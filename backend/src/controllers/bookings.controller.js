@@ -23,39 +23,65 @@ class BookingsController {
             const { trip_id, num_seats = 1 } = safeData;
 
             const result = await this.db.transaction(async (trx) => {
-                // Lock the trip row to prevent concurrent overbooking
+                // LOCK: Lock the trip row to prevent concurrent overbooking
                 const trip = await trx('trips').where({ id: trip_id }).forUpdate().first();
 
                 if (!trip) {
                     throw new Error('TRIP_NOT_FOUND');
                 }
 
+                // 1. Check Status
                 if (trip.status !== 'active') {
-                    throw new Error('TRIP_NOT_ACTIVE');
+                    throw new Error('TRIP_NOT_AVAILABLE'); // Trajet complet ou annulé
                 }
 
-                if (trip.departure_time <= new Date()) {
-                    throw new Error('TRIP_DEPARTED');
+                // 2. Check Date
+                if (new Date(trip.departure_time) <= new Date()) {
+                    throw new Error('TRIP_EXPIRED');
                 }
 
-                // Prevent driver from booking own trip
-                if (trip.driver_id === req.user.userId) {
-                    throw new Error('SELF_BOOKING');
+                // 3. Check requested seats validity
+                if (num_seats <= 0) {
+                    throw new Error('INVALID_SEAT_COUNT');
+                }
+                if (num_seats > trip.total_seats) {
+                    throw new Error('EXCEEDS_TOTAL_CAPACITY');
                 }
 
+                // 4. Duplicate Check: One active reservation per passenger
+                const existingBooking = await trx('bookings')
+                    .where({ trip_id, passenger_id: req.user.userId })
+                    .whereIn('status', ['pending', 'confirmed'])
+                    .first();
+
+                if (existingBooking) {
+                    throw new Error('ALREADY_RESERVED');
+                }
+
+                // 5. Check Seat Availability
                 if (trip.available_seats < num_seats) {
                     throw new Error('NOT_ENOUGH_SEATS');
                 }
 
-                // Atomic seat decrement
+                // 6. Prevent driver from booking own trip
+                if (String(trip.driver_id) === String(req.user.userId)) {
+                    throw new Error('SELF_BOOKING');
+                }
+
+                // 7. Atomic update: decrement seats
+                const newAvailable = trip.available_seats - num_seats;
+                const newStatus = newAvailable === 0 ? 'completed' : 'active';
+
                 await trx('trips')
                     .where({ id: trip_id })
-                    .decrement('available_seats', num_seats);
+                    .update({
+                        available_seats: newAvailable,
+                        status: newStatus,
+                        updated_at: new Date()
+                    });
 
-                // Calculate total price
+                // 8. Create Reservation
                 const total_price = trip.price_per_seat * num_seats;
-
-                // Insert booking with only safe fields
                 const [booking] = await trx('bookings')
                     .insert({
                         trip_id,
@@ -64,7 +90,7 @@ class BookingsController {
                         total_price,
                         status: 'pending',
                         payment_status: 'unpaid',
-                        payment_method: safeData.payment_method || null,
+                        payment_method: safeData.payment_method || 'cash',
                         created_at: new Date(),
                         updated_at: new Date(),
                     })
@@ -99,13 +125,16 @@ class BookingsController {
         } catch (error) {
             console.error('Create booking error:', error);
 
-            if (error.message === 'TRIP_NOT_FOUND') return ResponseUtil.notFound(res, 'Trip not found');
-            if (error.message === 'TRIP_NOT_ACTIVE') return ResponseUtil.badRequest(res, 'Trip is no longer active');
-            if (error.message === 'TRIP_DEPARTED') return ResponseUtil.badRequest(res, 'Trip has already departed');
-            if (error.message === 'SELF_BOOKING') return ResponseUtil.badRequest(res, 'You cannot book your own trip');
-            if (error.message === 'NOT_ENOUGH_SEATS') return ResponseUtil.badRequest(res, 'Not enough seats available on this trip');
+            if (error.message === 'TRIP_NOT_FOUND') return ResponseUtil.notFound(res, 'Trajet introuvable');
+            if (error.message === 'TRIP_NOT_AVAILABLE') return ResponseUtil.badRequest(res, 'Ce trajet est déjà complet ou n\'est plus disponible');
+            if (error.message === 'TRIP_EXPIRED') return ResponseUtil.badRequest(res, 'Ce trajet a déjà démarré ou est expiré');
+            if (error.message === 'INVALID_SEAT_COUNT') return ResponseUtil.badRequest(res, 'Nombre de places invalide');
+            if (error.message === 'EXCEEDS_TOTAL_CAPACITY') return ResponseUtil.badRequest(res, 'La demande dépasse la capacité totale du véhicule');
+            if (error.message === 'ALREADY_RESERVED') return ResponseUtil.badRequest(res, 'Vous avez déjà une réservation active pour ce trajet');
+            if (error.message === 'NOT_ENOUGH_SEATS') return ResponseUtil.badRequest(res, 'Pas assez de places disponibles pour votre demande');
+            if (error.message === 'SELF_BOOKING') return ResponseUtil.badRequest(res, 'Vous ne pouvez pas réserver votre propre trajet');
 
-            ResponseUtil.error(res, 'Failed to create booking: ' + error.message);
+            ResponseUtil.error(res, 'Une erreur est survenue lors de la réservation : ' + error.message);
         }
     };
 
@@ -167,21 +196,40 @@ class BookingsController {
                     throw new Error('BOOKING_NOT_FOUND');
                 }
 
-                // Restore seats if booking was confirmed or pending
-                if (['pending', 'confirmed'].includes(booking.status)) {
-                    await trx('trips')
-                        .where({ id: booking.trip_id })
-                        .increment('available_seats', booking.num_seats);
+                if (booking.status === 'cancelled') {
+                    return booking; // Already cancelled
                 }
 
+                // Status Check: Can only cancel pending or confirmed
+                const wasActive = ['pending', 'confirmed'].includes(booking.status);
+
+                // 1. Mark Booking as Cancelled
                 const [updated] = await trx('bookings')
                     .where({ id: req.params.id })
                     .update({
                         status: 'cancelled',
-                        cancel_reason: req.body.reason,
+                        cancel_reason: req.body.reason || 'Annulation passager',
                         updated_at: new Date(),
                     })
                     .returning('*');
+
+                // 2. Restore Seats on Trip
+                if (wasActive) {
+                    const trip = await trx('trips').where({ id: booking.trip_id }).forUpdate().first();
+                    if (trip) {
+                        const newAvailable = Math.min(trip.available_seats + booking.num_seats, trip.total_seats);
+                        // If it was completed, it becomes active again since seats are restored
+                        const newStatus = trip.status === 'completed' ? 'active' : trip.status;
+
+                        await trx('trips')
+                            .where({ id: booking.trip_id })
+                            .update({
+                                available_seats: newAvailable,
+                                status: newStatus,
+                                updated_at: new Date()
+                            });
+                    }
+                }
 
                 return updated;
             });
@@ -221,7 +269,11 @@ class BookingsController {
                     .join('trips', 'bookings.trip_id', 'trips.id')
                     .where('bookings.id', bookingId)
                     .select(
-                        'bookings.*',
+                        'bookings.id',
+                        'bookings.passenger_id',
+                        'bookings.status',
+                        'bookings.num_seats',
+                        'bookings.trip_id',
                         'trips.driver_id',
                         'trips.available_seats',
                         'trips.total_seats'
@@ -230,7 +282,11 @@ class BookingsController {
                     .first();
 
                 if (!booking) throw new Error('BOOKING_NOT_FOUND');
-                if (booking.driver_id !== req.user.userId) throw new Error('UNAUTHORIZED');
+
+                // Use loose equality or String() to avoid issues if one is Int and other is UUID string
+                if (String(booking.driver_id) !== String(req.user.userId)) {
+                    throw new Error('UNAUTHORIZED');
+                }
 
                 const currentStatus = booking.status;
                 if (currentStatus === status) return booking;
@@ -254,13 +310,35 @@ class BookingsController {
 
                 const [updated] = await trx('bookings')
                     .where({ id: bookingId })
-                    .update({ status, updated_at: new Date() })
+                    .update({
+                        status,
+                        updated_at: new Date()
+                    })
                     .returning('*');
 
                 return updated;
             });
 
             ResponseUtil.success(res, result, `Réservation ${status} avec succès`);
+
+            // Notify passenger in real-time
+            try {
+                const { emit } = require('../services/matching.service');
+                const pId = result.passenger_id;
+
+                if (pId) {
+                    const eventName = status === 'confirmed' ? 'booking:confirmed' :
+                        status === 'cancelled' ? 'booking:cancelled' : 'booking:updated';
+
+                    emit(pId, eventName, {
+                        bookingId: result.id,
+                        tripId: result.trip_id,
+                        status: result.status
+                    });
+                }
+            } catch (notifyError) {
+                console.error('Failed to notify passenger of status update:', notifyError);
+            }
         } catch (error) {
             console.error('Update booking status error:', error);
 

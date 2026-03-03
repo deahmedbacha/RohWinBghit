@@ -278,6 +278,102 @@ const startTripStatusScheduler = () => {
 };
 
 // =============================================
+// Orphaned Rides Cleanup (fixes 3 critical bugs)
+// =============================================
+const LocationService = require('./services/location.service');
+
+const startOrphanedRidesCleanup = () => {
+    console.log('--- 🧹 CLEANUP: Orphaned Rides Monitor Active (every 5 min) ---');
+
+    setInterval(async () => {
+        try {
+            const now = new Date();
+
+            // ── Bug #1 — in_progress rides without activity for 30 min ──
+            // Driver disconnected mid-ride → ride stuck forever
+            const staleInProgress = await db('rides')
+                .where('status', 'in_progress')
+                .where('updated_at', '<', db.raw("NOW() - INTERVAL '30 minutes'"))
+                .update({
+                    status: 'cancelled',
+                    cancelled_by: 'system',
+                    cancel_reason: 'Course annulée automatiquement — inactivité de 30 min.',
+                    updated_at: now,
+                });
+            if (staleInProgress > 0) {
+                console.log(`[CLEANUP] ${staleInProgress} stale in_progress rides → CANCELLED`);
+            }
+
+            // ── Bug #2 — matched rides without activity for 10 min ──
+            // Passenger closed app after match, driver never started
+            const staleMatched = await db('rides')
+                .whereIn('status', ['matched', 'driver_arriving'])
+                .where('updated_at', '<', db.raw("NOW() - INTERVAL '10 minutes'"))
+                .returning(['id', 'driver_id'])
+                .update({
+                    status: 'cancelled',
+                    cancelled_by: 'system',
+                    cancel_reason: 'Course annulée automatiquement — match expiré.',
+                    updated_at: now,
+                });
+
+            // ── Bug #3 — Free stuck drivers in Redis ──
+            // After server crash or stale rides, drivers stay 'busy' in Redis
+            if (staleMatched && staleMatched.length > 0) {
+                console.log(`[CLEANUP] ${staleMatched.length} stale matched rides → CANCELLED`);
+                for (const ride of staleMatched) {
+                    if (ride.driver_id) {
+                        try {
+                            await LocationService.setAvailable(ride.driver_id);
+                            console.log(`[CLEANUP] Driver ${ride.driver_id} freed from 'busy' → 'online'`);
+                        } catch (e) {
+                            // Driver may already be offline — that's fine
+                        }
+                    }
+                }
+            }
+
+            // Also free drivers stuck on cancelled in_progress rides
+            const stuckDrivers = await db('rides')
+                .where('status', 'cancelled')
+                .where('cancelled_by', 'system')
+                .whereNotNull('driver_id')
+                .where('updated_at', '>=', db.raw("NOW() - INTERVAL '6 minutes'"))
+                .select('driver_id');
+
+            for (const row of stuckDrivers) {
+                try {
+                    const status = await redis.get(`rwb:driver:${row.driver_id}:status`);
+                    if (status === 'busy') {
+                        await LocationService.setAvailable(row.driver_id);
+                        console.log(`[CLEANUP] Freed stuck busy driver: ${row.driver_id}`);
+                    }
+                } catch (e) {
+                    // Redis error — skip
+                }
+            }
+
+            // ── Stale searching rides (no match after 3 min) ──
+            const staleSearching = await db('rides')
+                .where('status', 'searching')
+                .where('updated_at', '<', db.raw("NOW() - INTERVAL '3 minutes'"))
+                .update({
+                    status: 'cancelled',
+                    cancelled_by: 'system',
+                    cancel_reason: 'Aucun chauffeur disponible.',
+                    updated_at: now,
+                });
+            if (staleSearching > 0) {
+                console.log(`[CLEANUP] ${staleSearching} stale searching rides → CANCELLED`);
+            }
+
+        } catch (error) {
+            console.error('[CLEANUP] Error in orphaned rides cleanup:', error);
+        }
+    }, 5 * 60 * 1000); // Every 5 minutes
+};
+
+// =============================================
 // Start Server
 // =============================================
 const PORT = parseInt(process.env.PORT || '8080', 10);
@@ -285,6 +381,45 @@ const PORT = parseInt(process.env.PORT || '8080', 10);
 httpServer.listen(PORT, '0.0.0.0', () => {
     // Scheduled trip status updates
     startTripStatusScheduler();
+
+    // Orphaned rides cleanup — every 5 min
+    startOrphanedRidesCleanup();
+
+    // ── W5 FIX: Earnings Reconciliation ─────────────────────────────────────
+    // Runs once at boot — inserts missing earnings for completed rides.
+    // Guards against: server crash between UPDATE rides + INSERT earnings.
+    (async () => {
+        try {
+            const orphanedRides = await db('rides as r')
+                .leftJoin('earnings as e', 'r.id', 'e.ride_id')
+                .whereNull('e.ride_id')                // no earnings record
+                .where('r.status', 'completed')        // ride completed
+                .whereNotNull('r.driver_id')           // has a driver
+                .whereNotNull('r.final_fare')          // has a fare
+                .select('r.id', 'r.driver_id', 'r.final_fare', 'r.completed_at');
+
+            if (orphanedRides.length === 0) {
+                console.log('[RECONCILE] No orphaned earnings — all good ✅');
+            } else {
+                const FareService = require('./services/fare.service');
+                console.log(`[RECONCILE] Found ${orphanedRides.length} rides missing earnings — backfilling...`);
+                for (const ride of orphanedRides) {
+                    const { grossAmount, platformFee, netAmount } = FareService.calculateEarnings(ride.final_fare);
+                    await db('earnings').insert({
+                        driver_id: ride.driver_id,
+                        ride_id: ride.id,
+                        gross_amount: grossAmount,
+                        platform_fee: platformFee,
+                        net_amount: netAmount,
+                        earned_at: ride.completed_at || new Date(),
+                    });
+                    console.log(`[RECONCILE] Backfilled earnings for ride ${ride.id} → driver ${ride.driver_id} (net: ${netAmount / 100} DA)`);
+                }
+            }
+        } catch (err) {
+            console.error('[RECONCILE] Earnings reconciliation failed:', err.message);
+        }
+    })();
 
     // Surge pricing worker — recomputes demand/supply every 60s
     const surgeWorker = setInterval(async () => {

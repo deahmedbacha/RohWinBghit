@@ -31,6 +31,14 @@ import { tripsApi } from '../../services/api';
 
 const { width } = Dimensions.get('window');
 
+const D = {
+    primary: '#0F172A', // Dark blue
+    accent: '#00D084',  // Success green
+    bg: '#F1F5F9',      // Slate background
+    border: '#E2E8F0',  // Slate border
+};
+
+
 // --- SKELETON LOADER ---
 const SkeletonCard = () => {
     const animatedValue = useRef(new Animated.Value(0.3)).current;
@@ -153,69 +161,47 @@ const SearchResultsScreen = () => {
 
     const renderHeader = () => (
         <View style={styles.headerContainer}>
-            <BlurBox intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
-            <View style={styles.header}>
+            <View style={styles.headerTop}>
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     style={styles.backBtn}
                 >
-                    <ChevronLeft size={28} color={colors.textPrimary} />
+                    <ChevronLeft size={24} color="#FFF" />
                 </TouchableOpacity>
                 <View style={styles.headerInfo}>
-                    <View style={styles.badgeRow}>
-                        <View style={styles.premiumBadge}>
-                            <Sparkles size={10} color={colors.primary} fill={colors.primary} />
-                            <Typography variant="micro" color={colors.primary} style={{ fontWeight: '900', marginLeft: 4 }}>
-                                {isLoading ? 'RECHERCHE...' : `${trips?.length || 0} RÉSULTAT(S)`}
-                            </Typography>
-                        </View>
-                    </View>
-                    <Typography variant="bodyMedium" style={styles.tripPath} numberOfLines={1}>
-                        {params.from?.name || 'Départ'} <ArrowRight size={14} color={colors.primary} /> {params.to?.name || 'Arrivée'}
+                    <Typography variant="bodyBold" color="#FFF" style={{ fontSize: 18, letterSpacing: -0.5 }}>
+                        {params.from?.name || 'Départ'} → {params.to?.name || 'Destination'}
+                    </Typography>
+                    <Typography variant="micro" style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '600' }}>
+                        {params.date ? format(new Date(params.date), 'd MMMM yyyy', { locale: fr }) : "Aujourd'hui"}
                     </Typography>
                 </View>
-                <TouchableOpacity
-                    style={styles.filterBtn}
-                    onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
-                >
-                    <SlidersHorizontal size={20} color={colors.textPrimary} />
-                </TouchableOpacity>
+                <View style={{ width: 44 }} />
             </View>
 
-            {/* Context Summary Bar */}
-            <View style={styles.summaryBar}>
-                <View style={styles.summaryItem}>
-                    <Calendar size={12} color={colors.textSecondary} />
-                    <Typography variant="micro" color={colors.textSecondary} style={styles.summaryText}>
-                        {params.date ? format(new Date(params.date), 'd MMM', { locale: fr }) : "Aujourd'hui"}
+            <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterScroll}
+                style={styles.filterBar}
+            >
+                <View style={styles.filterChipActive}>
+                    <Typography variant="micro" style={{ fontWeight: '800', color: D.primary }}>
+                        Recommandé <Typography variant="micro" style={{ fontWeight: '500', opacity: 0.6 }}>{trips?.length || 0} trajets</Typography>
                     </Typography>
                 </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryItem}>
-                    <Users size={12} color={colors.textSecondary} />
-                    <Typography variant="micro" color={colors.textSecondary} style={styles.summaryText}>
-                        {params.seats || 1} Passager(s)
+                <View style={styles.filterChip}>
+                    <Typography variant="micro" style={{ fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>
+                        Moins cher <Typography variant="micro" style={{ fontWeight: '700', color: '#FFF' }}>
+                            {Math.min(...(trips || []).map((t: any) => t.pricing?.perSeat || 1000), 1500)} DA
+                        </Typography>
                     </Typography>
                 </View>
-            </View>
-        </View>
-    );
-
-    const renderSortBar = () => (
-        <View style={styles.sortBar}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.sortScroll}>
-                <TouchableOpacity style={[styles.sortTab, styles.activeSortTab]}>
-                    <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '800' }}>PERTINENCE</Typography>
-                </TouchableOpacity>
-                {['PRIX BAS', 'DURÉE', 'AUTO MATIQUE'].map((label) => (
-                    <TouchableOpacity
-                        key={label}
-                        style={styles.sortTab}
-                        onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-                    >
-                        <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '800' }}>{label}</Typography>
-                    </TouchableOpacity>
-                ))}
+                <View style={styles.filterChip}>
+                    <Typography variant="micro" style={{ fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>
+                        Rapide <Typography variant="micro" style={{ fontWeight: '700', color: '#FFF' }}>4h 20m</Typography>
+                    </Typography>
+                </View>
             </ScrollView>
         </View>
     );
@@ -238,8 +224,6 @@ const SearchResultsScreen = () => {
             {renderHeader()}
 
             <View style={styles.content}>
-                {(!isLoading && trips?.length > 0) && renderSortBar()}
-
                 {isLoading ? (
                     <View style={styles.list}>
                         <SkeletonCard />
@@ -275,68 +259,62 @@ const SearchResultsScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.background,
+        backgroundColor: '#F8FAFC',
     },
     headerContainer: {
-        backgroundColor: 'rgba(255, 255, 255, 0.8)',
+        backgroundColor: '#0F172A',
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 100,
-        borderBottomWidth: 1,
-        borderColor: colors.border + '30',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 10,
     },
-    header: {
+    headerTop: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: spacing.lg,
         paddingBottom: spacing.sm,
+    },
+    headerInfo: {
+        flex: 1,
+        alignItems: 'center',
+        paddingHorizontal: spacing.sm,
     },
     backBtn: {
         width: 44,
         height: 44,
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    headerInfo: {
-        flex: 1,
-        paddingHorizontal: spacing.sm,
-    },
-    badgeRow: { marginBottom: 2 },
-    premiumBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: colors.primary + '15',
-        alignSelf: 'flex-start',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
         borderRadius: radius.full,
     },
-    tripPath: {
-        fontWeight: '900',
-        fontSize: 22,
-        letterSpacing: -0.5,
-        color: colors.textPrimary,
+    filterBar: {
+        marginTop: 10,
+        paddingBottom: 15,
     },
-    filterBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: radius.xl,
-        backgroundColor: colors.background,
-        justifyContent: 'center',
-        alignItems: 'center',
+    filterScroll: {
+        paddingHorizontal: spacing.lg,
+        gap: 10,
+    },
+    filterChip: {
+        backgroundColor: '#0F172A',
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: 'rgba(255,255,255,0.2)',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: radius.full,
     },
-    summaryBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: spacing.xl,
-        paddingBottom: spacing.md,
-        gap: spacing.lg,
+    filterChipActive: {
+        backgroundColor: '#FFF',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: radius.full,
     },
-    summaryItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    summaryDivider: { width: 1, height: 12, backgroundColor: colors.border },
-    summaryText: { fontWeight: '700' },
-    content: { flex: 1 },
+    content: {
+        flex: 1,
+        backgroundColor: '#F8FAFC',
+    },
     sortBar: { paddingTop: spacing.lg, paddingBottom: spacing.sm },
     sortScroll: { paddingHorizontal: spacing.xl, gap: spacing.sm },
     sortTab: {

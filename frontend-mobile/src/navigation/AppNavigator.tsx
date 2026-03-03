@@ -27,6 +27,7 @@ import TripRequestsScreen from '../screens/driver/TripRequestsScreen';
 import EarningsScreen from '../screens/driver/EarningsScreen';
 import PassengerHomeScreen from '../screens/passenger/PassengerHomeScreen';
 import VoyageSearchScreen from '../screens/passenger/VoyageSearchScreen';
+import EditVehicleScreen from '../screens/driver/EditVehicleScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -99,6 +100,11 @@ const AppNavigator = () => {
           name="AddVehicle"
           component={AddVehicleScreen}
           options={{ title: 'Ajouter un véhicule' }}
+        />
+        <Stack.Screen
+          name="EditVehicle"
+          component={EditVehicleScreen}
+          options={{ title: 'Modifier le véhicule' }}
         />
         <Stack.Screen
           name="ChatDetail"

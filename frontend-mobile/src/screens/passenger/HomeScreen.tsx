@@ -13,6 +13,9 @@ import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useQuery } from '@tanstack/react-query';
+import { formatDateDDMonth } from '../../utils/date';
+import { wilayasApi, tripsApi } from '../../services/api';
 import {
   Menu,
   Bell,
@@ -26,6 +29,9 @@ import {
   Briefcase,
   Star as StarIcon,
   Bus,
+  Users,
+  Star,
+  ArrowRight
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,8 +46,15 @@ const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const user = useAuthStore((state) => state.user);
   const insets = useSafeAreaInsets();
-
   const [mapCenter, setMapCenter] = useState<[number, number]>([3.0865, 36.7372]); // Alger
+
+  const { data: upcomingTrips } = useQuery({
+    queryKey: ['upcoming-trips'],
+    queryFn: async () => {
+      const res = await tripsApi.search({ limit: 5 });
+      return res.data?.data || res.data;
+    },
+  });
 
   const handleModeSelect = (mode: 'vtc' | 'voyage') => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -56,8 +69,9 @@ const HomeScreen = () => {
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {/* ── MAP BACKGROUND ── */}
+      {/* ── PREMIUM BACKGROUND LAYERS ── */}
       <View style={StyleSheet.absoluteFill}>
+        {/* Layer 1 — Map or Base Color */}
         {isMapboxAvailable() ? (
           <Mapbox.MapView
             style={StyleSheet.absoluteFill}
@@ -73,21 +87,40 @@ const HomeScreen = () => {
             <Mapbox.UserLocation visible animated />
           </Mapbox.MapView>
         ) : (
-          <Image
-            source={{ uri: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBpymEvucO1m8C1eYJHY64QDesvfIu2ybJ5H2HoK5B-N3prkLgMBF7x8E2juvjt9u3YDdISiEIBfGMByL9953cuQ04fhri2-uHVSzxV242h3zJeISDKODaBUePSKV4Xz5JMV_8mTNM1amfTphqfuYac8N3G4CfP8K5jPGzwxLEed8jSDxg2M9NdRZLTiOeAfD5yJYx6v3zbsON_36xIJnw9B2w6RrtG3X6l43bXalnRYpLf_O9GLoSrk7thZv4m2ocfrE5sLxsQap8' }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-          />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F2F2F2' }]} />
         )}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.15)' }]} />
+
+        {/* Layer 2 — Subtle Tint */}
+        <View style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: '#F8FAF9', opacity: 0.3 }
+        ]} />
+
+        {/* Layer 3 — Image zellige (Visible) */}
         <Image
           source={require('../../Image/background.png')}
-          style={[StyleSheet.absoluteFill, { opacity: 0.35 }]}
+          style={[StyleSheet.absoluteFill, { opacity: 0.25 }]}
           contentFit="cover"
         />
+
+        {/* Layer 4 — Bottom Fade (Translucide pour voir le motif) */}
         <LinearGradient
-          colors={['rgba(255,255,255,0)', 'rgba(242,242,242,0.95)']}
-          style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 400 }}
+          colors={['transparent', 'rgba(242,242,242,0.5)']}
+          style={{
+            position: 'absolute',
+            bottom: 0, left: 0, right: 0,
+            height: 250,
+          }}
+        />
+
+        {/* Layer 5 — Top Fade (Translucide) */}
+        <LinearGradient
+          colors={['rgba(242,242,242,0.8)', 'transparent']}
+          style={{
+            position: 'absolute',
+            top: 0, left: 0, right: 0,
+            height: 160,
+          }}
         />
       </View>
 
@@ -103,7 +136,7 @@ const HomeScreen = () => {
         </View>
 
         <TouchableOpacity style={styles.headerIconBtn} onPress={() => navigation.navigate('Messages')}>
-          <Bell size={24} color={colors.primary} />
+          <Bell size={24} color="#0F172A" />
         </TouchableOpacity>
       </View>
 
@@ -146,7 +179,7 @@ const HomeScreen = () => {
               style={[styles.cardGradient, { borderColor: 'rgba(70, 201, 107, 0.2)' }]}
             />
             <View style={styles.cardContent}>
-              <View style={[styles.cardIconBox, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
+              <View style={[styles.cardIconBox, { backgroundColor: '#0F172A' }]}>
                 <Car size={32} color="white" />
               </View>
               <View style={styles.cardTexts}>
@@ -170,8 +203,8 @@ const HomeScreen = () => {
               style={[styles.cardGradient, { borderColor: 'rgba(70, 201, 107, 0.2)' }]}
             />
             <View style={styles.cardContent}>
-              <View style={[styles.cardIconBox, { backgroundColor: colors.primaryLight, shadowColor: colors.primary }]}>
-                <Bus size={32} color={colors.primary} />
+              <View style={[styles.cardIconBox, { backgroundColor: '#F1F5F9' }]}>
+                <Bus size={32} color="#0F172A" />
               </View>
               <View style={styles.cardTexts}>
                 <Typography variant="bodyBold" color={colors.textPrimary} style={{ fontSize: 18 }}>Voyage (Wilaya)</Typography>
@@ -202,6 +235,91 @@ const HomeScreen = () => {
             <StarIcon size={18} color={colors.primary} />
             <Typography variant="captionBold" color={colors.textPrimary}>Favoris</Typography>
           </TouchableOpacity>
+        </ScrollView>
+
+        {/* ── UPCOMING DEPARTURES SECTION ── */}
+        <View style={styles.sectionHeader}>
+          <Typography variant="h3" color={colors.textPrimary} style={styles.sectionTitle}>Départs imminents</Typography>
+          <TouchableOpacity onPress={() => navigation.navigate('VoyageSearch')}>
+            <Typography variant="captionBold" color={colors.primary}>Voir tout</Typography>
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.upcomingScroll}
+        >
+          {upcomingTrips?.map((trip: any) => {
+            const availableSeats = trip.available_seats ?? trip.seats?.available ?? 0;
+            const isFull = availableSeats <= 0;
+            const isCompleted = trip.status === 'completed';
+            const isCancelled = trip.status === 'cancelled';
+            const isDisabled = isFull || isCompleted || isCancelled;
+
+            return (
+              <TouchableOpacity
+                key={trip.id}
+                style={[styles.departureCard, isDisabled && { opacity: 0.7 }]}
+                onPress={() => !isDisabled && navigation.navigate('TripDetails', { tripId: trip.id })}
+                disabled={isDisabled}
+              >
+                {/* Card Header: Driver & Price */}
+                <View style={styles.cardTopRow}>
+                  <View style={styles.driverMain}>
+                    <View style={styles.avatarInitials}>
+                      <Typography variant="bodyBold" color="#64748B">{trip.driver?.fullName?.substring(0, 2).toUpperCase() || 'BE'}</Typography>
+                    </View>
+                    <View style={styles.driverNameRating}>
+                      <Typography variant="bodyBold" color="#1E293B" style={{ fontSize: 18 }}>{trip.driver?.fullName?.split(' ')[0] || 'Bendine'}</Typography>
+                      <View style={styles.miniRating}>
+                        <Star size={14} fill="#F59E0B" color="#F59E0B" />
+                        <Typography variant="captionBold" color="#64748B">4.9</Typography>
+                      </View>
+                    </View>
+                  </View>
+                  <Typography variant="bodyBold" color={isCancelled ? '#EF4444' : (isFull || isCompleted) ? colors.textMuted : "#da0b2e"}>
+                    {isCancelled ? 'ANNULÉ' : (isFull || isCompleted) ? '—' : `${Number(trip.pricing?.perSeat || trip.price || 0).toFixed(2)} DA`}
+                  </Typography>
+                </View>
+
+                {/* Card Middle: Journey Box */}
+                <View style={styles.journeyBox}>
+                  <View style={styles.dateBadge}>
+                    <Typography variant="micro" style={styles.dateBadgeText}>
+                      {formatDateDDMonth(trip.departure_time)}
+                    </Typography>
+                  </View>
+                  <View style={styles.journeyRow}>
+                    <View style={styles.journeyEndpoint}>
+                      <Typography variant="h3" color="#1E293B" style={{ fontSize: 22, fontWeight: '800' }}>{trip.from?.city || 'Alger'}</Typography>
+                      <Typography variant="micro" color="#94A3B8" style={{ marginTop: 2 }}>Départ</Typography>
+                    </View>
+
+                    <ArrowRight size={22} color="#da0b2e" strokeWidth={3} />
+
+                    <View style={[styles.journeyEndpoint, { alignItems: 'flex-end' }]}>
+                      <Typography variant="h3" color="#1E293B" style={{ fontSize: 22, fontWeight: '800' }}>{trip.to?.city || 'Tlemcen'}</Typography>
+                      <Typography variant="micro" color="#94A3B8" style={{ marginTop: 2 }}>Arrivée</Typography>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Card Footer: Vehicle & Action */}
+                <View style={styles.cardActionRow}>
+                  <View style={styles.vehicleBadge}>
+                    <Typography variant="captionBold" color="#64748B">Logan</Typography>
+                  </View>
+                  <View style={styles.reserveLink}>
+                    <Typography variant="bodyBold" color={isCancelled ? '#EF4444' : (isFull || isCompleted) ? colors.textMuted : "#da0b2e"}>
+                      {isCancelled ? 'Annulé' : (isFull || isCompleted) ? 'Complet' : 'Réserver'}
+                    </Typography>
+                    {!isDisabled && <ChevronRight size={18} color="#da0b2e" strokeWidth={2.5} />}
+                  </View>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
     </View>
@@ -251,7 +369,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#46C96B',
+    backgroundColor: '#00D084',
   },
   mapControls: {
     position: 'absolute',
@@ -372,6 +490,119 @@ const styles = StyleSheet.create({
     gap: 10,
     marginRight: 10,
     ...shadows.sm,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 32,
+    marginBottom: 16,
+    gap: 12,
+  },
+  sectionTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#0F172A',
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFE4E6',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 5,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#da0b2e',
+  },
+  upcomingScroll: {
+    paddingBottom: 20,
+    paddingRight: 20,
+  },
+  departureCard: {
+    width: width * 0.85,
+    backgroundColor: 'white',
+    borderRadius: 32,
+    padding: 24,
+    marginRight: 16,
+    ...shadows.md,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 20,
+  },
+  driverMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  avatarInitials: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  driverNameRating: {
+    gap: 2,
+  },
+  miniRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  journeyBox: {
+    backgroundColor: '#F8FAFC',
+    padding: 20,
+    borderRadius: 24,
+    marginBottom: 20,
+  },
+  journeyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  dateBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginBottom: 12,
+    alignSelf: 'flex-start',
+  },
+  dateBadgeText: {
+    color: '#64748B',
+    fontWeight: '600',
+    fontSize: 11,
+    textTransform: 'capitalize',
+  },
+  journeyEndpoint: {
+    flex: 1,
+  },
+  cardActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  vehicleBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  reserveLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
 });
 

@@ -16,7 +16,7 @@ const TRIP_CREATE_FIELDS = [
 ];
 
 const TRIP_UPDATE_FIELDS = [
-    'availableSeats', 'pricePerSeat', 'description',
+    'availableSeats', 'totalSeats', 'pricePerSeat', 'description',
     'instantBooking', 'smokingAllowed', 'petsAllowed',
 ];
 
@@ -170,6 +170,23 @@ class TripsController {
 
             const safeData = pickAllowedFields(req.body, TRIP_UPDATE_FIELDS);
 
+            // Validation: Cannot reduce totalSeats below reserved count
+            if (safeData.totalSeats !== undefined) {
+                const reservedSeats = existing.total_seats - existing.available_seats;
+                if (safeData.totalSeats < reservedSeats) {
+                    return ResponseUtil.badRequest(res, `Impossible de réduire la capacité en dessous du nombre de places déjà réservées (${reservedSeats})`);
+                }
+
+                // If increasing capacity, we might need to update available_seats and status
+                const seatDiff = safeData.totalSeats - existing.total_seats;
+                if (seatDiff > 0) {
+                    safeData.availableSeats = existing.available_seats + seatDiff;
+                    if (existing.status === 'completed') {
+                        safeData.status = 'active';
+                    }
+                }
+            }
+
             const [trip] = await this.db('trips')
                 .where({ id: req.params.id, driver_id: req.user.userId })
                 .update({ ...safeData, updated_at: new Date() })
@@ -204,28 +221,65 @@ class TripsController {
 
     cancel = async (req, res) => {
         try {
-            const trip = await this.db('trips')
-                .where({ id: req.params.id, driver_id: req.user.userId })
-                .first();
+            const tripId = req.params.id;
+            const driverId = req.user.userId;
 
-            if (!trip) {
-                return ResponseUtil.notFound(res, 'Trip not found or unauthorized');
+            const result = await this.db.transaction(async (trx) => {
+                const trip = await trx('trips')
+                    .where({ id: tripId, driver_id: driverId })
+                    .forUpdate()
+                    .first();
+
+                if (!trip) {
+                    throw new Error('TRIP_NOT_FOUND');
+                }
+
+                // Enforce state machine (ensure trip is not already cancelled/completed)
+                assertTransition(trip.status, 'cancelled');
+
+                // 1. Update trip status
+                const [updatedTrip] = await trx('trips')
+                    .where({ id: tripId })
+                    .update({
+                        status: 'cancelled',
+                        cancel_reason: req.body.reason,
+                        updated_at: new Date(),
+                    })
+                    .returning('*');
+
+                // 2. Find and update all pending/confirmed bookings for this trip
+                const affectedBookings = await trx('bookings')
+                    .where({ trip_id: tripId })
+                    .whereIn('status', ['pending', 'confirmed'])
+                    .update({
+                        status: 'cancelled',
+                        cancel_reason: `Trajet annulé par le conducteur: ${req.body.reason || 'Pas de raison spécifiée'}`,
+                        updated_at: new Date(),
+                    })
+                    .returning(['id', 'passenger_id']);
+
+                return { updatedTrip, affectedBookings };
+            });
+
+            // 3. Notify passengers outside of transaction
+            const { emit } = require('../services/matching.service');
+            if (result.affectedBookings && result.affectedBookings.length > 0) {
+                result.affectedBookings.forEach(booking => {
+                    emit(booking.passenger_id, 'booking:cancelled', {
+                        bookingId: booking.id,
+                        tripId: tripId,
+                        by: 'driver',
+                        reason: req.body.reason
+                    });
+                });
             }
 
-            // Enforce state machine
-            assertTransition(trip.status, 'cancelled');
-
-            const [updated] = await this.db('trips')
-                .where({ id: req.params.id })
-                .update({
-                    status: 'cancelled',
-                    cancel_reason: req.body.reason,
-                    updated_at: new Date(),
-                })
-                .returning('*');
-
-            ResponseUtil.success(res, updated, 'Trip cancelled successfully');
+            ResponseUtil.success(res, result.updatedTrip, 'Trip cancelled successfully');
         } catch (error) {
+            console.error('Cancel trip error:', error);
+            if (error.message === 'TRIP_NOT_FOUND') {
+                return ResponseUtil.notFound(res, 'Trip not found or unauthorized');
+            }
             if (error.message.startsWith('Invalid trip transition')) {
                 return ResponseUtil.badRequest(res, error.message);
             }
