@@ -1,7 +1,7 @@
 import React, { useRef, useMemo } from 'react';
 import { StyleSheet, View, Animated, Pressable, Platform, Dimensions } from 'react-native';
 import { Image } from 'expo-image';
-import { Star, CheckCircle2, Clock, ArrowRight, Calendar } from 'lucide-react-native';
+import { Star, CheckCircle2, Clock, ArrowRight, Calendar, MapPin } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { parseISO, addMinutes } from 'date-fns';
 import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
@@ -24,9 +24,10 @@ const D = {
 interface TripCardProps {
     trip: any;
     onPress: () => void;
+    searchFromCity?: string; // To match waypoint boarding
 }
 
-export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) => {
+export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, searchFromCity }) => {
     const scaleAnim = useRef(new Animated.Value(1)).current;
 
     // --- Animations ---
@@ -79,6 +80,16 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) 
         }
     }, [departure, duration]);
 
+    // Check if the trip is boarding from a waypoint
+    const boardingWaypoint = useMemo(() => {
+        if (!searchFromCity || !trip.waypoints) return null;
+        return trip.waypoints.find((wp: any) =>
+            wp.cityName.toLowerCase() === searchFromCity.toLowerCase()
+        );
+    }, [trip.waypoints, searchFromCity]);
+
+    const displayPrice = boardingWaypoint ? boardingWaypoint.priceFromHere : (trip.pricing?.perSeat || trip.price || 0);
+
     return (
         <Animated.View style={[styles.containerWrapper, { transform: [{ scale: scaleAnim }] }]}>
             <Pressable
@@ -109,7 +120,7 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) 
                         </View>
                     </View>
                     <Typography variant="h2" style={styles.priceText}>
-                        {Number(pricing?.perSeat || trip.price || 0).toFixed(2)} <Typography variant="micro" color={D.slate}>DA</Typography>
+                        {Number(displayPrice).toFixed(2)} <Typography variant="micro" color={D.slate}>DA</Typography>
                     </Typography>
                 </View>
 
@@ -145,6 +156,14 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress }) 
 
                 {/* --- BOTTOM ROW : CHIPS --- */}
                 <View style={styles.bottomRow}>
+                    {boardingWaypoint && (
+                        <View style={[styles.chip, { backgroundColor: 'rgba(59, 130, 246, 0.1)', borderColor: 'rgba(59, 130, 246, 0.2)' }]}>
+                            <MapPin size={10} color="#3B82F6" style={{ marginRight: 4 }} />
+                            <Typography variant="micro" style={[styles.chipText, { color: '#3B82F6', fontWeight: '800' }]}>
+                                Montez à {boardingWaypoint.cityName}
+                            </Typography>
+                        </View>
+                    )}
                     <View style={styles.chip}>
                         <Typography variant="micro" style={styles.chipText}>Direct</Typography>
                         <Image source={require('../../Image/zellige_icons/dashboard.png')} style={{ width: 10, height: 10, marginLeft: 4 }} tintColor={D.slate} />

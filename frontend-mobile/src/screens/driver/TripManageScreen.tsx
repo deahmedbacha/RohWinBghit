@@ -183,7 +183,48 @@ export default function TripManageScreen({ route, navigation }: any) {
     };
 
     const pendingBookings = useMemo(() => bookings?.filter((b: any) => b.status === 'pending') || [], [bookings]);
-    const confirmedBookings = useMemo(() => bookings?.filter((b: any) => b.status === 'confirmed') || [], [bookings]);
+
+    // Group confirmed bookings by boarding point
+    const confirmedBookingsGroups = useMemo(() => {
+        const confirmed = bookings?.filter((b: any) => b.status === 'confirmed') || [];
+
+        const groups: Record<string, { title: string, bookings: any[] }> = {};
+
+        // Default origin group
+        const originId = 'origin';
+        groups[originId] = {
+            title: `Départ (${trip?.from?.city || 'Origine'})`,
+            bookings: []
+        };
+
+        // Add waypoints as groups if they exist
+        if (trip?.waypoints && trip.waypoints.length > 0) {
+            trip.waypoints.forEach((wp: any) => {
+                groups[wp.id] = {
+                    title: `Montent à ${wp.cityName}`,
+                    bookings: []
+                };
+            });
+        }
+
+        // Assign bookings to groups
+        confirmed.forEach((booking: any) => {
+            const wpId = booking.boarding_waypoint_id;
+            if (wpId && groups[wpId]) {
+                groups[wpId].bookings.push(booking);
+            } else {
+                groups[originId].bookings.push(booking);
+            }
+        });
+
+        // Only return groups that actually have bookings (or the origin if empty but we want to show it's empty)
+        return Object.values(groups).filter(g => g.bookings.length > 0);
+    }, [bookings, trip]);
+
+    // Total confirmed count for the header
+    const totalConfirmed = useMemo(() =>
+        bookings?.filter((b: any) => b.status === 'confirmed').length || 0,
+        [bookings]);
 
     const estimatedArrivalTime = useMemo(() => {
         const dateStr = trip?.departure?.time || trip?.departure?.date;
@@ -312,12 +353,29 @@ export default function TripManageScreen({ route, navigation }: any) {
                             </View>
                         </View>
 
+                        {/* Waypoints Render */}
+                        {(trip?.waypoints || []).sort((a: any, b: any) => a.stopOrder - b.stopOrder).map((wp: any, idx: number) => (
+                            <View key={`wp-${idx}`} style={[styles.routeItem, { marginTop: 10 }]}>
+                                <View style={styles.timeLine}>
+                                    <Typography variant="captionBold" color={colors.textMuted}>—</Typography>
+                                </View>
+                                <View style={styles.routePointer}>
+                                    <View style={[styles.routeDot, { backgroundColor: colors.warning, width: 8, height: 8, borderRadius: 4, borderWidth: 1 }]} />
+                                    <View style={styles.routeDashedLine} />
+                                </View>
+                                <View style={styles.routeText}>
+                                    <Typography variant="bodyBold" color={colors.textPrimary}>{wp.cityName}</Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>Arrêt</Typography>
+                                </View>
+                            </View>
+                        ))}
+
                         <View style={[styles.routeItem, { marginTop: 10 }]}>
                             <View style={styles.timeLine}>
                                 <Typography variant="captionBold" color={colors.textPrimary}>{estimatedArrivalTime}</Typography>
                             </View>
                             <View style={styles.routePointer}>
-                                <View style={[styles.routeDot, { backgroundColor: colors.warning }]} />
+                                <View style={[styles.routeDot, { backgroundColor: '#F87171' }]} />
                             </View>
                             <View style={styles.routeText}>
                                 <Typography variant="bodyBold">{trip?.to?.city || trip?.to_wilaya_name}</Typography>
@@ -382,9 +440,19 @@ export default function TripManageScreen({ route, navigation }: any) {
                                     <View style={styles.mapMarker}><MapPin size={20} color={colors.primary} /></View>
                                 </Mapbox.PointAnnotation>
                             )}
+
+                            {/* Waypoint Markers */}
+                            {(trip?.waypoints || []).map((wp: any) => (
+                                wp.longitude && wp.latitude ? (
+                                    <Mapbox.PointAnnotation key={`wp-marker-${wp.id}`} id={`wp-marker-${wp.id}`} coordinate={[wp.longitude, wp.latitude]}>
+                                        <View style={[styles.mapMarker, { borderColor: colors.warning }]}><MapPin size={16} color={colors.warning} /></View>
+                                    </Mapbox.PointAnnotation>
+                                ) : null
+                            ))}
+
                             {trip?.to?.longitude && trip?.to?.latitude && (
                                 <Mapbox.PointAnnotation id="to" coordinate={[trip.to.longitude, trip.to.latitude]}>
-                                    <View style={styles.mapMarker}><MapPin size={20} color={colors.warning} /></View>
+                                    <View style={styles.mapMarker}><MapPin size={20} color={'#F87171'} /></View>
                                 </Mapbox.PointAnnotation>
                             )}
                         </Mapbox.MapView>
@@ -517,42 +585,54 @@ export default function TripManageScreen({ route, navigation }: any) {
                     <View style={styles.sectionHeader}>
                         <View style={styles.sectionTitleRow}>
                             <Typography variant="bodyBold" style={{ letterSpacing: 0.5 }}>PASSAGERS CONFIRMÉS</Typography>
-                            <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 8 }}>({confirmedBookings.length})</Typography>
+                            <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 8 }}>({totalConfirmed})</Typography>
                         </View>
                     </View>
-                    {confirmedBookings.length > 0 ? (
-                        confirmedBookings.map((booking: any) => {
-                            const passenger = booking.passenger || booking.user;
-                            const firstName = passenger?.firstName || passenger?.first_name || 'Passager';
-                            const lastName = passenger?.lastName || passenger?.last_name || '';
-                            const seats = booking.seats || booking.seatsBooked || booking.seats_booked || 1;
-                            return (
-                                <TouchableOpacity key={booking.id} style={styles.confirmedItem} activeOpacity={0.8} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
-                                    <View style={styles.passengerRow}>
-                                        <View style={styles.avatarContainer}>
-                                            <Image
-                                                source={{ uri: passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${firstName}&background=46C96B&color=fff` }}
-                                                style={styles.passengerAvatar}
-                                            />
-                                            <View style={styles.confirmedBadge}><CheckCircle2 size={10} color={colors.textWhite} /></View>
-                                        </View>
-                                        <View style={styles.passengerMeta}>
-                                            <Typography variant="bodyBold">{firstName} {lastName ? lastName[0] + '.' : ''}</Typography>
-                                            <Typography variant="micro" color={colors.textMuted}>{seats} place(s) réservées</Typography>
-                                        </View>
-                                        <View style={styles.passengerActions}>
-                                            <TouchableOpacity
-                                                style={styles.circleBtn}
-                                                onPress={() => navigation.navigate('ChatDetail', { otherUser: passenger })}
-                                            >
-                                                <MessageCircle size={18} color={colors.primary} />
-                                            </TouchableOpacity>
-                                            <ChevronRight size={18} color={colors.border} />
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-                            )
-                        })
+
+                    {confirmedBookingsGroups.length > 0 ? (
+                        confirmedBookingsGroups.map((group, groupIdx) => (
+                            <View key={groupIdx} style={{ marginBottom: spacing.md }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm, paddingHorizontal: 4 }}>
+                                    <MapPin size={12} color={colors.primary} />
+                                    <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '800', marginLeft: 6 }}>
+                                        {group.title.toUpperCase()}
+                                    </Typography>
+                                </View>
+
+                                {group.bookings.map((booking: any) => {
+                                    const passenger = booking.passenger || booking.user;
+                                    const firstName = passenger?.firstName || passenger?.first_name || 'Passager';
+                                    const lastName = passenger?.lastName || passenger?.last_name || '';
+                                    const seats = booking.seats || booking.seatsBooked || booking.seats_booked || 1;
+                                    return (
+                                        <TouchableOpacity key={booking.id} style={styles.confirmedItem} activeOpacity={0.8} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
+                                            <View style={styles.passengerRow}>
+                                                <View style={styles.avatarContainer}>
+                                                    <Image
+                                                        source={{ uri: passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${firstName}&background=46C96B&color=fff` }}
+                                                        style={styles.passengerAvatar}
+                                                    />
+                                                    <View style={styles.confirmedBadge}><CheckCircle2 size={10} color={colors.textWhite} /></View>
+                                                </View>
+                                                <View style={styles.passengerMeta}>
+                                                    <Typography variant="bodyBold">{firstName} {lastName ? lastName[0] + '.' : ''}</Typography>
+                                                    <Typography variant="micro" color={colors.textMuted}>{seats} place(s) réservées</Typography>
+                                                </View>
+                                                <View style={styles.passengerActions}>
+                                                    <TouchableOpacity
+                                                        style={styles.circleBtn}
+                                                        onPress={() => navigation.navigate('ChatDetail', { otherUser: passenger })}
+                                                    >
+                                                        <MessageCircle size={18} color={colors.primary} />
+                                                    </TouchableOpacity>
+                                                    <ChevronRight size={18} color={colors.border} />
+                                                </View>
+                                            </View>
+                                        </TouchableOpacity>
+                                    )
+                                })}
+                            </View>
+                        ))
                     ) : (
                         <View style={styles.emptyCard}>
                             <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />

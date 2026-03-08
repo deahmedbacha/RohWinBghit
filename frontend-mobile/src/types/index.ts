@@ -22,6 +22,28 @@ export interface Wilaya {
     }
 }
 
+// Waypoint types
+export interface Waypoint {
+    id: string
+    tripId: string
+    cityName: string
+    wilayaCode?: string
+    stopOrder: number
+    estimatedArrival?: string
+    stopDurationMinutes: number
+    availableSeatsFromHere: number
+    priceFromHere: number
+}
+
+export interface WaypointInput {
+    cityName: string
+    wilayaCode?: string
+    stopOrder: number
+    estimatedArrival?: string
+    stopDurationMinutes?: number
+    priceFromHere: number
+}
+
 // Trip types
 export interface Trip {
     id: string
@@ -70,6 +92,7 @@ export interface Trip {
     description?: string
     status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled'
     driver?: DriverInfo
+    waypoints?: Waypoint[]
 }
 
 export interface DriverInfo {
@@ -290,6 +313,7 @@ export interface TripPublishFormData {
     petsAllowed: boolean
     instantBooking: boolean
     description?: string
+    waypoints?: WaypointInput[]
 }
 
 export interface BookingFormData {

@@ -4,6 +4,8 @@ export const tripsApi = {
     search: (params: {
         fromWilayaId?: number
         toWilayaId?: number
+        from_city?: string
+        to_city?: string
         date?: string
         seats?: number
         page?: number

@@ -139,6 +139,8 @@ const SearchResultsScreen = () => {
             const response = await tripsApi.search({
                 fromWilayaId: params.from?.code,
                 toWilayaId: params.to?.code,
+                from_city: params.from?.name,
+                to_city: params.to?.name,
                 date: params.date,
                 seats: params.seats
             });
@@ -240,6 +242,7 @@ const SearchResultsScreen = () => {
                             <TripCard
                                 trip={item}
                                 onPress={() => navigation.navigate('TripDetails', { tripId: item.id })}
+                                searchFromCity={params.from?.name}
                             />
                         )}
                         // C'est ICI que la magie opère : remplacement de l'EmptyState générique

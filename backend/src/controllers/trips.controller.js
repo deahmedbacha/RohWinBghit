@@ -12,7 +12,7 @@ const TRIP_CREATE_FIELDS = [
     'departureDate', 'departureTime', 'estimatedArrival', 'distanceKm', 'durationMinutes',
     'availableSeats', 'pricePerSeat', 'totalPrice', 'pricingStrategy', 'vehicleId',
     'luggageAllowed', 'maxLuggageSize', 'smokingAllowed', 'petsAllowed', 'instantBooking',
-    'description',
+    'description', 'waypoints' // ADDED waypoints field
 ];
 
 const TRIP_UPDATE_FIELDS = [
@@ -52,11 +52,46 @@ class TripsController {
                 .whereIn('users.status', ['active', 'verified'])
                 .where('trips.departure_time', '>', new Date());
 
-            if (fromWilayaId) query = query.where('trips.from_wilaya_id', fromWilayaId);
-            if (toWilayaId) query = query.where('trips.to_wilaya_id', toWilayaId);
-            if (from_city) query = query.where('trips.from_city', 'ILIKE', `%${from_city}%`);
-            if (to_city) query = query.where('trips.to_city', 'ILIKE', `%${to_city}%`);
-            if (seats) query = query.where('trips.available_seats', '>=', parseInt(seats));
+            // Waypoint Search Logic: Origin
+            if (from_city || fromWilayaId) {
+                const db = this.db;
+                query = query.where(function (qb) {
+                    const subquery = db('trip_waypoints')
+                        .select('trip_id')
+                        .where(function () {
+                            if (from_city) this.where('city_name', 'ILIKE', `%${from_city}%`);
+                            if (fromWilayaId) this.orWhere('wilaya_code', String(fromWilayaId).padStart(2, '0'));
+                        })
+                        .where('available_seats_from_here', '>=', parseInt(seats || 1));
+
+                    if (from_city) qb.where('trips.from_city', 'ILIKE', `%${from_city}%`);
+                    if (fromWilayaId) qb.orWhere('trips.from_wilaya_id', parseInt(fromWilayaId));
+                    qb.andWhere('trips.available_seats', '>=', parseInt(seats || 1));
+
+                    qb.orWhereIn('trips.id', subquery);
+                });
+            } else if (seats) {
+                query = query.where('trips.available_seats', '>=', parseInt(seats));
+            }
+
+            // Waypoint Search Logic: Destination
+            if (to_city || toWilayaId) {
+                const db = this.db;
+                query = query.where(function (qb) {
+                    const subquery = db('trip_waypoints')
+                        .select('trip_id')
+                        .where(function () {
+                            if (to_city) this.where('city_name', 'ILIKE', `%${to_city}%`);
+                            if (toWilayaId) this.orWhere('wilaya_code', String(toWilayaId).padStart(2, '0'));
+                        });
+
+                    if (to_city) qb.where('trips.to_city', 'ILIKE', `%${to_city}%`);
+                    if (toWilayaId) qb.orWhere('trips.to_wilaya_id', parseInt(toWilayaId));
+
+                    qb.orWhereIn('trips.id', subquery);
+                });
+            }
+
             if (date) query = query.whereRaw('DATE(trips.departure_time) = ?', [date.includes('T') ? date.split('T')[0] : date]);
 
             const totalResult = await query.clone()
@@ -70,8 +105,35 @@ class TripsController {
                 .offset((parseInt(page) - 1) * parseInt(limit))
                 .orderBy('trips.departure_time', 'asc');
 
+            const tripIds = trips.map(t => t.id);
+            let waypointsMap = {};
+
+            if (tripIds.length > 0) {
+                const waypoints = await this.db('trip_waypoints')
+                    .whereIn('trip_id', tripIds)
+                    .orderBy('stop_order', 'asc');
+
+                waypoints.forEach(wp => {
+                    if (!waypointsMap[wp.trip_id]) waypointsMap[wp.trip_id] = [];
+                    waypointsMap[wp.trip_id].push({
+                        id: wp.id,
+                        cityName: wp.city_name,
+                        wilayaCode: wp.wilaya_code,
+                        stopOrder: wp.stop_order,
+                        estimatedArrival: wp.estimated_arrival,
+                        stopDurationMinutes: wp.stop_duration_minutes,
+                        availableSeatsFromHere: wp.available_seats_from_here,
+                        priceFromHere: wp.price_from_here
+                    });
+                });
+            }
+
             const enrichedTrips = trips.map((trip) => {
                 const formatted = this.tripModel.format(trip);
+                if (waypointsMap[trip.id]) {
+                    formatted.waypoints = waypointsMap[trip.id];
+                }
+
                 formatted.displayStatus = trip.available_seats > 0 ? 'VISIBLE & BOOKABLE' : 'VISIBLE BUT FULL';
                 formatted.driver = {
                     id: trip.driver_id,
@@ -116,7 +178,36 @@ class TripsController {
                 .offset((parseInt(page) - 1) * parseInt(limit))
                 .orderBy('created_at', 'desc');
 
-            const formattedTrips = trips.map(t => this.tripModel.format(t));
+            const tripIds = trips.map(t => t.id);
+            let waypointsMap = {};
+
+            if (tripIds.length > 0) {
+                const waypoints = await this.db('trip_waypoints')
+                    .whereIn('trip_id', tripIds)
+                    .orderBy('stop_order', 'asc');
+
+                waypoints.forEach(wp => {
+                    if (!waypointsMap[wp.trip_id]) waypointsMap[wp.trip_id] = [];
+                    waypointsMap[wp.trip_id].push({
+                        id: wp.id,
+                        cityName: wp.city_name,
+                        wilayaCode: wp.wilaya_code,
+                        stopOrder: wp.stop_order,
+                        estimatedArrival: wp.estimated_arrival,
+                        stopDurationMinutes: wp.stop_duration_minutes,
+                        availableSeatsFromHere: wp.available_seats_from_here,
+                        priceFromHere: wp.price_from_here
+                    });
+                });
+            }
+
+            const formattedTrips = trips.map(t => {
+                const formatted = this.tripModel.format(t);
+                if (waypointsMap[t.id]) {
+                    formatted.waypoints = waypointsMap[t.id];
+                }
+                return formatted;
+            });
 
             ResponseUtil.success(res, formattedTrips, 'My trips retrieved');
         } catch (error) {
@@ -140,13 +231,42 @@ class TripsController {
 
     create = async (req, res) => {
         try {
+            const safeData = pickAllowedFields(req.body, TRIP_CREATE_FIELDS);
+            const { waypoints, ...tripBaseData } = safeData;
+
             const tripData = {
-                ...pickAllowedFields(req.body, TRIP_CREATE_FIELDS),
+                ...tripBaseData,
                 driverId: req.user.userId,
             };
 
-            const trip = await this.tripModel.create(tripData);
-            ResponseUtil.created(res, trip, 'Trip created successfully');
+            const result = await this.db.transaction(async (trx) => {
+                // 1. Create the main trip
+                const trip = await this.tripModel.createWithinTransaction(tripData, trx);
+
+                // 2. Insert waypoints if any exist
+                if (waypoints && Array.isArray(waypoints) && waypoints.length > 0) {
+                    const wpInserts = waypoints.map(wp => ({
+                        trip_id: trip.id,
+                        city_name: wp.cityName,
+                        wilaya_code: wp.wilayaCode,
+                        stop_order: wp.stopOrder,
+                        estimated_arrival: wp.estimatedArrival || null,
+                        stop_duration_minutes: wp.stopDurationMinutes || 15,
+                        available_seats_from_here: trip.seats.total, // Init with total seats
+                        price_from_here: wp.priceFromHere,
+                        created_at: new Date(),
+                        updated_at: new Date()
+                    }));
+
+                    await trx('trip_waypoints').insert(wpInserts);
+
+                    trip.waypoints = wpInserts; // attach for response
+                }
+
+                return trip;
+            });
+
+            ResponseUtil.created(res, result, 'Trip created successfully');
         } catch (error) {
             console.error('Create trip error:', error);
             ResponseUtil.error(res, 'Failed to create trip: ' + error.message);

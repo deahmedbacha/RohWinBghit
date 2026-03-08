@@ -30,6 +30,14 @@ const createTripSchema = z.object({
     petsAllowed: z.boolean().optional(),
     instantBooking: z.boolean().optional(),
     description: z.string().max(500).optional(),
+    waypoints: z.array(z.object({
+        cityName: z.string(),
+        wilayaCode: z.string(),
+        stopOrder: z.number().int().positive(),
+        priceFromHere: z.number().nonnegative(),
+        estimatedArrival: z.string().optional(),
+        stopDurationMinutes: z.number().int().nonnegative().optional()
+    })).optional(),
 });
 
 const updateTripSchema = z.object({

@@ -146,6 +146,8 @@ const TripDetailsScreen = () => {
         navigation.navigate('Booking', { tripId, seats, trip });
     };
 
+    const displayWaypoints = trip?.waypoints?.sort((a: any, b: any) => a.stopOrder - b.stopOrder) || [];
+
     if (isLoading) return <LoadingState message="Chargement du trajet..." />;
     if (isError || !trip) return <ErrorState message="Oups! Trajet introuvable." onRetry={refetch} />;
 
@@ -192,7 +194,7 @@ const TripDetailsScreen = () => {
                             </Mapbox.PointAnnotation>
                         )}
 
-                        {/* To Marker */}
+                        {/* Destination Marker */}
                         {trip.to?.longitude && trip.to?.latitude && (
                             <Mapbox.PointAnnotation id="arrival" coordinate={[trip.to.longitude, trip.to.latitude]}>
                                 <View style={styles.mapMarkerContainer}>
@@ -203,6 +205,20 @@ const TripDetailsScreen = () => {
                                 </View>
                             </Mapbox.PointAnnotation>
                         )}
+
+                        {/* Waypoint Markers */}
+                        {displayWaypoints.map((wp: any) => (
+                            wp.longitude && wp.latitude ? (
+                                <Mapbox.PointAnnotation key={`wp-${wp.id}`} id={`wp-${wp.id}`} coordinate={[wp.longitude, wp.latitude]}>
+                                    <View style={styles.mapMarkerContainer}>
+                                        <View style={[styles.markerLabel, { borderColor: D.amber, borderWidth: 1 }]} >
+                                            <Typography variant="micro" style={{ fontWeight: '800', color: D.amber }}>{wp.cityName}</Typography>
+                                        </View>
+                                        <View style={[styles.markerDot, { borderColor: D.amber }]} />
+                                    </View>
+                                </Mapbox.PointAnnotation>
+                            ) : null
+                        ))}
                     </Mapbox.MapView>
                 ) : (
                     <View style={styles.mapBg}>
@@ -315,17 +331,19 @@ const TripDetailsScreen = () => {
                             </View>
                         </View>
 
-                        {/* Connection / Mid */}
-                        <View style={styles.timelineItem}>
-                            <View style={styles.itineryLine} />
-                            <View style={[styles.timelineIcon, { backgroundColor: 'white', borderColor: D.amber, borderWidth: 2 }]}>
-                                <ArrowLeftRight size={20} color={D.amber} />
+                        {/* Waypoints Middle */}
+                        {displayWaypoints.map((wp: any, index: number) => (
+                            <View key={`wp-${wp.id}`} style={styles.timelineItem}>
+                                <View style={styles.itineryLine} />
+                                <View style={[styles.timelineIcon, { backgroundColor: 'white', borderColor: D.amber, borderWidth: 2 }]}>
+                                    <ArrowLeftRight size={20} color={D.amber} />
+                                </View>
+                                <View style={styles.midCard}>
+                                    <Typography variant="bodyBold" style={{ color: D.dark }}>{wp.cityName}</Typography>
+                                    <Typography variant="micro" style={{ color: D.slate }}>Arrêt régulier</Typography>
+                                </View>
                             </View>
-                            <View style={styles.midCard}>
-                                <Typography variant="bodyBold" style={{ color: D.dark }}>Correspondance</Typography>
-                                <Typography variant="micro" style={{ color: D.slate }}>Pause • 45m d'attente</Typography>
-                            </View>
-                        </View>
+                        ))}
 
                         {/* End */}
                         <View style={styles.timelineItem}>

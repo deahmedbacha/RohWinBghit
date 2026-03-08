@@ -56,6 +56,8 @@ import { Container } from '../../components/common/Container';
 import { LoadingState } from '../../components/common/States';
 import { tripsApi, wilayasApi, vehiclesApi } from '../../services/api';
 import { FareService } from '../../services/fare.service';
+import { useWaypoints } from '../../hooks/useWaypoints';
+import { searchCities, AlgerianCity } from '../../data/algerianCities';
 
 const { width } = Dimensions.get('window');
 
@@ -103,10 +105,25 @@ const PublishTripScreen = () => {
     const cameraRef = useRef<MapboxCameraRef>(null);
 
     const [modalVisible, setModalVisible] = useState(false);
-    const [selectionType, setSelectionType] = useState<'from' | 'to'>('from');
+    const [selectionType, setSelectionType] = useState<'from' | 'to' | 'waypoint'>('from');
+    const [activeWaypointIndex, setActiveWaypointIndex] = useState<number | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showTimePicker, setShowTimePicker] = useState(false);
+    const [showWaypoints, setShowWaypoints] = useState(false); // Toggle for waypoints
+
+    const {
+        waypoints,
+        addWaypoint,
+        updateWaypoint,
+        removeWaypoint,
+        isRecalculating
+    } = useWaypoints({
+        initialPrice: parseInt(formData.price || '0'),
+        onWaypointsChange: (wp) => {
+            // Optional: Handle save event if needed
+        }
+    });
 
     const slideAnim = useRef(new Animated.Value(0)).current;
 
@@ -134,12 +151,15 @@ const PublishTripScreen = () => {
     }, [vehicles]);
 
     const filteredWilayas = useMemo(() => {
+        if (selectionType === 'waypoint') {
+            return searchCities(searchQuery);
+        }
         const base = wilayasData ?? [];
         return base.filter((w: any) =>
             w.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             w.name_ar?.includes(searchQuery)
         );
-    }, [wilayasData, searchQuery]);
+    }, [wilayasData, searchQuery, selectionType]);
 
     useEffect(() => {
         Animated.spring(slideAnim, {
@@ -284,11 +304,20 @@ const PublishTripScreen = () => {
         else setStep(s => s - 1);
     };
 
-    const selectWilaya = (wilaya: any) => {
-        if (selectionType === 'from') setFormData({ ...formData, from: wilaya });
-        else setFormData({ ...formData, to: wilaya });
+    const selectWilaya = (item: any) => {
+        if (selectionType === 'from') {
+            setFormData({ ...formData, from: item });
+        } else if (selectionType === 'to') {
+            setFormData({ ...formData, to: item });
+        } else if (selectionType === 'waypoint' && activeWaypointIndex !== null) {
+            updateWaypoint(activeWaypointIndex, {
+                cityName: item.name,
+                wilayaCode: item.wilayaCode || item.code.toString()
+            });
+        }
         setModalVisible(false);
         setSearchQuery('');
+        setActiveWaypointIndex(null);
     };
 
     const isWeb = Platform.OS === 'web';
@@ -447,6 +476,79 @@ const PublishTripScreen = () => {
                 </TouchableOpacity>
             </View>
 
+            {/* Waypoints Switch & List */}
+            <View style={{ marginTop: spacing.lg }}>
+                <View style={styles.optionItem}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={[styles.miniIconBox, { backgroundColor: 'rgba(59, 130, 246, 0.1)' }]}><MapPin size={16} color="#3B82F6" /></View>
+                        <View style={{ marginLeft: 12 }}>
+                            <Typography variant="bodyBold">Ajouter des arrêts</Typography>
+                            <Typography variant="micro" color={D.inkFaint}>Passagers peuvent monter en route</Typography>
+                        </View>
+                    </View>
+                    <Switch
+                        value={showWaypoints}
+                        onValueChange={v => {
+                            setShowWaypoints(v);
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            if (v && waypoints.length === 0) {
+                                addWaypoint({ cityName: '' });
+                            }
+                        }}
+                        trackColor={{ false: '#E2E8F0', true: D.primary }}
+                    />
+                </View>
+
+                {showWaypoints && (
+                    <View style={styles.waypointsContainer}>
+                        {waypoints.map((wp, index) => (
+                            <View key={index} style={styles.waypointCard}>
+                                <TouchableOpacity
+                                    style={styles.wpInputBox}
+                                    onPress={() => {
+                                        setSelectionType('waypoint');
+                                        setActiveWaypointIndex(index);
+                                        setModalVisible(true);
+                                    }}
+                                >
+                                    <View style={styles.wpIconLine}>
+                                        <View style={[styles.dot, { backgroundColor: '#3B82F6' }]} />
+                                        <View style={styles.dashedLine} />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Typography variant="micro" color={D.inkFaint}>Arrêt {index + 1}</Typography>
+                                        <Typography variant="bodyBold" style={{ marginTop: 2 }}>
+                                            {wp.cityName || 'Sélectionner une ville'}
+                                        </Typography>
+                                    </View>
+                                </TouchableOpacity>
+
+                                {/* Delete btn */}
+                                <TouchableOpacity
+                                    style={styles.wpDeleteBtn}
+                                    onPress={() => removeWaypoint(index)}
+                                >
+                                    <X size={16} color="#E74C3C" />
+                                </TouchableOpacity>
+                            </View>
+                        ))}
+
+                        {waypoints.length < 3 && (
+                            <TouchableOpacity
+                                style={styles.addWpBtn}
+                                onPress={() => addWaypoint({ cityName: '' })}
+                            >
+                                <Plus size={16} color={D.primary} />
+                                <Typography variant="caption" color={D.primary} style={{ marginLeft: 6, fontWeight: '600' }}>
+                                    Ajouter un autre arrêt
+                                </Typography>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                )}
+            </View>
+
+            {/* Date Pickers */}
             {showDatePicker && !isWeb && (
                 <DateTimePicker
                     value={formData.date}
@@ -599,7 +701,7 @@ const PublishTripScreen = () => {
             </View>
 
             <View style={styles.priceSection}>
-                <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>PRIX PAR PLACE</Typography>
+                <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>PRIX PAR PLACE (TRAJET COMPLET)</Typography>
                 <View style={[styles.priceInputWrapper, { pointerEvents: 'none' }]}>
                     <Typography
                         variant="hero"
@@ -610,6 +712,27 @@ const PublishTripScreen = () => {
                     </Typography>
                     <Typography variant="h2" color={D.primary} style={{ fontWeight: '900', marginLeft: 8, marginTop: 10 }}>DA</Typography>
                 </View>
+
+                {/* Recalculating Badge */}
+                {isRecalculating && (
+                    <View style={styles.recalcBadge}>
+                        <ActivityIndicator size="small" color="#FFF" style={{ marginRight: 6 }} />
+                        <Typography variant="micro" color="#FFF" style={{ fontWeight: '700' }}>Prix recalculés...</Typography>
+                    </View>
+                )}
+
+                {/* Waypoint Prices Preview */}
+                {showWaypoints && waypoints.length > 0 && formData.price && !isRecalculating && (
+                    <View style={styles.wpPricePreview}>
+                        <Typography variant="micro" color={D.inkFaint} style={{ marginBottom: 6 }}>Prix depuis les arrêts :</Typography>
+                        {waypoints.map((wp, i) => (
+                            <View key={i} style={styles.wpPriceRow}>
+                                <Typography variant="caption" color={D.inkMid}>{wp.cityName || `Arrêt ${i + 1}`}</Typography>
+                                <Typography variant="captionBold" color={D.ink}>{wp.priceFromHere} DA</Typography>
+                            </View>
+                        ))}
+                    </View>
+                )}
 
 
 
@@ -739,6 +862,19 @@ const PublishTripScreen = () => {
                     </View>
                 </View>
 
+                {showWaypoints && waypoints.length > 0 && (
+                    <View style={{ marginTop: spacing.md }}>
+                        <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>ARRÊTS PRÉVUS ({waypoints.length})</Typography>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                            {waypoints.map((wp, i) => (
+                                <View key={i} style={styles.wpChip}>
+                                    <Typography variant="micro" color={D.inkMid} style={{ fontWeight: '600' }}>{wp.cityName}</Typography>
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                )}
+
                 {routeInfo && (
                     <>
                         <View style={styles.summaryDivider} />
@@ -866,6 +1002,14 @@ const PublishTripScreen = () => {
                                 estimatedArrival: arrivalTime ? format(arrivalTime, 'yyyy-MM-dd HH:mm:ss') : null
                             };
 
+                            // Attach waypoints if configured
+                            if (showWaypoints && waypoints.length > 0) {
+                                payload.waypoints = waypoints.filter(wp => wp.cityName !== '').map(wp => ({
+                                    ...wp,
+                                    wilayaCode: wp.wilayaCode, // Keep original
+                                }));
+                            }
+
                             // Only add coordinates if they are valid numbers
                             const fLat = Number(formData.from?.latitude);
                             const fLng = Number(formData.from?.longitude);
@@ -923,7 +1067,7 @@ const PublishTripScreen = () => {
                     <View style={styles.modalContainer}>
                         <View style={styles.modalHeader}>
                             <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>
-                                {selectionType === 'from' ? 'Lieu de départ' : 'Destination'}
+                                {selectionType === 'from' ? 'Lieu de départ' : selectionType === 'to' ? 'Destination' : 'Ajouter un arrêt'}
                             </Typography>
                             <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
                                 <X size={24} color={D.ink} />
@@ -941,7 +1085,7 @@ const PublishTripScreen = () => {
                             />
                         </View>
 
-                        {wilayasLoading ? (
+                        {wilayasLoading && selectionType !== 'waypoint' ? (
                             <LoadingState />
                         ) : (
                             <FlatList
@@ -950,12 +1094,18 @@ const PublishTripScreen = () => {
                                 contentContainerStyle={styles.wilayaList}
                                 renderItem={({ item }) => (
                                     <TouchableOpacity style={styles.wilayaItem} onPress={() => { selectWilaya(item); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
-                                        <View style={styles.wilayaIcon}>
-                                            <Typography variant="bodyBold" color={D.primary}>{item.code}</Typography>
-                                        </View>
+                                        {selectionType === 'waypoint' ? (
+                                            <View style={[styles.wilayaIcon, { backgroundColor: 'rgba(59, 130, 246, 0.1)' }]}>
+                                                <Typography variant="bodyBold" color="#3B82F6">{item.wilayaCode}</Typography>
+                                            </View>
+                                        ) : (
+                                            <View style={styles.wilayaIcon}>
+                                                <Typography variant="bodyBold" color={D.primary}>{item.code}</Typography>
+                                            </View>
+                                        )}
                                         <View style={styles.wilayaNames}>
                                             <Typography variant="bodyBold">{item.name}</Typography>
-                                            <Typography variant="micro" color={D.inkFaint}>{item.name_ar}</Typography>
+                                            <Typography variant="micro" color={D.inkFaint}>{item.name_ar || item.wilayaName}</Typography>
                                         </View>
                                         <ChevronRight size={18} color={D.border} />
                                     </TouchableOpacity>
@@ -1334,6 +1484,89 @@ const styles = StyleSheet.create({
         flex: 1,
         marginLeft: spacing.lg,
     },
+    waypointsContainer: {
+        marginTop: spacing.md,
+        gap: spacing.sm,
+        paddingHorizontal: spacing.sm,
+    },
+    waypointCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: D.white,
+        borderRadius: radius.xl,
+        borderWidth: 1,
+        borderColor: D.border,
+        padding: spacing.md,
+        ...shadows.sm,
+    },
+    wpInputBox: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    wpIconLine: {
+        marginRight: spacing.md,
+        alignItems: 'center',
+    },
+    dot: {
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+    },
+    dashedLine: {
+        width: 1,
+        height: 20,
+        borderLeftWidth: 1,
+        borderColor: D.border,
+        borderStyle: 'dashed',
+        marginTop: 2,
+    },
+    wpDeleteBtn: {
+        padding: spacing.sm,
+        backgroundColor: 'rgba(231, 76, 60, 0.1)',
+        borderRadius: radius.md,
+    },
+    addWpBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        marginTop: spacing.sm,
+        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.md,
+        backgroundColor: D.dim,
+        borderRadius: radius.full,
+    },
+    recalcBadge: {
+        position: 'absolute',
+        top: -10,
+        backgroundColor: '#3B82F6',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        ...shadows.sm,
+    },
+    wpPricePreview: {
+        marginTop: spacing.md,
+        backgroundColor: 'rgba(59, 130, 246, 0.05)',
+        padding: spacing.md,
+        borderRadius: radius.lg,
+        width: '100%',
+    },
+    wpPriceRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        paddingVertical: 4,
+    },
+    wpChip: {
+        backgroundColor: D.fade,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: radius.full,
+        borderWidth: 1,
+        borderColor: D.dim,
+    }
 });
 
 export default PublishTripScreen;

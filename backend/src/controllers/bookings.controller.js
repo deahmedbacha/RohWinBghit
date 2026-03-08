@@ -6,7 +6,7 @@ const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { emit } = require('../services/matching.service');
 
-const BOOKING_CREATE_FIELDS = ['trip_id', 'num_seats', 'payment_method'];
+const BOOKING_CREATE_FIELDS = ['trip_id', 'num_seats', 'payment_method', 'boarding_waypoint_id'];
 
 class BookingsController {
     constructor({ db, bookingModel }) {
@@ -20,7 +20,7 @@ class BookingsController {
     create = async (req, res) => {
         try {
             const safeData = pickAllowedFields(req.body, BOOKING_CREATE_FIELDS);
-            const { trip_id, num_seats = 1 } = safeData;
+            const { trip_id, num_seats = 1, boarding_waypoint_id = null } = safeData;
 
             const result = await this.db.transaction(async (trx) => {
                 // LOCK: Lock the trip row to prevent concurrent overbooking
@@ -58,36 +58,72 @@ class BookingsController {
                     throw new Error('ALREADY_RESERVED');
                 }
 
-                // 5. Check Seat Availability
-                if (trip.available_seats < num_seats) {
-                    throw new Error('NOT_ENOUGH_SEATS');
-                }
-
-                // 6. Prevent driver from booking own trip
+                // 5. Prevent driver from booking own trip
                 if (String(trip.driver_id) === String(req.user.userId)) {
                     throw new Error('SELF_BOOKING');
                 }
 
-                // 7. Atomic update: decrement seats
+                let waypoint = null;
+                let bookingPrice = trip.price_per_seat * num_seats;
+
+                // Handle Waypoint logic
+                if (boarding_waypoint_id) {
+                    // Lock the specific waypoint to prevent race conditions
+                    waypoint = await trx('trip_waypoints')
+                        .where({ id: boarding_waypoint_id, trip_id })
+                        .forUpdate()
+                        .first();
+
+                    if (!waypoint) {
+                        throw new Error('WAYPOINT_NOT_FOUND');
+                    }
+
+                    if (waypoint.available_seats_from_here < num_seats) {
+                        throw new Error('NOT_ENOUGH_SEATS_AT_WAYPOINT');
+                    }
+
+                    bookingPrice = waypoint.price_from_here * num_seats;
+
+                    // Decrement seats for this waypoint AND all subsequent waypoints
+                    await trx('trip_waypoints')
+                        .where({ trip_id })
+                        .where('stop_order', '>=', waypoint.stop_order)
+                        .decrement('available_seats_from_here', num_seats);
+                } else {
+                    // Check Seat Availability from Origin
+                    if (trip.available_seats < num_seats) {
+                        throw new Error('NOT_ENOUGH_SEATS');
+                    }
+
+                    // Decrement origin seats AND all waypoints since they board at origin
+                    await trx('trip_waypoints')
+                        .where({ trip_id })
+                        .decrement('available_seats_from_here', num_seats);
+                }
+
+                // 7. Atomic update: decrement seats on main trip (overall capacity)
+                // If they board at origin, it reduces available_seats for sure.
+                // If they board at a waypoint, the overall available_seats of the car might technically still be free
+                // from origin to waypoint, but for simplicity we decrement the main trip capacity too to handle full booked car.
                 const newAvailable = trip.available_seats - num_seats;
-                const newStatus = newAvailable === 0 ? 'completed' : 'active';
+                const newStatus = newAvailable <= 0 ? 'completed' : 'active';
 
                 await trx('trips')
                     .where({ id: trip_id })
                     .update({
-                        available_seats: newAvailable,
+                        available_seats: Math.max(0, newAvailable),
                         status: newStatus,
                         updated_at: new Date()
                     });
 
                 // 8. Create Reservation
-                const total_price = trip.price_per_seat * num_seats;
                 const [booking] = await trx('bookings')
                     .insert({
                         trip_id,
                         passenger_id: req.user.userId,
                         num_seats,
-                        total_price,
+                        total_price: bookingPrice,
+                        boarding_waypoint_id,
                         status: 'pending',
                         payment_status: 'unpaid',
                         payment_method: safeData.payment_method || 'cash',
@@ -125,6 +161,8 @@ class BookingsController {
         } catch (error) {
             console.error('Create booking error:', error);
 
+            if (error.message === 'WAYPOINT_NOT_FOUND') return ResponseUtil.badRequest(res, 'Arrêt introuvable');
+            if (error.message === 'NOT_ENOUGH_SEATS_AT_WAYPOINT') return ResponseUtil.badRequest(res, 'Pas assez de places disponibles depuis cet arrêt');
             if (error.message === 'TRIP_NOT_FOUND') return ResponseUtil.notFound(res, 'Trajet introuvable');
             if (error.message === 'TRIP_NOT_AVAILABLE') return ResponseUtil.badRequest(res, 'Ce trajet est déjà complet ou n\'est plus disponible');
             if (error.message === 'TRIP_EXPIRED') return ResponseUtil.badRequest(res, 'Ce trajet a déjà démarré ou est expiré');
@@ -213,7 +251,7 @@ class BookingsController {
                     })
                     .returning('*');
 
-                // 2. Restore Seats on Trip
+                // 2. Restore Seats on Trip and Waypoints
                 if (wasActive) {
                     const trip = await trx('trips').where({ id: booking.trip_id }).forUpdate().first();
                     if (trip) {
@@ -228,6 +266,21 @@ class BookingsController {
                                 status: newStatus,
                                 updated_at: new Date()
                             });
+
+                        // Restore seats on waypoints
+                        if (booking.boarding_waypoint_id) {
+                            const waypoint = await trx('trip_waypoints').where({ id: booking.boarding_waypoint_id }).first();
+                            if (waypoint) {
+                                await trx('trip_waypoints')
+                                    .where({ trip_id: booking.trip_id })
+                                    .where('stop_order', '>=', waypoint.stop_order)
+                                    .increment('available_seats_from_here', booking.num_seats);
+                            }
+                        } else {
+                            await trx('trip_waypoints')
+                                .where({ trip_id: booking.trip_id })
+                                .increment('available_seats_from_here', booking.num_seats);
+                        }
                     }
                 }
 

@@ -171,8 +171,21 @@ const TripsScreen = () => {
               <View style={styles.lineWrapper}>
                 <View style={styles.dotStart} />
                 <View style={[styles.dashedConnector, { flex: 1 }]} />
+                {trip?.waypoints && trip.waypoints.length > 0 && (
+                  <View style={styles.waypointsDots}>
+                    {trip.waypoints.map((_: any, i: number) => (
+                      <View key={i} style={styles.wpDotTiny} />
+                    ))}
+                  </View>
+                )}
+                <View style={[styles.dashedConnector, { flex: 1 }]} />
                 <ArrowRight size={12} color={colors.primary} />
               </View>
+              {trip?.waypoints && trip.waypoints.length > 0 && (
+                <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 2, fontSize: 9 }}>
+                  {trip.waypoints.length} arrêt{trip.waypoints.length > 1 ? 's' : ''}
+                </Typography>
+              )}
             </View>
 
             {/* Arrivée (Droite) */}
@@ -424,6 +437,15 @@ const styles = StyleSheet.create({
   dotStart: {
     width: 6, height: 6, borderRadius: 3,
     backgroundColor: colors.border,
+  },
+  waypointsDots: {
+    flexDirection: 'row',
+    gap: 3,
+    marginHorizontal: 4,
+  },
+  wpDotTiny: {
+    width: 4, height: 4, borderRadius: 2,
+    backgroundColor: colors.warning,
   },
   indicator: {
     position: 'absolute', bottom: 0, left: 0, right: spacing.xl,
