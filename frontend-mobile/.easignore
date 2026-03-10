@@ -1,0 +1,8 @@
+node_modules
+.expo
+**/android/build
+**/ios/build
+.gradle
+dist
+web
+.DS_Store

@@ -8,10 +8,12 @@ import { useBookingNotifications } from '../hooks/useBookingNotifications';
 import AuthStack from './AuthStack';
 import PassengerTabs from './PassengerTabs';
 import DriverTabs from './DriverTabs';
+import VerificationStack from './VerificationStack';
 
 // Shared/Common Screens (Organized by primary role)
 import SplashScreen from '../screens/SplashScreen';
 import AuthFlowScreen from '../screens/auth/AuthFlowScreen';
+import { VerificationModal } from '../components/shared/VerificationModal';
 import TripDetailsScreen from '../screens/passenger/TripDetailsScreen';
 import BookingScreen from '../screens/passenger/BookingScreen';
 import TicketScreen from '../screens/passenger/TicketScreen';
@@ -66,94 +68,104 @@ const AppNavigator = () => {
   };
 
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {renderRoleStack()}
+    <>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {renderRoleStack()}
 
-      {/* Context-Specific Stacks (No crossover logic inside screens) */}
-      <Stack.Group screenOptions={{ headerShown: true }}>
-        <Stack.Screen
-          name="TripDetails"
-          component={TripDetailsScreen}
-          options={{ title: 'Détails du trajet' }}
-        />
-        <Stack.Screen
-          name="SearchResults"
-          component={SearchResultsScreen}
-          options={{ title: 'Résultats' }}
-        />
-        <Stack.Screen
-          name="Booking"
-          component={BookingScreen}
-          options={{ title: 'Réservation' }}
-        />
-        <Stack.Screen
-          name="Ticket"
-          component={TicketScreen}
-          options={{ title: 'Mon billet' }}
-        />
-        <Stack.Screen
-          name="DriverVehicles"
-          component={DriverVehiclesScreen}
-          options={{ title: 'Mes véhicules' }}
-        />
-        <Stack.Screen
-          name="AddVehicle"
-          component={AddVehicleScreen}
-          options={{ title: 'Ajouter un véhicule' }}
-        />
-        <Stack.Screen
-          name="EditVehicle"
-          component={EditVehicleScreen}
-          options={{ title: 'Modifier le véhicule' }}
-        />
-        <Stack.Screen
-          name="ChatDetail"
-          component={ChatDetailScreen}
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="DriverDocuments"
-          component={DriverDocumentsScreen}
-          options={{ title: 'Documents' }}
-        />
-        <Stack.Screen
-          name="TechnicalVerification"
-          component={TechnicalVerificationScreen}
-          options={{ title: 'Vérification technique' }}
-        />
-        <Stack.Screen
-          name="CreateTripRequest"
-          component={CreateTripRequestScreen}
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="DriverEarnings"
-          component={EarningsScreen}
-          options={{ title: 'Mes gains' }}
-        />
-        <Stack.Screen
-          name="TripRequests"
-          component={TripRequestsScreen}
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="VTC"
-          component={PassengerHomeScreen}
-          options={{ headerShown: false }}
-        />
-        <Stack.Screen
-          name="VoyageSearch"
-          component={VoyageSearchScreen}
-          options={{ headerShown: false }}
-        />
-      </Stack.Group>
+        {/* Context-Specific Stacks (No crossover logic inside screens) */}
+        <Stack.Group screenOptions={{ headerShown: true }}>
+          <Stack.Screen
+            name="TripDetails"
+            component={TripDetailsScreen}
+            options={{ title: 'Détails du trajet' }}
+          />
+          <Stack.Screen
+            name="SearchResults"
+            component={SearchResultsScreen}
+            options={{ title: 'Résultats' }}
+          />
+          <Stack.Screen
+            name="Booking"
+            component={BookingScreen}
+            options={{ title: 'Réservation' }}
+          />
+          <Stack.Screen
+            name="Ticket"
+            component={TicketScreen}
+            options={{ title: 'Mon billet' }}
+          />
+          <Stack.Screen
+            name="DriverVehicles"
+            component={DriverVehiclesScreen}
+            options={{ title: 'Mes véhicules' }}
+          />
+          <Stack.Screen
+            name="AddVehicle"
+            component={AddVehicleScreen}
+            options={{ title: 'Ajouter un véhicule' }}
+          />
+          <Stack.Screen
+            name="EditVehicle"
+            component={EditVehicleScreen}
+            options={{ title: 'Modifier le véhicule' }}
+          />
+          <Stack.Screen
+            name="ChatDetail"
+            component={ChatDetailScreen}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="DriverDocuments"
+            component={DriverDocumentsScreen}
+            options={{ title: 'Documents' }}
+          />
+          <Stack.Screen
+            name="TechnicalVerification"
+            component={TechnicalVerificationScreen}
+            options={{ title: 'Vérification technique' }}
+          />
+          <Stack.Screen
+            name="CreateTripRequest"
+            component={CreateTripRequestScreen}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="DriverEarnings"
+            component={EarningsScreen}
+            options={{ title: 'Mes gains' }}
+          />
+          <Stack.Screen
+            name="TripRequests"
+            component={TripRequestsScreen}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="TripManage"
+            component={TripManageScreen}
+            options={{ title: 'Gérer le trajet' }}
+          />
+          <Stack.Screen
+            name="VTC"
+            component={PassengerHomeScreen}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="VoyageSearch"
+            component={VoyageSearchScreen}
+            options={{ headerShown: false }}
+          />
+        </Stack.Group>
 
-      <Stack.Screen
-        name="TripManage"
-        component={TripManageScreen}
-        options={{ headerShown: false }}
-      />
-    </Stack.Navigator>
+        <Stack.Screen
+          name="Verification"
+          component={VerificationStack}
+          options={{ headerShown: false, presentation: 'fullScreenModal' }}
+        />
+      </Stack.Navigator>
+
+      {/* Global Modals */}
+      <VerificationModal />
+    </>
   );
 };
 

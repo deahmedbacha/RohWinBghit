@@ -68,6 +68,7 @@ const WilayasController = require('./controllers/wilayas.controller');
 const EarningsController = require('./controllers/earnings.controller');
 const RatingsController = require('./controllers/ratings.controller');
 const RidesController = require('./controllers/rides.controller');
+const VerificationController = require('./controllers/verification.controller');
 
 // ---------------------------------------------
 // Route Factories
@@ -86,6 +87,7 @@ const wilayasRoutes = require('./routes/wilayas.routes');
 const earningsRoutes = require('./routes/earnings.routes');
 const ratingsRoutes = require('./routes/ratings.routes');
 const ridesRoutes = require('./routes/rides.routes');
+const verificationRoutes = require('./routes/verification.routes');
 
 // =============================================
 // App Setup
@@ -212,6 +214,7 @@ const wilayasController = new WilayasController(deps);
 const earningsController = new EarningsController(deps);
 const ratingsController = new RatingsController(deps);
 const ridesController = new RidesController(deps);
+const verificationController = new VerificationController(deps);
 
 // =============================================
 // Routes
@@ -246,6 +249,7 @@ app.use(`${apiPrefix}/wilayas`, wilayasRoutes(wilayasController));
 app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));
 app.use(`${apiPrefix}/ratings`, ratingsRoutes(ratingsController));
 app.use(`${apiPrefix}/rides`, ridesRoutes(ridesController));
+app.use(`${apiPrefix}/verification`, verificationRoutes(verificationController, { upload }));
 
 // Error handling
 app.use(notFoundHandler);

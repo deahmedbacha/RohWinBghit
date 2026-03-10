@@ -44,6 +44,7 @@ import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbo
 import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
 import http from '../../services/http';
+import { useUserStore } from '../../store/userStore';
 
 
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -83,6 +84,7 @@ const D = {
 const PublishTripScreen = () => {
     const navigation = useNavigation<any>();
     const queryClient = useQueryClient();
+    const { identityStatus, showVerificationModal } = useUserStore();
     const [step, setStep] = useState(1);
 
     // Form State
@@ -966,6 +968,11 @@ const PublishTripScreen = () => {
                         if (publishMutation.isPending) return;
 
                         if (step === 4) {
+                            if (identityStatus !== 'verified') {
+                                showVerificationModal();
+                                return;
+                            }
+
                             // Validations
                             if (!formData.from || !formData.to) {
                                 Alert.alert('Attention', 'Veuillez sélectionner une ville de départ et une destination.');

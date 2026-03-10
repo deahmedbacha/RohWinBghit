@@ -4,6 +4,7 @@
 const { Router } = require('express');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate, optionalAuth } = require('../middlewares/auth.middleware');
+const requireVerified = require('../middlewares/verification.middleware');
 const { createTripSchema, updateTripSchema, cancelTripSchema } = require('../validators/trip.validator');
 
 module.exports = (controller) => {
@@ -14,7 +15,7 @@ module.exports = (controller) => {
     router.get('/requests', authenticate, controller.getRequests);      // driver: see passenger requests on their route
     router.post('/request', authenticate, controller.createRequest);    // passenger: publish a trip request
     router.get('/:id', optionalAuth, controller.getById);
-    router.post('/', authenticate, validate(createTripSchema), controller.create);
+    router.post('/', authenticate, requireVerified, validate(createTripSchema), controller.create);
     router.put('/:id', authenticate, validate(updateTripSchema), controller.update);
     router.delete('/:id', authenticate, controller.delete);
     router.post('/:id/cancel', authenticate, validate(cancelTripSchema), controller.cancel);

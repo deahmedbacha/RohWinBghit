@@ -63,7 +63,7 @@ const DriverTripsScreen = () => {
 
     const TripTicket = ({ item }: { item: any }) => {
         // Couleurs selon statut
-        let statusColor = colors.success;
+        let statusColor: string = colors.success;
         let StatusIcon = CheckCircle2;
         let statusLabel = "ACTIF";
 

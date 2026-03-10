@@ -45,6 +45,7 @@ import { Button } from '../../components/common/Button';
 import { LoadingState, ErrorState } from '../../components/common/States';
 import { tripsApi, reviewsApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { useUserStore } from '../../store/userStore';
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
 import http from '../../services/http';
 
@@ -65,6 +66,7 @@ const TripDetailsScreen = () => {
     const navigation = useNavigation<any>();
     const insets = useSafeAreaInsets();
     const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+    const { identityStatus, showVerificationModal } = useUserStore();
     const { tripId } = (route.params as { tripId: string }) || {};
     const [seats, setSeats] = useState(1);
     const scrollY = useRef(new Animated.Value(0)).current;
@@ -143,6 +145,12 @@ const TripDetailsScreen = () => {
             );
             return;
         }
+
+        if (identityStatus !== 'verified') {
+            showVerificationModal();
+            return;
+        }
+
         navigation.navigate('Booking', { tripId, seats, trip });
     };
 

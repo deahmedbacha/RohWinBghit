@@ -102,7 +102,7 @@ const TripsScreen = () => {
     if (!trip) return null;
 
     // Couleurs selon statut
-    let statusColor = colors.success;
+    let statusColor: string = colors.success;
     let StatusIcon = CheckCircle2;
     let statusLabel = "CONFIRMÉ";
 

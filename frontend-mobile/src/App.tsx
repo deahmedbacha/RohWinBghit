@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LogBox } from 'react-native';
 import { Provider as PaperProvider } from 'react-native-paper';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Font from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
@@ -19,6 +19,8 @@ LogBox.ignoreLogs([
 ]);
 
 const queryClient = new QueryClient();
+
+export const navigationRef = createNavigationContainerRef<any>();
 
 export default function App() {
     const [appIsReady, setAppIsReady] = useState(false);
@@ -60,7 +62,7 @@ export default function App() {
     return (
         <QueryClientProvider client={queryClient}>
             <PaperProvider theme={theme}>
-                <NavigationContainer>
+                <NavigationContainer ref={navigationRef}>
                     <AppNavigator />
                 </NavigationContainer>
             </PaperProvider>

@@ -6,7 +6,11 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "MAPBOX_DOWNLOADS_TOKEN": "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tNzNrcXNhMGl5YTJzc2c3MXdsdzV2byJ9.mIhIf4isE7u2DRwWx7TmHQ",
+        "RNMAPBOX_MAPS_DOWNLOAD_TOKEN": "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tNzNrcXNhMGl5YTJzc2c3MXdsdzV2byJ9.mIhIf4isE7u2DRwWx7TmHQ"
+      }
     },
     "preview": {
       "distribution": "internal"

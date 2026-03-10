@@ -51,6 +51,7 @@ import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { useAuthStore } from '../../store/authStore';
 import { useQuery } from '@tanstack/react-query';
+import { VerificationBanner } from '../../components/shared/VerificationBanner';
 
 const { width, height } = Dimensions.get('window');
 
@@ -178,7 +179,11 @@ const VoyageSearchScreen = () => {
                     </TouchableOpacity>
                 </View>
 
+                {/* --- VERIFICATION BANNER --- */}
+                <VerificationBanner />
+
                 {/* --- SEARCH CARD --- */}
+
                 <View style={styles.searchCardContainer}>
                     <View style={styles.premiumCard}>
 
