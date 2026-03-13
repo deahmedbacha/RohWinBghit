@@ -1,7 +1,8 @@
-node_modules
-.expo
-android
-ios
-dist
-web
+node_modules/
+.expo/
+android/
+ios/
+dist/
+web-build/
 .DS_Store
+*.env
