@@ -35,6 +35,14 @@ http.interceptors.request.use(
         if (token && config.headers) {
             config.headers.Authorization = `Bearer ${token}`
         }
+
+        // Axios + React Native FormData bug fix:
+        // Removing manual Content-Type lets Fetch auto-generate the multipart boundary!
+        if (config.data instanceof FormData && config.headers) {
+            delete config.headers['Content-Type'];
+            delete config.headers['content-type'];
+        }
+
         return config
     },
     (error) => {

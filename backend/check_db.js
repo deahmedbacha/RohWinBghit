@@ -1,16 +1,19 @@
-const knex = require('knex')(require('./knexfile').development);
+const knex = require('knex');
+const dbConfig = require('./src/config/database');
+const db = knex(dbConfig);
 
 async function check() {
   try {
-    const trips = await knex('trips').orderBy('created_at', 'desc').limit(2);
-    console.log("Recent Trips:", JSON.stringify(trips.map(t => ({ id: t.id, from: t.from_city, to: t.to_city })), null, 2));
-    
-    const waypoints = await knex('trip_waypoints').select('*');
-    console.log("All Waypoints:", JSON.stringify(waypoints, null, 2));
-  } catch(e) {
+    const users = await db('users').orderBy('created_at', 'desc').limit(3).select('id', 'email', 'phone');
+    console.log('Latest Users:', JSON.stringify(users, null, 2));
+
+    const verifications = await db('identity_verifications').orderBy('created_at', 'desc').limit(5);
+    console.log('Latest Verifications:', JSON.stringify(verifications, null, 2));
+  } catch (e) {
     console.error(e);
   } finally {
-    await knex.destroy();
+    process.exit();
   }
 }
+
 check();

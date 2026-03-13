@@ -12,6 +12,8 @@ module.exports = (controller, { upload }) => {
         { name: 'back', maxCount: 1 }
     ]), controller.uploadId);
 
+    router.post('/detect-face', authenticate, upload.single('image'), controller.detectFace);
+
     router.post('/submit-selfie', authenticate, upload.single('selfie'), controller.submitSelfie);
 
     router.get('/status', authenticate, controller.getStatus);

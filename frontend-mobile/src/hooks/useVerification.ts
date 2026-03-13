@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { Platform } from 'react-native';
 import api from '../services/api';
 import { useUserStore } from '../store/userStore';
+import { useAuthStore } from '../store/authStore';
+import { API_URL } from '../constants/config';
 
 export const useVerification = () => {
     const [isLoading, setIsLoading] = useState(false);
@@ -21,25 +24,44 @@ export const useVerification = () => {
 
     const uploadIdDocuments = async (frontUri: string, backUri: string, idNumber: string) => {
         setIsLoading(true);
+        console.log('--- [DEBUG uploadIdDocuments] ---');
+        console.log('Front URI:', frontUri);
+        console.log('Back URI:', backUri);
         try {
             const formData = new FormData();
+
+            const formatUri = (uri: string) => {
+                if (Platform.OS === 'android' && !uri.startsWith('file://')) return `file://${uri}`;
+                return uri;
+            };
+
             formData.append('front', {
-                uri: frontUri,
+                uri: formatUri(frontUri),
                 type: 'image/jpeg',
                 name: 'front.jpg',
             } as any);
 
             formData.append('back', {
-                uri: backUri,
+                uri: formatUri(backUri),
                 type: 'image/jpeg',
                 name: 'back.jpg',
             } as any);
 
             formData.append('idNumber', idNumber);
 
-            await api.post('/verification/upload-id', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
+            const token = useAuthStore.getState().accessToken;
+            const res = await fetch(`${API_URL}/verification/upload-id`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
             });
+
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                console.error('Server error upload ID:', errorData);
+                throw new Error(errorData.message || 'Failed to upload ID');
+            }
+
             return true;
         } catch (error) {
             console.error('Failed to upload ID docs', error);
@@ -51,21 +73,36 @@ export const useVerification = () => {
 
     const submitSelfie = async (selfieUri: string) => {
         setIsLoading(true);
+        console.log('--- [DEBUG submitSelfie] ---');
+        console.log('Selfie URI:', selfieUri);
         try {
             const formData = new FormData();
+
+            const formattedUri = Platform.OS === 'android' && !selfieUri.startsWith('file://')
+                ? `file://${selfieUri}`
+                : selfieUri;
+
             formData.append('selfie', {
-                uri: selfieUri,
+                uri: formattedUri,
                 type: 'image/jpeg',
                 name: 'selfie.jpg',
             } as any);
 
-            const response = await api.post('/verification/submit-selfie', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-                timeout: 25000,
+            const token = useAuthStore.getState().accessToken;
+            const res = await fetch(`${API_URL}/verification/submit-selfie`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
             });
 
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.message || 'Failed to submit selfie');
+            }
+            const data = await res.json();
+
             await refreshVerificationStatus();
-            return response.data?.data;
+            return data?.data;
         } catch (error) {
             console.error('Failed to submit selfie', error);
             throw error;
@@ -83,11 +120,17 @@ export const useVerification = () => {
                 name: 'frame.jpg',
             } as any);
 
-            const response = await api.post('/verification/detect-face', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-                timeout: 3000,
+            const token = useAuthStore.getState().accessToken;
+            const res = await fetch(`${API_URL}/verification/detect-face`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
             });
-            return response.data?.data;
+
+            if (!res.ok) throw new Error('Face detection failed');
+            const data = await res.json();
+
+            return data?.data;
         } catch (error) {
             // silent fail for live tracking
             return null;

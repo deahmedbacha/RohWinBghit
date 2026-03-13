@@ -55,6 +55,10 @@ class VerificationController {
         try {
             const userId = req.user.userId;
             const { idNumber } = req.body;
+            console.log('--- [DEBUG uploadId] ---');
+            console.log('UserId:', userId);
+            console.log('idNumber:', idNumber);
+            console.log('Files:', req.files ? Object.keys(req.files) : 'null');
 
             if (!req.files || !req.files.front || !req.files.back) {
                 return ResponseUtil.error(res, 'Front and back ID images required', 400);
@@ -81,8 +85,40 @@ class VerificationController {
 
             ResponseUtil.success(res, { success: true }, 'ID uploaded successfully');
         } catch (error) {
-            console.error('Upload ID error:', error);
-            ResponseUtil.error(res, 'Failed to upload ID');
+            console.error('CRASH Upload ID error:', error);
+            ResponseUtil.error(res, 'Failed to upload ID: ' + error.message);
+        }
+    };
+
+    detectFace = async (req, res) => {
+        try {
+            if (!req.file) return ResponseUtil.error(res, 'Image required', 400);
+
+            const framePath = req.file.path;
+            const form = new FormData();
+            form.append('image', fs.createReadStream(framePath));
+
+            try {
+                const response = await axios.post(`${AI_SERVICE_URL}/detect-face`, form, {
+                    headers: form.getHeaders(),
+                    timeout: 5000
+                });
+
+                // Cleanup temp frame immediately to save disk (called every second)
+                fs.unlink(framePath, (err) => {
+                    if (err) console.error('Failed to clear temp frame:', err);
+                });
+
+                return ResponseUtil.success(res, response.data, 'Face detection result');
+            } catch (aiError) {
+                // Cleanup temp frame
+                fs.unlink(framePath, () => { });
+                console.error('AI Service Error (Detect):', aiError.message);
+                return ResponseUtil.error(res, 'Face analysis service unreachable', 503);
+            }
+        } catch (error) {
+            console.error('Detect face error:', error);
+            ResponseUtil.error(res, 'Failed to detect face');
         }
     };
 

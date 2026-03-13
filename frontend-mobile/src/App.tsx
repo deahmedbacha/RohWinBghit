@@ -5,6 +5,13 @@ import { NavigationContainer, createNavigationContainerRef } from '@react-naviga
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as Font from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
+
+// Prevent Reanimated from warning about shared value reads during render
+configureReanimatedLogger({
+    level: ReanimatedLogLevel.warn,
+    strict: false,
+});
 
 import AppNavigator from './navigation/AppNavigator';
 import { theme } from './constants/theme';

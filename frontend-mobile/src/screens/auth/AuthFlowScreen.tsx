@@ -176,13 +176,6 @@ const AuthFlowScreen: React.FC = () => {
                 });
                 updateUser(data.data.user);
             }
-
-            setTimeout(() => {
-                if (navigationRef.isReady()) {
-                    navigationRef.navigate('Verification' as any, { screen: 'VerificationIntro' });
-                }
-            }, 300);
-
         } catch (e: any) {
             Alert.alert('Erreur', e.message || 'Une erreur est survenue');
         } finally {

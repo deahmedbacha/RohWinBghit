@@ -58,7 +58,7 @@ export const IDCardCaptureScreen = () => {
             // Both captured, proceed to upload
             try {
                 await uploadIdDocuments(frontUri!, previewUri!, 'ID_PENDING_OCR');
-                navigation.navigate('Verification', { screen: 'FaceCapture' });
+                navigation.navigate('FaceCapture');
             } catch (e) {
                 // error handled by hook
             }

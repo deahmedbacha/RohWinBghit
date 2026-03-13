@@ -14,6 +14,8 @@ export interface User {
   avatarUrl?: string
   role: 'passenger' | 'driver' | 'admin'
   isVerified: boolean
+  identityStatus?: 'unverified' | 'pending' | 'verified' | 'rejected'
+  identityRejectionReason?: string | null
   verificationStatus?: 'pending' | 'approved' | 'rejected'
   vehicleId?: string
 }
@@ -25,6 +27,7 @@ interface AuthState {
   accessToken: string | null
   refreshToken: string | null
   hasSeenOnboarding: boolean
+  hasSkippedVerification: boolean
 
   // Actions
   setUser: (user: User | null) => void
@@ -34,6 +37,7 @@ interface AuthState {
   updateUser: (updates: Partial<User>) => void
   setLoading: (loading: boolean) => void
   setHasSeenOnboarding: (value: boolean) => void
+  setHasSkippedVerification: () => void
   initializeAuth: () => Promise<void>
   checkAuth: () => Promise<void>
 }
@@ -47,6 +51,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       hasSeenOnboarding: false,
+      hasSkippedVerification: false,
 
       setUser: (user) => set({ user, isAuthenticated: !!user }),
 
@@ -87,6 +92,8 @@ export const useAuthStore = create<AuthState>()(
       setLoading: (isLoading) => set({ isLoading }),
 
       setHasSeenOnboarding: (value) => set({ hasSeenOnboarding: value }),
+
+      setHasSkippedVerification: () => set({ hasSkippedVerification: true }),
 
       initializeAuth: async () => {
         try {

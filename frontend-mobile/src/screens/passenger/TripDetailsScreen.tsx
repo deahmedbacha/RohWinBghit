@@ -52,7 +52,7 @@ import http from '../../services/http';
 const { width, height } = Dimensions.get('window');
 
 const D = {
-    primary: '#8b0000', // Bordeaux
+    primary: colors.primary, // Vert Émeraude Signature du thème
     bg: '#F1F5F4',
     dark: '#1E293B',
     emerald: '#10B981',
@@ -369,7 +369,7 @@ const TripDetailsScreen = () => {
                     <View style={styles.driverSection}>
                         <View style={styles.driverProfileRow}>
                             <Image
-                                source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.fullName}&background=8b0000&color=fff` }}
+                                source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.fullName}&background=46C96B&color=fff` }}
                                 style={styles.driverAvatar}
                             />
                             <View style={styles.driverMeta}>
@@ -508,9 +508,18 @@ const styles = StyleSheet.create({
     profileLink: { paddingHorizontal: 8 },
     reserveBtn: {
         backgroundColor: D.primary,
-        height: 64, borderRadius: 20,
-        flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
-        ...shadows.primary, shadowColor: D.primary, shadowOpacity: 0.3
+        height: 64,
+        borderRadius: 20,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 10,
+        // Correction de l'ombre pour utiliser le vert émeraude du thème
+        shadowColor: D.primary,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.35,
+        shadowRadius: 15,
+        elevation: 8,
     },
     scrollContent: {
         paddingBottom: 120,

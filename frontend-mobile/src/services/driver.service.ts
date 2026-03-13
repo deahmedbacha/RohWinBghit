@@ -14,7 +14,5 @@ export const vehiclesApi = {
 
     delete: (id: string) => http.delete(`/vehicles/${id}`),
 
-    uploadImage: (formData: FormData) => http.post('/vehicles/upload-image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-    }),
+    uploadImage: (formData: FormData) => http.post('/vehicles/upload-image', formData),
 }

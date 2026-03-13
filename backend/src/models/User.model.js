@@ -260,6 +260,8 @@ class UserModel {
       hasCar: sanitized.has_car,
       hasLicenseTwoYears: sanitized.has_license_two_years,
       isVerified: sanitized.is_verified,
+      identityStatus: sanitized.identity_status,
+      identityRejectionReason: sanitized.identity_rejection_reason,
       verificationStatus: sanitized.verification_status,
       identityCardFrontUrl: sanitized.identity_card_front_url,
       identityCardBackUrl: sanitized.identity_card_back_url,

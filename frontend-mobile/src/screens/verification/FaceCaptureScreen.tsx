@@ -49,12 +49,12 @@ export const FaceCaptureScreen = () => {
         let interval: NodeJS.Timeout;
 
         const checkLiveFrame = async () => {
-            if (!cameraRef.current || isProcessing || currentStep > totalSteps) return;
+            if (!cameraRef.current || isProcessing || currentStep >= totalSteps) return;
 
             try {
                 const photo = await cameraRef.current.takePictureAsync({
-                    quality: 0.5, // increased for better detection
-                    skipProcessing: false, // ensure correct orientation/processing
+                    quality: 0.3, // 0.3 speed/quality balance
+                    skipProcessing: false, // Must be false to ensure valid JPEG
                     base64: false
                 });
 
@@ -87,8 +87,8 @@ export const FaceCaptureScreen = () => {
             }
         };
 
-        if (permission?.granted && !isProcessing && currentStep <= totalSteps) {
-            interval = setInterval(checkLiveFrame, 1000); // Check every 1s
+        if (permission?.granted && !isProcessing && currentStep < totalSteps) {
+            interval = setInterval(checkLiveFrame, 1500); // Check every 1.5s
         }
 
         return () => clearInterval(interval);
@@ -102,12 +102,11 @@ export const FaceCaptureScreen = () => {
             const finalPhoto = await cameraRef.current.takePictureAsync({ quality: 0.8 });
             if (finalPhoto) {
                 await submitSelfie(finalPhoto.uri);
-                navigation.navigate('Verification', { screen: 'VerificationPending' });
+                navigation.navigate('VerificationPending');
             }
         } catch (e: any) {
-            navigation.navigate('Verification', {
-                screen: 'VerificationRejected',
-                params: { reason: e.response?.data?.message || 'Verification a échoué' }
+            navigation.navigate('VerificationRejected', {
+                reason: e.response?.data?.message || 'Verification a échoué'
             });
         } finally {
             setIsProcessing(false);
@@ -204,7 +203,7 @@ export const FaceCaptureScreen = () => {
                                 onPress={() => {
                                     setOvalState('pending');
                                     setErrorMessage('يرجى وضع وجهك في الإطار');
-                                    setCurrentStep(1);
+                                    setCurrentStep(0);
                                 }}
                                 variant="outline"
                                 loading={isProcessing}
