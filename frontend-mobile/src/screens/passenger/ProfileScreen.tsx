@@ -19,28 +19,28 @@ import {
     Lock,
     CreditCard,
     Bell,
-    Languages,
     Moon,
     HelpCircle,
-    FileText,
     LogOut,
     Camera,
     CheckCircle2,
     ChevronRight,
-    Star,
-    Car,
-    Award,
+    FileText,
     ShieldCheck,
     Settings,
-    MapPin
+    MapPin,
+    History,
+    Languages,
+    Wallet,
+    ShoppingBag,
+    Star
 } from 'lucide-react-native';
 import { colors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { useAuthStore } from '../../store/authStore';
 
 const ProfileScreen = () => {
-    const user = useAuthStore(state => state.user);
-    const logout = useAuthStore(state => state.logout);
+    const { user, logout } = useAuthStore();
     const navigation = useNavigation<any>();
     const [notifications, setNotifications] = useState(true);
     const [darkMode, setDarkMode] = useState(false);
@@ -61,18 +61,22 @@ const ProfileScreen = () => {
         }
     };
 
-    const handleMenuPress = (itemId: string) => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        console.log('Menu Press:', itemId);
-    };
+    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : 'Passager';
 
     const menuSections = [
         {
-            title: 'Mon Compte',
+            title: 'Mon Activité',
+            items: [
+                { id: 'bookings', label: 'Mes Réservations', icon: Wallet, color: colors.primary },
+                { id: 'history', label: 'Historique des trajets', icon: History, color: colors.info },
+            ]
+        },
+        {
+            title: 'Compte & Sécurité',
             items: [
                 { id: 'edit', label: 'Modifier le profil', icon: User, color: colors.primary },
-                { id: 'security', label: 'Sécurité & Mot de passe', icon: Lock, color: colors.warning },
-                { id: 'payments', label: 'Méthodes de paiement', icon: CreditCard, color: colors.info },
+                { id: 'payments', label: 'Moyens de paiement', icon: CreditCard, color: colors.warning },
+                { id: 'security', label: 'Sécurité & Mot de passe', icon: Lock, color: colors.success },
             ]
         },
         {
@@ -87,16 +91,27 @@ const ProfileScreen = () => {
             title: 'Assistance',
             items: [
                 { id: 'help', label: 'Centre d\'aide', icon: HelpCircle, color: colors.textSecondary },
-                { id: 'terms', label: 'Conditions d\'utilisation', icon: FileText, color: colors.textSecondary },
+                { id: 'terms', label: 'Conditions & Légal', icon: FileText, color: colors.textSecondary },
             ]
         }
     ];
 
+    const handleMenuPress = (itemId: string) => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        switch (itemId) {
+            case 'bookings': navigation.navigate('MyBookings'); break;
+            case 'history': navigation.navigate('TripHistory'); break;
+            case 'edit': navigation.navigate('EditProfile'); break;
+            default: console.log('Press:', itemId);
+        }
+    };
+
     return (
         <View style={styles.container}>
+            {/* Premium Background */}
             <Image
-                source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                source={require('../../Image/background.png')}
+                style={[StyleSheet.absoluteFill, { opacity: 0.35 }]}
                 contentFit="cover"
             />
 
@@ -105,13 +120,13 @@ const ProfileScreen = () => {
                 <View style={styles.headerContainer}>
                     <View style={styles.glassOverlay}>
                         <LinearGradient
-                            colors={[colors.primary, colors.primaryDark || colors.primary]}
+                            colors={['rgba(50, 168, 85, 0.85)', 'rgba(22, 101, 52, 0.95)']}
                             style={styles.headerGradient}
                         />
-                        <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
+                        <BlurBox intensity={80} tint="dark" style={StyleSheet.absoluteFill} />
                     </View>
                     <View style={styles.headerTop}>
-                        <Typography variant="sectionTitle" color={colors.textWhite} style={{ fontWeight: '900' }}>Mon Profil</Typography>
+                        <Typography variant="sectionTitle" color={colors.white} style={[{ fontWeight: '900' }, styles.textShadow]}>Mon Profil</Typography>
                         <TouchableOpacity style={styles.settingsBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}>
                             <Settings size={22} color={colors.textWhite} />
                         </TouchableOpacity>
@@ -120,7 +135,7 @@ const ProfileScreen = () => {
                     <View style={styles.profileHero}>
                         <View style={styles.avatarWrapper}>
                             <Image
-                                source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}` }}
+                                source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${displayName}` }}
                                 style={styles.avatar}
                                 contentFit="cover"
                                 transition={200}
@@ -131,30 +146,28 @@ const ProfileScreen = () => {
                         </View>
                         <View style={styles.heroText}>
                             <View style={styles.nameRow}>
-                                <Typography variant="cardTitle" color={colors.textWhite}>
-                                    {user?.firstName} {user?.lastName}
-                                </Typography>
-                                <CheckCircle2 size={16} color={colors.textWhite} style={{ marginLeft: 6 }} />
+                                <Typography variant="cardTitle" color={colors.white} style={styles.textShadow}>{displayName}</Typography>
+                                <CheckCircle2 size={16} color={colors.white} style={{ marginLeft: 6 }} />
                             </View>
                             <View style={styles.locationRow}>
-                                <MapPin size={12} color={colors.textWhite + 'AA'} />
-                                <Typography variant="micro" color={colors.textWhite + 'AA'} style={{ marginLeft: 4 }}> Alger, Algérie</Typography>
+                                <MapPin size={12} color={colors.white} />
+                                <Typography variant="micro" color={colors.white} style={[{ marginLeft: 4 }, styles.textShadow]}>Membre Voyageur</Typography>
                             </View>
                         </View>
                     </View>
                 </View>
 
-                {/* 2. Stats & Level Card */}
+                {/* 2. Enhanced Stats Bar */}
                 <View style={styles.levelCard}>
                     <View style={styles.statsRow}>
                         <View style={styles.statItem}>
-                            <Typography variant="sectionTitle">4.9</Typography>
+                            <Typography variant="sectionTitle">4.8</Typography>
                             <Typography variant="micro" color={colors.textMuted}>Note</Typography>
                         </View>
                         <View style={styles.statDivider} />
                         <View style={styles.statItem}>
-                            <Typography variant="sectionTitle">158</Typography>
-                            <Typography variant="micro" color={colors.textMuted}>Trajets</Typography>
+                            <Typography variant="sectionTitle">32</Typography>
+                            <Typography variant="micro" color={colors.textMuted}>Voyages</Typography>
                         </View>
                         <View style={styles.statDivider} />
                         <View style={styles.statItem}>
@@ -164,8 +177,8 @@ const ProfileScreen = () => {
                     </View>
                     <View style={styles.levelProgress}>
                         <View style={styles.progressHeader}>
-                            <Typography variant="micro" style={{ fontWeight: '700' }}>PROGRESSION VERS PLATINE</Typography>
-                            <Typography variant="micro" color={colors.primary} style={{ fontWeight: '700' }}>85%</Typography>
+                            <Typography variant="micro" style={{ fontWeight: '700' }}>PROGRESSION VOYAGEUR</Typography>
+                            <Typography variant="micro" color={colors.primary} style={{ fontWeight: '700' }}>PLATINE À 85%</Typography>
                         </View>
                         <View style={styles.progressBarBg}>
                             <LinearGradient
@@ -176,7 +189,7 @@ const ProfileScreen = () => {
                             />
                         </View>
                         <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 8 }}>
-                            Plus que 12 trajets pour devenir membre Platine !
+                            Encore 5 voyages pour atteindre le statut Platine !
                         </Typography>
                     </View>
                 </View>
@@ -220,7 +233,7 @@ const ProfileScreen = () => {
                     ))}
                 </View>
 
-                {/* 4. Support & Logout */}
+                {/* 4. Logout & Footer */}
                 <View style={styles.footerActions}>
                     <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
                         <LogOut size={20} color={colors.danger} />
@@ -237,7 +250,7 @@ const ProfileScreen = () => {
                     </View>
 
                     <Typography variant="micro" color={colors.textMuted} align="center" style={styles.version}>
-                        Version 2.4.0 (Premium Experience)
+                        Version 2.4.0 (Premium Experience Edition)
                     </Typography>
                 </View>
             </ScrollView>
@@ -248,7 +261,7 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FAFAFA', // Or extremely light off-white so the zellige pattern 5% opacity shows through nicely without being dark
+        backgroundColor: colors.background,
     },
     scrollContent: {
         paddingBottom: 40,
@@ -260,13 +273,14 @@ const styles = StyleSheet.create({
     },
     headerGradient: {
         ...StyleSheet.absoluteFillObject,
-        opacity: 0.9,
+        opacity: 1,
     },
     glassOverlay: {
         ...StyleSheet.absoluteFillObject,
         borderBottomLeftRadius: 40,
         borderBottomRightRadius: 40,
         overflow: 'hidden',
+        backgroundColor: '#064E3B',
     },
     headerTop: {
         flexDirection: 'row',
@@ -279,7 +293,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.2)',
+        backgroundColor: 'rgba(255,255,255,0.25)',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -324,12 +338,14 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     levelCard: {
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: 'rgba(255, 255, 255, 0.85)',
         marginHorizontal: spacing.xl,
         marginTop: -50,
         borderRadius: radius.xxl,
         padding: spacing.xl,
         ...shadows.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.5)',
     },
     statsRow: {
         flexDirection: 'row',
@@ -380,11 +396,11 @@ const styles = StyleSheet.create({
         letterSpacing: 1.5,
     },
     sectionCard: {
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: 'rgba(255, 255, 255, 0.8)',
         borderRadius: radius.xxl,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: colors.border + '40',
+        borderColor: 'rgba(255, 255, 255, 0.4)',
     },
     menuItem: {
         flexDirection: 'row',
@@ -432,6 +448,11 @@ const styles = StyleSheet.create({
     version: {
         marginTop: spacing.xxl,
         marginBottom: spacing.lg,
+    },
+    textShadow: {
+        textShadowColor: 'rgba(0, 0, 0, 0.3)',
+        textShadowOffset: { width: 0, height: 1 },
+        textShadowRadius: 3,
     },
 });
 

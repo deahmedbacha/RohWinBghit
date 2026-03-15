@@ -36,6 +36,8 @@ import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
 import { LoadingState, EmptyState } from '../../components/common/States';
 import { tripsApi } from '../../services/api';
+import Mapbox, { MapboxCameraRef, reverseGeocode, isMapboxAvailable } from '../../services/mapbox';
+import { WILAYAS } from '../../constants/wilayas';
 
 const { width } = Dimensions.get('window');
 const TABS = ['Actifs', 'Terminés', 'Annulés'];
@@ -98,11 +100,29 @@ const DriverTripsScreen = () => {
                     </View>
 
                     <View style={styles.ticketBody}>
-                        <View style={{ alignItems: 'flex-start' }}>
+                        <View style={styles.ticketColumnLeft}>
                             <Typography variant="h2" style={styles.bigTime}>
                                 {item.departure?.time ? format(new Date(item.departure.time), 'HH:mm') : '08:00'}
                             </Typography>
-                            <Typography variant="bodyBold" color={colors.textPrimary}>{item.from?.city || item.from_city}</Typography>
+                            {(() => {
+                                const fromLoc = item.from || { city: item.from_city, wilayaId: item.fromWilayaId };
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === fromLoc.wilayaId);
+                                const wilayaName = wilaya ? wilaya.name : (fromLoc.city === 'Ma position actuelle' ? 'Position' : fromLoc.city);
+                                const rawCity = fromLoc.city;
+                                const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ flex: 1 }}>
+                                        <Typography variant="bodyBold" color={colors.textPrimary}>{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" color={colors.textMuted} style={{ marginTop: -2 }}>
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+                            })()}
                         </View>
 
                         <View style={styles.connector}>
@@ -113,9 +133,9 @@ const DriverTripsScreen = () => {
                             </View>
                             <ArrowRight size={14} color={colors.border} style={{ marginTop: 4 }} />
                         </View>
-
-                        <View style={{ alignItems: 'flex-end' }}>
-                            <Typography variant="h2" style={styles.bigTime}>
+                        
+                        <View style={styles.ticketColumnRight}>
+                            <Typography variant="h2" style={[styles.bigTime, { textAlign: 'right' }]}>
                                 {(() => {
                                     if (item.arrival?.time) return format(new Date(item.arrival.time), 'HH:mm');
                                     if (item.departure?.time && item.distance?.durationMinutes) {
@@ -125,7 +145,25 @@ const DriverTripsScreen = () => {
                                     return '--:--';
                                 })()}
                             </Typography>
-                            <Typography variant="bodyBold" color={colors.textPrimary}>{item.to?.city || item.to_city}</Typography>
+                            {(() => {
+                                const toLoc = item.to || { city: item.to_city, wilayaId: item.toWilayaId };
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === toLoc.wilayaId);
+                                const wilayaName = wilaya ? wilaya.name : (toLoc.city === 'Ma position actuelle' ? 'Position' : toLoc.city);
+                                const rawCity = toLoc.city;
+                                const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ alignItems: 'flex-end', flex: 1 }}>
+                                        <Typography variant="bodyBold" color={colors.textPrimary} align="right">{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" color={colors.textMuted} align="right" style={{ marginTop: -2 }}>
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+                            })()}
                         </View>
                     </View>
                 </View>
@@ -306,18 +344,27 @@ const styles = StyleSheet.create({
     },
     ticketBody: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: spacing.md,
+    },
+    ticketColumnLeft: {
+        flex: 1.2,
+        alignItems: 'flex-start',
+    },
+    ticketColumnRight: {
+        flex: 1.2,
+        alignItems: 'flex-end',
     },
     bigTime: {
         fontSize: 28,
-        fontWeight: '800',
+        fontWeight: '900',
         color: colors.textPrimary,
         lineHeight: 32,
     },
     connector: {
         alignItems: 'center',
-        width: 80,
+        width: 60,
     },
     line: {
         width: '100%', height: 2, backgroundColor: '#E2E8F0',

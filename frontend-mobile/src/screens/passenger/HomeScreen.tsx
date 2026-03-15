@@ -1,747 +1,584 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+/**
+ * HomeScreen.tsx
+ * Premium Home Experience with Nature Green theme and Zellige patterns.
+ */
+
+import React, { useState, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   View,
   TouchableOpacity,
-  Dimensions,
-  Platform,
   Animated,
+  Modal,
+  TextInput,
+  FlatList,
   StatusBar,
-  ScrollView,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useQuery } from '@tanstack/react-query';
-import { format } from 'date-fns';
-import { formatDateDDMonth } from '../../utils/date';
-import { wilayasApi, tripsApi } from '../../services/api';
 import {
-  Menu,
-  Bell,
-  Navigation,
-  Plus,
-  Minus,
-  ChevronRight,
-  Car,
+  Search,
   MapPin,
-  Home,
-  Briefcase,
-  Star as StarIcon,
-  Bus,
+  Calendar,
+  X,
+  Minus,
+  Plus,
   Users,
-  Star,
-  ArrowRight
+  ArrowUpDown,
+  Circle,
+  ChevronRight,
+  Bus,
+  Bell,
+  Sun,
+  Cloud,
+  Activity
 } from 'lucide-react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Mapbox, { isMapboxAvailable } from '../../services/mapbox';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { wilayasApi, tripsApi } from '../../services/api';
+import { LoadingState } from '../../components/common/States';
+import { colors as AppColors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
+import { Button } from '../../components/common/Button';
 import { useAuthStore } from '../../store/authStore';
+import { useQuery } from '@tanstack/react-query';
+import { VerificationBanner } from '../../components/shared/VerificationBanner';
+import { TripCard } from '../../components/trips/TripCard';
+import { Wilaya } from '../../types';
 
-const { width, height } = Dimensions.get('window');
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const user = useAuthStore((state) => state.user);
   const insets = useSafeAreaInsets();
-  const [mapCenter, setMapCenter] = useState<[number, number]>([3.0865, 36.7372]); // Alger
 
-  const { data: upcomingTrips, refetch } = useQuery({
-    queryKey: ['upcoming-trips'],
+  const [from, setFrom] = useState<Wilaya | null>(null);
+  const [to, setTo] = useState<Wilaya | null>(null);
+  const [date, setDate] = useState(new Date());
+  const [seats, setSeats] = useState(1);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [selectionType, setSelectionType] = useState<'from' | 'to'>('from');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [seatsModalVisible, setSeatsModalVisible] = useState(false);
+
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const { data: recentTrips, isLoading: isTripsLoading, isError: isTripsError } = useQuery({
+    queryKey: ['recent-trips'],
     queryFn: async () => {
-      const res = await tripsApi.search({ limit: 5 });
-      return res.data?.data || res.data;
-    },
-    refetchInterval: 15000, // Poll every 15 seconds
+      const res = await tripsApi.search({ limit: 3 });
+      const data = res.data?.data || res.data;
+      return Array.isArray(data) ? data : [];
+    }
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      refetch();
-    }, [refetch])
-  );
+  const { data: wilayasData, isLoading: leadsWilayas } = useQuery({
+    queryKey: ['wilayas'],
+    queryFn: async () => {
+      const res = await wilayasApi.getAll();
+      const data = res.data?.data || res.data;
+      return Array.isArray(data) ? data : [];
+    },
+  });
 
-  const handleModeSelect = (mode: 'vtc' | 'voyage') => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (mode === 'vtc') {
-      navigation.navigate('VTC');
-    } else {
-      navigation.navigate('VoyageSearch');
+  const filteredWilayas = useMemo(() => {
+    if (!wilayasData) return [];
+    return wilayasData.filter((w: any) =>
+      w.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      w.name_ar?.includes(searchQuery)
+    );
+  }, [wilayasData, searchQuery]);
+
+  const selectWilaya = (wilaya: any) => {
+    if (selectionType === 'from') setFrom(wilaya);
+    else setTo(wilaya);
+    setModalVisible(false);
+    setSearchQuery('');
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handleSearch = () => {
+    if (!from || !to) {
+      setModalVisible(true);
+      return;
     }
+    navigation.navigate('SearchResults', { from, to, date: format(date, 'yyyy-MM-dd'), seats });
   };
 
   return (
     <View style={styles.mainContainer}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      {/* ── PREMIUM BACKGROUND LAYERS ── */}
-      <View style={StyleSheet.absoluteFill}>
-        {/* Layer 1 — Map or Base Color */}
-        {isMapboxAvailable() ? (
-          <Mapbox.MapView
-            style={StyleSheet.absoluteFill}
-            styleURL="mapbox://styles/mapbox/light-v11"
-            logoEnabled={false}
-            attributionEnabled={false}
-            compassEnabled={false}
-          >
-            <Mapbox.Camera
-              centerCoordinate={mapCenter}
-              zoomLevel={13}
-            />
-            <Mapbox.UserLocation visible animated />
-          </Mapbox.MapView>
-        ) : (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: '#F2F2F2' }]} />
-        )}
+      {/* --- PREMIUM BACKGROUND --- */}
+      <Image
+        source={require('../../Image/background.png')}
+        style={[StyleSheet.absoluteFill, { opacity: 0.3 }]}
+        contentFit="cover"
+      />
 
-        {/* Layer 2 — Subtle Tint */}
-        <View style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: '#F8FAF9', opacity: 0.3 }
-        ]} />
-
-        {/* Layer 3 — Image zellige (Visible) */}
-        <Image
-          source={require('../../Image/background.png')}
-          style={[StyleSheet.absoluteFill, { opacity: 0.25 }]}
-          contentFit="cover"
-        />
-
-        {/* Layer 4 — Bottom Fade (Translucide pour voir le motif) */}
-        <LinearGradient
-          colors={['transparent', 'rgba(242,242,242,0.5)']}
-          style={{
-            position: 'absolute',
-            bottom: 0, left: 0, right: 0,
-            height: 250,
-          }}
-        />
-
-        {/* Layer 5 — Top Fade (Translucide) */}
-        <LinearGradient
-          colors={['rgba(242,242,242,0.8)', 'transparent']}
-          style={{
-            position: 'absolute',
-            top: 0, left: 0, right: 0,
-            height: 160,
-          }}
-        />
-      </View>
-
-      {/* ── TOP HEADER ── */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <TouchableOpacity style={styles.headerIconBtn} onPress={() => navigation.openDrawer?.()}>
-          <Menu size={24} color={colors.primary} />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitleContainer}>
-          <View style={styles.pulseDot} />
-          <Typography variant="bodyBold" color={colors.textPrimary} style={{ fontSize: 16 }}>RohWinBghit</Typography>
-        </View>
-
-        <TouchableOpacity style={styles.headerIconBtn} onPress={() => navigation.navigate('Messages')}>
-          <Bell size={24} color="#0F172A" />
-        </TouchableOpacity>
-      </View>
-
-      {/* ── MAP CONTROLS ── */}
-      <View style={styles.mapControls}>
-        <TouchableOpacity style={styles.mapControlBtn}>
-          <Navigation size={22} color={colors.primary} />
-        </TouchableOpacity>
-
-        <View style={styles.zoomControls}>
-          <TouchableOpacity style={[styles.mapControlBtn, styles.zoomBtnTop]}>
-            <Plus size={22} color={colors.primary} />
-          </TouchableOpacity>
-          <View style={styles.zoomDivider} />
-          <TouchableOpacity style={[styles.mapControlBtn, styles.zoomBtnBottom]}>
-            <Minus size={22} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ── BOTTOM SHEET CONTENT ── */}
-      <View style={[styles.bottomSheet, { paddingBottom: insets.bottom + 80 }]}>
-        <View style={styles.sheetHandle} />
-
-        <Typography variant="h3" color={colors.textPrimary} style={styles.sheetTitle}>
-          Où souhaitez-vous aller ?
-        </Typography>
-
-        <View style={styles.cardsGrid}>
-          {/* VTC CARD */}
-          <TouchableOpacity
-            style={styles.modeCard}
-            activeOpacity={0.8}
-            onPress={() => handleModeSelect('vtc')}
-          >
-            <LinearGradient
-              colors={['rgba(255, 255, 255, 0.95)', 'rgba(242, 242, 242, 0.85)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.cardGradient, { borderColor: 'rgba(70, 201, 107, 0.2)' }]}
-            />
-            <View style={styles.cardContent}>
-              <View style={[styles.cardIconBox, { backgroundColor: '#0F172A' }]}>
-                <Car size={32} color="white" />
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
+        scrollEventThrottle={16}
+      >
+        {/* HEADER — Modern & Contextual */}
+        <View style={[styles.headerContainer, { paddingTop: insets.top + 8 }]}>
+          <View style={styles.headerMain}>
+            <View style={styles.headerBrand}>
+              <View style={styles.logoBox}>
+                <Image
+                  source={require('../../../assets/brand/app_icon.png')}
+                  style={{ width: 70, height: 70 }}
+                  contentFit="contain"
+                />
               </View>
-              <View style={styles.cardTexts}>
-                <Typography variant="bodyBold" color={colors.textPrimary} style={{ fontSize: 18 }}>VTC (Ville)</Typography>
-                <Typography variant="caption" color={colors.textSecondary}>Où allez-vous maintenant ?</Typography>
-              </View>
-              <ChevronRight size={20} color={colors.primary} />
-            </View>
-          </TouchableOpacity>
-
-          {/* VOYAGE CARD */}
-          <TouchableOpacity
-            style={styles.modeCard}
-            activeOpacity={0.8}
-            onPress={() => handleModeSelect('voyage')}
-          >
-            <LinearGradient
-              colors={['rgba(255, 255, 255, 0.95)', 'rgba(242, 242, 242, 0.85)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.cardGradient, { borderColor: 'rgba(70, 201, 107, 0.2)' }]}
-            />
-            <View style={styles.cardContent}>
-              <View style={[styles.cardIconBox, { backgroundColor: '#F1F5F9' }]}>
-                <Bus size={32} color="#0F172A" />
-              </View>
-              <View style={styles.cardTexts}>
-                <Typography variant="bodyBold" color={colors.textPrimary} style={{ fontSize: 18 }}>Voyage (Wilaya)</Typography>
-                <Typography variant="caption" color={colors.textSecondary}>Réserver un trajet inter-wilayas</Typography>
-              </View>
-              <ChevronRight size={20} color={colors.primary} />
-            </View>
-          </TouchableOpacity>
-        </View>
-
-        {/* QUICK ACCESS */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.quickAccessScroll}
-        >
-          <TouchableOpacity style={styles.quickChip}>
-            <Home size={18} color={colors.primary} />
-            <Typography variant="captionBold" color={colors.textPrimary}>Maison</Typography>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.quickChip}>
-            <Briefcase size={18} color={colors.primary} />
-            <Typography variant="captionBold" color={colors.textPrimary}>Travail</Typography>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.quickChip}>
-            <StarIcon size={18} color={colors.primary} />
-            <Typography variant="captionBold" color={colors.textPrimary}>Favoris</Typography>
-          </TouchableOpacity>
-        </ScrollView>
-
-        {/* ── UPCOMING DEPARTURES SECTION ── */}
-        <View style={styles.sectionHeader}>
-          <Typography variant="h3" color={colors.textPrimary} style={styles.sectionTitle}>Départs imminents</Typography>
-          <TouchableOpacity onPress={() => navigation.navigate('VoyageSearch')}>
-            <Typography variant="captionBold" color={colors.primary}>Voir tout</Typography>
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.upcomingScroll}
-        >
-          {upcomingTrips?.map((trip: any) => {
-            const availableSeats = trip.available_seats ?? trip.seats?.available ?? 0;
-            const isFull = availableSeats <= 0;
-            const isCompleted = trip.status === 'completed';
-            const isCancelled = trip.status === 'cancelled';
-            const isDisabled = isFull || isCompleted || isCancelled;
-
-            return (
-              <TouchableOpacity
-                key={trip.id}
-                style={[styles.departureCard, isDisabled && { opacity: 0.7 }]}
-                onPress={() => !isDisabled && navigation.navigate('TripDetails', { tripId: trip.id })}
-                disabled={isDisabled}
-              >
-                {/* ── PRICE BADGE RIGHT ── */}
-                <View style={styles.priceBadgeContainer}>
-                  <View style={[styles.priceBadge, isCancelled && { backgroundColor: '#FEE2E2' }, (isFull || isCompleted) && { backgroundColor: '#F1F5F9' }]}>
-                    <Typography variant="bodyBold" style={[styles.priceBadgeText, isCancelled && { color: '#EF4444' }, (isFull || isCompleted) && { color: colors.textMuted }]}>
-                      {isCancelled ? 'ANNULÉ' : (isFull || isCompleted) ? '—' : `${Number(trip.pricing?.perSeat || trip.price || 0).toFixed(2)} DA`}
-                    </Typography>
-                  </View>
-                </View>
-
-                {/* ── TOP SECTION (Driver & Vehicle) ── */}
-                <View style={styles.cardHeaderArea}>
-                  <View style={styles.avatarInitials}>
-                    <Typography variant="bodyBold" color="#64748B" style={{ fontSize: 20 }}>
-                      {trip.driver?.fullName?.substring(0, 2).toUpperCase() || 'BE'}
-                    </Typography>
-                  </View>
-                  <View style={styles.driverInfoText}>
-                    <Typography variant="bodyBold" style={{ fontSize: 18, color: '#1E293B', marginBottom: 4 }}>
-                      {trip.driver?.fullName || 'Bendine B.'}
-                    </Typography>
-                    <View style={styles.miniRating}>
-                      <Star size={14} fill="#FACC15" color="#FACC15" />
-                      <Typography variant="captionBold" color="#64748B">
-                        4.9 • {trip.vehicle?.model || 'Logan'}
-                      </Typography>
-                    </View>
-                  </View>
-                </View>
-
-                {/* ── DATE BADGE ── */}
-                <View style={styles.dateBadge}>
-                  <Typography variant="micro" style={styles.dateBadgeText}>
-                    {formatDateDDMonth(trip.departure_time)}
+              <View>
+                <Typography variant="cardTitle" style={styles.logoText}>
+                  RohWinBghit
+                </Typography>
+                {/* Weather Context */}
+                <View style={styles.weatherContext}>
+                  <Sun size={12} color="#F59E0B" />
+                  <Typography variant="micro" color="#64748B" style={{ marginLeft: 4 }}>
+                    Alger, 24°C • Ensoleillé
                   </Typography>
                 </View>
+              </View>
+            </View>
 
-                {/* ── TIMELINE SECTION ── */}
-                <View style={styles.timelineRow}>
-                  {/* Depart */}
-                  <View style={styles.timeCityBlock}>
-                    <Typography variant="h3" style={{ fontSize: 20, fontWeight: '900', color: '#1E293B' }}>
-                      {(() => {
-                        const raw = trip.departure?.time || trip.departure_time;
-                        try { return raw ? format(new Date(raw), 'HH:mm') : '08:00'; } catch { return '08:00'; }
-                      })()}
-                    </Typography>
-                    <Typography variant="micro" style={{ color: '#94A3B8', fontWeight: '800', marginTop: 4, textTransform: 'uppercase' }}>
-                      {trip.from?.city || 'ALGER'}
-                    </Typography>
-                  </View>
-
-                  {/* Line & Duration */}
-                  <View style={styles.timelineCenter}>
-                    {/* Duration Badge overlaps the line */}
-                    <View style={styles.durationBadge}>
-                      <Typography variant="micro" style={{ color: colors.primary, fontWeight: '800' }}>
-                        {(() => {
-                          const mins = trip.distance?.durationMinutes || trip.durationMinutes || 330; // default 5h30m
-                          const h = Math.floor(mins / 60);
-                          const m = mins % 60;
-                          return h > 0 ? `${h}h${m > 0 ? ` ${m}m` : ''}` : `${m}m`;
-                        })()}
-                      </Typography>
-                    </View>
-                    <View style={styles.timelineConnectLine}>
-                      <View style={styles.startDot} />
-                      <View style={styles.dashedLine} />
-                      <View style={styles.endCircle} />
-                    </View>
-                  </View>
-
-                  {/* Arrive */}
-                  <View style={[styles.timeCityBlock, { alignItems: 'flex-end' }]}>
-                    <Typography variant="h3" style={{ fontSize: 20, fontWeight: '900', color: '#1E293B' }}>
-                      {(() => {
-                        const arrRaw = trip.arrival?.time || trip.estimatedArrival;
-                        if (arrRaw) {
-                          try { return format(new Date(arrRaw), 'HH:mm'); } catch { }
-                        }
-                        const depRaw = trip.departure?.time || trip.departure_time;
-                        const mins = trip.distance?.durationMinutes || trip.durationMinutes || 330;
-                        if (depRaw && mins) {
-                          try {
-                            const arr = new Date(new Date(depRaw).getTime() + mins * 60000);
-                            return format(arr, 'HH:mm');
-                          } catch { }
-                        }
-                        return '13:30';
-                      })()}
-                    </Typography>
-                    <Typography variant="micro" style={{ color: '#94A3B8', fontWeight: '800', marginTop: 4, textTransform: 'uppercase' }}>
-                      {trip.to?.city || 'TLEMCEN'}
-                    </Typography>
-                  </View>
-                </View>
-
-                {/* ── FOOTER: Seats & Reserve Button ── */}
-                <View style={styles.cardFooter}>
-                  <View style={styles.seatsLeftInfo}>
-                    <View style={[styles.seatCircle, (isFull || isCompleted || isCancelled) && { backgroundColor: isCancelled ? '#FEE2E2' : '#E2E8F0' }]}>
-                      <Typography variant="captionBold" style={[{ color: '#FFF' }, (isFull || isCompleted || isCancelled) && { color: isCancelled ? '#EF4444' : '#64748B' }]}>
-                        {isCancelled ? '!' : availableSeats}
-                      </Typography>
-                    </View>
-                    <Typography variant="caption" style={{ color: '#64748B', marginLeft: 8 }}>
-                      {isCancelled ? 'Annulé' : (isFull || isCompleted) ? 'Complet' : 'places dispo.'}
-                    </Typography>
-                  </View>
-
-                  <TouchableOpacity
-                    style={[styles.reserverBtnBlack, (isFull || isCompleted || isCancelled) && { backgroundColor: '#E2E8F0' }]}
-                    disabled={isDisabled}
-                    onPress={() => navigation.navigate('TripDetails', { tripId: trip.id })}
-                  >
-                    <Typography variant="bodyBold" style={[{ color: '#FFF' }, (isFull || isCompleted || isCancelled) && { color: '#94A3B8' }]}>
-                      {isCancelled ? 'Annulé' : (isFull || isCompleted) ? 'Complet' : 'Réserver'}
-                    </Typography>
-                  </TouchableOpacity>
-                </View>
-
+            <View style={styles.headerActions}>
+              <TouchableOpacity style={styles.actionBtn} onPress={() => navigation.navigate('Notifications')}>
+                <View style={styles.notifBadge} />
+                <Bell size={22} color="#1E293B" />
               </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
+              <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
+                <Image
+                  source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=46C96B&color=fff` }}
+                  style={styles.avatarImg}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* --- VERIFICATION BANNER --- */}
+        <VerificationBanner />
+
+        {/* --- PREMIUM SEARCH CARD --- */}
+        <View style={styles.searchContainer}>
+          <View style={styles.premiumCard}>
+            {/* Zellige subtle overlay inside card */}
+            <Image
+              source={require('../../Image/full_page_zellige_background_image.png')}
+              style={[StyleSheet.absoluteFill, { opacity: 0.05, borderRadius: 32 }]}
+              contentFit="cover"
+            />
+
+            <View style={styles.inputStack}>
+              {/* FROM */}
+              <TouchableOpacity
+                style={styles.searchRow}
+                onPress={() => { setSelectionType('from'); setModalVisible(true); }}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.iconContainer, { backgroundColor: '#F1F5F9' }]}>
+                  <Circle size={18} color={AppColors.primary} strokeWidth={3} />
+                </View>
+                <View style={styles.searchTextInput}>
+                  <Typography variant="micro" style={styles.inputLabel}>DÉPLACEMENT DE</Typography>
+                  <Typography variant="bodyBold" style={[styles.valTextLarge, !from && { color: '#94A3B8' }]}>
+                    {from ? from.name : "Position actuelle"}
+                  </Typography>
+                </View>
+                <ChevronRight size={18} color="#94A3B8" />
+              </TouchableOpacity>
+
+              <View style={styles.lineWithSwap}>
+                <View style={styles.horizontalDivider} />
+                <TouchableOpacity
+                  style={styles.swapFab}
+                  onPress={() => {
+                    const temp = from;
+                    setFrom(to);
+                    setTo(temp);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  }}
+                >
+                  <ArrowUpDown size={18} color="white" strokeWidth={2.5} />
+                </TouchableOpacity>
+              </View>
+
+              {/* TO */}
+              <TouchableOpacity
+                style={styles.searchRow}
+                onPress={() => { setSelectionType('to'); setModalVisible(true); }}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.iconContainer, { backgroundColor: '#F1F5F9' }]}>
+                  <MapPin size={20} color={AppColors.primary} fill={AppColors.primary + '20'} />
+                </View>
+                <View style={styles.searchTextInput}>
+                  <Typography variant="micro" style={styles.inputLabel}>VERS DESTINATION</Typography>
+                  <Typography variant="bodyBold" style={[styles.valTextLarge, !to && { color: '#94A3B8' }]}>
+                    {to ? to.name : "Où allez-vous ?"}
+                  </Typography>
+                </View>
+                <ChevronRight size={18} color="#94A3B8" />
+              </TouchableOpacity>
+
+              <View style={styles.premiumDivider} />
+
+              {/* ACTIONS ROW */}
+              <View style={styles.actionsGrid}>
+                <TouchableOpacity style={styles.glassAction} onPress={() => setShowDatePicker(true)}>
+                  <Calendar size={20} color={AppColors.primary} />
+                  <Typography variant="bodyBold" style={styles.actionText}>
+                    {format(date, 'dd MMM', { locale: fr })}
+                  </Typography>
+                </TouchableOpacity>
+
+                <View style={styles.vertDivider} />
+
+                <TouchableOpacity style={styles.glassAction} onPress={() => setSeatsModalVisible(true)}>
+                  <Users size={20} color={AppColors.primary} />
+                  <Typography variant="bodyBold" style={styles.actionText}>
+                    {seats} pers.
+                  </Typography>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* SEARCH BUTTON */}
+            <TouchableOpacity style={styles.searchButtonFixed} onPress={handleSearch}>
+              <LinearGradient
+                colors={[AppColors.primary, '#32A855']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.searchGradient}
+              >
+                <Search size={22} color="white" strokeWidth={2.5} />
+                <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>Lancer la recherche</Typography>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* --- RECENT TRIPS SECTION --- */}
+        <View style={styles.sectionWrap}>
+          <View style={styles.sectionHeader}>
+            <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Départs imminents</Typography>
+            <TouchableOpacity>
+              <Typography variant="captionBold" color={AppColors.primary}>Voir tout</Typography>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.tripsGrid}>
+            {isTripsLoading ? (
+              <LoadingState message="Recherche des trajets..." />
+            ) : isTripsError ? (
+              <Typography variant="body">Erreur lors de la récupération.</Typography>
+            ) : (
+              recentTrips?.map((trip: any) => (
+                <TripCard
+                  key={trip.id}
+                  trip={trip}
+                  onPress={() => navigation.navigate('TripDetails', { tripId: trip.id })}
+                />
+              ))
+            )}
+          </View>
+        </View>
+
+        <View style={styles.footerSpace} />
+      </Animated.ScrollView>
+
+      {/* MODALS */}
+      <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Typography variant="h3" style={{ fontWeight: '800' }}>{selectionType === 'from' ? 'Départ' : 'Destination'}</Typography>
+            <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
+              <X size={24} color="#1E293B" />
+            </TouchableOpacity>
+          </View>
+          <View style={styles.modalSearch}>
+            <Search size={20} color="#64748B" />
+            <TextInput style={styles.modalInput} placeholder="Chercher une wilaya..." value={searchQuery} onChangeText={setSearchQuery} autoFocus />
+          </View>
+          {leadsWilayas ? <LoadingState /> : (
+            <FlatList
+              data={filteredWilayas}
+              keyExtractor={(item) => item.code.toString()}
+              contentContainerStyle={styles.wilayaList}
+              renderItem={({ item }) => (
+                <TouchableOpacity style={styles.wilayaItem} onPress={() => selectWilaya(item)}>
+                  <View style={styles.wilayaIcon}><Typography variant="bodyBold" color={AppColors.primary}>{item.code}</Typography></View>
+                  <View style={styles.wilayaNames}><Typography variant="bodyBold">{item.name}</Typography><Typography variant="caption" color="#64748B">{item.name_ar}</Typography></View>
+                  <ChevronRight size={20} color={AppColors.border} />
+                </TouchableOpacity>
+              )}
+            />
+          )}
+        </View>
+      </Modal>
+
+      <Modal visible={seatsModalVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
+          <View style={styles.seatsModal}>
+            <View style={styles.seatsHeader}>
+              <Typography variant="cardTitle" style={{ fontWeight: '800' }}>Nombre de places</Typography>
+              <TouchableOpacity onPress={() => setSeatsModalVisible(false)} style={styles.closeBtnSmall}>
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.seatsCounter}>
+              <TouchableOpacity style={[styles.counterBtn, seats <= 1 && styles.counterBtnDisabled]} onPress={() => setSeats(Math.max(1, seats - 1))} disabled={seats <= 1}>
+                <Minus size={24} color={seats <= 1 ? AppColors.border : AppColors.primary} />
+              </TouchableOpacity>
+              <View style={styles.seatsDisplay}>
+                <Typography variant="hero" color={AppColors.primary} style={{ fontSize: 48, fontWeight: '900' }}>{seats}</Typography>
+                <Typography variant="caption" color="#64748B" style={{ fontWeight: '700' }}>passager(s)</Typography>
+              </View>
+              <TouchableOpacity style={[styles.counterBtn, seats >= 8 && styles.counterBtnDisabled]} onPress={() => setSeats(Math.min(8, seats + 1))} disabled={seats >= 8}>
+                <Plus size={24} color={seats >= 8 ? AppColors.border : AppColors.primary} />
+              </TouchableOpacity>
+            </View>
+            <Button title="Valider" onPress={() => setSeatsModalVisible(false)} style={{ height: 56 }} variant="primary" />
+          </View>
+        </View>
+      </Modal>
+
+      {showDatePicker && (
+        <DateTimePicker
+          value={date}
+          mode="date"
+          display="default"
+          onChange={(event, selectedDate) => {
+            setShowDatePicker(false);
+            if (selectedDate) setDate(selectedDate);
+          }}
+          minimumDate={new Date()}
+        />
+      )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  mainContainer: {
-    flex: 1,
-    backgroundColor: '#F2F2F2',
+  mainContainer: { flex: 1, backgroundColor: '#F8FAF9' },
+  scrollContent: { paddingBottom: 100 },
+
+  // HEADER — Modern & Contextual
+  headerContainer: {
+    paddingHorizontal: 24,
+    paddingBottom: 20,
   },
-  header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+  headerMain: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  headerBrand: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    zIndex: 10,
   },
-  headerIconBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+  logoBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
-    ...shadows.md,
   },
-  headerTitleContainer: {
+  logoText: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1E293B',
+    marginLeft: 12,
+  },
+  weatherContext: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
-    gap: 8,
-    ...shadows.md,
+    marginLeft: 12,
+    marginTop: 2,
   },
-  pulseDot: {
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  actionBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...shadows.sm,
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#00D084',
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    borderColor: '#FFF',
+    zIndex: 1,
   },
-  mapControls: {
-    position: 'absolute',
-    right: 20,
-    bottom: 340,
-    gap: 12,
+  avatarImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: AppColors.primaryLight,
+  },
+  // PREMIUM SEARCH CARD
+  searchContainer: {
+    paddingHorizontal: 24,
     zIndex: 10,
   },
-  mapControlBtn: {
+  premiumCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 32,
+    padding: 24,
+    ...shadows.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  inputStack: { gap: 0 },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  iconContainer: {
+    width: 44, height: 44,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  searchTextInput: {
+    flex: 1,
+    marginLeft: 16,
+  },
+  inputLabel: {
+    color: AppColors.primary,
+    fontWeight: '900',
+    letterSpacing: 1.5,
+    marginBottom: 4,
+  },
+  valTextLarge: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  lineWithSwap: {
+    height: 20,
+    justifyContent: 'center',
+    position: 'relative',
+    marginVertical: 4,
+  },
+  horizontalDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: 40,
+  },
+  swapFab: {
+    position: 'absolute',
+    right: 0,
     width: 48,
     height: 48,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderRadius: 24,
+    backgroundColor: AppColors.primary,
     justifyContent: 'center',
     alignItems: 'center',
     ...shadows.md,
+    borderWidth: 4,
+    borderColor: 'white',
   },
-  zoomControls: {
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
-    overflow: 'hidden',
-    ...shadows.md,
-  },
-  zoomBtnTop: {
-    borderRadius: 0,
-    borderWidth: 0,
-  },
-  zoomBtnBottom: {
-    borderRadius: 0,
-    borderWidth: 0,
-  },
-  zoomDivider: {
+  premiumDivider: {
     height: 1,
-    backgroundColor: 'rgba(70, 201, 107, 0.1)',
-    width: '60%',
-    alignSelf: 'center',
+    backgroundColor: '#F1F5F9',
+    marginVertical: 20,
   },
-  bottomSheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderTopLeftRadius: 40,
-    borderTopRightRadius: 40,
-    paddingTop: 12,
-    paddingHorizontal: 24,
-    borderTopWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
-    zIndex: 20,
-    ...shadows.xl,
+  actionsGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  sheetHandle: {
-    width: 48,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: 'rgba(148, 163, 184, 0.3)',
-    alignSelf: 'center',
-    marginBottom: 24,
-  },
-  sheetTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginBottom: 24,
-  },
-  cardsGrid: {
-    gap: 16,
-  },
-  modeCard: {
-    height: 94,
-    borderRadius: 20,
-    overflow: 'hidden',
-  },
-  cardGradient: {
-    ...StyleSheet.absoluteFillObject,
-    borderWidth: 1,
-    borderRadius: 20,
-  },
-  cardContent: {
+  glassAction: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  cardIconBox: {
-    width: 56,
-    height: 56,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  cardTexts: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  quickAccessScroll: {
-    marginTop: 32,
-    flexDirection: 'row',
-    paddingBottom: 20,
-  },
-  quickChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
-    gap: 10,
-    marginRight: 10,
-    ...shadows.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 32,
-    marginBottom: 16,
     gap: 12,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#0F172A',
-  },
-  liveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFE4E6',
-    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
-    gap: 5,
   },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#da0b2e',
+  vertDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: 16,
   },
-  upcomingScroll: {
-    paddingBottom: 20,
-    paddingRight: 20,
-    paddingLeft: 24, // Matches section title alignment
-  },
-  departureCard: {
-    width: width * 0.82,
-    backgroundColor: '#FFF',
-    borderRadius: 32,
-    marginRight: 16,
-    ...shadows.md,
-    position: 'relative',
-    overflow: 'hidden',
-    paddingBottom: 24,
-  },
-  priceBadgeContainer: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    zIndex: 10,
-  },
-  priceBadge: {
-    backgroundColor: '#D0F2DA', // Exact matching green
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderBottomLeftRadius: 24, // Radius to match design
-  },
-  priceBadgeText: {
-    color: '#46C96B',
+  actionText: {
     fontSize: 18,
     fontWeight: '900',
+    color: '#1E293B',
   },
-  cardHeaderArea: {
+  searchButtonFixed: {
+    marginTop: 30,
+    borderRadius: 24,
+    overflow: 'hidden',
+    ...shadows.primary,
+  },
+  searchGradient: {
+    height: 64,
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 32,
-    paddingHorizontal: 24,
-    marginBottom: 16,
-  },
-  avatarInitials: {
-    width: 60,
-    height: 60,
-    borderRadius: 20, // Squircle shape in screenshot
-    backgroundColor: '#E2E8F0',
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 10,
   },
-  driverInfoText: {
-    marginLeft: 16,
-    paddingTop: 4,
-  },
-  miniRating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  dateBadge: {
-    backgroundColor: '#F1F5F9', // Light gray background
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12, // More rounded
-    alignSelf: 'flex-start',
-    marginLeft: 24,
-    marginBottom: 8,
-  },
-  dateBadgeText: {
-    color: '#64748B',
-    fontWeight: '700',
-    fontSize: 12,
-  },
-  timelineRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    marginBottom: 32,
-    marginTop: 8,
-  },
-  timeCityBlock: {
-    alignItems: 'flex-start',
-  },
-  timelineCenter: {
-    flex: 1,
-    paddingHorizontal: 8,
-    position: 'relative',
-    alignItems: 'center',
-  },
-  durationBadge: {
-    backgroundColor: '#D0F2DA',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    position: 'absolute',
-    top: -15, // Lifted above the line
-    zIndex: 2,
-  },
-  timelineConnectLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    position: 'absolute',
-    top: 10, // Adjust to center vertically
-  },
-  startDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#1E293B',
-  },
-  dashedLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: '#D0F2DA', // Solid line instead of dashed, per image
-    marginHorizontal: -4, // Overlap dots slightly
-  },
-  endCircle: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: '#1E293B',
-    backgroundColor: '#FFF',
-  },
-  cardFooter: {
+
+  // SECTIONS
+  sectionWrap: { marginTop: 40, paddingHorizontal: 24 },
+  sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    marginTop: 'auto', // Pushes to bottom
+    marginBottom: 20,
   },
-  seatsLeftInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  seatCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#1E293B',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  reserverBtnBlack: {
-    backgroundColor: '#1E293B',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  tripsGrid: { gap: 16 },
+
+  // MODAL STYLES
+  modalContainer: { flex: 1, backgroundColor: '#F8FAF9' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 24 },
+  closeBtn: { padding: 8, backgroundColor: '#FFF', borderRadius: 14, ...shadows.sm },
+  modalSearch: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', marginHorizontal: 24, padding: 14, borderRadius: 16, ...shadows.sm },
+  modalInput: { flex: 1, marginLeft: 10, fontSize: 16, color: '#1E293B', fontWeight: '600' },
+  wilayaList: { padding: 24 },
+  wilayaItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  wilayaIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
+  wilayaNames: { flex: 1, marginLeft: 16 },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
+  seatsModal: { backgroundColor: '#FFF', borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 24, paddingBottom: 48 },
+  seatsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  closeBtnSmall: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
+  seatsCounter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 32 },
+  counterBtn: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(0,0,0,0.03)', justifyContent: 'center', alignItems: 'center' },
+  counterBtnDisabled: { opacity: 0.2 },
+  seatsDisplay: { alignItems: 'center' },
+  footerSpace: { height: 120 },
 });
 
 export default HomeScreen;

@@ -48,6 +48,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useUserStore } from '../../store/userStore';
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
 import http from '../../services/http';
+import { WILAYAS } from '../../constants/wilayas';
 
 const { width, height } = Dimensions.get('window');
 
@@ -129,6 +130,11 @@ const TripDetailsScreen = () => {
         }
     }, [trip]);
 
+    const getAvailableSeats = (t: any) => {
+        if (!t) return 0;
+        return t.availableSeats ?? t.seats?.available ?? 0;
+    };
+
     const formatDuration = (minutes: number) => {
         if (!minutes) return "–";
         const h = Math.floor(minutes / 60);
@@ -136,8 +142,13 @@ const TripDetailsScreen = () => {
         return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
     };
 
+    const currentUser = useAuthStore(state => state.user);
+
     const handleBooking = () => {
+        console.log("[TripDetails] handleBooking triggered", { isAuthenticated, identityStatus, tripId });
+        
         if (!isAuthenticated) {
+            console.log("[TripDetails] User not authenticated");
             Alert.alert(
                 'Connexion requise',
                 'Veuillez vous connecter pour réserver votre trajet.',
@@ -146,11 +157,20 @@ const TripDetailsScreen = () => {
             return;
         }
 
+        if (currentUser && trip && String(trip.driverId) === String(currentUser.id)) {
+            Alert.alert('Action impossible', 'Vous ne pouvez pas réserver votre propre trajet.');
+            return;
+        }
+
+        // Identity check bypassed for testing per user request
+        /*
         if (identityStatus !== 'verified') {
             showVerificationModal();
             return;
         }
+        */
 
+        console.log("[TripDetails] Navigating to Booking screen", { tripId, seats });
         navigation.navigate('Booking', { tripId, seats, trip });
     };
 
@@ -263,7 +283,7 @@ const TripDetailsScreen = () => {
                                 <View style={[styles.cheapestBadge, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
                                     <Typography variant="micro" style={{ color: '#EF4444', fontWeight: '800' }}>ANNULÉ</Typography>
                                 </View>
-                            ) : (trip.availableSeats <= 0 || trip.status === 'completed' || trip.status === 'full') ? (
+                            ) : (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full') ? (
                                 <View style={[styles.cheapestBadge, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
                                     <Typography variant="micro" style={{ color: '#EF4444', fontWeight: '800' }}>COMPLET</Typography>
                                 </View>
@@ -289,8 +309,24 @@ const TripDetailsScreen = () => {
                             <Typography variant="h2" style={{ color: D.dark, fontWeight: '900' }}>
                                 {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '13:40'}
                             </Typography>
-                            <Typography variant="bodyBold" style={{ color: D.dark }}>{trip.from?.city}</Typography>
-                            <Typography variant="micro" style={{ color: D.slate }}>{trip.from?.name_fr || 'Centre Ville'}</Typography>
+                            {(() => {
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.from?.wilayaId);
+                                const wilayaName = wilaya ? wilaya.name : (trip.from?.city === 'Ma position actuelle' ? 'Position' : trip.from?.city);
+                                const rawCity = trip.from?.city;
+                                const preciseName = rawCity === 'Ma position actuelle' ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ flex: 1 }}>
+                                        <Typography variant="bodyBold" style={{ fontWeight: '800', color: D.dark }}>{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" style={{ color: D.slate, marginTop: -4 }}>
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+                            })()}
                         </View>
 
                         <View style={styles.durationLineWrap}>
@@ -302,12 +338,29 @@ const TripDetailsScreen = () => {
                             <View style={styles.dashLine} />
                         </View>
 
-                        <View style={[styles.timeBlock, { alignItems: 'flex-end' }]}>
+                        <View style={[styles.timeBlock, { alignItems: 'flex-end', flex: 1 }]}>
+                            <Typography variant="micro" style={{ color: D.slate, marginBottom: 4 }}>Arrivée estimée</Typography>
                             <Typography variant="h2" style={{ color: D.dark, fontWeight: '900' }}>
                                 {trip.arrival?.time ? format(new Date(trip.arrival.time), 'HH:mm') : '20:40'}
                             </Typography>
-                            <Typography variant="bodyBold" style={{ color: D.dark }}>{trip.to?.city}</Typography>
-                            <Typography variant="micro" style={{ color: D.slate }}>{trip.to?.name_fr || 'Destination'}</Typography>
+                            {(() => {
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.to?.wilayaId);
+                                const wilayaName = wilaya ? wilaya.name : (trip.to?.city === 'Ma position actuelle' ? 'Position' : trip.to?.city);
+                                const rawCity = trip.to?.city;
+                                const preciseName = rawCity === 'Ma position actuelle' ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ alignItems: 'flex-end', flex: 1 }}>
+                                        <Typography variant="bodyBold" style={{ fontWeight: '800', color: D.dark }} align="right">{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" style={{ color: D.slate, marginTop: -4 }} align="right">
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+                            })()}
                         </View>
                     </View>
 
@@ -334,8 +387,23 @@ const TripDetailsScreen = () => {
                                 <Bus size={20} color="white" />
                             </View>
                             <View style={styles.itineraryText}>
-                                <Typography variant="bodyBold" style={{ color: D.dark }}>{trip.from?.city}, {trip.from?.name_fr || 'Départ'}</Typography>
-                                <Typography variant="micro" style={{ color: D.slate }}>Départ • {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '13:40'}</Typography>
+                                {(() => {
+                                    const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.from?.wilayaId);
+                                    const wilayaName = wilaya ? wilaya.name : trip.from?.city;
+                                    const preciseName = trip.from?.city;
+                                    const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                    
+                                    return (
+                                        <View>
+                                            <Typography variant="bodyBold" style={{ color: D.dark }}>
+                                                {wilayaName}{showsPrecise ? ` (${preciseName})` : ''}
+                                            </Typography>
+                                            <Typography variant="micro" style={{ color: D.slate }}>
+                                                Départ • {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '13:40'}
+                                            </Typography>
+                                        </View>
+                                    );
+                                })()}
                             </View>
                         </View>
 
@@ -359,8 +427,21 @@ const TripDetailsScreen = () => {
                                 <MapPin size={20} color={D.dark} />
                             </View>
                             <View style={styles.itineraryText}>
-                                <Typography variant="bodyBold" style={{ color: D.dark }}>{trip.to?.city}, {trip.to?.name_fr || 'Arrivée'}</Typography>
-                                <Typography variant="micro" style={{ color: D.slate }}>Votre destination</Typography>
+                                {(() => {
+                                    const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.to?.wilayaId);
+                                    const wilayaName = wilaya ? wilaya.name : trip.to?.city;
+                                    const preciseName = trip.to?.city;
+                                    const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                    
+                                    return (
+                                        <View>
+                                            <Typography variant="bodyBold" style={{ color: D.dark }}>
+                                                {wilayaName}{showsPrecise ? ` (${preciseName})` : ''}
+                                            </Typography>
+                                            <Typography variant="micro" style={{ color: D.slate }}>Votre destination</Typography>
+                                        </View>
+                                    );
+                                })()}
                             </View>
                         </View>
                     </View>
@@ -387,15 +468,15 @@ const TripDetailsScreen = () => {
                         <TouchableOpacity
                             style={[
                                 styles.reserveBtn,
-                                (trip.availableSeats <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled') && { backgroundColor: D.slateLight, shadowOpacity: 0 }
+                                (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled') && { backgroundColor: D.slateLight, shadowOpacity: 0 }
                             ]}
                             onPress={handleBooking}
-                            disabled={trip.availableSeats <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled'}
+                            disabled={getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled'}
                         >
                             <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>
-                                {trip.status === 'cancelled' ? 'Trajet annulé' : (trip.availableSeats <= 0 || trip.status === 'completed' || trip.status === 'full') ? 'Ce trajet est complet.' : 'Réserver'}
+                                {trip.status === 'cancelled' ? 'Trajet annulé' : (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full') ? 'Ce trajet est complet.' : 'Réserver'}
                             </Typography>
-                            {(trip.availableSeats > 0 && trip.status !== 'completed' && trip.status !== 'full' && trip.status !== 'cancelled') && <ArrowRight size={20} color="white" strokeWidth={2.5} />}
+                            {(getAvailableSeats(trip) > 0 && trip.status !== 'completed' && trip.status !== 'full' && trip.status !== 'cancelled') && <ArrowRight size={20} color="white" strokeWidth={2.5} />}
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -425,17 +506,38 @@ const TripDetailsScreen = () => {
                                 <Typography variant="caption" style={{ fontWeight: '700', color: D.slate }}>passager(s)</Typography>
                             </View>
                             <TouchableOpacity
-                                style={[styles.counterBtn, seats >= trip.availableSeats && styles.counterBtnDisabled]}
-                                onPress={() => setSeats(Math.min(trip.availableSeats, seats + 1))}
-                                disabled={seats >= trip.availableSeats}
+                                style={[styles.counterBtn, seats >= getAvailableSeats(trip) && styles.counterBtnDisabled]}
+                                onPress={() => setSeats(Math.min(getAvailableSeats(trip), seats + 1))}
+                                disabled={seats >= getAvailableSeats(trip)}
                             >
-                                <Plus size={24} color={seats >= trip.availableSeats ? '#E2E8F0' : D.primary} />
+                                <Plus size={24} color={seats >= getAvailableSeats(trip) ? '#E2E8F0' : D.primary} />
                             </TouchableOpacity>
                         </View>
                         <Button title="Valider" onPress={() => setSeatsModalVisible(false)} variant="primary" style={{ marginTop: 20 }} />
                     </View>
                 </View>
             </Modal>
+
+            {/* FIXED BOTTOM CTA */}
+            <View style={[styles.fixedBottom, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+                <View style={styles.priceInfoFixed}>
+                    <Typography variant="caption" color={D.slate}>Total pour {seats} place(s)</Typography>
+                    <Typography variant="h2" style={{ color: D.dark, fontWeight: '900' }}>
+                        {(trip.pricing?.perSeat * seats) || 0} DA
+                    </Typography>
+                </View>
+                <TouchableOpacity
+                    style={[
+                        styles.reserveBtnFixed,
+                        (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled') && { backgroundColor: D.slateLight, shadowOpacity: 0 }
+                    ]}
+                    onPress={handleBooking}
+                    disabled={getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled'}
+                >
+                    <Typography variant="bodyBold" color="white">Réserver</Typography>
+                    <ArrowRight size={18} color="white" />
+                </TouchableOpacity>
+            </View>
         </View>
     );
 };
@@ -553,6 +655,35 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         fontSize: 10,
         textTransform: 'capitalize',
+    },
+    fixedBottom: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: 'white',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 24,
+        paddingTop: 16,
+        borderTopWidth: 1,
+        borderTopColor: '#F1F5F9',
+        ...shadows.xl,
+    },
+    priceInfoFixed: {
+        flex: 1,
+    },
+    reserveBtnFixed: {
+        backgroundColor: D.primary,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingHorizontal: 24,
+        paddingVertical: 14,
+        borderRadius: 16,
+        ...shadows.md,
     },
 });
 

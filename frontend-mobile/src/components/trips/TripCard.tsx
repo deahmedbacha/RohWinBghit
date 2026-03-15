@@ -7,9 +7,54 @@ import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
 import { colors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../common/Typography';
 import { useHaptics } from '../../hooks/useHaptics';
+import { WILAYAS } from '../../constants/wilayas';
+
+interface TripLocation {
+    city: string;
+    wilayaId?: number;
+    address?: string;
+}
+
+interface TripDeparture {
+    date: string;
+    time: string;
+}
+
+interface TripDriver {
+    firstName: string;
+    lastName: string;
+    avatarUrl?: string;
+    isVerified?: boolean;
+    rating?: number;
+}
+
+interface TripWaypoint {
+    cityName: string;
+    priceFromHere: number;
+}
+
+interface Trip {
+    id: string;
+    driver?: TripDriver;
+    from: TripLocation;
+    to: TripLocation;
+    departure: TripDeparture;
+    duration?: number;
+    durationMinutes?: number;
+    pricing?: { perSeat: number };
+    price?: number;
+    available_seats?: number;
+    seats?: { available: number };
+    waypoints?: TripWaypoint[];
+    departure_time?: string;
+    distance?: {
+        km?: number;
+        durationMinutes?: number;
+    };
+}
 
 interface TripCardProps {
-    trip: any;
+    trip: Trip;
     onPress: () => void;
     searchFromCity?: string;
 }
@@ -28,24 +73,30 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
     };
 
     // --- Données & Calculs ---
-    const { driver, from, to, departure, duration = 255 } = trip;
+    const { driver, from, to, departure } = trip;
+    
+    // Gérer les différentes sources de durée (distance.durationMinutes, durationMinutes, ou duration)
+    const duration = trip.duration ?? trip.durationMinutes ?? trip.distance?.durationMinutes ?? 0;
 
     const { departureTime, arrivalTime, durationFormatted } = useMemo(() => {
         try {
-            let depDate = departure?.date ? parseISO(departure.date) : new Date();
-            if (isNaN(depDate.getTime())) depDate = new Date();
-
-            const timeStr = departure?.time || '08:00';
-            if (timeStr.includes('T')) {
-                const fullDate = new Date(timeStr);
-                if (!isNaN(fullDate.getTime())) {
-                    depDate = fullDate;
-                }
+            // Source brute du temps de départ
+            const rawTime = departure?.time || trip.departure_time;
+            
+            let depDate: Date;
+            
+            if (rawTime && (rawTime.includes('T') || !isNaN(Date.parse(rawTime)))) {
+                // Si c'est un format ISO complet
+                depDate = new Date(rawTime);
+            } else if (rawTime && rawTime.includes(':')) {
+                // Si c'est juste "HH:mm"
+                depDate = departure?.date ? parseISO(departure.date) : new Date();
+                const [hours, minutes] = rawTime.split(':').map(Number);
+                depDate.setHours(hours || 8, minutes || 0, 0, 0);
             } else {
-                const parts = timeStr.split(':');
-                const hours = parseInt(parts[0], 10) || 8;
-                const minutes = parseInt(parts[1], 10) || 0;
-                depDate.setHours(hours, minutes, 0, 0);
+                // Fallback
+                depDate = departure?.date ? parseISO(departure.date) : new Date();
+                depDate.setHours(8, 0, 0, 0);
             }
 
             const arrDate = addMinutes(depDate, duration);
@@ -53,13 +104,13 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
             return {
                 departureTime: formatTimeHHmm(depDate),
                 arrivalTime: formatTimeHHmm(arrDate),
-                durationFormatted: `${Math.floor(duration / 60)}h ${duration % 60 > 0 ? (duration % 60) + 'm' : ''}`
+                durationFormatted: `${Math.floor(duration / 60)}h${duration % 60 > 0 ? ' ' + (duration % 60) + 'm' : ''}`
             };
         } catch (e) {
-            console.error('Error in TripCard date calculation:', e);
-            return { departureTime: '00:00', arrivalTime: '00:00', durationFormatted: '--h' };
+            if (__DEV__) console.error('Error in TripCard date calculation:', e);
+            return { departureTime: '--:--', arrivalTime: '--:--', durationFormatted: '--h' };
         }
-    }, [departure, duration]);
+    }, [departure, trip.departure_time, duration]);
 
     const boardingWaypoint = useMemo(() => {
         if (!searchFromCity || !trip.waypoints) return null;
@@ -69,6 +120,7 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
     }, [trip.waypoints, searchFromCity]);
 
     const displayPrice = boardingWaypoint ? boardingWaypoint.priceFromHere : (trip.pricing?.perSeat || trip.price || 0);
+    const availableSeats = trip.available_seats ?? trip.seats?.available ?? 1;
 
     return (
         <Animated.View style={[styles.containerWrapper, { transform: [{ scale: scaleAnim }] }]}>
@@ -99,7 +151,24 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
                 <View style={styles.journeyFlow}>
                     <View style={styles.timeColumn}>
                         <Typography variant="hero" color={colors.textPrimary}>{departureTime}</Typography>
-                        <Typography variant="bodyBold" color={colors.slate}>{from?.city}</Typography>
+                        {(() => {
+                            const wilaya = WILAYAS.find(w => parseInt(w.code) === from?.wilayaId);
+                            const wilayaName = wilaya ? wilaya.name : (from?.city === 'Ma position actuelle' ? 'Position' : from?.city);
+                            const rawCity = from?.city;
+                            const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
+                            const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                            
+                            return (
+                                <View style={{ flex: 1 }}>
+                                    <Typography variant="bodyBold" color={colors.slate}>{wilayaName}</Typography>
+                                    {showsPrecise && (
+                                        <Typography variant="micro" color={colors.slate} style={{ marginTop: -2 }}>
+                                            ({preciseName})
+                                        </Typography>
+                                    )}
+                                </View>
+                            );
+                        })()}
                     </View>
 
                     <View style={styles.routeVisual}>
@@ -112,7 +181,24 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
 
                     <View style={[styles.timeColumn, { alignItems: 'flex-end' }]}>
                         <Typography variant="hero" color={colors.textPrimary}>{arrivalTime}</Typography>
-                        <Typography variant="bodyBold" color={colors.slate} align="right">{to?.city}</Typography>
+                        {(() => {
+                            const wilaya = WILAYAS.find(w => parseInt(w.code) === to?.wilayaId);
+                            const wilayaName = wilaya ? wilaya.name : (to?.city === 'Ma position actuelle' ? 'Position' : to?.city);
+                            const rawCity = to?.city;
+                            const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
+                            const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                            
+                            return (
+                                <View style={{ alignItems: 'flex-end', flex: 1 }}>
+                                    <Typography variant="bodyBold" color={colors.slate} align="right">{wilayaName}</Typography>
+                                    {showsPrecise && (
+                                        <Typography variant="micro" color={colors.slate} align="right" style={{ marginTop: -2 }}>
+                                            ({preciseName})
+                                        </Typography>
+                                    )}
+                                </View>
+                            );
+                        })()}
                     </View>
                 </View>
 
@@ -121,7 +207,7 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
                     <View style={styles.leftFooter}>
                         <View style={styles.infoChip}>
                             <User size={12} color={colors.slate} style={styles.chipIcon} />
-                            <Typography variant="captionBold" color={colors.slate}>{trip.seats?.available || 1}</Typography>
+                            <Typography variant="captionBold" color={colors.slate}>{availableSeats}</Typography>
                         </View>
                         {boardingWaypoint && (
                             <View style={[styles.infoChip, { backgroundColor: colors.infoLight, borderColor: 'transparent' }]}>
@@ -185,10 +271,11 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     routeVisual: {
-        flex: 1,
+        flex: 0.4,
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: spacing.sm,
+        paddingHorizontal: spacing.xs,
+        minWidth: 40,
     },
     routeLine: {
         position: 'absolute',

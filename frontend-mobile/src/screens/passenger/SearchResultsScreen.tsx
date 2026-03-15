@@ -7,7 +7,8 @@ import {
     Animated,
     Platform,
     ScrollView,
-    Dimensions
+    Dimensions,
+    StatusBar,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -28,14 +29,23 @@ import { Container } from '../../components/common/Container';
 import { TripCard } from '../../components/trips/TripCard';
 import { ErrorState } from '../../components/common/States';
 import { tripsApi } from '../../services/api';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WILAYAS } from '../../constants/wilayas';
 
 const { width } = Dimensions.get('window');
 
-const D = {
-    primary: '#0F172A', // Dark blue
-    accent: '#00D084',  // Success green
-    bg: '#F1F5F9',      // Slate background
-    border: '#E2E8F0',  // Slate border
+const C = {
+    bg: '#F8FAF9',
+    white: '#FFFFFF',
+    primary: '#46C96B',
+    secondary: '#D0F2DA',
+    slate: '#8E8E8E',
+    slateLight: '#8E8E8E',
+    dark: '#232323',
+    navy: '#232323',
+    border: '#D0F2DA',
+    inputBg: '#FFFFFF',
+    teal: '#46C96B',
 };
 
 
@@ -96,9 +106,25 @@ const TripRequestCard = ({ params, onPublish }: { params: any, onPublish: () => 
                 </Typography>
 
                 <View style={styles.routeSummary}>
-                    <Typography variant="micro" style={{ fontWeight: '800', color: colors.primary }}>
-                        {params.from?.name || "Départ"} <ArrowRight size={10} color={colors.primary} /> {params.to?.name || "Arrivée"}
-                    </Typography>
+                    {(() => {
+                        const fromWilaya = WILAYAS.find(w => parseInt(w.code) === params.from?.code);
+                        const toWilaya = WILAYAS.find(w => parseInt(w.code) === params.to?.code);
+                        
+                        const fromTitle = fromWilaya ? fromWilaya.name : (params.from?.name || "Départ");
+                        const toTitle = toWilaya ? toWilaya.name : (params.to?.name || "Arrivée");
+                        
+                        const fromPrecise = params.from?.name;
+                        const toPrecise = params.to?.name;
+                        
+                        const showFromSub = fromPrecise && fromPrecise.toLowerCase() !== fromTitle.toLowerCase();
+                        const showToSub = toPrecise && toPrecise.toLowerCase() !== toTitle.toLowerCase();
+
+                        return (
+                            <Typography variant="micro" style={{ fontWeight: '800', color: colors.primary }}>
+                                {fromTitle}{showFromSub ? ` (${fromPrecise})` : ''} <ArrowRight size={10} color={colors.primary} /> {toTitle}{showToSub ? ` (${toPrecise})` : ''}
+                            </Typography>
+                        );
+                    })()}
                 </View>
 
                 <TouchableOpacity
@@ -107,7 +133,7 @@ const TripRequestCard = ({ params, onPublish }: { params: any, onPublish: () => 
                     activeOpacity={0.8}
                 >
                     <LinearGradient
-                        colors={[colors.primary, '#32A855']}
+                        colors={[C.primary, '#32A855']}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 1 }}
                         style={styles.publishButtonGradient}
@@ -131,6 +157,7 @@ const TripRequestCard = ({ params, onPublish }: { params: any, onPublish: () => 
 const SearchResultsScreen = () => {
     const route = useRoute();
     const navigation = useNavigation<any>();
+    const insets = useSafeAreaInsets();
     const params = route.params as any || {};
 
     const { data: trips = [], isLoading, isError, refetch } = useQuery({
@@ -162,19 +189,29 @@ const SearchResultsScreen = () => {
     };
 
     const renderHeader = () => (
-        <View style={styles.headerContainer}>
+        <View style={[styles.headerContainer, { paddingTop: insets.top + 10 }]}>
             <View style={styles.headerTop}>
                 <TouchableOpacity
                     onPress={() => navigation.goBack()}
                     style={styles.backBtn}
                 >
-                    <ChevronLeft size={24} color="#FFF" />
+                    <ChevronLeft size={24} color={C.dark} />
                 </TouchableOpacity>
                 <View style={styles.headerInfo}>
-                    <Typography variant="bodyBold" color="#FFF" style={{ fontSize: 18, letterSpacing: -0.5 }}>
-                        {params.from?.name || 'Départ'} → {params.to?.name || 'Destination'}
-                    </Typography>
-                    <Typography variant="micro" style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '600' }}>
+                    {(() => {
+                        const fromWilaya = WILAYAS.find(w => parseInt(w.code) === params.from?.code);
+                        const toWilaya = WILAYAS.find(w => parseInt(w.code) === params.to?.code);
+                        
+                        const fromTitle = fromWilaya ? fromWilaya.name : (params.from?.name || "Départ");
+                        const toTitle = toWilaya ? toWilaya.name : (params.to?.name || "Arrivée");
+
+                        return (
+                            <Typography variant="bodyBold" style={{ color: C.dark, fontSize: 18, letterSpacing: -0.5 }}>
+                                {fromTitle} → {toTitle}
+                            </Typography>
+                        );
+                    })()}
+                    <Typography variant="micro" style={{ color: C.slate, fontWeight: '600' }}>
                         {params.date ? format(new Date(params.date), 'd MMMM yyyy', { locale: fr }) : "Aujourd'hui"}
                     </Typography>
                 </View>
@@ -188,20 +225,20 @@ const SearchResultsScreen = () => {
                 style={styles.filterBar}
             >
                 <View style={styles.filterChipActive}>
-                    <Typography variant="micro" style={{ fontWeight: '800', color: D.primary }}>
-                        Recommandé <Typography variant="micro" style={{ fontWeight: '500', opacity: 0.6 }}>{trips?.length || 0} trajets</Typography>
+                    <Typography variant="micro" style={{ fontWeight: '800', color: C.white }}>
+                        Recommandé <Typography variant="micro" style={{ fontWeight: '500', color: 'rgba(255,255,255,0.8)' }}>{trips?.length || 0} trajets</Typography>
                     </Typography>
                 </View>
                 <View style={styles.filterChip}>
-                    <Typography variant="micro" style={{ fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>
-                        Moins cher <Typography variant="micro" style={{ fontWeight: '700', color: '#FFF' }}>
-                            {Math.min(...(trips || []).map((t: any) => t.pricing?.perSeat || 1000), 1500)} DA
+                    <Typography variant="micro" style={{ fontWeight: '600', color: C.slate }}>
+                        Moins cher <Typography variant="micro" style={{ fontWeight: '700', color: C.primary }}>
+                            {Math.min(...(trips || []).map((t: any) => t.pricing?.perSeat || 1000), 1200)} DA
                         </Typography>
                     </Typography>
                 </View>
                 <View style={styles.filterChip}>
-                    <Typography variant="micro" style={{ fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>
-                        Rapide <Typography variant="micro" style={{ fontWeight: '700', color: '#FFF' }}>4h 20m</Typography>
+                    <Typography variant="micro" style={{ fontWeight: '600', color: C.slate }}>
+                        Rapide <Typography variant="micro" style={{ fontWeight: '700', color: C.primary }}>4h 20m</Typography>
                     </Typography>
                 </View>
             </ScrollView>
@@ -216,10 +253,11 @@ const SearchResultsScreen = () => {
 
     return (
         <View style={styles.container}>
+            <StatusBar barStyle="dark-content" />
             {/* Background global très léger */}
             <Image
                 source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: 0.03 }]}
+                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
                 contentFit="cover"
             />
 
@@ -262,22 +300,18 @@ const SearchResultsScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: C.bg,
     },
     headerContainer: {
-        backgroundColor: '#0F172A',
-        paddingTop: Platform.OS === 'ios' ? 50 : 30,
+        backgroundColor: C.white,
+        paddingTop: 10,
         zIndex: 100,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 10,
+        ...shadows.sm,
     },
     headerTop: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: spacing.lg,
+        paddingHorizontal: 24,
         paddingBottom: spacing.sm,
     },
     headerInfo: {
@@ -290,33 +324,35 @@ const styles = StyleSheet.create({
         height: 44,
         justifyContent: 'center',
         alignItems: 'center',
-        borderRadius: radius.full,
+        borderRadius: radius.xl,
+        backgroundColor: '#F1F5F9',
     },
     filterBar: {
         marginTop: 10,
         paddingBottom: 15,
     },
     filterScroll: {
-        paddingHorizontal: spacing.lg,
+        paddingHorizontal: 24,
         gap: 10,
     },
     filterChip: {
-        backgroundColor: '#0F172A',
+        backgroundColor: C.white,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.2)',
+        borderColor: C.border,
         paddingHorizontal: 16,
         paddingVertical: 10,
         borderRadius: radius.full,
     },
     filterChipActive: {
-        backgroundColor: '#FFF',
+        backgroundColor: C.primary,
         paddingHorizontal: 16,
         paddingVertical: 10,
         borderRadius: radius.full,
+        ...shadows.md,
     },
     content: {
         flex: 1,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: 'transparent',
     },
     sortBar: { paddingTop: spacing.lg, paddingBottom: spacing.sm },
     sortScroll: { paddingHorizontal: spacing.xl, gap: spacing.sm },
@@ -356,20 +392,21 @@ const styles = StyleSheet.create({
     requestIconContainer: {
         width: 80,
         height: 80,
-        backgroundColor: colors.primary + '10', // Rouge très pâle
+        backgroundColor: C.secondary,
         borderRadius: 40,
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: spacing.lg,
         borderWidth: 1,
-        borderColor: colors.primary + '30',
+        borderColor: C.border,
     },
     pulseCircle: {
         ...StyleSheet.absoluteFillObject,
         borderRadius: 40,
         borderWidth: 1,
-        borderColor: colors.primary + '20',
-        transform: [{ scale: 1.2 }], // Pourrait être animé
+        borderColor: C.primary,
+        opacity: 0.2,
+        transform: [{ scale: 1.2 }],
     },
     requestTitle: {
         textAlign: 'center',
@@ -425,16 +462,16 @@ const styles = StyleSheet.create({
     // --- STYLES SKELETON ---
     skeletonCard: {
         height: 140,
-        backgroundColor: colors.card,
+        backgroundColor: C.white,
         borderRadius: radius.xxl,
         padding: spacing.lg,
         marginBottom: spacing.lg,
         ...shadows.sm,
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: C.border,
     },
     skeletonHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg },
-    skeletonAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.border },
+    skeletonAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F1F5F9' },
     skeletonTextSmall: { width: 80, height: 10, backgroundColor: '#F1F5F9', marginLeft: spacing.md, borderRadius: radius.sm },
     skeletonLine: { height: 10, backgroundColor: '#F1F5F9', marginBottom: spacing.md, borderRadius: radius.sm, width: '100%' },
     skeletonFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },

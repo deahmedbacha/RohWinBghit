@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Screens
-import VoyageSearchScreen from '../screens/passenger/VoyageSearchScreen';
+import HomeScreen from '../screens/passenger/HomeScreen';
 import SearchScreen from '../screens/passenger/SearchScreen';
 import TripsScreen from '../screens/passenger/TripsScreen';
 import MessagesScreen from '../screens/passenger/MessagesScreen';
@@ -71,7 +71,7 @@ const PassengerTabs = () => {
         >
             <Tab.Screen
                 name="Home"
-                component={VoyageSearchScreen}
+                component={HomeScreen}
                 options={{
                     tabBarLabel: 'Accueil',
                     tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/home.png')} {...props} />

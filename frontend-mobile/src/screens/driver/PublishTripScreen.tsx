@@ -36,14 +36,17 @@ import {
     Minus,
     Plus,
     Zap,
-    ChevronDown
+    ChevronDown,
+    Navigation,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
+import Mapbox, { MapboxCameraRef, reverseGeocode, isMapboxAvailable } from '../../services/mapbox';
 import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
 import http from '../../services/http';
+import * as Location from 'expo-location';
+import { WILAYAS } from '../../constants/wilayas';
 import { useUserStore } from '../../store/userStore';
 
 
@@ -84,7 +87,7 @@ const D = {
 const PublishTripScreen = () => {
     const navigation = useNavigation<any>();
     const queryClient = useQueryClient();
-    const { identityStatus, showVerificationModal } = useUserStore();
+    const { identityStatus, showVerificationModal, refreshVerificationStatus } = useUserStore();
     const [step, setStep] = useState(1);
 
     // Form State
@@ -113,6 +116,10 @@ const PublishTripScreen = () => {
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [showTimePicker, setShowTimePicker] = useState(false);
     const [showWaypoints, setShowWaypoints] = useState(false); // Toggle for waypoints
+    const [placesData, setPlacesData] = useState<any[]>([]);
+    const [isFetchingPlaces, setIsFetchingPlaces] = useState(false);
+    const [currentLoc, setCurrentLoc] = useState<[number, number] | null>(null);
+    const [currentLocResolved, setCurrentLocResolved] = useState<any>(null);
 
     const {
         waypoints,
@@ -145,6 +152,59 @@ const PublishTripScreen = () => {
         },
     });
 
+    // Auto-select first vehicle if only one exists
+    useEffect(() => {
+        if (!formData.vehicleId && vehicles && vehicles.length === 1) {
+            setFormData(prev => ({ ...prev, vehicleId: vehicles[0].id }));
+        }
+    }, [vehicles, formData.vehicleId]);
+
+    // Get user location on mount
+    useEffect(() => {
+        (async () => {
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            if (status !== 'granted') return;
+            const location = await Location.getCurrentPositionAsync({});
+            const coords: [number, number] = [location.coords.longitude, location.coords.latitude];
+            setCurrentLoc(coords);
+            
+            const feature = await reverseGeocode(coords[0], coords[1]);
+            if (feature) {
+                const displayName = feature.place_name || feature.text || 'Ma position';
+                setCurrentLocResolved({
+                    id: 'current-location',
+                    name: displayName,
+                    subtitle: feature.place_name,
+                    coordinates: coords,
+                    _isCurrentLocation: true
+                });
+            }
+        })();
+    }, []);
+
+    // --- Exact Places Fetcher (Same logic as SearchScreen) ---
+    useEffect(() => {
+        if (searchQuery.length > 2) {
+            setIsFetchingPlaces(true);
+            const timer = setTimeout(async () => {
+                const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(searchQuery)}.json?country=dz&access_token=${process.env.EXPO_PUBLIC_MAPBOX_TOKEN}`;
+                try {
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    setPlacesData(data.features || []);
+                } catch (e) {
+                    console.error("Erreur Fetch Places :", e);
+                } finally {
+                    setIsFetchingPlaces(false);
+                }
+            }, 500); // 500ms debounce
+            return () => clearTimeout(timer);
+        } else {
+            setPlacesData([]);
+            setIsFetchingPlaces(false);
+        }
+    }, [searchQuery]);
+
     // Auto-select vehicle if only one exists
     useEffect(() => {
         if (vehicles && vehicles.length === 1 && !formData.vehicleId) {
@@ -153,15 +213,49 @@ const PublishTripScreen = () => {
     }, [vehicles]);
 
     const filteredWilayas = useMemo(() => {
-        if (selectionType === 'waypoint') {
-            return searchCities(searchQuery);
+        const results: any[] = [];
+
+        // 0. GPS (Toujours présent si dispo)
+        if (currentLoc) {
+            results.push({
+                _isCurrentLocation: true,
+                id: 'current-location',
+                name: currentLocResolved?.name || 'Ma position actuelle',
+                subtitle: currentLocResolved?.subtitle || 'Utiliser mes coordonnées GPS',
+                coordinates: currentLoc,
+            });
         }
-        const base = wilayasData ?? [];
-        return base.filter((w: any) =>
-            w.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            w.name_ar?.includes(searchQuery)
-        );
-    }, [wilayasData, searchQuery, selectionType]);
+
+        // 1. Résultats Mapbox (Lieux précis)
+        const places = (placesData || []).map(p => ({
+            _isPlace: true,
+            id: p.id,
+            name: p.place_name || p.text,
+            subtitle: p.place_name,
+            coordinates: p.center, // [lng, lat]
+            context: p.context
+        }));
+
+        // 2. Filtre les Wilayas locales
+        const query = searchQuery.toLowerCase();
+        const locals = (wilayasData || []).filter((w: any) =>
+            (w.name && w.name.toLowerCase().includes(query)) ||
+            (w.name_fr && w.name_fr.toLowerCase().includes(query)) ||
+            (w.name_ar && w.name_ar.includes(query)) ||
+            (w.code && w.code.toString().includes(query))
+        ).map((w: any) => ({
+            ...w,
+            _isWilaya: true,
+            id: `wilaya-${w.code}`,
+            name: w.name_fr || w.name,
+            subtitle: `Wilaya ${w.code}`,
+            coordinates: w.longitude && w.latitude ? [w.longitude, w.latitude] : null
+        }));
+
+        // 3. Fusion des listes : on montre les wilayas d'abord si la recherche est courte
+        if (searchQuery.length < 3) return [...results, ...locals];
+        return [...results, ...places, ...locals.filter(l => !places.some(p => p.name.toLowerCase() === l.name.toLowerCase()))];
+    }, [wilayasData, searchQuery, placesData, currentLoc]);
 
     useEffect(() => {
         Animated.spring(slideAnim, {
@@ -306,15 +400,66 @@ const PublishTripScreen = () => {
         else setStep(s => s - 1);
     };
 
-    const selectWilaya = (item: any) => {
+    const selectWilaya = async (item: any) => {
+        let coords = item.coordinates;
+        let code = item.code;
+        let name = item.name;
+        let subtitle = item.subtitle;
+
+        // Si c'est "Ma position actuelle", on essaie de résoudre le vrai nom immédiatement
+        if (item._isCurrentLocation && (name === 'Ma position actuelle' || !coords)) {
+            const feature = await reverseGeocode(coords[0], coords[1]);
+            if (feature) {
+                name = feature.place_name || feature.text || name;
+                subtitle = feature.place_name || subtitle;
+                item.context = feature.context;
+            }
+        }
+
+        // Amélioration de la détection de Wilaya via le contexte Mapbox
+        if (item.context && Array.isArray(item.context)) {
+            const region = item.context.find((ctx: any) => ctx.id.startsWith('region'));
+            if (region) {
+                const regionName = region.text.toLowerCase();
+                const matched = (wilayasData || []).find((w: any) =>
+                    (w.name_fr && w.name_fr.toLowerCase() === regionName) ||
+                    (w.name && w.name.toLowerCase() === regionName)
+                );
+                if (matched) code = matched.code;
+            }
+        }
+
+        // Fallback sur le mapping par texte si pas de contexte ou pas de match
+        if (!code && (item._isPlace || item._isCurrentLocation)) {
+            const searchTerms = [name, subtitle].filter(Boolean).join(' ').toLowerCase();
+            const matched = (wilayasData || []).find((w: any) =>
+                (w.name_fr && searchTerms.includes(w.name_fr.toLowerCase())) ||
+                (w.name_ar && searchTerms.includes(w.name_ar))
+            );
+            if (matched) code = matched.code;
+        }
+
+        // Fallback final (Alger)
+        if (!code) code = 16;
+
+        const finalItem = {
+            ...item,
+            name,
+            subtitle,
+            code,
+            wilayaCode: code?.toString(),
+            latitude: coords?.[1] || 36.75,
+            longitude: coords?.[0] || 3.04
+        };
+
         if (selectionType === 'from') {
-            setFormData({ ...formData, from: item });
+            setFormData({ ...formData, from: finalItem });
         } else if (selectionType === 'to') {
-            setFormData({ ...formData, to: item });
+            setFormData({ ...formData, to: finalItem });
         } else if (selectionType === 'waypoint' && activeWaypointIndex !== null) {
             updateWaypoint(activeWaypointIndex, {
-                cityName: item.name,
-                wilayaCode: item.wilayaCode || item.code.toString()
+                cityName: finalItem.name,
+                wilayaCode: finalItem.wilayaCode
             });
         }
         setModalVisible(false);
@@ -826,10 +971,40 @@ const PublishTripScreen = () => {
                 <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
                 <View style={styles.summarySection}>
                     <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>ITINÉRAIRE</Typography>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                        <Typography variant="bodyBold">{formData.from?.name || '—'}</Typography>
-                        <ArrowLeft size={16} color={D.primary} style={{ marginHorizontal: 10, transform: [{ rotate: '180deg' }] }} />
-                        <Typography variant="bodyBold">{formData.to?.name || '—'}</Typography>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+                        <View style={{ flex: 1 }}>
+                            {(() => {
+                                const wCode = formData.from?.wilayaCode || formData.from?.code;
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === parseInt(wCode));
+                                const wilayaName = wilaya ? wilaya.name : (formData.from?.name === 'Ma position actuelle' ? 'Position' : formData.from?.name);
+                                const preciseName = (formData.from?.name === 'Ma position actuelle' || !formData.from?.name) ? null : formData.from.name;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <>
+                                        <Typography variant="bodyBold" color={D.ink}>{wilayaName}</Typography>
+                                        {showsPrecise && <Typography variant="micro" color={D.inkFaint}>({preciseName})</Typography>}
+                                    </>
+                                );
+                            })()}
+                        </View>
+                        <ArrowRight size={16} color={D.primary} style={{ marginHorizontal: 12 }} />
+                        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                            {(() => {
+                                const wCode = formData.to?.wilayaCode || formData.to?.code;
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === parseInt(wCode));
+                                const wilayaName = wilaya ? wilaya.name : (formData.to?.name === 'Ma position actuelle' ? 'Position' : formData.to?.name);
+                                const preciseName = (formData.to?.name === 'Ma position actuelle' || !formData.to?.name) ? null : formData.to.name;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <>
+                                        <Typography variant="bodyBold" color={D.ink} align="right">{wilayaName}</Typography>
+                                        {showsPrecise && <Typography variant="micro" color={D.inkFaint} align="right">({preciseName})</Typography>}
+                                    </>
+                                );
+                            })()}
+                        </View>
                     </View>
                 </View>
 
@@ -968,10 +1143,20 @@ const PublishTripScreen = () => {
                         if (publishMutation.isPending) return;
 
                         if (step === 4) {
+                            // BYPASS VERIFICATION FOR TESTING
+                            /*
                             if (identityStatus !== 'verified') {
-                                showVerificationModal();
+                                Alert.alert(
+                                    'Vérification requise',
+                                    'Vous devez vérifier votre identité avant de pouvoir publier un trajet sur RohWinBghit.',
+                                    [
+                                        { text: 'Plus tard', style: 'cancel' },
+                                        { text: 'Vérifier maintenant', onPress: () => navigation.navigate('Verification') }
+                                    ]
+                                );
                                 return;
                             }
+                            */
 
                             // Validations
                             if (!formData.from || !formData.to) {
@@ -988,13 +1173,23 @@ const PublishTripScreen = () => {
                                 return;
                             }
 
+                            // Helper to get wilaya ID safely
+                            const getWilayaId = (loc: any) => {
+                                let idRaw = loc?.code || loc?.wilayaCode || loc?.id;
+                                if (typeof idRaw === 'string' && idRaw.startsWith('wilaya-')) {
+                                    idRaw = idRaw.replace('wilaya-', '');
+                                }
+                                const id = parseInt(idRaw);
+                                return isNaN(id) ? 16 : id; // Default to Alger (16) if detection fails
+                            };
+
                             const payload: any = {
-                                fromWilayaId: parseInt(formData.from?.code || formData.from?.id),
+                                fromWilayaId: getWilayaId(formData.from),
                                 fromCity: formData.from?.name,
-                                fromAddress: `${formData.from?.name}, Algérie`,
-                                toWilayaId: parseInt(formData.to?.code || formData.to?.id),
+                                fromAddress: formData.from?.subtitle || `${formData.from?.name}, Algérie`,
+                                toWilayaId: getWilayaId(formData.to),
                                 toCity: formData.to?.name,
-                                toAddress: `${formData.to?.name}, Algérie`,
+                                toAddress: formData.to?.subtitle || `${formData.to?.name}, Algérie`,
                                 departureDate: format(formData.date, 'yyyy-MM-dd'),
                                 departureTime: format(formData.time, 'HH:mm'),
                                 availableSeats: formData.seats,
@@ -1092,31 +1287,48 @@ const PublishTripScreen = () => {
                             />
                         </View>
 
-                        {wilayasLoading && selectionType !== 'waypoint' ? (
+                        {(wilayasLoading && searchQuery.length < 3) || isFetchingPlaces ? (
                             <LoadingState />
                         ) : (
                             <FlatList
                                 data={filteredWilayas ?? []}
-                                keyExtractor={(item, index) => (item?.id || item?.code || index).toString()}
+                                keyExtractor={(item, index) => (item?.id || index).toString()}
                                 contentContainerStyle={styles.wilayaList}
+                                keyboardShouldPersistTaps="always"
                                 renderItem={({ item }) => (
-                                    <TouchableOpacity style={styles.wilayaItem} onPress={() => { selectWilaya(item); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}>
-                                        {selectionType === 'waypoint' ? (
-                                            <View style={[styles.wilayaIcon, { backgroundColor: 'rgba(59, 130, 246, 0.1)' }]}>
-                                                <Typography variant="bodyBold" color="#3B82F6">{item.wilayaCode}</Typography>
-                                            </View>
-                                        ) : (
-                                            <View style={styles.wilayaIcon}>
-                                                <Typography variant="bodyBold" color={D.primary}>{item.code}</Typography>
-                                            </View>
-                                        )}
+                                    <TouchableOpacity
+                                        style={styles.wilayaItem}
+                                        onPress={async () => {
+                                            await selectWilaya(item);
+                                            setModalVisible(false);
+                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                        }}
+                                    >
+                                        <View style={[styles.wilayaIcon, item._isCurrentLocation && { backgroundColor: D.primary + '15' }]}>
+                                            {item._isCurrentLocation ? (
+                                                <Navigation size={18} color={D.primary} fill={D.primary} />
+                                            ) : item._isPlace ? (
+                                                <Navigation size={18} color={D.primary} />
+                                            ) : (
+                                                <MapPin size={18} color={D.primary} />
+                                            )}
+                                        </View>
                                         <View style={styles.wilayaNames}>
-                                            <Typography variant="bodyBold">{item.name}</Typography>
-                                            <Typography variant="micro" color={D.inkFaint}>{item.name_ar || item.wilayaName}</Typography>
+                                            <Typography variant="bodyBold" style={item._isCurrentLocation && { color: D.primary }}>{item.name}</Typography>
+                                            <Typography variant="micro" color={D.inkFaint}>
+                                                {item.subtitle || `Wilaya ${item.code}`}
+                                            </Typography>
                                         </View>
                                         <ChevronRight size={18} color={D.border} />
                                     </TouchableOpacity>
                                 )}
+                                ListEmptyComponent={
+                                    searchQuery.length > 2 ? (
+                                        <View style={{ alignItems: 'center', marginTop: 40 }}>
+                                            <Typography variant="body" color={D.inkFaint}>Aucun lieu trouvé pour "{searchQuery}"</Typography>
+                                        </View>
+                                    ) : null
+                                }
                             />
                         )}
                     </View>

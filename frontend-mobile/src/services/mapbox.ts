@@ -41,4 +41,19 @@ export const isMapboxAvailable = (): boolean => {
     return Mapbox !== null && Mapbox?.MapView !== undefined;
 };
 
+export const reverseGeocode = async (lng: number, lat: number) => {
+    const token = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '';
+    if (!token) return null;
+    try {
+        const response = await fetch(
+            `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${token}&country=dz&language=fr&types=place,address`
+        );
+        const data = await response.json();
+        return data.features?.[0];
+    } catch (e) {
+        console.error('[MapboxService] reverseGeocode error:', e);
+        return null;
+    }
+};
+
 export default Mapbox;

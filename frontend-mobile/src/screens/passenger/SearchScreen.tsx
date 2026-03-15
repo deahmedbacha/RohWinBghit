@@ -14,7 +14,7 @@ import {
   Modal,
   Text
 } from 'react-native';
-import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
+import Mapbox, { isMapboxAvailable, MapboxCameraRef, reverseGeocode } from '../../services/mapbox';
 import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,6 +37,7 @@ import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { wilayasApi } from '../../services/api';
 import http from '../../services/http';
+import { WILAYAS } from '../../constants/wilayas';
 
 // On retire Google Maps API au profit de Mapbox Directions
 // EXPO_PUBLIC_MAPBOX_TOKEN est utilisé pour les services
@@ -124,15 +125,27 @@ const SearchScreen = () => {
       setIsFetchingPlaces(false);
     }
   }, [searchQuery]);
-
   const filteredWilayas = useMemo(() => {
     if (isLoadingWilayas) return [];
+
+    const results: any[] = [];
+
+    // 0. Ajouter "Ma position actuelle" au début si pas de recherche longue
+    if (searchQuery.length < 2 && currentLoc) {
+      results.push({
+        _isCurrentLocation: true,
+        id: 'current-location',
+        name: 'Ma position actuelle',
+        subtitle: 'Utiliser mes coordonnées GPS',
+        coordinates: currentLoc,
+      });
+    }
 
     // 1. Résultats Mapbox (Lieux précis)
     const places = (placesData || []).map(p => ({
       _isPlace: true,
       id: p.id,
-      name: p.text,
+      name: p.place_name || p.text,
       subtitle: p.place_name,
       coordinates: p.center, // [lng, lat]
     }));
@@ -155,9 +168,12 @@ const SearchScreen = () => {
 
     // Fusion des listes : on montre les wilayas d'abord si la recherche est courte,
     // sinon on montre les résultats Mapbox plus précis en haut.
-    if (searchQuery.length < 3) return locals;
-    return [...places, ...locals.filter(l => !places.some(p => p.name.toLowerCase() === l.name.toLowerCase()))];
-  }, [wilayasData, searchQuery, placesData, isLoadingWilayas]);
+    if (searchQuery.length < 3) {
+      return [...results, ...locals];
+    }
+
+    return [...results, ...places, ...locals.filter(l => !places.some(p => p.name.toLowerCase() === l.name.toLowerCase()))];
+  }, [wilayasData, searchQuery, placesData, isLoadingWilayas, currentLoc]);
 
   // --- Logic : Focus sur le trajet (Zoom) et tracé de la route ---
   useEffect(() => {
@@ -266,42 +282,72 @@ const SearchScreen = () => {
     }).start();
   };
 
-  const selectWilaya = (location: any) => {
+  const selectWilaya = async (location: any) => {
+    let coords = location.coordinates;
+    let code = location.code;
+    let name = location.name;
+    let subtitle = location.subtitle;
+
+    // Si c'est "Ma position actuelle", on résout l'adresse
+    if (location._isCurrentLocation && currentLoc) {
+      coords = currentLoc;
+      const feature = await reverseGeocode(coords[0], coords[1]);
+      if (feature) {
+        name = feature.place_name || feature.text || name;
+        subtitle = feature.place_name || subtitle;
+        location.context = feature.context;
+      }
+    }
+
+    // Détection de Wilaya via contexte Mapbox
+    if (location.context && Array.isArray(location.context)) {
+      const region = location.context.find((ctx: any) => ctx.id.startsWith('region'));
+      if (region) {
+        const regionName = region.text.toLowerCase();
+        // Check local WILAYAS first, then fallback to wilayasData if needed
+        const matched = (wilayasData || WILAYAS).find((w: any) =>
+          (w.name_fr && w.name_fr.toLowerCase() === regionName) ||
+          (w.name && w.name.toLowerCase() === regionName)
+        );
+        if (matched) code = matched.code;
+      }
+    }
+
+    // Fallback par texte
+    if (!code && (location._isPlace || location._isCurrentLocation)) {
+      const searchTerms = [name, subtitle].filter(Boolean).join(' ').toLowerCase();
+      const matched = (wilayasData || WILAYAS).find((w: any) => {
+          const wNameFr = (w.name_fr || w.name || '').toLowerCase();
+          const wNameAr = w.name_ar || '';
+          return (wNameFr && searchTerms.includes(wNameFr)) || (wNameAr && searchTerms.includes(wNameAr));
+      });
+      if (matched) code = matched.code;
+    }
+
+    if (!code) code = 16; // Default to Algiers
+
+    const finalItem = {
+      ...location,
+      name,
+      subtitle,
+      code,
+      wilayaId: typeof code === 'string' ? parseInt(code) : code,
+      latitude: coords?.[1] || 36.75,
+      longitude: coords?.[0] || 3.04
+    };
+
     if (activeField === 'from') {
-      setFrom(location);
-      if (!to) setTimeout(() => handleFieldFocus('to'), 300); // Auto-jump
+      setFrom(finalItem);
+      if (!to) setTimeout(() => handleFieldFocus('to'), 300);
       else handleCloseSearch();
     } else {
-      setTo(location);
+      setTo(finalItem);
       handleCloseSearch();
     }
   };
   // Traitement d'un clic sur la liste
   const handleSelectItem = async (item: any) => {
-    if (item._isPlace || item._isWilaya) {
-      let coords = item.coordinates;
-      let code = item.code;
-
-      // Si c'est un lieu Mapbox, on essaie de deviner la Wilaya pour le filtrage backend
-      if (item._isPlace) {
-        const query = (item.subtitle || '').toLowerCase();
-        const matched = (wilayasData || []).find((w: any) =>
-          (w.name_fr && query.includes(w.name_fr.toLowerCase())) ||
-          (w.name_ar && query.includes(w.name_ar))
-        );
-        if (matched) code = matched.code;
-      }
-
-      // Si toujours pas de coordonnées, fallback
-      if (!coords) coords = [3.04, 36.75];
-
-      selectWilaya({
-        ...item,
-        code,
-        latitude: coords[1],
-        longitude: coords[0]
-      });
-    }
+    await selectWilaya(item);
   };
 
   const onDateChange = (event: any, selectedDate?: Date) => {
@@ -489,9 +535,17 @@ const SearchScreen = () => {
                   ListEmptyComponent={<View style={{ alignItems: 'center', marginTop: 30 }}><Typography variant="body" color={colors.textMuted}>Aucun lieu trouvé pour "{searchQuery}"</Typography></View>}
                   renderItem={({ item }) => (
                     <TouchableOpacity style={styles.resultItem} onPress={() => handleSelectItem(item)}>
-                      <View style={styles.resultIcon}>{item._isPlace ? <Navigation size={18} color={colors.textSecondary} /> : <MapPin size={18} color={colors.textSecondary} />}</View>
+                      <View style={[styles.resultIcon, item._isCurrentLocation && { backgroundColor: colors.primary + '15' }]}>
+                        {item._isCurrentLocation ? (
+                          <Navigation size={18} color={colors.primary} fill={colors.primary} />
+                        ) : item._isPlace ? (
+                          <Navigation size={18} color={colors.textSecondary} />
+                        ) : (
+                          <MapPin size={18} color={colors.textSecondary} />
+                        )}
+                      </View>
                       <View style={{ flex: 1 }}>
-                        <Typography variant="bodyMedium" style={{ fontWeight: '600' }}>{item.name || item.name_fr}</Typography>
+                        <Typography variant="bodyMedium" style={{ fontWeight: '600', color: item._isCurrentLocation ? colors.primary : colors.textPrimary }}>{item.name || item.name_fr}</Typography>
                         <Typography variant="micro" color={colors.textMuted}>{item.subtitle || `Wilaya ${item.code}`}</Typography>
                       </View>
                       <ChevronRight size={16} color={colors.border} />
