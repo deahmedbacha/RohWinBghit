@@ -30,9 +30,27 @@ import { LoadingState, EmptyState } from '../../components/common/States';
 import { tripsApi } from '../../services/api';
 import BlurBox from '../../components/common/BlurBox';
 
+import { useTheme } from '../../context/ThemeContext';
+import { useMemo } from 'react';
+
 const TripRequestsScreen = () => {
+    const { colors, isDark } = useTheme();
     const navigation = useNavigation<any>();
     const [refreshing, setRefreshing] = useState(false);
+
+    const D = useMemo(() => ({
+        bg: colors.background,
+        card: colors.surface,
+        border: colors.border,
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        primary: colors.primary,
+        itemBg: colors.surfaceElevated,
+        shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.05)',
+        searchBg: isDark ? colors.surfaceElevated : '#FFF',
+    }), [colors, isDark]);
+
+    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
     const { data: requests, isLoading, refetch } = useQuery({
         queryKey: ['trip-requests'],
@@ -58,15 +76,15 @@ const TripRequestsScreen = () => {
                             style={styles.avatar}
                         />
                         <View>
-                            <Typography variant="bodyBold">{item.passenger?.firstName} {item.passenger?.lastName}</Typography>
+                            <Typography variant="bodyBold" color={D.text}>{item.passenger?.firstName} {item.passenger?.lastName}</Typography>
                             <View style={styles.ratingRow}>
                                 <Typography variant="micro" color={colors.warning}>★ {item.passenger?.rating?.toFixed(1) || '5.0'}</Typography>
                             </View>
                         </View>
                     </View>
                     <View style={styles.dateBadge}>
-                        <Calendar size={12} color={colors.primary} />
-                        <Typography variant="micro" color={colors.primary} style={{ marginLeft: 4 }}>
+                        <Calendar size={12} color={D.primary} />
+                        <Typography variant="micro" color={D.primary} style={{ marginLeft: 4 }}>
                             {format(new Date(item.date), 'dd MMM yyyy', { locale: fr })}
                         </Typography>
                     </View>
@@ -74,20 +92,20 @@ const TripRequestsScreen = () => {
 
                 <View style={styles.routeContainer}>
                     <View style={styles.routePoint}>
-                        <MapPin size={16} color={colors.primary} />
-                        <Typography variant="bodyMedium" style={{ marginLeft: 6 }}>Wilaya {item.fromWilayaCode}</Typography>
+                        <MapPin size={16} color={D.primary} />
+                        <Typography variant="bodyMedium" color={D.text} style={{ marginLeft: 6 }}>Wilaya {item.fromWilayaCode}</Typography>
                     </View>
                     <View style={styles.routeLine} />
                     <View style={styles.routePoint}>
-                        <Navigation size={16} color={colors.primary} />
-                        <Typography variant="bodyMedium" style={{ marginLeft: 6 }}>Wilaya {item.toWilayaCode}</Typography>
+                        <Navigation size={16} color={D.primary} />
+                        <Typography variant="bodyMedium" color={D.text} style={{ marginLeft: 6 }}>Wilaya {item.toWilayaCode}</Typography>
                     </View>
                 </View>
 
                 <View style={styles.cardFooter}>
                     <View style={styles.statBox}>
-                        <Users size={16} color={colors.textSecondary} />
-                        <Typography variant="caption" style={{ marginLeft: 6 }}>{item.seats} place(s) demandée(s)</Typography>
+                        <Users size={16} color={D.muted} />
+                        <Typography variant="caption" color={D.muted} style={{ marginLeft: 6 }}>{item.seats} place(s) demandée(s)</Typography>
                     </View>
 
                     <View style={styles.actions}>
@@ -95,15 +113,15 @@ const TripRequestsScreen = () => {
                             style={styles.chatBtn}
                             onPress={() => navigation.navigate('ChatDetail', { targetUserId: item.passenger.id })}
                         >
-                            <MessageCircle size={18} color={colors.primary} />
+                            <MessageCircle size={18} color={D.primary} />
                         </TouchableOpacity>
 
                         <TouchableOpacity
                             style={styles.proposeBtn}
                             onPress={() => navigation.navigate('PublishTrip', {
                                 preFill: {
-                                    fromWilayaId: item.fromWilayaCode,
-                                    toWilayaId: item.toWilayaCode,
+                                    from_wilaya_id: item.fromWilayaCode,
+                                    to_wilaya_id: item.toWilayaCode,
                                     date: item.date
                                 }
                             })}
@@ -119,16 +137,16 @@ const TripRequestsScreen = () => {
     return (
         <View style={styles.container}>
             <View style={styles.headerWrapper}>
-                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Demandes Passagers</Typography>
                     <TouchableOpacity style={styles.searchBtn}>
-                        <Search size={22} color={colors.textPrimary} />
+                        <Search size={22} color={D.text} />
                     </TouchableOpacity>
                 </View>
             </View>
 
-            <Container padding={0} style={{ flex: 1 }}>
+            <Container padding={0} style={{ flex: 1, backgroundColor: 'transparent' }}>
                 {isLoading ? (
                     <LoadingState />
                 ) : (
@@ -138,7 +156,7 @@ const TripRequestsScreen = () => {
                         renderItem={({ item }) => <RequestCard item={item} />}
                         contentContainerStyle={styles.list}
                         refreshControl={
-                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={D.primary} />
                         }
                         ListEmptyComponent={
                             <EmptyState
@@ -153,17 +171,17 @@ const TripRequestsScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8F9FA',
+        backgroundColor: D.bg,
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 60 : 40,
         paddingBottom: spacing.md,
         zIndex: 10,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.05)',
+        borderBottomColor: D.border,
     },
     header: {
         flexDirection: 'row',
@@ -175,7 +193,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: radius.md,
-        backgroundColor: '#FFF',
+        backgroundColor: D.searchBg,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
@@ -185,13 +203,13 @@ const styles = StyleSheet.create({
         paddingBottom: 100,
     },
     card: {
-        backgroundColor: '#FFF',
+        backgroundColor: D.card,
         borderRadius: radius.xl,
         padding: spacing.lg,
         marginBottom: spacing.lg,
         ...shadows.md,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.02)',
+        borderColor: D.border,
     },
     cardHeader: {
         flexDirection: 'row',
@@ -208,7 +226,7 @@ const styles = StyleSheet.create({
         height: 45,
         borderRadius: 22.5,
         marginRight: spacing.md,
-        backgroundColor: '#F0F0F0',
+        backgroundColor: D.itemBg,
     },
     ratingRow: {
         flexDirection: 'row',
@@ -218,7 +236,7 @@ const styles = StyleSheet.create({
     dateBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.primary + '10',
+        backgroundColor: D.primary + '15',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: radius.md,
@@ -237,7 +255,7 @@ const styles = StyleSheet.create({
     routeLine: {
         width: 30,
         height: 1,
-        backgroundColor: colors.border,
+        backgroundColor: D.border,
         marginHorizontal: spacing.sm,
     },
     cardFooter: {
@@ -245,7 +263,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         borderTopWidth: 1,
-        borderTopColor: '#F0F0F0',
+        borderTopColor: D.border,
         paddingTop: spacing.md,
     },
     statBox: {
@@ -261,17 +279,18 @@ const styles = StyleSheet.create({
         width: 38,
         height: 38,
         borderRadius: 19,
-        backgroundColor: colors.primary + '10',
+        backgroundColor: D.primary + '10',
         justifyContent: 'center',
         alignItems: 'center',
     },
     proposeBtn: {
-        backgroundColor: colors.primary,
+        backgroundColor: D.primary,
         paddingHorizontal: spacing.lg,
         paddingVertical: 8,
         borderRadius: radius.full,
         ...shadows.sm,
     }
 });
+
 
 export default TripRequestsScreen;

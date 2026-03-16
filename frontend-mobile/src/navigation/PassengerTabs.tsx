@@ -2,8 +2,10 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { View, StyleSheet, Platform } from 'react-native';
 import { Image } from 'expo-image';
-import { colors, radius, shadows } from '../constants/theme';
+import { colors as AppColors, radius, shadows } from '../constants/theme';
+import { useTheme } from '../context/ThemeContext';
 import * as Haptics from 'expo-haptics';
+
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Screens
@@ -15,9 +17,9 @@ import ProfileScreen from '../screens/passenger/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
-const TabIcon = ({ imageSource, focused }: any) => {
+const TabIcon = ({ imageSource, focused, colors }: any) => {
     return (
-        <View style={[styles.iconContainer, focused && styles.focusedIcon]}>
+        <View style={[styles.iconContainer, focused && { backgroundColor: colors.primary + '15' }]}>
             <Image
                 source={imageSource}
                 style={{
@@ -31,8 +33,11 @@ const TabIcon = ({ imageSource, focused }: any) => {
     );
 };
 
+
 const PassengerTabs = () => {
     const insets = useSafeAreaInsets();
+    const { colors, isDark } = useTheme();
+
 
     return (
         <Tab.Navigator
@@ -47,7 +52,7 @@ const PassengerTabs = () => {
                     marginBottom: 6,
                 },
                 tabBarStyle: {
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: colors.surface,
                     borderTopWidth: 0,
                     height: 65,
                     paddingBottom: 6,
@@ -59,9 +64,10 @@ const PassengerTabs = () => {
                     borderRadius: 32, // Floating pill
                     ...shadows.lg,
                     elevation: 15,
-                    shadowColor: '#000',
-                    shadowOpacity: 0.12,
+                    shadowColor: isDark ? '#000' : '#000',
+                    shadowOpacity: isDark ? 0.3 : 0.12,
                 },
+
             }}
             screenListeners={{
                 state: () => {
@@ -74,7 +80,8 @@ const PassengerTabs = () => {
                 component={HomeScreen}
                 options={{
                     tabBarLabel: 'Accueil',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/home.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/home.png')} colors={colors} {...props} />
+
                 }}
             />
 
@@ -83,7 +90,8 @@ const PassengerTabs = () => {
                 component={SearchScreen}
                 options={{
                     tabBarLabel: 'Recherche',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/search.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/search.png')} colors={colors} {...props} />
+
                 }}
             />
 
@@ -92,7 +100,8 @@ const PassengerTabs = () => {
                 component={TripsScreen}
                 options={{
                     tabBarLabel: 'Trajets',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/marker.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/marker.png')} colors={colors} {...props} />
+
                 }}
             />
 
@@ -101,7 +110,8 @@ const PassengerTabs = () => {
                 component={MessagesScreen}
                 options={{
                     tabBarLabel: 'Messages',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/message.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/message.png')} colors={colors} {...props} />
+
                 }}
             />
 
@@ -110,7 +120,8 @@ const PassengerTabs = () => {
                 component={ProfileScreen}
                 options={{
                     tabBarLabel: 'Profil',
-                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/profile.png')} {...props} />
+                    tabBarIcon: (props) => <TabIcon imageSource={require('../Image/zellige_icons/profile.png')} colors={colors} {...props} />
+
                 }}
             />
         </Tab.Navigator>
@@ -124,10 +135,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: radius.md,
-    },
-    focusedIcon: {
-        backgroundColor: colors.primary + '15', // Un fond léger pour l'icône active
     }
 });
+
 
 export default PassengerTabs;

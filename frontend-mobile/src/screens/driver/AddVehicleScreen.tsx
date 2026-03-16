@@ -34,11 +34,26 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
+import { useTheme } from '../../context/ThemeContext';
+import { useMemo } from 'react';
+
 const { width } = Dimensions.get('window');
 
 const AddVehicleScreen = () => {
+    const { colors, isDark } = useTheme();
     const navigation = useNavigation();
     const queryClient = useQueryClient();
+
+    const D = useMemo(() => ({
+        bg: colors.background,
+        card: colors.surface,
+        border: colors.border,
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        primary: colors.primary,
+        glass: isDark ? 'rgba(30, 41, 59, 0.7)' : 'rgba(255, 255, 255, 0.9)',
+        inputBg: isDark ? colors.surfaceElevated : '#FFF',
+    }), [colors, isDark]);
 
     const [form, setForm] = useState({
         make: '',
@@ -89,19 +104,19 @@ const AddVehicleScreen = () => {
         const Icon = icon;
         return (
             <View style={styles.inputGroup}>
-                <Typography variant="micro" color={colors.textMuted} style={styles.label}>
-                    {label.toUpperCase()} {required && <Typography color={colors.primary}>*</Typography>}
+                <Typography variant="micro" color={D.muted} style={styles.label}>
+                    {label.toUpperCase()} {required && <Typography color={D.primary}>*</Typography>}
                 </Typography>
-                <View style={styles.inputWrapper}>
-                    <View style={styles.iconBox}>
-                        <Icon size={18} color={colors.primary} />
+                <View style={[styles.inputWrapper, { backgroundColor: D.inputBg, borderColor: D.border }]}>
+                    <View style={[styles.iconBox, { borderRightColor: D.border }]}>
+                        <Icon size={18} color={D.primary} />
                     </View>
                     <TextInput
-                        style={styles.input}
+                        style={[styles.input, { color: D.text }]}
                         value={value}
                         onChangeText={onChangeText}
                         placeholder={placeholder}
-                        placeholderTextColor={colors.textMuted}
+                        placeholderTextColor={D.muted}
                         keyboardType={keyboardType}
                     />
                 </View>
@@ -110,22 +125,22 @@ const AddVehicleScreen = () => {
     };
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: D.bg }]}>
             {/* Zellige Background */}
             <Image
                 source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.03 : 0.05 }]}
                 contentFit="cover"
             />
 
             {/* Premium Header */}
-            <View style={styles.headerWrapper}>
-                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+            <View style={[styles.headerWrapper, { borderBottomColor: D.border }]}>
+                <BlurBox intensity={90} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
-                    <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <ChevronLeft size={24} color={colors.primary} />
+                    <TouchableOpacity style={[styles.backBtn, { backgroundColor: D.inputBg }]} onPress={() => navigation.goBack()}>
+                        <ChevronLeft size={24} color={D.primary} />
                     </TouchableOpacity>
-                    <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Nouveau Véhicule</Typography>
+                    <Typography variant="sectionTitle" style={{ fontWeight: '900', color: D.text }}>Nouveau Véhicule</Typography>
                     <View style={{ width: 40 }} />
                 </View>
             </View>
@@ -135,9 +150,9 @@ const AddVehicleScreen = () => {
                 contentContainerStyle={styles.scroll}
                 keyboardShouldPersistTaps="handled"
             >
-                <View style={styles.infoBox}>
-                    <AlertCircle size={20} color={colors.primary} />
-                    <Typography variant="caption" color={colors.textSecondary} style={{ marginLeft: 10, flex: 1 }}>
+                <View style={[styles.infoBox, { backgroundColor: D.primary + '15' }]}>
+                    <AlertCircle size={20} color={D.primary} />
+                    <Typography variant="caption" color={D.muted} style={{ marginLeft: 10, flex: 1 }}>
                         Ces informations seront visibles par les passagers lors de la publication de vos trajets.
                     </Typography>
                 </View>
@@ -149,8 +164,8 @@ const AddVehicleScreen = () => {
 
                     {/* Vehicle Condition Selector */}
                     <View style={styles.inputGroup}>
-                        <Typography variant="micro" color={colors.textMuted} style={styles.label}>
-                            ÉTAT DU VÉHICULE <Typography color={colors.primary}>*</Typography>
+                        <Typography variant="micro" color={D.muted} style={styles.label}>
+                            ÉTAT DU VÉHICULE <Typography color={D.primary}>*</Typography>
                         </Typography>
                         <View style={styles.conditionRow}>
                             {[
@@ -167,12 +182,13 @@ const AddVehicleScreen = () => {
                                     }}
                                     style={[
                                         styles.conditionBtn,
+                                        { backgroundColor: D.inputBg, borderColor: D.border },
                                         form.condition === item.id && styles.conditionBtnActive
                                     ]}
                                 >
                                     <Typography
                                         variant="micro"
-                                        color={form.condition === item.id ? colors.white : colors.textPrimary}
+                                        color={form.condition === item.id ? colors.white : D.text}
                                         style={{ fontWeight: '700' }}
                                     >
                                         {item.label}
@@ -195,7 +211,7 @@ const AddVehicleScreen = () => {
                     />
                     <Typography
                         variant="micro"
-                        color={colors.textMuted}
+                        color={D.muted}
                         align="center"
                         style={{ marginTop: 15 }}
                     >
@@ -210,14 +226,12 @@ const AddVehicleScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8FAFC',
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.05)',
     },
     header: {
         flexDirection: 'row',
@@ -230,7 +244,6 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#FFF',
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
@@ -241,7 +254,6 @@ const styles = StyleSheet.create({
     infoBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.primary + '10',
         padding: 15,
         borderRadius: 16,
         marginBottom: 25,
@@ -261,10 +273,8 @@ const styles = StyleSheet.create({
     inputWrapper: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFF',
         borderRadius: 16,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.05)',
         ...shadows.sm,
     },
     iconBox: {
@@ -273,7 +283,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         borderRightWidth: 1,
-        borderRightColor: 'rgba(0,0,0,0.05)',
     },
     input: {
         flex: 1,
@@ -281,7 +290,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 15,
         fontSize: 15,
         fontWeight: '600',
-        color: colors.textPrimary,
     },
     footer: {
         marginTop: 40,
@@ -296,9 +304,7 @@ const styles = StyleSheet.create({
         paddingVertical: 10,
         paddingHorizontal: 14,
         borderRadius: 12,
-        backgroundColor: '#FFF',
         borderWidth: 1.5,
-        borderColor: 'rgba(0,0,0,0.05)',
         ...shadows.sm,
     },
     conditionBtnActive: {

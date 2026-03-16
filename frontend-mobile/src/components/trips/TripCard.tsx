@@ -4,9 +4,11 @@ import { Image } from 'expo-image';
 import { MapPin, ArrowRight, ShieldCheck, User } from 'lucide-react-native';
 import { parseISO, addMinutes } from 'date-fns';
 import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { colors as defaultColors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../common/Typography';
 import { useHaptics } from '../../hooks/useHaptics';
+import { useTheme } from '../../context/ThemeContext';
+
 import { WILAYAS } from '../../constants/wilayas';
 
 interface TripLocation {
@@ -60,8 +62,10 @@ interface TripCardProps {
 }
 
 export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, searchFromCity }) => {
+    const { colors, isDark } = useTheme();
     const scaleAnim = useRef(new Animated.Value(1)).current;
     const { triggerLight } = useHaptics();
+
 
     // --- Animations ---
     const handlePressIn = () => {
@@ -128,15 +132,17 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
                 onPress={onPress}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
-                style={styles.card}
+                style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
             >
+
                 {/* --- TOP ROW : TICKET HEADER --- */}
                 <View style={styles.header}>
-                    <View style={styles.dateBubble}>
-                        <Typography variant="captionBold" color={colors.primaryDark}>
+                    <View style={[styles.dateBubble, { backgroundColor: colors.primary + '15' }]}>
+                        <Typography variant="captionBold" color={colors.primary}>
                             {formatDateDDMonth(departure?.date || trip.departure_time) || "Prochainement"}
                         </Typography>
                     </View>
+
                     <View style={styles.serviceBox}>
                         {driver?.isVerified && (
                             <Typography variant="micro" color={colors.primary} style={{ marginRight: spacing.xs }}>
@@ -160,23 +166,27 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
                             
                             return (
                                 <View style={{ flex: 1 }}>
-                                    <Typography variant="bodyBold" color={colors.slate}>{wilayaName}</Typography>
+                                    <Typography variant="bodyBold" color={colors.textSecondary}>{wilayaName}</Typography>
                                     {showsPrecise && (
-                                        <Typography variant="micro" color={colors.slate} style={{ marginTop: -2 }}>
+                                        <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: -2 }}>
                                             ({preciseName})
                                         </Typography>
                                     )}
                                 </View>
+
                             );
                         })()}
                     </View>
 
                     <View style={styles.routeVisual}>
-                        <View style={styles.routeLine} />
-                        <View style={styles.durationCapsule}>
-                            <Typography variant="micro" color={colors.slate}>{durationFormatted}</Typography>
+                        <View style={[styles.routeLine, { backgroundColor: colors.border }]} />
+                        <View style={[styles.durationCapsule, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                            <Typography variant="micro" color={colors.textSecondary}>{durationFormatted}</Typography>
                         </View>
-                        <ArrowRight size={16} color={colors.primary} style={styles.arrivalIcon} />
+
+
+                        <ArrowRight size={16} color={colors.primary} style={[styles.arrivalIcon, { backgroundColor: colors.surface }]} />
+
                     </View>
 
                     <View style={[styles.timeColumn, { alignItems: 'flex-end' }]}>
@@ -190,13 +200,14 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
                             
                             return (
                                 <View style={{ alignItems: 'flex-end', flex: 1 }}>
-                                    <Typography variant="bodyBold" color={colors.slate} align="right">{wilayaName}</Typography>
+                                    <Typography variant="bodyBold" color={colors.textSecondary} align="right">{wilayaName}</Typography>
                                     {showsPrecise && (
-                                        <Typography variant="micro" color={colors.slate} align="right" style={{ marginTop: -2 }}>
+                                        <Typography variant="micro" color={colors.textSecondary} align="right" style={{ marginTop: -2 }}>
                                             ({preciseName})
                                         </Typography>
                                     )}
                                 </View>
+
                             );
                         })()}
                     </View>
@@ -205,10 +216,11 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
                 {/* --- BOTTOM ROW : INFO & PRICE FOOTER --- */}
                 <View style={styles.footer}>
                     <View style={styles.leftFooter}>
-                        <View style={styles.infoChip}>
-                            <User size={12} color={colors.slate} style={styles.chipIcon} />
-                            <Typography variant="captionBold" color={colors.slate}>{availableSeats}</Typography>
+                        <View style={[styles.infoChip, { borderColor: colors.border }]}>
+                            <User size={12} color={colors.textSecondary} style={styles.chipIcon} />
+                            <Typography variant="captionBold" color={colors.textSecondary}>{availableSeats}</Typography>
                         </View>
+
                         {boardingWaypoint && (
                             <View style={[styles.infoChip, { backgroundColor: colors.infoLight, borderColor: 'transparent' }]}>
                                 <MapPin size={12} color={colors.info} style={styles.chipIcon} />
@@ -220,8 +232,9 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
                     </View>
                     <View style={styles.priceContainer}>
                         <Typography variant="h2" color={colors.textPrimary}>
-                            {Number(displayPrice).toFixed(0)} <Typography variant="caption" color={colors.slate}>DA</Typography>
+                            {Number(displayPrice).toFixed(0)} <Typography variant="caption" color={colors.textSecondary}>DA</Typography>
                         </Typography>
+
                     </View>
                 </View>
             </Pressable>
@@ -229,17 +242,16 @@ export const TripCard: React.FC<TripCardProps> = React.memo(({ trip, onPress, se
     );
 });
 
+
 const styles = StyleSheet.create({
     containerWrapper: {
         marginBottom: spacing.lg,
     },
     card: {
-        backgroundColor: colors.surface,
         borderRadius: radius.xxl,
         padding: spacing.xl,
         borderWidth: 1,
-        borderColor: colors.border,
-        ...shadows.md, // Premium floating green shadow from theme
+        ...shadows.md,
     },
     header: {
         flexDirection: 'row',
@@ -248,7 +260,6 @@ const styles = StyleSheet.create({
         marginBottom: spacing.lg,
     },
     dateBubble: {
-        backgroundColor: colors.primaryLight,
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.xs,
         borderRadius: radius.full,
@@ -256,7 +267,6 @@ const styles = StyleSheet.create({
     serviceBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.slateSoft,
         paddingHorizontal: spacing.sm,
         paddingVertical: spacing.xs,
         borderRadius: radius.full,
@@ -281,15 +291,13 @@ const styles = StyleSheet.create({
         position: 'absolute',
         height: 2,
         width: '100%',
-        backgroundColor: colors.primaryLight,
         borderRadius: radius.full,
     },
+
     durationCapsule: {
-        backgroundColor: colors.surface,
         paddingHorizontal: spacing.sm,
         paddingVertical: spacing.xs,
         borderWidth: 1,
-        borderColor: colors.primaryBorder,
         borderRadius: radius.full,
         zIndex: 1,
         ...shadows.sm,
@@ -297,7 +305,6 @@ const styles = StyleSheet.create({
     arrivalIcon: {
         position: 'absolute',
         right: -8,
-        backgroundColor: colors.surface,
         paddingLeft: spacing.xs,
     },
     footer: {
@@ -305,9 +312,9 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         borderTopWidth: 1,
-        borderTopColor: colors.slateSoft,
         paddingTop: spacing.lg,
     },
+
     leftFooter: {
         flexDirection: 'row',
         gap: spacing.sm,
@@ -317,13 +324,13 @@ const styles = StyleSheet.create({
     infoChip: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.slateSoft,
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.xs,
         borderRadius: radius.full,
         borderWidth: 1,
-        borderColor: colors.border,
     },
+
+
     chipIcon: {
         marginRight: spacing.xs,
     },

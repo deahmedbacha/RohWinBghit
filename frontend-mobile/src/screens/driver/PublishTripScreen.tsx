@@ -53,11 +53,13 @@ import { useUserStore } from '../../store/userStore';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { colors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
+import { spacing, radius, typography, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { Container } from '../../components/common/Container';
 import { LoadingState } from '../../components/common/States';
+import { useTheme } from '../../context/ThemeContext';
+
 import { tripsApi, wilayasApi, vehiclesApi } from '../../services/api';
 import { FareService } from '../../services/fare.service';
 import { useWaypoints } from '../../hooks/useWaypoints';
@@ -65,32 +67,37 @@ import { searchCities, AlgerianCity } from '../../data/algerianCities';
 
 const { width } = Dimensions.get('window');
 
-const D = {
-    primary: '#46C96B',
-    dark: '#32A855',
-    dim: 'rgba(70,201,107,0.12)',
-    light: '#D0F2DA',
-    fade: 'rgba(70,201,107,0.08)',
-    bg: '#F9FFF9',
-    sand: '#F0FAF3',
-    sandDark: '#D0F2DA',
-    ink: '#232323',
-    inkMid: '#4A4A4A',
-    inkFaint: '#8E8E8E',
-    white: '#FFFFFF',
-    success: '#2E7D52',
-    successDim: 'rgba(46,125,82,0.10)',
-    border: 'rgba(28,28,28,0.07)',
-    shadow: 'rgba(28,28,28,0.08)',
-};
 
 const PublishTripScreen = () => {
+    const { colors, isDark } = useTheme();
     const navigation = useNavigation<any>();
     const queryClient = useQueryClient();
     const { identityStatus, showVerificationModal, refreshVerificationStatus } = useUserStore();
+
     const [step, setStep] = useState(1);
+    
+    const D = useMemo(() => ({
+        primary: colors.primary,
+        dim: colors.primary + '1F',
+        light: colors.primary + '40',
+        fade: colors.primary + '14',
+        bg: colors.background,
+        card: colors.surface,
+        border: colors.border,
+        ink: colors.textPrimary,
+        inkMid: colors.textSecondary,
+        inkFaint: colors.textSecondary,
+        white: colors.surface,
+        success: colors.success,
+        successDim: colors.success + '1A',
+        shadow: isDark ? 'rgba(0,0,0,0.5)' : 'rgba(28,28,28,0.08)',
+        itemBg: colors.surfaceElevated,
+    }), [colors, isDark]);
+
+    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
     // Form State
+
     const [formData, setFormData] = useState({
         from: null as any,
         to: null as any,
@@ -508,7 +515,7 @@ const PublishTripScreen = () => {
                     {isMapboxAvailable() ? (
                         <Mapbox.MapView
                             style={StyleSheet.absoluteFill}
-                            styleURL="mapbox://styles/mapbox/light-v11"
+                            styleURL={isDark ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/streets-v11"}
                             logoEnabled={false}
                             attributionEnabled={false}
                             scrollEnabled={false}
@@ -549,8 +556,8 @@ const PublishTripScreen = () => {
                         <View style={[StyleSheet.absoluteFill, { backgroundColor: D.ink }]} />
                     )}
                     <View style={styles.mapOverlay}>
-                        <BlurBox intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
-                        <Typography variant="micro" color={D.white} style={{ fontWeight: '800' }}>APERÇU DE L'ITINÉRAIRE</Typography>
+                        <BlurBox intensity={20} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+                        <Typography variant="micro" color="#FFF" style={{ fontWeight: '800' }}>APERÇU DE L'ITINÉRAIRE</Typography>
                     </View>
                 </View>
 
@@ -1334,11 +1341,11 @@ const PublishTripScreen = () => {
                     </View>
                 </BlurBox>
             </Modal>
-        </View >
+        </View>
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: D.bg,
@@ -1362,7 +1369,7 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 14,
-        backgroundColor: D.white,
+        backgroundColor: D.itemBg,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
@@ -1379,7 +1386,7 @@ const styles = StyleSheet.create({
     stepLine: {
         flex: 1,
         height: 4,
-        backgroundColor: 'rgba(0,0,0,0.05)',
+        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
         borderRadius: 2,
     },
     stepLineCurrent: {
@@ -1401,7 +1408,7 @@ const styles = StyleSheet.create({
     },
     fixedFooter: {
         position: 'absolute',
-        bottom: 110, // Moved slightly down per user request
+        bottom: 110,
         left: spacing.xl,
         right: spacing.xl,
         zIndex: 100,
@@ -1428,50 +1435,28 @@ const styles = StyleSheet.create({
         marginLeft: 12,
         ...shadows.primary,
     },
-    mainActionBtn: {
-        // Shadow removed for a cleaner pill look
-    },
     inputGroup: {
-        gap: spacing.md,
-        marginVertical: spacing.lg,
-    },
-    mapPreview: {
-        height: 180,
+        backgroundColor: D.itemBg,
         borderRadius: radius.xxl,
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: D.border,
-        marginBottom: spacing.xs,
-    },
-    mapOverlay: {
-        position: 'absolute',
-        top: 12,
-        left: 12,
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 8,
-        overflow: 'hidden',
+        ...shadows.lg,
+        marginBottom: spacing.lg,
     },
     inputBox: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: D.white,
+        backgroundColor: D.itemBg,
+        padding: spacing.lg,
         borderRadius: radius.xxl,
-        paddingHorizontal: spacing.lg,
-        height: 76,
         borderWidth: 1,
         borderColor: D.border,
-        ...shadows.md,
-    },
-    marker: {
-        width: 30,
-        height: 30,
-        alignItems: 'center',
-        justifyContent: 'center',
+        ...shadows.sm,
     },
     iconBox: {
-        width: 48,
-        height: 48,
+        width: 44,
+        height: 44,
         borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
@@ -1480,21 +1465,48 @@ const styles = StyleSheet.create({
         flex: 1,
         marginLeft: spacing.lg,
     },
+    mapPreview: {
+        height: 180,
+        borderRadius: radius.xxl,
+        overflow: 'hidden',
+        marginBottom: spacing.md,
+        ...shadows.md,
+        borderWidth: 1,
+        borderColor: D.border,
+    },
+    mapOverlay: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 40,
+        justifyContent: 'center',
+        alignItems: 'center',
+        overflow: 'hidden',
+    },
+    marker: {
+        padding: 5,
+        backgroundColor: D.card,
+        borderRadius: 12,
+        ...shadows.md,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
     row: {
         flexDirection: 'row',
         gap: spacing.md,
+        marginBottom: spacing.lg,
     },
     halfInput: {
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: D.white,
-        borderRadius: radius.xl,
+        backgroundColor: D.itemBg,
         padding: spacing.lg,
-        ...shadows.md,
-        height: 70,
+        borderRadius: radius.xxl,
         borderWidth: 1,
         borderColor: D.border,
+        ...shadows.sm,
     },
     miniIconBox: {
         width: 34,
@@ -1507,13 +1519,12 @@ const styles = StyleSheet.create({
     vehicleCard: {
         width: 150,
         height: 140,
-        backgroundColor: D.white,
+        backgroundColor: D.card,
         borderRadius: radius.xxl,
         padding: spacing.lg,
         marginRight: spacing.lg,
         borderWidth: 2,
         borderColor: 'transparent',
-        ...shadows.lg,
     },
     vehicleCardActive: {
         backgroundColor: D.primary,
@@ -1523,7 +1534,7 @@ const styles = StyleSheet.create({
         width: 44,
         height: 44,
         borderRadius: 14,
-        backgroundColor: 'rgba(0,0,0,0.03)',
+        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -1531,7 +1542,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         top: 12,
         right: 12,
-        backgroundColor: D.white,
+        backgroundColor: D.bg,
         width: 20,
         height: 20,
         borderRadius: 10,
@@ -1547,10 +1558,10 @@ const styles = StyleSheet.create({
         borderRadius: radius.xxl,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.01)',
+        backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.01)',
     },
     seatCounter: {
-        backgroundColor: D.white,
+        backgroundColor: D.card,
         borderRadius: radius.xxl,
         padding: spacing.xl,
         flexDirection: 'row',
@@ -1586,7 +1597,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        backgroundColor: D.white,
+        backgroundColor: D.itemBg,
         padding: spacing.lg,
         borderRadius: radius.xl,
         ...shadows.md,
@@ -1609,7 +1620,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     summaryCard: {
-        backgroundColor: D.white,
+        backgroundColor: D.card,
         borderRadius: radius.xxl,
         padding: spacing.xl,
         ...shadows.lg,
@@ -1622,7 +1633,7 @@ const styles = StyleSheet.create({
     },
     summaryDivider: {
         height: 1,
-        backgroundColor: 'rgba(0,0,0,0.05)',
+        backgroundColor: D.border,
         marginVertical: spacing.xs,
     },
     summaryRow: {
@@ -1642,7 +1653,7 @@ const styles = StyleSheet.create({
     modalContainer: {
         flex: 1,
         marginTop: 60,
-        backgroundColor: 'rgba(255,255,255,0.7)',
+        backgroundColor: D.bg,
         borderTopLeftRadius: 30,
         borderTopRightRadius: 30,
     },
@@ -1658,20 +1669,22 @@ const styles = StyleSheet.create({
         width: 36,
         height: 36,
         borderRadius: 18,
-        backgroundColor: 'rgba(0,0,0,0.03)',
+        backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.03)',
         justifyContent: 'center',
         alignItems: 'center',
     },
     modalSearch: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: D.white,
+        backgroundColor: D.itemBg,
         marginHorizontal: spacing.xl,
         paddingHorizontal: spacing.lg,
         height: 56,
         borderRadius: 16,
         marginBottom: spacing.lg,
         ...shadows.md,
+        borderWidth: 1,
+        borderColor: D.border,
     },
     modalInput: {
         flex: 1,
@@ -1689,7 +1702,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: spacing.lg,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.05)',
+        borderBottomColor: D.border,
     },
     wilayaIcon: {
         width: 44,
@@ -1711,7 +1724,7 @@ const styles = StyleSheet.create({
     waypointCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: D.white,
+        backgroundColor: D.itemBg,
         borderRadius: radius.xl,
         borderWidth: 1,
         borderColor: D.border,
@@ -1768,7 +1781,7 @@ const styles = StyleSheet.create({
     },
     wpPricePreview: {
         marginTop: spacing.md,
-        backgroundColor: 'rgba(59, 130, 246, 0.05)',
+        backgroundColor: isDark ? 'rgba(59, 130, 246, 0.1)' : 'rgba(59, 130, 246, 0.05)',
         padding: spacing.md,
         borderRadius: radius.lg,
         width: '100%',

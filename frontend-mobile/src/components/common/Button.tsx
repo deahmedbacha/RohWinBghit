@@ -10,9 +10,11 @@ import {
     ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radius, shadows, gradients, sizes } from '../../constants/theme';
+import { colors as defaultColors, spacing, radius, shadows, gradients, sizes } from '../../constants/theme';
 import { useHaptics } from '../../hooks/useHaptics';
 import { Typography } from './Typography';
+import { useTheme } from '../../context/ThemeContext';
+
 
 interface ButtonProps {
     title: string;
@@ -41,8 +43,10 @@ export const Button: React.FC<ButtonProps> = ({
     textStyle,
     haptic = true,
 }) => {
+    const { colors } = useTheme();
     const scaleAnim = useRef(new Animated.Value(1)).current;
     const { triggerLight, triggerMedium } = useHaptics();
+
 
     const handlePressIn = () => {
         if (haptic) triggerLight();
@@ -113,6 +117,7 @@ export const Button: React.FC<ButtonProps> = ({
                     text: colors.textWhite,
                     loaderColor: colors.textWhite,
                 };
+
         }
     };
 
@@ -177,8 +182,12 @@ export const Button: React.FC<ButtonProps> = ({
                 style={({ pressed }) => [
                     styles.pressable,
                     variant !== 'primary' && variantStyles.container,
+                    variant === 'secondary' && { backgroundColor: colors.slateSoft },
+                    variant === 'outline' && { borderColor: colors.border },
+                    variant === 'danger' && { backgroundColor: colors.danger },
                     pressed && variant === 'ghost' && { backgroundColor: colors.slateSoft },
                 ]}
+
             >
                 {variant === 'primary' ? (
                     <LinearGradient
@@ -237,19 +246,18 @@ const styles = StyleSheet.create({
         // Gradient handles background color
     },
     secondary: {
-        backgroundColor: colors.slateSoft,
     },
     outline: {
         backgroundColor: 'transparent',
         borderWidth: 1.5,
-        borderColor: colors.border,
     },
+
     ghost: {
         backgroundColor: 'transparent',
     },
     danger: {
-        backgroundColor: colors.danger,
     },
+
     iconLeft: {
         marginRight: spacing.sm,
     },
@@ -286,8 +294,10 @@ export const IconButton: React.FC<IconButtonProps> = ({
     style,
     haptic = true,
 }) => {
+    const { colors } = useTheme();
     const scaleAnim = useRef(new Animated.Value(1)).current;
     const { triggerLight, triggerMedium } = useHaptics();
+
 
     const handlePressIn = () => {
         if (haptic) triggerLight();
@@ -322,7 +332,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
     const bgConfig = {
         primary: colors.primary,
         secondary: colors.slateSoft,
-        ghost: 'transparent',
+        ghost: 'transparent' as const,
     };
 
     const backgroundColor = bgConfig[variant];

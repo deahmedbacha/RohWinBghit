@@ -61,6 +61,10 @@ export const VerificationIntroScreen = () => {
         transform: [{ translateY: headerTranslateY.value }],
     }));
 
+    const animatedButtonStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: buttonScale.value }],
+    }));
+
     const handleContinue = async () => {
         triggerMedium();
         buttonScale.value = withSequence(withSpring(0.95), withSpring(1));
@@ -68,13 +72,22 @@ export const VerificationIntroScreen = () => {
             await startVerification();
             navigation.navigate('IDCardCapture');
         } catch (e) {
-            // Error is handled in the hook (can add toast here later)
+            // Error is handled in the hook
         }
     };
 
+    const user = useAuthStore(state => state.user);
     const handleSkip = () => {
+        console.log('Skipping verification, role:', user?.role);
         triggerLight();
         setHasSkippedVerification();
+        if (user?.role === 'driver') {
+            console.log('Navigating to DriverMainTabs');
+            navigation.navigate('DriverMainTabs');
+        } else {
+            console.log('Navigating to MainTabs');
+            navigation.navigate('MainTabs');
+        }
     };
 
     return (
@@ -126,7 +139,7 @@ export const VerificationIntroScreen = () => {
 
             {/* Footer Actions */}
             <View style={styles.actionsContainer}>
-                <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+                <Animated.View style={animatedButtonStyle}>
                     <Pressable
                         onPress={handleContinue}
                         disabled={isLoading}
@@ -272,6 +285,7 @@ const styles = StyleSheet.create({
         height: 56,
         alignItems: 'center',
         justifyContent: 'center',
+        width: '100%',
     },
     secondaryButtonText: {
         color: colors.textSecondary,

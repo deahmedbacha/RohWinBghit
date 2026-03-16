@@ -36,12 +36,30 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { useTheme } from '../../context/ThemeContext';
+import { useMemo } from 'react';
+
 const { width } = Dimensions.get('window');
 
 export default function DriverVehiclesScreen() {
+    const { colors, isDark } = useTheme();
     const navigation = useNavigation<any>();
     const [refreshing, setRefreshing] = useState(false);
     const queryClient = useQueryClient();
+
+    const D = useMemo(() => ({
+        bg: colors.background,
+        card: colors.surface,
+        border: colors.border,
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        primary: colors.primary,
+        itemBg: colors.surfaceElevated,
+        shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.05)',
+        badgeBg: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
+    }), [colors, isDark]);
+
+    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
     const { data: vehiclesData, isLoading, refetch } = useQuery({
         queryKey: ['driver-vehicles'],
@@ -89,7 +107,7 @@ export default function DriverVehiclesScreen() {
         verified: { color: colors.success, label: 'Vérifié', icon: ShieldCheck },
         pending: { color: colors.warning, label: 'En attente', icon: Clock },
         rejected: { color: colors.danger, label: 'Rejeté', icon: AlertCircle },
-        unverified: { color: colors.textMuted, label: 'Non vérifié', icon: AlertCircle },
+        unverified: { color: D.muted, label: 'Non vérifié', icon: AlertCircle },
     };
 
     return (
@@ -97,16 +115,16 @@ export default function DriverVehiclesScreen() {
             {/* Zellige Background */}
             <Image
                 source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.05 : 0.08 }]}
                 contentFit="cover"
             />
 
             {/* Premium Header */}
             <View style={styles.headerWrapper}>
-                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <ChevronLeft size={24} color={colors.primary} />
+                        <ChevronLeft size={24} color={D.primary} />
                     </TouchableOpacity>
                     <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Mes Véhicules</Typography>
                     <TouchableOpacity
@@ -116,7 +134,7 @@ export default function DriverVehiclesScreen() {
                             navigation.navigate('AddVehicle');
                         }}
                     >
-                        <Plus size={22} color={colors.textWhite} />
+                        <Plus size={22} color="#FFF" />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -124,11 +142,11 @@ export default function DriverVehiclesScreen() {
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={D.primary} />}
             >
                 {isLoading ? (
                     <View style={styles.center}>
-                        <ActivityIndicator size="large" color={colors.primary} />
+                        <ActivityIndicator size="large" color={D.primary} />
                     </View>
                 ) : vehicles.length > 0 ? (
                     vehicles.map((v: any) => {
@@ -144,13 +162,13 @@ export default function DriverVehiclesScreen() {
                                 <View style={styles.cardHeader}>
                                     <View style={styles.vehicleMainInfo}>
                                         <View style={styles.vehicleIconCircle}>
-                                            <Car size={24} color={colors.primary} />
+                                            <Car size={24} color={D.primary} />
                                         </View>
                                         <View style={{ marginLeft: 15 }}>
-                                            <Typography variant="bodyBold">{v.make} {v.model}</Typography>
+                                            <Typography variant="bodyBold" color={D.text}>{v.make} {v.model}</Typography>
                                             <Typography
                                                 variant="micro"
-                                                color={/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? colors.warning : colors.textMuted}
+                                                color={/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? colors.warning : D.muted}
                                                 style={{ textTransform: 'uppercase', fontWeight: '800', letterSpacing: 0.5 }}
                                             >
                                                 {/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? 'Plaque à configurer' : (v.licensePlate || 'NB-L-77')}
@@ -165,18 +183,18 @@ export default function DriverVehiclesScreen() {
 
                                 <View style={styles.detailGrid}>
                                     <View style={styles.detailItem}>
-                                        <ShieldCheck size={14} color={colors.textMuted} />
-                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6, textTransform: 'capitalize' }}>
+                                        <ShieldCheck size={14} color={D.muted} />
+                                        <Typography variant="micro" color={D.muted} style={{ marginLeft: 6, textTransform: 'capitalize' }}>
                                             {v.condition || 'Bon'}
                                         </Typography>
                                     </View>
                                     <View style={styles.detailItem}>
-                                        <Palette size={14} color={colors.textMuted} />
-                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.color || 'Gris'}</Typography>
+                                        <Palette size={14} color={D.muted} />
+                                        <Typography variant="micro" color={D.muted} style={{ marginLeft: 6 }}>{v.color || 'Gris'}</Typography>
                                     </View>
                                     <View style={styles.detailItem}>
-                                        <Users size={14} color={colors.textMuted} />
-                                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>{v.seats || '4'} places</Typography>
+                                        <Users size={14} color={D.muted} />
+                                        <Typography variant="micro" color={D.muted} style={{ marginLeft: 6 }}>{v.seats || '4'} places</Typography>
                                     </View>
                                 </View>
 
@@ -196,7 +214,7 @@ export default function DriverVehiclesScreen() {
                                     {v.isVerified && (
                                         <View style={[styles.footerAction, { backgroundColor: 'transparent', opacity: 0.6 }]}>
                                             <ShieldCheck size={16} color={colors.success} />
-                                            <Typography variant="captionBold" color={colors.textMuted} style={{ marginLeft: 8 }}>Véhicule Certifié</Typography>
+                                            <Typography variant="captionBold" color={D.muted} style={{ marginLeft: 8 }}>Véhicule Certifié</Typography>
                                         </View>
                                     )}
                                     <TouchableOpacity
@@ -212,11 +230,11 @@ export default function DriverVehiclesScreen() {
                 ) : (
                     <View style={styles.emptyStateContainer}>
                         <View style={styles.emptyIllustration}>
-                            <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
-                            <Car size={64} color={colors.border} />
+                            <BlurBox intensity={20} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+                            <Car size={64} color={D.border} />
                         </View>
-                        <Typography variant="h3" style={{ fontWeight: '800', marginTop: 24 }}>Aucun véhicule</Typography>
-                        <Typography variant="body" color={colors.textMuted} align="center" style={{ marginTop: 8, paddingHorizontal: 40 }}>
+                        <Typography variant="h3" style={{ fontWeight: '800', marginTop: 24, color: D.text }}>Aucun véhicule</Typography>
+                        <Typography variant="body" color={D.muted} align="center" style={{ marginTop: 8, paddingHorizontal: 40 }}>
                             Ajoutez votre véhicule pour commencer à publier des trajets et gagner de l'argent.
                         </Typography>
                         <Button
@@ -232,17 +250,17 @@ export default function DriverVehiclesScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: D.bg,
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.05)',
+        borderBottomColor: D.border,
     },
     header: {
         flexDirection: 'row',
@@ -255,7 +273,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#FFF',
+        backgroundColor: D.card,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
@@ -264,7 +282,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: colors.primary,
+        backgroundColor: D.primary,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.primary,
@@ -277,13 +295,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     vehicleCard: {
-        backgroundColor: '#FFF',
+        backgroundColor: D.itemBg,
         borderRadius: radius.xxl,
         padding: spacing.lg,
         marginBottom: spacing.lg,
         ...shadows.lg,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.03)',
+        borderColor: D.border,
     },
     cardHeader: {
         flexDirection: 'row',
@@ -298,7 +316,7 @@ const styles = StyleSheet.create({
         width: 48,
         height: 48,
         borderRadius: 16,
-        backgroundColor: colors.primary + '10',
+        backgroundColor: D.primary + '10',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -315,7 +333,7 @@ const styles = StyleSheet.create({
         marginTop: 20,
         paddingTop: 20,
         borderTopWidth: 1,
-        borderTopColor: 'rgba(0,0,0,0.05)',
+        borderTopColor: D.border,
         gap: 15,
     },
     detailItem: {
@@ -329,21 +347,21 @@ const styles = StyleSheet.create({
         marginTop: 20,
         paddingTop: 15,
         borderTopWidth: 1,
-        borderTopColor: 'rgba(0,0,0,0.05)',
+        borderTopColor: D.border,
     },
     footerAction: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 15,
         paddingVertical: 8,
-        backgroundColor: colors.info + '10',
+        backgroundColor: 'rgba(59, 130, 246, 0.1)',
         borderRadius: 10,
     },
     deleteCircle: {
         width: 36,
         height: 36,
         borderRadius: 12,
-        backgroundColor: colors.danger + '10',
+        backgroundColor: 'rgba(239, 68, 68, 0.1)',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -355,7 +373,7 @@ const styles = StyleSheet.create({
         width: 120,
         height: 120,
         borderRadius: 60,
-        backgroundColor: 'rgba(0,0,0,0.03)',
+        backgroundColor: D.badgeBg,
         justifyContent: 'center',
         alignItems: 'center',
         overflow: 'hidden',

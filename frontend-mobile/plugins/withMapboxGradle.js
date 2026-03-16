@@ -7,7 +7,7 @@ const { withSettingsGradle } = require("@expo/config-plugins");
 
 const MAPBOX_URL = "https://api.mapbox.com/downloads/v2/releases/maven";
 const MAPBOX_TOKEN =
-  "sk.eyJ1IjoiYmVsaG9ybWFiZW5kaW5lIiwiYSI6ImNtYjg1Z3Q4bDA5M24yanM4YzZmd2Z3ZzUifQ.VoIBGQHxXnfvVhEFGMH7Kw";
+  "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tcXVlc3RuMTR5ZjJyczJmcHB3NW8xaiJ9.3KHT7u5uJAKbgA8HcyXqNg";
 
 const withMapboxSettingsGradle = (config) => {
   return withSettingsGradle(config, (config) => {

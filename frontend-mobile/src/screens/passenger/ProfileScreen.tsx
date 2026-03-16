@@ -35,15 +35,18 @@ import {
     ShoppingBag,
     Star
 } from 'lucide-react-native';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { colors as defaultColors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { useAuthStore } from '../../store/authStore';
+import { useTheme } from '../../context/ThemeContext';
+
 
 const ProfileScreen = () => {
     const { user, logout } = useAuthStore();
+    const { colors, isDark, toggleTheme } = useTheme();
     const navigation = useNavigation<any>();
     const [notifications, setNotifications] = useState(true);
-    const [darkMode, setDarkMode] = useState(false);
+
 
     const handleLogout = () => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -84,7 +87,8 @@ const ProfileScreen = () => {
             items: [
                 { id: 'notifs', label: 'Notifications', icon: Bell, type: 'switch', value: notifications, onToggle: setNotifications, color: colors.primary },
                 { id: 'lang', label: 'Langue (Français)', icon: Languages, color: colors.primary },
-                { id: 'theme', label: 'Mode sombre', icon: Moon, type: 'switch', value: darkMode, onToggle: setDarkMode, color: '#1E293B' },
+                { id: 'theme', label: 'Mode sombre', icon: Moon, type: 'switch', value: isDark, onToggle: toggleTheme, color: '#1E293B' },
+
             ]
         },
         {
@@ -107,7 +111,8 @@ const ProfileScreen = () => {
     };
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+
             {/* Premium Background */}
             <Image
                 source={require('../../Image/background.png')}
@@ -126,11 +131,12 @@ const ProfileScreen = () => {
                         <BlurBox intensity={80} tint="dark" style={StyleSheet.absoluteFill} />
                     </View>
                     <View style={styles.headerTop}>
-                        <Typography variant="sectionTitle" color={colors.white} style={[{ fontWeight: '900' }, styles.textShadow]}>Mon Profil</Typography>
+                        <Typography variant="sectionTitle" color={isDark ? colors.textPrimary : colors.white} style={[{ fontWeight: '900' }, styles.textShadow]}>Mon Profil</Typography>
                         <TouchableOpacity style={styles.settingsBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}>
-                            <Settings size={22} color={colors.textWhite} />
+                            <Settings size={22} color={isDark ? colors.textPrimary : colors.white} />
                         </TouchableOpacity>
                     </View>
+
 
                     <View style={styles.profileHero}>
                         <View style={styles.avatarWrapper}>
@@ -140,49 +146,59 @@ const ProfileScreen = () => {
                                 contentFit="cover"
                                 transition={200}
                             />
-                            <TouchableOpacity style={styles.editAvatarBtn}>
-                                <Camera size={14} color={colors.textWhite} />
+                            <TouchableOpacity style={[styles.editAvatarBtn, { backgroundColor: colors.primary, borderColor: colors.surface }]}>
+                                <Camera size={14} color={colors.surface} />
                             </TouchableOpacity>
+
+
                         </View>
                         <View style={styles.heroText}>
                             <View style={styles.nameRow}>
-                                <Typography variant="cardTitle" color={colors.white} style={styles.textShadow}>{displayName}</Typography>
-                                <CheckCircle2 size={16} color={colors.white} style={{ marginLeft: 6 }} />
+                                <Typography variant="cardTitle" color={isDark ? colors.textPrimary : colors.white} style={styles.textShadow}>{displayName}</Typography>
+                                <CheckCircle2 size={16} color={isDark ? colors.textPrimary : colors.white} style={{ marginLeft: 6 }} />
+
                             </View>
                             <View style={styles.locationRow}>
-                                <MapPin size={12} color={colors.white} />
-                                <Typography variant="micro" color={colors.white} style={[{ marginLeft: 4 }, styles.textShadow]}>Membre Voyageur</Typography>
+                                <MapPin size={12} color={isDark ? colors.textPrimary : colors.white} />
+                                <Typography variant="micro" color={isDark ? colors.textPrimary : colors.white} style={[{ marginLeft: 4 }, styles.textShadow]}>Membre Voyageur</Typography>
                             </View>
+
                         </View>
                     </View>
                 </View>
 
                 {/* 2. Enhanced Stats Bar */}
-                <View style={styles.levelCard}>
+                <View style={[styles.levelCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(255, 255, 255, 0.5)' }]}>
+
                     <View style={styles.statsRow}>
                         <View style={styles.statItem}>
-                            <Typography variant="sectionTitle">4.8</Typography>
+                            <Typography variant="sectionTitle" style={{ color: colors.textPrimary }}>4.8</Typography>
                             <Typography variant="micro" color={colors.textMuted}>Note</Typography>
                         </View>
-                        <View style={styles.statDivider} />
+                        <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
+
                         <View style={styles.statItem}>
-                            <Typography variant="sectionTitle">32</Typography>
+                            <Typography variant="sectionTitle" style={{ color: colors.textPrimary }}>32</Typography>
                             <Typography variant="micro" color={colors.textMuted}>Voyages</Typography>
                         </View>
-                        <View style={styles.statDivider} />
+                         <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
+
                         <View style={styles.statItem}>
-                            <Typography variant="sectionTitle">Or</Typography>
+                            <Typography variant="sectionTitle" style={{ color: colors.textPrimary }}>Or</Typography>
                             <Typography variant="micro" color={colors.textMuted}>Niveau</Typography>
                         </View>
                     </View>
+
                     <View style={styles.levelProgress}>
                         <View style={styles.progressHeader}>
-                            <Typography variant="micro" style={{ fontWeight: '700' }}>PROGRESSION VOYAGEUR</Typography>
+                            <Typography variant="micro" style={{ fontWeight: '700', color: colors.textPrimary }}>PROGRESSION VOYAGEUR</Typography>
                             <Typography variant="micro" color={colors.primary} style={{ fontWeight: '700' }}>PLATINE À 85%</Typography>
                         </View>
-                        <View style={styles.progressBarBg}>
+
+                        <View style={[styles.progressBarBg, { backgroundColor: colors.border + '40' }]}>
                             <LinearGradient
                                 colors={[colors.primary, '#34D399']}
+
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 0 }}
                                 style={[styles.progressBarFill, { width: '85%' }]}
@@ -201,7 +217,8 @@ const ProfileScreen = () => {
                             <Typography variant="captionBold" color={colors.textMuted} style={styles.sectionTitle}>
                                 {section.title.toUpperCase()}
                             </Typography>
-                            <View style={styles.sectionCard}>
+                            <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(255, 255, 255, 0.4)' }]}>
+
                                 {section.items?.map((item, iidx) => (
                                     <View key={item.id}>
                                         <TouchableOpacity
@@ -213,19 +230,21 @@ const ProfileScreen = () => {
                                             <View style={[styles.iconBox, { backgroundColor: item.color + '15' }]}>
                                                 <item.icon size={20} color={item.color} strokeWidth={2} />
                                             </View>
-                                            <Typography variant="bodyMedium" style={styles.menuLabel}>{item.label}</Typography>
+                                            <Typography variant="bodyMedium" style={[styles.menuLabel, { color: colors.textPrimary }]}>{item.label}</Typography>
+
                                             {item.type === 'switch' ? (
                                                 <Switch
                                                     value={item.value}
                                                     onValueChange={item.onToggle}
-                                                    trackColor={{ false: '#E2E8F0', true: colors.primary }}
-                                                    thumbColor={colors.textWhite}
+                                                    trackColor={{ false: isDark ? colors.border : '#E2E8F0', true: colors.primary }}
+                                                    thumbColor={colors.white}
                                                 />
                                             ) : (
                                                 <ChevronRight size={18} color={colors.border} />
                                             )}
                                         </TouchableOpacity>
-                                        {iidx < section.items.length - 1 && <View style={styles.itemDivider} />}
+                                        {iidx < section.items.length - 1 && <View style={[styles.itemDivider, { backgroundColor: colors.border + '40' }]} />}
+
                                     </View>
                                 ))}
                             </View>
@@ -235,12 +254,13 @@ const ProfileScreen = () => {
 
                 {/* 4. Logout & Footer */}
                 <View style={styles.footerActions}>
-                    <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+                    <TouchableOpacity style={[styles.logoutBtn, { backgroundColor: colors.danger + '15', borderColor: colors.danger + '30' }]} onPress={handleLogout}>
                         <LogOut size={20} color={colors.danger} />
                         <Typography variant="bodyMedium" color={colors.danger} style={{ marginLeft: 12, fontWeight: '700' }}>
                             Déconnexion
                         </Typography>
                     </TouchableOpacity>
+
 
                     <View style={styles.trustBadge}>
                         <ShieldCheck size={16} color={colors.success} />
@@ -261,8 +281,8 @@ const ProfileScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: colors.background,
     },
+
     scrollContent: {
         paddingBottom: 40,
     },
@@ -316,15 +336,15 @@ const styles = StyleSheet.create({
         position: 'absolute',
         bottom: 0,
         right: 0,
-        backgroundColor: colors.primary,
         width: 28,
         height: 28,
         borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 2,
-        borderColor: colors.textWhite,
     },
+
+
     heroText: {
         marginLeft: spacing.lg,
     },
@@ -338,15 +358,14 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     levelCard: {
-        backgroundColor: 'rgba(255, 255, 255, 0.85)',
         marginHorizontal: spacing.xl,
         marginTop: -50,
         borderRadius: radius.xxl,
         padding: spacing.xl,
         ...shadows.lg,
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.5)',
     },
+
     statsRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -360,13 +379,14 @@ const styles = StyleSheet.create({
     statDivider: {
         width: 1,
         height: 30,
-        backgroundColor: colors.border,
     },
+
+
     levelProgress: {
         borderTopWidth: 1,
-        borderTopColor: colors.border + '60',
         paddingTop: spacing.lg,
     },
+
     progressHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -374,15 +394,16 @@ const styles = StyleSheet.create({
     },
     progressBarBg: {
         height: 8,
-        backgroundColor: colors.border + '40',
         borderRadius: 4,
         overflow: 'hidden',
     },
+
     progressBarFill: {
         height: '100%',
-        backgroundColor: colors.primary,
         borderRadius: 4,
     },
+
+
     menuContainer: {
         paddingTop: spacing.xl,
     },
@@ -396,12 +417,11 @@ const styles = StyleSheet.create({
         letterSpacing: 1.5,
     },
     sectionCard: {
-        backgroundColor: 'rgba(255, 255, 255, 0.8)',
         borderRadius: radius.xxl,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.4)',
     },
+
     menuItem: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -421,9 +441,9 @@ const styles = StyleSheet.create({
     },
     itemDivider: {
         height: 1,
-        backgroundColor: colors.border + '40',
         marginLeft: 68,
     },
+
     footerActions: {
         paddingHorizontal: spacing.xl,
         marginTop: spacing.lg,
@@ -432,12 +452,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.danger + '10',
         padding: spacing.lg,
         borderRadius: radius.xl,
         borderWidth: 1,
-        borderColor: colors.danger + '30',
     },
+
     trustBadge: {
         flexDirection: 'row',
         alignItems: 'center',

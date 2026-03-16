@@ -13,13 +13,17 @@ import { useAuthStore } from './src/store/authStore'
 import { usePushNotifications } from './src/hooks/usePushNotifications'
 import { ErrorBoundary } from './src/components/common/ErrorBoundary'
 import * as Sentry from '@sentry/react-native'
+import { ThemeProvider, useTheme } from './src/context/ThemeContext'
 
-Sentry.init({
-  // TODO: Add your Sentry DSN here for production error tracking
-  dsn: '',
-  debug: __DEV__, // If `true`, Sentry will try to print out useful debugging information if something goes wrong with sending the event. Set it to `false` in production
-  tracesSampleRate: 1.0,
-})
+const SENTRY_DSN = ''; // Add your Sentry DSN here for production
+
+if (SENTRY_DSN) {
+  Sentry.init({
+    dsn: SENTRY_DSN,
+    debug: __DEV__,
+    tracesSampleRate: 1.0,
+  })
+}
 
 // Keep splash screen visible while loading
 SplashScreen.preventAutoHideAsync()
@@ -75,18 +79,44 @@ function App() {
 
   return (
     <SafeAreaProvider>
-      <ErrorBoundary>
-        <QueryClientProvider client={queryClient}>
-          <PaperProvider theme={theme}>
-            <NavigationContainer linking={{ enabled: false } as any}>
-              <AppNavigator />
-              <StatusBar style="light" translucent backgroundColor="transparent" />
-            </NavigationContainer>
-          </PaperProvider>
-        </QueryClientProvider>
-      </ErrorBoundary>
+      <ThemeProvider>
+        <ErrorBoundary>
+          <QueryClientProvider client={queryClient}>
+            <AppContent />
+          </QueryClientProvider>
+        </ErrorBoundary>
+      </ThemeProvider>
     </SafeAreaProvider>
   )
 }
 
+function AppContent() {
+  const { isDark, colors } = useTheme();
+  
+  // Create a dynamic Paper theme based on current colors
+  const paperTheme = {
+    ...theme,
+    dark: isDark,
+    colors: {
+      ...theme.colors,
+      primary: colors.primary,
+      background: colors.background,
+      surface: colors.surface,
+      text: colors.textPrimary,
+      onSurface: colors.textPrimary,
+      outline: colors.border,
+    }
+  };
+
+  return (
+    <PaperProvider theme={paperTheme}>
+      <NavigationContainer linking={{ enabled: false } as any}>
+        <AppNavigator />
+        <StatusBar style={isDark ? "light" : "dark"} translucent backgroundColor="transparent" />
+      </NavigationContainer>
+    </PaperProvider>
+  );
+}
+
 export default Sentry.wrap(App)
+

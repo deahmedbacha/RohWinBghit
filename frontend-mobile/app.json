@@ -32,12 +32,18 @@
       "web"
     ],
     "plugins": [
-      "@sentry/react-native",
+      [
+        "@sentry/react-native/expo",
+        {
+          "uploadNativeSymbols": false,
+          "autoUploadNativeSymbols": false
+        }
+      ],
       [
         "@rnmapbox/maps",
         {
           "RNMapboxMapsImpl": "mapbox",
-          "RNMapboxMapsDownloadToken": "sk.eyJ1IjoiYmVsYm9ybWFiZW5kaW5lIiwImEiOiJjbWI4NWd0OGIwOW0yNHltOHl6bWR6Z3UifQ.VoIBGQHxXnfvVhEFGMH7Kw"
+          "RNMapboxMapsDownloadToken": "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tcXVlc3RuMTR5ZjJyczJmcHB3NW8xaiJ9.3KHT7u5uJAKbgA8HcyXqNg"
         }
       ],
       "./plugins/withMapboxGradle"

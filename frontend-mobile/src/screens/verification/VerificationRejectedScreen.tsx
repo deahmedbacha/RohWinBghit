@@ -5,6 +5,7 @@ import { XCircle, AlertCircle, RefreshCcw, Home, Info } from 'lucide-react-nativ
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button } from '../../components/common/Button';
+import { useAuthStore } from '../../store/authStore';
 import { colors, radius, typography, spacing, animation as animations } from '../../constants/theme';
 import { useHaptics } from '../../hooks/useHaptics';
 
@@ -14,8 +15,7 @@ export const VerificationRejectedScreen = () => {
     const navigation = useNavigation<NavProp>();
     const route = useRoute<any>();
     const { triggerMedium } = useHaptics();
-    const reason = route.params?.reason || "المستندات المقدمة غير مقروءة أو لا تفي بالمعايير المطلوبة.";
-    const reasonFr = "Les documents fournis sont illisibles ou ne correspondent pas aux critères requis.";
+    const reason = route.params?.reason || "Les documents fournis sont illisibles ou ne correspondent pas aux critères requis.";
 
     // Animations
     const opacity = useSharedValue(0);
@@ -45,9 +45,13 @@ export const VerificationRejectedScreen = () => {
 
     const animatedIconStyle = useAnimatedStyle(() => ({
         transform: [
-            { scale: scale.value },
-            { translateX: shake.value }
+            { scale: scale.value } as any,
+            { translateX: shake.value } as any
         ]
+    }));
+
+    const animatedHeaderStyle = useAnimatedStyle(() => ({
+        opacity: opacity.value,
     }));
 
     const animatedContentStyle = useAnimatedStyle(() => ({
@@ -55,12 +59,14 @@ export const VerificationRejectedScreen = () => {
         transform: [{ translateY: contentTranslateY.value }]
     }));
 
+    const user = useAuthStore(state => state.user);
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
 
             <View style={styles.main}>
-                <Animated.View style={[styles.header, { opacity: opacity.value }]}>
+                <Animated.View style={[styles.header, animatedHeaderStyle]}>
                     <Animated.View style={[styles.iconWrapper, animatedIconStyle]}>
                         <XCircle size={48} color={colors.danger} />
                         <View style={styles.badgeWrapper}>
@@ -70,31 +76,25 @@ export const VerificationRejectedScreen = () => {
                 </Animated.View>
 
                 <Animated.View style={[styles.body, animatedContentStyle]}>
-                    <Text style={[typography.h2, styles.title]}>فشل التحقق</Text>
-                    <Text style={[typography.h2, styles.titleSub]}>Vérification refusée</Text>
-
+                    <Text style={[typography.h2, styles.title]}>Vérification échouée</Text>
+ 
                     <Text style={[typography.body, styles.description]}>
-                        للأسف، لم نتمكن من التحقق من هويتك بناءً على المستندات المقدمة.
-                    </Text>
-                    <Text style={[typography.caption, styles.descriptionFr]}>
-                        Malheureusement, nous n'avons pas pu valider votre identité.
+                        Malheureusement, nous n'avons pas pu valider votre identité avec les documents fournis.
                     </Text>
 
                     <View style={styles.statusCard}>
                         <View style={styles.reasonHeader}>
                             <Info size={18} color={colors.danger} />
-                            <Text style={styles.reasonLabel}>سبب الرفض :</Text>
+                            <Text style={styles.reasonLabel}>Motif du refus :</Text>
                         </View>
                         <View style={styles.reasonRow}>
                             <Text style={styles.reasonText}>{reason}</Text>
                         </View>
-                        <View style={styles.reasonDivider} />
-                        <Text style={styles.reasonTextFr}>{reasonFr}</Text>
                     </View>
 
                     <View style={styles.infoBox}>
                         <Text style={styles.infoText}>
-                            يرجى التأكد من أن الإضاءة جيدة وأن النصوص الموجودة على بطاقة الهوية واضحة تمامًا.
+                            Veuillez vous assurer que l'éclairage est bon et que les textes sur votre pièce d'identité sont parfaitement lisibles.
                         </Text>
                     </View>
                 </Animated.View>
@@ -102,15 +102,21 @@ export const VerificationRejectedScreen = () => {
 
             <View style={styles.footer}>
                 <Button
-                    title="حاول مرة أخرى"
+                    title="Réessayer"
                     onPress={() => navigation.navigate('Verification', { screen: 'VerificationIntro' })}
                     variant="primary"
                     style={styles.actionBtn}
                     leftIcon={<RefreshCcw size={20} color="#FFF" />}
                 />
                 <Button
-                    title="العودة إلى الرئيسية"
-                    onPress={() => navigation.navigate('PassengerTabs', { screen: 'Explore' })}
+                    title="Retour à l'accueil"
+                    onPress={() => {
+                        if (user?.role === 'driver') {
+                            navigation.navigate('DriverMainTabs');
+                        } else {
+                            navigation.navigate('MainTabs');
+                        }
+                    }}
                     variant="outline"
                     style={{ marginTop: 12, borderRadius: radius.xl, height: 56 }}
                     leftIcon={<Home size={20} color={colors.primary} />}
@@ -165,7 +171,7 @@ const styles = StyleSheet.create({
         marginBottom: spacing.xl,
     },
     reasonHeader: {
-        flexDirection: 'row-reverse',
+        flexDirection: 'row',
         alignItems: 'center',
         marginBottom: 12,
         gap: 8,
@@ -182,25 +188,13 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         fontSize: 15,
         color: colors.textPrimary,
-        textAlign: 'right',
+        textAlign: 'left',
         lineHeight: 22,
-    },
-    reasonDivider: {
-        height: 1,
-        backgroundColor: colors.danger,
-        opacity: 0.1,
-        marginBottom: 12,
-    },
-    reasonTextFr: {
-        fontSize: 14,
-        color: colors.textSecondary,
-        textAlign: 'center',
-        fontStyle: 'italic',
     },
     infoBox: {
         paddingHorizontal: spacing.md,
-        borderRightWidth: 4,
-        borderRightColor: colors.warning,
+        borderLeftWidth: 4,
+        borderLeftColor: colors.warning,
         backgroundColor: colors.warningBg,
         paddingVertical: spacing.md,
         borderRadius: radius.sm,
@@ -209,7 +203,7 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         color: colors.textPrimary,
         fontSize: 14,
-        textAlign: 'right',
+        textAlign: 'left',
         lineHeight: 20,
     },
     footer: { padding: spacing.xl, paddingBottom: spacing.xxxl },

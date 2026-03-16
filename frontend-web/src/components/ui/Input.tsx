@@ -155,7 +155,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                             props.onBlur?.(e);
                         }}
                         placeholder={props.placeholder}
-                        {...props}
+                        {...(props as any)}
                     />
 
                     <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">

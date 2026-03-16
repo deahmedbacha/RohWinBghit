@@ -12,7 +12,63 @@ import { MD3LightTheme } from 'react-native-paper';
 // 🎨 COLORS
 // ============================================
 
-export const colors = {
+export interface BaseColors {
+  primary: string;
+  primaryDark: string;
+  primaryDarker: string;
+  primaryLight: string;
+  primaryLighter: string;
+  primaryDim: string;
+  primaryBorder: string;
+  primaryGlow: string;
+  white: string;
+  offWhite: string;
+  lightGray: string;
+  inputBg: string;
+  border: string;
+  borderLight: string;
+  grey: string;
+  greyLight: string;
+  greyDark: string;
+  dark: string;
+  darkMid: string;
+  success: string;
+  successLight: string;
+  successBg: string;
+  danger: string;
+  dangerLight: string;
+  dangerBg: string;
+  warning: string;
+  warningLight: string;
+  warningBg: string;
+  info: string;
+  infoLight: string;
+  infoBg: string;
+  background: string;
+  surface: string;
+  card: string;
+  elevated: string;
+  surfaceElevated: string;
+  textPrimary: string;
+  textSecondary: string;
+  textTertiary: string;
+  textMuted: string;
+  textLight: string;
+  textWhite: string;
+  textDisabled: string;
+  slate: string;
+  slateLight: string;
+  slateSoft: string;
+  sand: string;
+  sandDark: string;
+  cream: string;
+  overlay: string;
+  overlayLight: string;
+  backgroundCard: string;
+  backgroundLight: string;
+}
+
+export const lightColors: BaseColors = {
   // Primary - Emerald Green Signature
   primary: '#46C96B',
   primaryDark: '#2FB85A',
@@ -51,14 +107,15 @@ export const colors = {
   infoBg: '#DBEAFE',
 
   // Backgrounds
-  background: '#FAFEFA',
+  background: '#F8FAF9',
   surface: '#FFFFFF',
   card: '#FFFFFF',
   elevated: '#FFFFFF',
+  surfaceElevated: '#FFFFFF',
 
   // Text
-  textPrimary: '#1A2E20',
-  textSecondary: '#4A4A4A',
+  textPrimary: '#1E293B',
+  textSecondary: '#64748B',
   textTertiary: '#6B6B6B',
   textMuted: '#8E8E8E',
   textLight: '#ABABAB',
@@ -80,7 +137,83 @@ export const colors = {
   // Fallbacks for older references
   backgroundCard: '#FFFFFF',
   backgroundLight: '#FFFFFF',
-} as const;
+};
+
+export const darkColors: BaseColors = {
+  // Primary
+  primary: '#46C96B',
+  primaryDark: '#3DAF5D',
+  primaryDarker: '#328F4D',
+  primaryLight: '#1A3A2A',
+  primaryLighter: '#132A1F',
+  primaryDim: 'rgba(70, 201, 107, 0.08)',
+  primaryBorder: 'rgba(70, 201, 107, 0.15)',
+  primaryGlow: 'rgba(70, 201, 107, 0.25)',
+
+  // Neutrals
+  white: '#FFFFFF',
+  offWhite: '#1E293B',
+  lightGray: '#1E293B',
+  inputBg: '#1E293B',
+  border: '#334155',
+  borderLight: '#1E293B',
+  grey: '#94A3B8',
+  greyLight: '#475569',
+  greyDark: '#CBD5E1',
+  dark: '#F8FAF9',
+  darkMid: '#E2E8F0',
+
+  // Semantic
+  success: '#46C96B',
+  successLight: '#1A3A2A',
+  successBg: '#132A1F',
+  danger: '#EF4444',
+  dangerLight: 'rgba(239, 68, 68, 0.10)',
+  dangerBg: '#450A0A',
+  warning: '#F59E0B',
+  warningLight: 'rgba(245, 158, 11, 0.10)',
+  warningBg: '#451A03',
+  info: '#3B82F6',
+  infoLight: 'rgba(59, 130, 246, 0.10)',
+  infoBg: '#172554',
+
+  // Backgrounds
+  background: '#0F172A',
+  surface: '#1E293B',
+  card: '#1E293B',
+  elevated: '#263548',
+  surfaceElevated: '#263548',
+
+  // Text
+  textPrimary: '#F1F5F9',
+  textSecondary: '#94A3B8',
+  textTertiary: '#CBD5E1',
+  textMuted: '#64748B',
+  textLight: '#475569',
+  textWhite: '#FFFFFF',
+  textDisabled: '#334155',
+
+  // Extended
+  slate: '#94A3B8',
+  slateLight: '#CBD5E1',
+  slateSoft: '#1E293B',
+  sand: '#1A3A2A',
+  sandDark: '#132A1F',
+  cream: '#0F172A',
+
+  // Overlay
+  overlay: 'rgba(0, 0, 0, 0.6)',
+  overlayLight: 'rgba(0, 0, 0, 0.4)',
+
+  // Fallbacks
+  backgroundCard: '#1E293B',
+  backgroundLight: '#0F172A',
+};
+
+export type ThemeColors = BaseColors;
+export const colors = lightColors;
+
+
 
 // ============================================
 // 📐 SIZES

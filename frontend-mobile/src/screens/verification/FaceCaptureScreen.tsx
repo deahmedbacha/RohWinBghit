@@ -62,17 +62,17 @@ export const FaceCaptureScreen = () => {
                     const result = await detectFace(photo.uri);
 
                     if (!result?.faceDetected) {
-                        setOvalState('error');
-                        setErrorMessage('يرجى إبقاء الوجه داخل الإطار');
-                    } else if (!result.isCentered) {
-                        setOvalState('error');
-                        setErrorMessage('يرجى توسيط الوجه');
-                    } else if (!result.isCloseEnough) {
-                        setOvalState('error');
-                        setErrorMessage('يرجى الاقتراب أكثر');
-                    } else {
-                        setOvalState('success');
-                        setErrorMessage('اثبت على الوضعية');
+                         setOvalState('error');
+                         setErrorMessage('Veuillez garder le visage dans le cadre');
+                     } else if (!result.isCentered) {
+                         setOvalState('error');
+                         setErrorMessage('Veuillez centrer votre visage');
+                     } else if (!result.isCloseEnough) {
+                         setOvalState('error');
+                         setErrorMessage('Veuillez vous approcher');
+                     } else {
+                         setOvalState('success');
+                         setErrorMessage('Ne bougez plus');
 
                         // Auto advance
                         if (currentStep < totalSteps) {
@@ -178,7 +178,7 @@ export const FaceCaptureScreen = () => {
                                 <CheckCircle2 color="#10B981" size={20} />
                             )}
                             <Text style={[styles.statusCardText, ovalState === 'error' && styles.statusCardTextError]}>
-                                {errorMessage || "يرجى وضع وجهك في الإطار"}
+                                {errorMessage || "Veuillez placer votre visage dans le cadre"}
                             </Text>
                         </View>
 
@@ -186,7 +186,7 @@ export const FaceCaptureScreen = () => {
                         <View style={styles.progressTrack}>
                             <Animated.View style={[styles.progressFill, animatedProgressStyle]} />
                         </View>
-                        <Text style={styles.progressLabel}>خطوة {currentStep} من {totalSteps} — {Math.round((currentStep / totalSteps) * 100)}% مكتمل</Text>
+                         <Text style={styles.progressLabel}>Étape {currentStep} sur {totalSteps} — {Math.round((currentStep / totalSteps) * 100)}% complété</Text>
                     </View>
                 </View>
 
@@ -194,17 +194,17 @@ export const FaceCaptureScreen = () => {
                 <View style={styles.bottomCard}>
                     {ovalState === 'error' ? (
                         <>
-                            <View style={styles.errorInstructionRow}>
-                                <CameraIcon color="#64748B" size={24} />
-                                <Text style={styles.errorInstructionText}>تأكد من إضاءة جيدة وأن وجهك واضح بالكامل في الشكل البيضوي.</Text>
-                            </View>
-                            <Button
-                                title="إعادة المحاولة ↻"
-                                onPress={() => {
-                                    setOvalState('pending');
-                                    setErrorMessage('يرجى وضع وجهك في الإطار');
-                                    setCurrentStep(0);
-                                }}
+                             <View style={styles.errorInstructionRow}>
+                                 <CameraIcon color="#64748B" size={24} />
+                                 <Text style={styles.errorInstructionText}>Assurez-vous d'un bon éclairage et que votre visage est entièrement visible dans l'ovale.</Text>
+                             </View>
+                             <Button
+                                 title="Réessayer ↻"
+                                 onPress={() => {
+                                     setOvalState('pending');
+                                     setErrorMessage('Veuillez placer votre visage dans le cadre');
+                                     setCurrentStep(0);
+                                 }}
                                 variant="outline"
                                 loading={isProcessing}
                                 style={{ borderColor: '#EF4444' }}
@@ -213,18 +213,18 @@ export const FaceCaptureScreen = () => {
                         </>
                     ) : (
                         <>
-                            <View style={styles.instructionRow}>
-                                <CheckCircle2 color="#10B981" size={20} />
-                                <Text style={styles.instructionText}>1. وسط وجهك في الشكل البيضوي أعلاه.</Text>
-                            </View>
-                            <View style={styles.instructionRow}>
-                                <CheckCircle2 color={currentStep > 2 ? "#10B981" : "#94A3B8"} size={20} />
-                                <Text style={styles.instructionText}>2. انظر مباشرة إلى الكاميرا.</Text>
-                            </View>
-                            <View style={styles.instructionRow}>
-                                <CheckCircle2 color={currentStep === totalSteps ? "#10B981" : "#94A3B8"} size={20} />
-                                <Text style={styles.instructionText}>3. ابق ثابتاً حتى يكتمل شريط التقدم ({currentStep}/{totalSteps}).</Text>
-                            </View>
+                             <View style={styles.instructionRow}>
+                                 <CheckCircle2 color="#10B981" size={20} />
+                                 <Text style={styles.instructionText}>1. Centrez votre visage dans l'ovale ci-dessus.</Text>
+                             </View>
+                             <View style={styles.instructionRow}>
+                                 <CheckCircle2 color={currentStep > 2 ? "#10B981" : "#94A3B8"} size={20} />
+                                 <Text style={styles.instructionText}>2. Regardez fixement la caméra.</Text>
+                             </View>
+                             <View style={styles.instructionRow}>
+                                 <CheckCircle2 color={currentStep === totalSteps ? "#10B981" : "#94A3B8"} size={20} />
+                                 <Text style={styles.instructionText}>3. Restez immobile jusqu'à la fin ({currentStep}/{totalSteps}).</Text>
+                             </View>
                             {isProcessing && (
                                 <Text style={styles.processingText}>Traitement de l'image en cours...</Text>
                             )}
@@ -233,12 +233,12 @@ export const FaceCaptureScreen = () => {
                                     <Text style={[styles.instructionText, { fontSize: 13, color: '#64748B', marginBottom: 10, textAlign: 'center' }]}>
                                         Si la détection automatique échoue, vous pouvez prendre la photo manuellement.
                                     </Text>
-                                    <Button
-                                        title="التقاط الصورة يدوياً 📸"
-                                        onPress={handleFinalCapture}
-                                        variant="outline"
-                                        style={{ borderColor: '#0F172A' }}
-                                    />
+                                     <Button
+                                         title="Capturer manuellement 📸"
+                                         onPress={handleFinalCapture}
+                                         variant="outline"
+                                         style={{ borderColor: '#0F172A' }}
+                                     />
                                 </View>
                             )}
                         </>

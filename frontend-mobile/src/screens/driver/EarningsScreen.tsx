@@ -9,7 +9,8 @@
  *   - BlurBox (safe Android blur) from components/common
  */
 
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useMemo } from 'react'
+import { useTheme } from '../../context/ThemeContext'
 import {
     View, StyleSheet, ScrollView, RefreshControl,
     TouchableOpacity, ActivityIndicator, FlatList,
@@ -76,50 +77,65 @@ function formatTime(iso: string) {
     return new Date(iso).toLocaleTimeString('fr-DZ', { hour: '2-digit', minute: '2-digit' })
 }
 
-// ── Sub-components ─────────────────────────────────────────────────────────
-
-const StatCard = ({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: string; accent: string }) => (
-    <View style={[styles.statCard, { borderLeftColor: accent }]}>
-        <View style={[styles.statIconWrap, { backgroundColor: accent + '20' }]}>{icon}</View>
-        <Typography variant="micro" style={styles.statLabel}>{label}</Typography>
-        <Typography variant="cardTitle" style={[styles.statValue, { color: accent }]}>{value}</Typography>
-    </View>
-)
-
-const RideRow = ({ item }: { item: RideEarning }) => {
-    const isSurge = item.surgeMultiplier > 1.05
-    return (
-        <View style={styles.rideRow}>
-            <View style={styles.rideIconWrap}>
-                <Car size={18} color={colors.primary} />
-            </View>
-            <View style={styles.rideInfo}>
-                <Typography variant="bodyMedium" style={styles.rideRoute} numberOfLines={1}>
-                    {item.pickupLabel}
-                </Typography>
-                <Typography variant="micro" color={colors.textMuted} numberOfLines={1}>
-                    → {item.dropoffLabel}
-                </Typography>
-                <Typography variant="micro" color={colors.textMuted}>{formatTime(item.earnedAt)}</Typography>
-            </View>
-            <View style={styles.rideAmounts}>
-                <Typography variant="cardTitle" style={styles.rideNet}>{item.netDa.toFixed(0)} DA</Typography>
-                {isSurge && (
-                    <View style={styles.surgeBadge}>
-                        <Typography variant="micro" style={styles.surgeText}>×{item.surgeMultiplier.toFixed(1)}</Typography>
-                    </View>
-                )}
-                <Typography variant="micro" color={colors.textMuted}>-{item.platformFeeDa.toFixed(0)} DA</Typography>
-            </View>
-        </View>
-    )
-}
+// ── Main Screen ────────────────────────────────────────────────────────────
 
 // ── Main Screen ────────────────────────────────────────────────────────────
 
 const EarningsScreen = () => {
+    const { colors, isDark } = useTheme()
     const navigation = useNavigation<any>()
     const insets = useSafeAreaInsets()
+
+    const D = useMemo(() => ({
+        bg: colors.background,
+        card: colors.surface,
+        border: colors.border,
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        primary: colors.primary,
+        surface: colors.surface,
+        surfaceElevated: colors.surfaceElevated,
+    }), [colors])
+
+    const styles = useMemo(() => getStyles(D, isDark), [D, isDark])
+
+    // --- Sub-components (inside to access styles) ---
+    const StatCard = ({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: string; accent: string }) => (
+        <View style={[styles.statCard, { borderLeftColor: accent }]}>
+            <View style={[styles.statIconWrap, { backgroundColor: accent + '20' }]}>{icon}</View>
+            <Typography variant="micro" style={styles.statLabel}>{label}</Typography>
+            <Typography variant="cardTitle" style={[styles.statValue, { color: accent }]}>{value}</Typography>
+        </View>
+    )
+
+    const RideRow = ({ item }: { item: RideEarning }) => {
+        const isSurge = item.surgeMultiplier > 1.05
+        return (
+            <View style={styles.rideRow}>
+                <View style={styles.rideIconWrap}>
+                    <Car size={18} color={D.primary} />
+                </View>
+                <View style={styles.rideInfo}>
+                    <Typography variant="bodyMedium" style={styles.rideRoute} numberOfLines={1}>
+                        {item.pickupLabel}
+                    </Typography>
+                    <Typography variant="micro" color={D.muted} numberOfLines={1}>
+                        → {item.dropoffLabel}
+                    </Typography>
+                    <Typography variant="micro" color={D.muted}>{formatTime(item.earnedAt)}</Typography>
+                </View>
+                <View style={styles.rideAmounts}>
+                    <Typography variant="cardTitle" style={styles.rideNet}>{item.netDa.toFixed(0)} DA</Typography>
+                    {isSurge && (
+                        <View style={styles.surgeBadge}>
+                            <Typography variant="micro" style={styles.surgeText}>×{item.surgeMultiplier.toFixed(1)}</Typography>
+                        </View>
+                    )}
+                    <Typography variant="micro" color={D.muted}>-{item.platformFeeDa.toFixed(0)} DA</Typography>
+                </View>
+            </View>
+        )
+    }
 
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
@@ -133,7 +149,6 @@ const EarningsScreen = () => {
 
     const loadSummary = useCallback(async () => {
         const { data } = await http.get('/earnings/today')
-        // ResponseUtil wraps in { success, data, message }
         const payload = data.data ?? data
         setSummary(payload.summary)
         setHourly(payload.hourly ?? [])
@@ -143,7 +158,7 @@ const EarningsScreen = () => {
         const { data } = await http.get(`/earnings/rides?page=${pageNum}&limit=20`)
         const payload = data.data ?? data
         setRides(prev => append ? [...prev, ...payload.data] : payload.data)
-        setHasMore(pageNum < payload.pagination.totalPages)
+        setHasMore(payload.pagination ? pageNum < payload.pagination.totalPages : false)
         setPage(pageNum)
     }, [])
 
@@ -176,8 +191,8 @@ const EarningsScreen = () => {
     if (loading) {
         return (
             <View style={styles.centered}>
-                <ActivityIndicator size="large" color={colors.primary} />
-                <Typography variant="bodyMedium" color={colors.textMuted} style={{ marginTop: 12 }}>
+                <ActivityIndicator size="large" color={D.primary} />
+                <Typography variant="bodyMedium" color={D.muted} style={{ marginTop: 12 }}>
                     Chargement des gains...
                 </Typography>
             </View>
@@ -206,19 +221,19 @@ const EarningsScreen = () => {
             {/* ── Top bar ── */}
             <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <ArrowLeft size={22} color={colors.textPrimary} />
+                    <ArrowLeft size={22} color={D.text} />
                 </TouchableOpacity>
                 <Typography variant="cardTitle" style={styles.screenTitle}>Gains du jour</Typography>
                 <View style={{ width: 36 }} />
             </View>
 
-            <Typography variant="micro" color={colors.textMuted} style={styles.dateLabel}>
+            <Typography variant="micro" color={D.muted} style={styles.dateLabel}>
                 {new Date().toLocaleDateString('fr-DZ', { weekday: 'long', day: 'numeric', month: 'long' })}
             </Typography>
 
             {/* ── Balance card ── */}
             <LinearGradient
-                colors={[colors.primary, '#A33B53']}
+                colors={[D.primary, isDark ? '#632b3a' : '#A33B53']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.balanceCard}
@@ -243,10 +258,10 @@ const EarningsScreen = () => {
                 contentContainerStyle={styles.statsRow}
             >
                 <StatCard
-                    icon={<Car size={16} color={colors.primary} />}
+                    icon={<Car size={16} color={D.primary} />}
                     label="Courses"
                     value={String(summary?.rideCount ?? 0)}
-                    accent={colors.primary}
+                    accent={D.primary}
                 />
                 <StatCard
                     icon={<TrendingUp size={16} color="#E67E22" />}
@@ -276,12 +291,12 @@ const EarningsScreen = () => {
                         showValuesOnTopOfBars={false}
                         withInnerLines={false}
                         chartConfig={{
-                            backgroundColor: colors.backgroundCard,
-                            backgroundGradientFrom: colors.backgroundCard,
-                            backgroundGradientTo: colors.backgroundCard,
+                            backgroundColor: D.surfaceElevated,
+                            backgroundGradientFrom: D.surfaceElevated,
+                            backgroundGradientTo: D.surfaceElevated,
                             decimalPlaces: 0,
                             color: (opacity = 1) => `rgba(185, 64, 89, ${opacity})`,
-                            labelColor: () => colors.textMuted,
+                            labelColor: () => D.muted,
                             propsForBars: {
                                 borderRadius: 6,
                             },
@@ -293,8 +308,8 @@ const EarningsScreen = () => {
                 </View>
             ) : (
                 <View style={styles.chartPlaceholder}>
-                    <Clock size={32} color={colors.textMuted} style={{ marginBottom: 8 }} />
-                    <Typography variant="bodyMedium" color={colors.textMuted} style={{ textAlign: 'center' }}>
+                    <Clock size={32} color={D.muted} style={{ marginBottom: 8 }} />
+                    <Typography variant="bodyMedium" color={D.muted} style={{ textAlign: 'center' }}>
                         Le graphique apparaîtra après votre première course.
                     </Typography>
                 </View>
@@ -312,7 +327,7 @@ const EarningsScreen = () => {
     // ── Main render ──────────────────────────────────────────────────────────
     return (
         <View style={styles.root}>
-            <StatusBar barStyle="dark-content" backgroundColor={colors.backgroundLight} />
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
             <FlatList<RideEarning>
                 data={rides}
                 keyExtractor={item => item.id}
@@ -325,22 +340,22 @@ const EarningsScreen = () => {
                     <RefreshControl
                         refreshing={refreshing}
                         onRefresh={() => load(true)}
-                        tintColor={colors.primary}
-                        colors={[colors.primary]}
+                        tintColor={D.primary}
+                        colors={[D.primary]}
                     />
                 }
                 ListFooterComponent={
                     loadingMore
-                        ? <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
+                        ? <ActivityIndicator color={D.primary} style={{ marginVertical: 16 }} />
                         : null
                 }
                 ListEmptyComponent={
                     <View style={styles.emptyWrap}>
                         <Typography style={{ fontSize: 48 }}>🚗</Typography>
-                        <Typography variant="cardTitle" style={{ marginTop: 12, textAlign: 'center' }}>
+                        <Typography variant="cardTitle" style={{ marginTop: 12, textAlign: 'center', color: D.text }}>
                             Aucune course aujourd'hui encore.
                         </Typography>
-                        <Typography variant="bodyMedium" color={colors.textMuted} style={{ textAlign: 'center', marginTop: 6 }}>
+                        <Typography variant="bodyMedium" color={D.muted} style={{ textAlign: 'center', marginTop: 6 }}>
                             Vos gains apparaîtront ici après chaque course.
                         </Typography>
                     </View>
@@ -350,23 +365,20 @@ const EarningsScreen = () => {
     )
 }
 
-// ── Styles ─────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.backgroundLight },
-    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.backgroundLight, padding: 24 },
-    retryBtn: { backgroundColor: colors.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: radius.lg },
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
+    root: { flex: 1, backgroundColor: D.bg },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: D.bg, padding: 24 },
+    retryBtn: { backgroundColor: D.primary, paddingHorizontal: 28, paddingVertical: 12, borderRadius: radius.lg },
 
-    // Top bar
     topBar: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         paddingHorizontal: spacing.lg, paddingBottom: spacing.sm,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: D.bg,
     },
     backBtn: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
-    screenTitle: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
-    dateLabel: { textAlign: 'center', textTransform: 'capitalize', marginBottom: spacing.md },
+    screenTitle: { fontSize: 18, fontWeight: '700', color: D.text },
+    dateLabel: { textAlign: 'center', textTransform: 'capitalize', marginBottom: spacing.md, color: D.muted },
 
-    // Balance card
     balanceCard: {
         marginHorizontal: spacing.lg, borderRadius: radius.xl,
         padding: spacing.xl, alignItems: 'center',
@@ -379,50 +391,47 @@ const styles = StyleSheet.create({
     balanceDivider: { width: 40, height: 1.5, backgroundColor: 'rgba(255,255,255,0.3)', marginVertical: 12 },
     balanceSub: { color: 'rgba(255,255,255,0.8)', textAlign: 'center' },
 
-    // Stat cards
     statsRow: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: 10 },
     statCard: {
-        backgroundColor: colors.backgroundCard, borderRadius: radius.lg,
+        backgroundColor: D.card, borderRadius: radius.lg,
         padding: spacing.md, minWidth: 120, borderLeftWidth: 3,
-        borderWidth: 1, borderColor: colors.border, ...shadows.sm,
+        borderWidth: 1, borderColor: D.border, ...shadows.sm,
     },
     statIconWrap: { width: 32, height: 32, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginBottom: 6 },
-    statLabel: { color: colors.textMuted, marginBottom: 2 },
+    statLabel: { color: D.muted, marginBottom: 2 },
     statValue: { fontWeight: '700' },
 
-    // Chart
     chartCard: {
         marginHorizontal: spacing.lg, marginVertical: spacing.sm,
-        backgroundColor: colors.backgroundCard, borderRadius: radius.xl,
-        padding: spacing.lg, borderWidth: 1, borderColor: colors.border,
+        backgroundColor: D.card, borderRadius: radius.xl,
+        padding: spacing.lg, borderWidth: 1, borderColor: D.border,
         overflow: 'hidden',
     },
-    chartTitle: { fontWeight: '600', marginBottom: spacing.md },
+    chartTitle: { fontWeight: '600', marginBottom: spacing.md, color: D.text },
     chart: { borderRadius: radius.lg, marginLeft: -10 },
     chartPlaceholder: {
         marginHorizontal: spacing.lg, marginVertical: spacing.sm,
-        backgroundColor: colors.backgroundCard, borderRadius: radius.xl,
+        backgroundColor: D.card, borderRadius: radius.xl,
         padding: spacing.xl, alignItems: 'center',
-        borderWidth: 1, borderColor: colors.border,
+        borderWidth: 1, borderColor: D.border,
     },
 
-    // Rides list
-    ridesHeader: { marginHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm },
+    ridesHeader: { marginHorizontal: spacing.lg, marginTop: spacing.lg, marginBottom: spacing.sm, color: D.text },
     rideRow: {
         flexDirection: 'row', alignItems: 'center',
         marginHorizontal: spacing.lg, marginVertical: 4,
-        backgroundColor: colors.backgroundCard, borderRadius: radius.lg,
-        padding: spacing.md, borderWidth: 1, borderColor: colors.border,
+        backgroundColor: D.card, borderRadius: radius.lg,
+        padding: spacing.md, borderWidth: 1, borderColor: D.border,
     },
     rideIconWrap: {
         width: 40, height: 40, borderRadius: 12,
-        backgroundColor: colors.primary + '15',
+        backgroundColor: D.primary + '15',
         justifyContent: 'center', alignItems: 'center', marginRight: 12,
     },
     rideInfo: { flex: 1, marginRight: 8 },
-    rideRoute: { fontWeight: '600', color: colors.textPrimary },
+    rideRoute: { fontWeight: '600', color: D.text },
     rideAmounts: { alignItems: 'flex-end' },
-    rideNet: { color: colors.primary, fontWeight: '700' },
+    rideNet: { color: D.primary, fontWeight: '700' },
 
     surgeBadge: {
         backgroundColor: '#E67E22', borderRadius: 6,
@@ -430,8 +439,8 @@ const styles = StyleSheet.create({
     },
     surgeText: { color: '#fff', fontWeight: '700' },
 
-    // Empty state
     emptyWrap: { alignItems: 'center', paddingTop: 48, paddingHorizontal: 32 },
 })
+
 
 export default EarningsScreen

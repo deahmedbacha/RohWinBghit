@@ -26,8 +26,10 @@ import {
     Lock
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
+import { colors as AppColors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
+import { useTheme } from '../../context/ThemeContext';
+
 import { Button } from '../../components/common/Button';
 import { Container } from '../../components/common/Container';
 import { BlurView } from 'expo-blur';
@@ -37,8 +39,10 @@ import { bookingsApi } from '../../services/api';
 const { width } = Dimensions.get('window');
 
 const BookingScreen = () => {
+    const { colors, isDark } = useTheme();
     const route = useRoute();
     const navigation = useNavigation<any>();
+
     const { trip, seats = 1 } = route.params as any || {};
     const [step, setStep] = useState(1);
     const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -117,6 +121,7 @@ const BookingScreen = () => {
             <View style={styles.summaryCard}>
                 <View style={styles.summaryRow}>
                     <MapPin size={20} color={colors.primary} />
+
                     <View style={styles.summaryText}>
                         <Typography variant="bodyMedium">{trip.from?.city} → {trip.to?.city}</Typography>
                         <Typography variant="caption" color={colors.textSecondary}>Départ à {trip.departure?.time}</Typography>
@@ -138,8 +143,9 @@ const BookingScreen = () => {
                 title="Continuer au paiement"
                 onPress={() => setStep(2)}
                 style={styles.nextBtn}
-                rightIcon={<ArrowRight size={20} color={colors.textWhite} />}
+                rightIcon={<ArrowRight size={20} color="white" />}
             />
+
         </View>
     );
 
@@ -148,12 +154,14 @@ const BookingScreen = () => {
             <Typography variant="sectionTitle" style={styles.pageTitle}>Moyen de paiement</Typography>
 
             <TouchableOpacity
-                style={[styles.payCard, paymentMethod === 'cash' && styles.payCardActive]}
+                style={[styles.payCard, { backgroundColor: colors.surface, borderColor: 'transparent' }, paymentMethod === 'cash' && { borderColor: colors.primary, backgroundColor: isDark ? colors.surfaceElevated : '#F0FDF4' }]}
                 onPress={() => setPaymentMethod('cash')}
             >
-                <View style={styles.payIconBox}>
-                    <Banknote size={24} color={paymentMethod === 'cash' ? colors.primary : colors.textMuted} />
+
+                <View style={[styles.payIconBox, { backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC' }]}>
+                    <Banknote size={24} color={paymentMethod === 'cash' ? colors.primary : colors.textSecondary} />
                 </View>
+
                 <View style={styles.payInfo}>
                     <Typography variant="bodyMedium">En espèces</Typography>
                     <Typography variant="caption" color={colors.textSecondary}>Payer directement au chauffeur</Typography>
@@ -162,12 +170,14 @@ const BookingScreen = () => {
             </TouchableOpacity>
 
             <TouchableOpacity
-                style={[styles.payCard, paymentMethod === 'cib' && styles.payCardActive]}
+                style={[styles.payCard, { backgroundColor: colors.surface, borderColor: 'transparent' }, paymentMethod === 'cib' && { borderColor: colors.primary, backgroundColor: isDark ? colors.surfaceElevated : '#F0FDF4' }]}
                 onPress={() => setPaymentMethod('cib')}
             >
-                <View style={styles.payIconBox}>
-                    <CreditCard size={24} color={paymentMethod === 'cib' ? colors.primary : colors.textMuted} />
+
+                <View style={[styles.payIconBox, { backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC' }]}>
+                    <CreditCard size={24} color={paymentMethod === 'cib' ? colors.primary : colors.textSecondary} />
                 </View>
+
                 <View style={styles.payInfo}>
                     <Typography variant="bodyMedium">Carte CIB</Typography>
                     <Typography variant="caption" color={colors.textSecondary}>Paiement 100% sécurisé via SATIM</Typography>
@@ -176,12 +186,14 @@ const BookingScreen = () => {
             </TouchableOpacity>
 
             <TouchableOpacity
-                style={[styles.payCard, paymentMethod === 'edahabia' && styles.payCardActive]}
+                style={[styles.payCard, { backgroundColor: colors.surface, borderColor: 'transparent' }, paymentMethod === 'edahabia' && { borderColor: colors.primary, backgroundColor: isDark ? colors.surfaceElevated : '#F0FDF4' }]}
                 onPress={() => { setPaymentMethod('edahabia'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
             >
-                <View style={styles.payIconBox}>
-                    <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textMuted} />
+
+                <View style={[styles.payIconBox, { backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC' }]}>
+                    <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textSecondary} />
                 </View>
+
                 <View style={styles.payInfo}>
                     <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>Carte Edahabia</Typography>
                     <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob / ECCP</Typography>
@@ -189,7 +201,8 @@ const BookingScreen = () => {
                 {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
             </TouchableOpacity>
 
-            <View style={{ marginTop: spacing.xl, marginBottom: spacing.md, paddingHorizontal: spacing.md, backgroundColor: '#F8FAFC', padding: spacing.md, borderRadius: radius.md }}>
+            <View style={{ marginTop: spacing.xl, marginBottom: spacing.md, paddingHorizontal: spacing.md, backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC', padding: spacing.md, borderRadius: radius.md }}>
+
                 <Typography variant="caption" color={colors.textSecondary} align="center">
                     🔒 Les paiements en ligne sont traités de manière sécurisée. Annulation gratuite et remboursement intégral jusqu'à 24h avant le départ.
                 </Typography>
@@ -234,9 +247,10 @@ const BookingScreen = () => {
                         ]}
                     />
                     <Animated.View style={{ transform: [{ scale: successScale }], zIndex: 10 }}>
-                        <View style={styles.successCircle}>
-                            <CheckCircle2 size={64} color={colors.textWhite} strokeWidth={3} />
+                        <View style={[styles.successCircle, { backgroundColor: colors.success }]}>
+                            <CheckCircle2 size={64} color="white" strokeWidth={3} />
                         </View>
+
                     </Animated.View>
                 </View>
 
@@ -246,8 +260,9 @@ const BookingScreen = () => {
                 </Typography>
 
                 <View style={styles.refCard}>
-                    <Typography variant="caption" color={colors.textMuted}>Référence de réservation</Typography>
+                    <Typography variant="caption" color={colors.textSecondary}>Référence de réservation</Typography>
                     <Typography variant="cardTitle" color={colors.primary}>#RW-{bookingId?.slice(-6).toUpperCase() || '12345'}</Typography>
+
                 </View>
 
                 <View style={styles.actionsContainer}>
@@ -261,9 +276,10 @@ const BookingScreen = () => {
                     <Button
                         title="Voir mon billet"
                         onPress={() => navigation.navigate('Ticket', { bookingId })}
-                        leftIcon={<Ticket size={20} color={colors.textWhite} />}
+                        leftIcon={<Ticket size={20} color="white" />}
                         style={styles.actionBtn}
                     />
+
                 </View>
 
                 <TouchableOpacity style={styles.homeLink} onPress={() => navigation.navigate('Home')}>
@@ -274,8 +290,9 @@ const BookingScreen = () => {
     );
 
     const renderHeader = () => (
-        <View style={styles.headerWrapper}>
-            <BlurBox intensity={80} tint="light" style={StyleSheet.absoluteFill} />
+        <View style={[styles.headerWrapper, { borderBottomColor: colors.border + '30' }]}>
+            <BlurBox intensity={80} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+
             <View style={styles.headerTop}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
                     <ArrowLeft size={22} color={colors.textPrimary} strokeWidth={2.5} />
@@ -283,8 +300,9 @@ const BookingScreen = () => {
                 <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Réservation</Typography>
                 <View style={{ width: 44 }} />
             </View>
-            <View style={styles.progressContainer}>
-                <View style={styles.progressBarBg}>
+            <View style={[styles.progressContainer, { backgroundColor: colors.background }]}>
+                <View style={[styles.progressBarBg, { backgroundColor: isDark ? colors.surfaceElevated : '#F1F5F9' }]}>
+
                     <Animated.View
                         style={[
                             styles.progressBarFill,
@@ -302,12 +320,14 @@ const BookingScreen = () => {
     );
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+
             <Image
                 source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+                style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.1 : 0.05 }]}
                 contentFit="cover"
             />
+
             {renderHeader()}
             <Animated.View
                 style={[
@@ -326,17 +346,17 @@ const BookingScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FCFCFC',
     },
+
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: colors.border + '20',
         paddingHorizontal: spacing.xl,
         paddingBottom: spacing.lg,
     },
+
     progressContainer: {
         paddingVertical: spacing.md,
     },
@@ -347,9 +367,10 @@ const styles = StyleSheet.create({
     },
     progressBarFill: {
         height: '100%',
-        backgroundColor: colors.primary,
+        backgroundColor: AppColors.primary,
         borderRadius: 2,
     },
+
     stepIndicators: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -361,11 +382,12 @@ const styles = StyleSheet.create({
         borderRadius: 4,
         backgroundColor: '#E2E8F0',
         borderWidth: 2,
-        borderColor: colors.backgroundCard,
     },
+
     stepDotActive: {
-        backgroundColor: colors.primary,
+        backgroundColor: AppColors.primary,
     },
+
     pagesContainer: {
         flexDirection: 'row',
         width: width * 3,
@@ -380,14 +402,13 @@ const styles = StyleSheet.create({
         marginBottom: spacing.xl,
     },
     summaryCard: {
-        backgroundColor: colors.backgroundCard,
         borderRadius: radius.xxxl,
         padding: spacing.xl,
         ...shadows.xl,
         transform: [{ perspective: 1000 }, { rotateX: '2deg' }],
         borderWidth: 1,
-        borderColor: colors.border + '40',
     },
+
     summaryRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -397,9 +418,9 @@ const styles = StyleSheet.create({
     },
     summaryDivider: {
         height: 1,
-        backgroundColor: '#F1F5F9',
         marginVertical: spacing.lg,
     },
+
     summaryDetail: {
         flex: 1,
     },
@@ -409,26 +430,25 @@ const styles = StyleSheet.create({
     payCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.backgroundCard,
         borderRadius: radius.xl,
         padding: spacing.lg,
         marginBottom: spacing.md,
         borderWidth: 2,
-        borderColor: 'transparent',
         ...shadows.sm,
     },
+
     payCardActive: {
-        borderColor: colors.primary,
+        borderColor: AppColors.primary,
         backgroundColor: '#F0FDF4',
     },
     payIconBox: {
         width: 48,
         height: 48,
         borderRadius: radius.md,
-        backgroundColor: '#F8FAFC',
         justifyContent: 'center',
         alignItems: 'center',
     },
+
     payInfo: {
         flex: 1,
         marginLeft: spacing.lg,
@@ -449,8 +469,9 @@ const styles = StyleSheet.create({
         width: 100,
         height: 100,
         borderRadius: 50,
-        backgroundColor: colors.success,
+        backgroundColor: AppColors.success,
         justifyContent: 'center',
+
         alignItems: 'center',
         ...shadows.primary,
     },
@@ -463,15 +484,14 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing.lg,
     },
     refCard: {
-        backgroundColor: colors.primary + '05',
         borderRadius: radius.xl,
         padding: spacing.lg,
         alignItems: 'center',
         width: '100%',
         marginBottom: spacing.xxxl,
         borderWidth: 1,
-        borderColor: colors.primary + '10',
     },
+
     actionsContainer: {
         width: '100%',
         gap: spacing.md,
@@ -492,10 +512,10 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 20,
-        backgroundColor: '#F8FAFC',
         justifyContent: 'center',
         alignItems: 'center',
     },
+
 });
 
 export default BookingScreen;

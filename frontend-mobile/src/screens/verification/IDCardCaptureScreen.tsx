@@ -71,7 +71,7 @@ export const IDCardCaptureScreen = () => {
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                     <ChevronLeft color="#0F172A" size={24} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Scanner votre CIN</Text>
+                <Text style={styles.headerTitle}>Scannez votre CIN</Text>
                 <Text style={styles.stepText}>{step === 'front' ? '1/2' : '2/2'}</Text>
             </View>
 
@@ -122,7 +122,7 @@ export const IDCardCaptureScreen = () => {
                     {/* Bottom Card */}
                     <View style={styles.bottomCard}>
                         <TouchableOpacity style={styles.captureBtnInner} onPress={handleCapture}>
-                            <View style={styles.captureBtnCore} />
+                             <View style={styles.captureBtnCore} />
                         </TouchableOpacity>
                         <Text style={styles.captureHint}>Appuyez pour capturer</Text>
                     </View>

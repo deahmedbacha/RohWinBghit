@@ -5,6 +5,7 @@ import { Clock, ShieldCheck, CheckCircle2 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button } from '../../components/common/Button';
+import { useAuthStore } from '../../store/authStore';
 import { colors, radius, typography, spacing, animation as animations } from '../../constants/theme';
 import { useHaptics } from '../../hooks/useHaptics';
 
@@ -40,6 +41,8 @@ export const VerificationPendingScreen = () => {
         transform: [{ translateY: contentTranslateY.value }]
     }));
 
+    const user = useAuthStore(state => state.user);
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
@@ -55,34 +58,30 @@ export const VerificationPendingScreen = () => {
                 </Animated.View>
 
                 <Animated.View style={[styles.body, animatedContentStyle]}>
-                    <Text style={[typography.h2, styles.title]}>التحقق قيد المراجعة</Text>
-                    <Text style={[typography.h2, styles.titleSub]}>Vérification en cours</Text>
-
-                    <Text style={[typography.body, styles.description]}>
-                        يقوم فريقنا حاليًا بمراجعة مستنداتك وصورتك الشخصية. وقت المعالجة المعتاد هو من 2 إلى 24 ساعة.
-                    </Text>
-                    <Text style={[typography.caption, styles.descriptionFr]}>
-                        Notre équipe examine actuellement vos documents. Le délai habituel est de 2 à 24 heures.
-                    </Text>
+                     <Text style={[typography.h2, styles.title]}>Vérification en cours</Text>
+ 
+                     <Text style={[typography.body, styles.description]}>
+                         Notre équipe examine actuellement vos documents et votre selfie. Le délai habituel de traitement est de 2 à 24 heures.
+                     </Text>
 
                     <View style={styles.statusCard}>
                         <View style={styles.statusRow}>
                             <CheckCircle2 size={20} color={colors.primary} />
-                            <Text style={styles.statusLabel}>تم استلام المستندات</Text>
+                            <Text style={styles.statusLabel}>Documents reçus</Text>
                         </View>
                         <View style={styles.statusRow}>
                             <CheckCircle2 size={20} color={colors.primary} />
-                            <Text style={styles.statusLabel}>تم التقاط الصورة الشخصية</Text>
+                            <Text style={styles.statusLabel}>Selfie capturé</Text>
                         </View>
                         <View style={styles.statusRow}>
                             <Clock size={20} color={colors.warning} />
-                            <Text style={[styles.statusLabel, { color: colors.warning }]}>في انتظار المراجعة النهائية</Text>
+                            <Text style={[styles.statusLabel, { color: colors.warning }]}>En attente de validation finale</Text>
                         </View>
                     </View>
 
                     <View style={styles.infoBox}>
                         <Text style={styles.infoText}>
-                            ستتلقى إشعارًا فور تفعيل حسابك. يمكنك استخدام التطبيق جزئيًا في هذه الأثناء.
+                            Vous recevrez une notification dès que votre compte sera activé. Vous pouvez utiliser l'application partiellement en attendant.
                         </Text>
                     </View>
                 </Animated.View>
@@ -90,8 +89,14 @@ export const VerificationPendingScreen = () => {
 
             <View style={styles.footer}>
                 <Button
-                    title="العودة إلى الرئيسية"
-                    onPress={() => navigation.navigate('PassengerTabs', { screen: 'Explore' })}
+                    title="Retour à l'accueil"
+                    onPress={() => {
+                        if (user?.role === 'driver') {
+                            navigation.navigate('DriverMainTabs');
+                        } else {
+                            navigation.navigate('MainTabs');
+                        }
+                    }}
                     variant="primary"
                     style={styles.actionBtn}
                 />
@@ -145,7 +150,7 @@ const styles = StyleSheet.create({
         marginBottom: spacing.xl,
     },
     statusRow: {
-        flexDirection: 'row-reverse',
+        flexDirection: 'row',
         alignItems: 'center',
         marginBottom: 12,
         gap: 12,
@@ -158,8 +163,8 @@ const styles = StyleSheet.create({
     },
     infoBox: {
         paddingHorizontal: spacing.md,
-        borderRightWidth: 4,
-        borderRightColor: colors.primary,
+        borderLeftWidth: 4,
+        borderLeftColor: colors.primary,
         backgroundColor: colors.primaryLighter,
         paddingVertical: spacing.md,
         borderRadius: radius.sm,
@@ -168,7 +173,7 @@ const styles = StyleSheet.create({
         fontWeight: '500',
         color: colors.textPrimary,
         fontSize: 14,
-        textAlign: 'right',
+        textAlign: 'left',
     },
     footer: { padding: spacing.xl, paddingBottom: spacing.xxxl },
     actionBtn: { borderRadius: radius.xl, height: 56 },

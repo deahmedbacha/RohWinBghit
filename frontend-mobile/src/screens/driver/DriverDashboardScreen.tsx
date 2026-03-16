@@ -1,58 +1,39 @@
 /**
  * DriverDashboardScreen.tsx
- * Full driver dashboard — 4 panels wired to useDriverSession + rideStore.
+ * Full driver dashboard — themed and cleaned up.
  */
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import {
-    View, Text, StyleSheet, TouchableOpacity,
-    Switch, Animated, ActivityIndicator, Alert, StatusBar,
+    View, StyleSheet, TouchableOpacity,
+    Switch, Animated, ActivityIndicator, StatusBar,
     Platform,
 } from 'react-native'
 import { Map as MapIcon, Megaphone } from 'lucide-react-native'
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
 import * as Location from 'expo-location'
+import * as Haptics from 'expo-haptics'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import { shadows } from '../../constants/theme'
+import { spacing, radius, shadows } from '../../constants/theme'
+import { useTheme } from '../../context/ThemeContext'
 import { useDriverSession } from '../../hooks/useDriverSession'
 import { useRideStore } from '../../store/rideStore'
 import { useAuthStore } from '../../store/authStore'
-import { BlurView } from 'expo-blur'
-if (Mapbox && typeof Mapbox.setAccessToken === 'function') {
-    Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? '');
-}
+import BlurBox from '../../components/common/BlurBox'
+import { Typography } from '../../components/common/Typography'
 import http from '../../services/http'
 
 const ALGIERS: [number, number] = [3.0865, 36.7372]
-
-// ── Palette ────────────────────────────────────────────────────────────────
-
-const C = {
-    bg: '#F2F2F2',
-    card: '#FFFFFF',
-    border: '#E8E8E8',
-    green: '#46C96B',
-    greenDim: 'rgba(70,201,107,0.15)',
-    red: '#E74C3C',
-    orange: '#F59E0B',
-    blue: '#3B82F6',
-    yellow: '#F59E0B',
-    text: '#232323',
-    sub: '#8E8E8E',
-    dim: '#C8C8C8',
-    surge: '#F59E0B',
-}
-
-// ── Helpers ────────────────────────────────────────────────────────────────
 
 const fmtDA = (da: number) => `${Math.round(da)} DA`
 const fmtDist = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`
 const fmtEta = (sec: number) => sec < 60 ? `${sec}s` : `${Math.round(sec / 60)} min`
 
-// ── OfferCountdown ─────────────────────────────────────────────────────────
+// ── Components ──────────────────────────────────────────────────────────────
 
 function OfferCountdown({ expiresAt }: { expiresAt: number }) {
+    const { colors } = useTheme()
     const [remaining, setRemaining] = useState(
         Math.max(0, Math.round((expiresAt - Date.now()) / 1000))
     )
@@ -72,11 +53,11 @@ function OfferCountdown({ expiresAt }: { expiresAt: number }) {
         return () => clearInterval(id)
     }, [expiresAt])
 
-    const color = remaining > 15 ? C.green : remaining > 7 ? C.orange : C.red
+    const color = remaining > 15 ? colors.success : remaining > 7 ? colors.warning : colors.danger
 
     return (
         <View style={cd.wrap}>
-            <View style={cd.track}>
+            <View style={[cd.track, { backgroundColor: colors.border }]}>
                 <Animated.View
                     style={[cd.bar, {
                         width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
@@ -84,21 +65,13 @@ function OfferCountdown({ expiresAt }: { expiresAt: number }) {
                     }]}
                 />
             </View>
-            <Text style={[cd.label, { color }]}>{remaining}s</Text>
+            <Typography variant="captionBold" style={{ color, minWidth: 30, textAlign: 'right' }}>{remaining}s</Typography>
         </View>
     )
 }
 
-const cd = StyleSheet.create({
-    wrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
-    track: { flex: 1, height: 6, backgroundColor: C.border, borderRadius: 3, overflow: 'hidden' },
-    bar: { height: '100%', borderRadius: 3 },
-    label: { fontSize: 14, fontWeight: '700', minWidth: 30, textAlign: 'right' },
-})
-
-// ── OfferCard ──────────────────────────────────────────────────────────────
-
 function OfferCard() {
+    const { colors, isDark } = useTheme()
     const { incomingOffer, acceptOffer, declineOffer } = useDriverSession()
     const [loading, setLoading] = useState(false)
 
@@ -112,45 +85,43 @@ function OfferCard() {
     const handleDecline = () => declineOffer(rideId)
 
     return (
-        <View style={oc.card}>
-            <Text style={oc.title}>Nouvelle course 🔔</Text>
+        <View style={[oc.card, { backgroundColor: colors.surface, borderColor: colors.primary, ...shadows.md }]}>
+            <Typography variant="h3" style={{ marginBottom: 12 }}>Nouvelle course 🔔</Typography>
             <OfferCountdown expiresAt={expiresAt} />
 
-            {/* Fare */}
             <View style={oc.fareRow}>
-                <Text style={oc.fare}>{fmtDA(fareDa)}</Text>
+                <Typography variant="hero" color={colors.primary}>{fmtDA(fareDa)}</Typography>
                 {isSurge && (
-                    <View style={oc.surgeBadge}>
-                        <Text style={oc.surgeText}>×{surgeMultiplier.toFixed(1)} surge</Text>
+                    <View style={[oc.surgeBadge, { backgroundColor: colors.warning }]}>
+                        <Typography variant="micro" color="#fff" style={{ fontWeight: '800' }}>×{surgeMultiplier.toFixed(1)} surge</Typography>
                     </View>
                 )}
             </View>
 
-            {/* Route */}
             <View style={oc.routeWrap}>
                 <View style={oc.routeRow}>
-                    <View style={[oc.dot, { backgroundColor: C.green }]} />
-                    <Text style={oc.routeText} numberOfLines={1}>{pickup.address}</Text>
+                    <View style={[oc.dot, { backgroundColor: colors.success }]} />
+                    <Typography variant="body" numberOfLines={1} style={{ flex: 1 }}>{pickup.address}</Typography>
                 </View>
-                <View style={oc.routeLine} />
+                <View style={[oc.routeLine, { backgroundColor: colors.border }]} />
                 <View style={oc.routeRow}>
-                    <View style={[oc.dot, { backgroundColor: C.red }]} />
-                    <Text style={oc.routeText} numberOfLines={1}>{dropoff.address}</Text>
+                    <View style={[oc.dot, { backgroundColor: colors.danger }]} />
+                    <Typography variant="body" numberOfLines={1} style={{ flex: 1 }}>{dropoff.address}</Typography>
                 </View>
             </View>
 
-            <Text style={oc.meta}>
+            <Typography variant="caption" color={colors.textSecondary} style={{ marginBottom: 16 }}>
                 📍 À {fmtDist(distanceToPickupM)} · {passenger.firstName} ⭐{passenger.rating?.toFixed(1) ?? '5.0'}
-            </Text>
+            </Typography>
 
             <View style={oc.btnRow}>
-                <TouchableOpacity style={oc.declineBtn} onPress={handleDecline} disabled={loading}>
-                    <Text style={oc.declineText}>Refuser</Text>
+                <TouchableOpacity style={[oc.declineBtn, { borderColor: colors.border }]} onPress={handleDecline} disabled={loading}>
+                    <Typography variant="bodyBold" color={colors.textSecondary}>Refuser</Typography>
                 </TouchableOpacity>
-                <TouchableOpacity style={oc.acceptBtn} onPress={handleAccept} disabled={loading}>
+                <TouchableOpacity style={[oc.acceptBtn, { backgroundColor: colors.primary }]} onPress={handleAccept} disabled={loading}>
                     {loading
                         ? <ActivityIndicator color="#fff" />
-                        : <Text style={oc.acceptText}>Accepter</Text>
+                        : <Typography variant="bodyBold" color="#fff">Accepter</Typography>
                     }
                 </TouchableOpacity>
             </View>
@@ -158,35 +129,13 @@ function OfferCard() {
     )
 }
 
-const oc = StyleSheet.create({
-    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: C.green, ...shadows.md },
-    title: { color: C.text, fontSize: 18, fontWeight: '700', marginBottom: 12 },
-    fareRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-    fare: { color: C.green, fontSize: 32, fontWeight: '800' },
-    surgeBadge: { backgroundColor: C.surge, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-    surgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-    routeWrap: { marginBottom: 10 },
-    routeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    dot: { width: 10, height: 10, borderRadius: 5 },
-    routeLine: { width: 2, height: 12, backgroundColor: C.border, marginLeft: 4, marginVertical: 2 },
-    routeText: { color: C.text, fontSize: 14, flex: 1 },
-    meta: { color: C.sub, fontSize: 13, marginBottom: 16 },
-    btnRow: { flexDirection: 'row', gap: 10 },
-    declineBtn: { flex: 1, borderWidth: 1, borderColor: C.border, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-    declineText: { color: C.sub, fontSize: 15, fontWeight: '600' },
-    acceptBtn: { flex: 2, backgroundColor: C.green, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-    acceptText: { color: '#fff', fontSize: 15, fontWeight: '700' },
-})
-
-// ── ActiveTripCard ─────────────────────────────────────────────────────────
-
 function ActiveTripCard() {
+    const { colors, isDark } = useTheme()
     const { activeRideId, passenger, activeRideStatus, notifyArrived, startTrip, completeTrip } = useDriverSession()
     const [loading, setLoading] = useState(false)
 
     if (!activeRideId) return null
 
-    // Map backend/store status to UI steps
     const step = activeRideStatus === 'in_progress' ? 'inprogress'
         : activeRideStatus === 'driver_arriving' ? 'arrived'
             : 'enroute'
@@ -200,22 +149,22 @@ function ActiveTripCard() {
     }
 
     const cfg = {
-        enroute: { label: 'En route vers le passager', btn: "J'arrive", color: C.blue, action: handleArrived },
-        arrived: { label: 'Vous êtes arrivé(e) !', btn: 'Démarrer la course', color: C.orange, action: handleStart },
-        inprogress: { label: 'Course en cours...', btn: 'Terminer la course', color: C.green, action: handleComplete },
+        enroute: { label: 'En route vers le passager', btn: "J'arrive", color: colors.info, action: handleArrived },
+        arrived: { label: 'Vous êtes arrivé(e) !', btn: 'Démarrer la course', color: colors.warning, action: handleStart },
+        inprogress: { label: 'Course en cours...', btn: 'Terminer la course', color: colors.success, action: handleComplete },
     }[step]
 
     return (
-        <View style={[at.card, { borderColor: cfg.color }]}>
+        <View style={[at.card, { backgroundColor: colors.surface, borderColor: cfg.color, ...shadows.md }]}>
             <View style={at.header}>
                 <View style={[at.dot, { backgroundColor: cfg.color }]} />
-                <Text style={at.status}>{cfg.label}</Text>
+                <Typography variant="bodyBold" style={{ flex: 1 }}>{cfg.label}</Typography>
             </View>
 
             {passenger && (
-                <Text style={at.passenger}>
+                <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: 16 }}>
                     👤 {passenger.firstName} {passenger.lastName} · ⭐ {passenger.rating?.toFixed(1) ?? '5.0'}
-                </Text>
+                </Typography>
             )}
 
             <TouchableOpacity
@@ -225,26 +174,15 @@ function ActiveTripCard() {
             >
                 {loading
                     ? <ActivityIndicator color="#fff" />
-                    : <Text style={at.btnText}>{cfg.btn}</Text>
+                    : <Typography variant="bodyBold" color="#fff">{cfg.btn}</Typography>
                 }
             </TouchableOpacity>
         </View>
     )
 }
 
-const at = StyleSheet.create({
-    card: { backgroundColor: C.card, borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1, ...shadows.md },
-    header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-    dot: { width: 10, height: 10, borderRadius: 5 },
-    status: { color: C.text, fontSize: 16, fontWeight: '700' },
-    passenger: { color: C.sub, fontSize: 14, marginBottom: 16 },
-    btn: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
-    btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-})
-
-// ── EarningsWidget ─────────────────────────────────────────────────────────
-
 function EarningsWidget() {
+    const { colors, isDark } = useTheme()
     const [data, setData] = useState<{ netDa: number; rideCount: number } | null>(null)
     const [loading, setLoading] = useState(true)
 
@@ -259,41 +197,33 @@ function EarningsWidget() {
     }, [])
 
     return (
-        <View style={ew.card}>
-            <Text style={ew.label}>Gains aujourd'hui</Text>
-            {loading
-                ? <ActivityIndicator color={C.green} style={{ marginVertical: 4 }} />
-                : <>
-                    <Text style={ew.value}>{fmtDA(data?.netDa ?? 0)}</Text>
-                    <Text style={ew.sub}>{data?.rideCount ?? 0} course{(data?.rideCount ?? 0) !== 1 ? 's' : ''}</Text>
+        <BlurBox intensity={80} tint={isDark ? "dark" : "light"} style={[ew.card, { borderColor: colors.border, ...shadows.md, overflow: 'hidden' }]}>
+            <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>
+                GAINS AUJOURDH'HUI
+            </Typography>
+            {loading ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+                <>
+                    <Typography variant="h1" color={colors.primary} style={{ fontWeight: '900' }}>
+                        {fmtDA(data?.netDa ?? 0)}
+                    </Typography>
+                    <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: 4, fontWeight: '600', opacity: 0.8 }}>
+                        {data?.rideCount} courses terminées
+                    </Typography>
                 </>
-            }
-        </View>
+            )}
+        </BlurBox>
     )
 }
 
-const ew = StyleSheet.create({
-    card: {
-        backgroundColor: 'rgba(255, 255, 255, 0.9)',
-        borderRadius: 20,
-        padding: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.5)',
-        alignItems: 'center',
-        minWidth: 160,
-        ...shadows.md
-    },
-    label: { color: C.sub, fontSize: 12, fontWeight: '700', marginBottom: 6, letterSpacing: 0.5, textTransform: 'uppercase' },
-    value: { color: C.green, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
-    sub: { color: C.text, fontSize: 11, fontWeight: '600', marginTop: 4, opacity: 0.6 },
-})
-
 // ── Main Screen ────────────────────────────────────────────────────────────
 
-export default function DriverDashboardScreen() {
-    const insets = useSafeAreaInsets()
+const DriverDashboardScreen = () => {
     const navigation = useNavigation<any>()
-    const user = useAuthStore(s => s.user)
+    const insets = useSafeAreaInsets()
+    const { colors, isDark } = useTheme()
+    const user = useAuthStore((state) => state.user)
 
     const socketConnected = useRideStore(s => s.socketConnected)
 
@@ -303,19 +233,17 @@ export default function DriverDashboardScreen() {
         goOnline, goOffline, fetchActiveRide,
     } = useDriverSession()
 
-    // Fetch active ride on mount
     useEffect(() => {
         fetchActiveRide()
     }, [])
 
-    // ── Map State ──────────────────────────────────────────────────────────
     const [currentLoc, setCurrentLoc] = useState<[number, number] | null>(null)
     const [mapCenter, setMapCenter] = useState<[number, number]>(ALGIERS)
     const [routeGeometry, setRouteGeometry] = useState<any>(null)
     const cameraRef = useRef<MapboxCameraRef>(null)
     const [toggling, setToggling] = useState(false)
 
-    // Get user location on mount 
+    // Request location once
     useEffect(() => {
         ; (async () => {
             const { status } = await Location.requestForegroundPermissionsAsync()
@@ -327,10 +255,8 @@ export default function DriverDashboardScreen() {
         })()
     }, [])
 
-    // Watch location when online
     useEffect(() => {
         let sub: Location.LocationSubscription | null = null;
-
         if (isOnline || isBusy) {
             Location.requestForegroundPermissionsAsync().then(({ status }) => {
                 if (status !== 'granted') return;
@@ -351,11 +277,10 @@ export default function DriverDashboardScreen() {
                 ).then(s => { sub = s; });
             });
         }
-
         return () => { sub?.remove(); };
     }, [isOnline, isBusy, hasOffer, isOnActiveRide]);
 
-    // Fetch route geometry for offer
+    // Update route if needed
     useEffect(() => {
         if (
             hasOffer &&
@@ -384,6 +309,12 @@ export default function DriverDashboardScreen() {
                                 [incomingOffer.dropoff.lng, incomingOffer.dropoff.lat]
                             ]
                         });
+                        cameraRef.current?.fitBounds(
+                            [Math.max(incomingOffer.pickup.lng, incomingOffer.dropoff.lng), Math.max(incomingOffer.pickup.lat, incomingOffer.dropoff.lat)],
+                            [Math.min(incomingOffer.pickup.lng, incomingOffer.dropoff.lng), Math.min(incomingOffer.pickup.lat, incomingOffer.dropoff.lat)],
+                            [100, 100, 100, 100],
+                            1000
+                        );
                     }
                 })
                 .catch(() => { });
@@ -395,6 +326,7 @@ export default function DriverDashboardScreen() {
     const handleToggle = useCallback(async (val: boolean) => {
         if (toggling) return
         setToggling(true)
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
         try {
             if (val) await goOnline(user?.vehicleId ?? '')
             else goOffline()
@@ -404,17 +336,18 @@ export default function DriverDashboardScreen() {
     }, [toggling, goOnline, goOffline, user])
 
     const statusLabel = isBusy ? 'En course' : isOnline ? 'Disponible' : 'Hors ligne'
-    const statusColor = isBusy ? C.orange : isOnline ? C.green : C.dim
+    const statusColor = isBusy ? colors.warning : isOnline ? colors.primary : colors.textSecondary
+
+    const s = useMemo(() => getStyles(colors, isDark, insets), [colors, isDark, insets]);
 
     return (
-        <View style={s.root}>
-            <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <View style={[s.root, { backgroundColor: colors.background }]}>
+            <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor="transparent" translucent />
 
-            {/* ── Mapbox Map ── */}
             {isMapboxAvailable() ? (
                 <Mapbox.MapView
                     style={StyleSheet.absoluteFill}
-                    styleURL="mapbox://styles/mapbox/light-v11"
+                    styleURL={isDark ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/light-v11"}
                     logoEnabled={false}
                     attributionEnabled={false}
                     compassEnabled={false}
@@ -431,7 +364,7 @@ export default function DriverDashboardScreen() {
                             <Mapbox.LineLayer
                                 id="routeFill"
                                 style={{
-                                    lineColor: C.blue,
+                                    lineColor: colors.info,
                                     lineWidth: 6,
                                     lineJoin: 'round',
                                     lineCap: 'round',
@@ -443,31 +376,30 @@ export default function DriverDashboardScreen() {
                     {incomingOffer && (
                         <>
                             <Mapbox.PointAnnotation id="pickup" coordinate={[incomingOffer.pickup.lng, incomingOffer.pickup.lat]}>
-                                <View style={s.marker}><Text style={{ fontSize: 28 }}>📍</Text></View>
+                                <View style={s.marker}><Typography style={{ fontSize: 28 }}>📍</Typography></View>
                             </Mapbox.PointAnnotation>
                             <Mapbox.PointAnnotation id="dropoff" coordinate={[incomingOffer.dropoff.lng, incomingOffer.dropoff.lat]}>
-                                <View style={s.marker}><Text style={{ fontSize: 28 }}>🏁</Text></View>
+                                <View style={s.marker}><Typography style={{ fontSize: 28 }}>🏁</Typography></View>
                             </Mapbox.PointAnnotation>
                         </>
                     )}
                 </Mapbox.MapView>
             ) : (
-                <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, alignItems: 'center', paddingTop: '40%' }]}>
-                    <MapIcon size={48} color={C.border} />
-                    <Text style={{ marginTop: 12, color: C.dim, fontSize: 16, fontWeight: '600' }}>
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, alignItems: 'center', paddingTop: '40%' }]}>
+                    <MapIcon size={48} color={colors.border} />
+                    <Typography variant="bodyBold" color={colors.textSecondary} style={{ marginTop: 12 }}>
                         Carte non disponible
-                    </Text>
+                    </Typography>
                 </View>
             )}
 
             <View style={[s.uiOverlay, { paddingTop: insets.top + 10, paddingBottom: 110 }]}>
-                {/* Header Overlay */}
-                <BlurView intensity={90} tint="light" style={s.header}>
+                <BlurBox intensity={90} tint={isDark ? "dark" : "light"} style={[s.header, { borderColor: isDark ? colors.border : 'rgba(255,255,255,0.8)' }]}>
                     <View style={s.headerLeft}>
-                        <Text style={s.greeting}>Bonjour, {user?.firstName || 'Partenaire'}</Text>
+                        <Typography variant="h3" style={{ fontWeight: '800' }}>Bonjour, {user?.firstName || 'Partenaire'}</Typography>
                         <View style={s.statusRow}>
                             <View style={[s.statusDot, { backgroundColor: statusColor }]} />
-                            <Text style={[s.statusLabel, { color: statusColor }]}>{statusLabel}</Text>
+                            <Typography variant="micro" style={{ color: statusColor, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>{statusLabel}</Typography>
                         </View>
                     </View>
                     <View style={s.toggleContainer}>
@@ -475,39 +407,40 @@ export default function DriverDashboardScreen() {
                             value={isOnline || isBusy}
                             onValueChange={handleToggle}
                             disabled={isBusy || toggling}
-                            trackColor={{ false: '#CBD5E1', true: C.greenDim }}
-                            thumbColor={isOnline ? C.green : '#F8FAFC'}
-                            ios_backgroundColor="#CBD5E1"
+                            trackColor={{ false: isDark ? '#334155' : '#CBD5E1', true: colors.primary + '40' }}
+                            thumbColor={(isOnline || isBusy) ? colors.primary : isDark ? '#475569' : '#F8FAFC'}
+                            ios_backgroundColor={isDark ? '#334155' : '#CBD5E1'}
                         />
                     </View>
-                </BlurView>
+                </BlurBox>
 
-                {/* Widgets */}
                 <View style={s.topWidgets}>
                     <EarningsWidget />
                 </View>
 
-                {/* Bottom Panel */}
                 <View style={s.bottomPanel}>
                     {hasOffer && <OfferCard />}
                     {isOnActiveRide && <ActiveTripCard />}
 
                     {!hasOffer && !isOnActiveRide && (
-                        <BlurView intensity={60} tint="light" style={s.idleCard}>
-                            <Text style={s.idleTitle}>
+                        <BlurBox intensity={60} tint={isDark ? "dark" : "light"} style={[s.idleCard, { backgroundColor: isDark ? colors.surface + 'B3' : 'rgba(255, 255, 255, 0.85)', borderColor: colors.border }]}>
+                            <Typography variant="h2" style={{ marginBottom: 8, fontWeight: '900' }}>
                                 {isOnline ? 'Prêt à rouler ? 🚗' : 'Déconnecté'}
-                            </Text>
-                            <Text style={s.idleSub}>
+                            </Typography>
+                            <Typography variant="body" color={colors.textSecondary} style={{ textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
                                 {isOnline ? 'Restez sur cette page pour recevoir des courses.' : 'Passez en ligne pour commencer à gagner.'}
-                            </Text>
+                            </Typography>
                             <TouchableOpacity
-                                style={s.requestBtn}
-                                onPress={() => navigation.navigate('TripRequests')}
+                                style={[s.requestBtn, { backgroundColor: colors.primary }]}
+                                onPress={() => {
+                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                                    navigation.navigate('TripRequests')
+                                }}
                             >
                                 <Megaphone size={18} color="#fff" />
-                                <Text style={s.requestBtnText}>Voir les demandes passagers</Text>
+                                <Typography variant="bodyBold" color="#fff" style={{ marginLeft: 12 }}>Voir les demandes passagers</Typography>
                             </TouchableOpacity>
-                        </BlurView>
+                        </BlurBox>
                     )}
                 </View>
             </View>
@@ -515,45 +448,72 @@ export default function DriverDashboardScreen() {
     )
 }
 
-const s = StyleSheet.create({
-    root: { flex: 1, backgroundColor: C.bg },
+// ── Styles ──────────────────────────────────────────────────────────────────
+
+const cd = StyleSheet.create({
+    wrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+    track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+    bar: { height: '100%', borderRadius: 3 },
+})
+
+const oc = StyleSheet.create({
+    card: { borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1 },
+    fareRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+    surgeBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+    routeWrap: { marginBottom: 10 },
+    routeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    dot: { width: 10, height: 10, borderRadius: 5 },
+    routeLine: { width: 2, height: 12, marginLeft: 4, marginVertical: 2 },
+    btnRow: { flexDirection: 'row', gap: 10 },
+    declineBtn: { flex: 1, borderWidth: 1, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+    acceptBtn: { flex: 2, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
+})
+
+const at = StyleSheet.create({
+    card: { borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1 },
+    header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+    dot: { width: 10, height: 10, borderRadius: 5 },
+    btn: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
+})
+
+const ew = StyleSheet.create({
+    card: {
+        borderRadius: 20,
+        padding: 16,
+        borderWidth: 1,
+        alignItems: 'center',
+        minWidth: 180,
+    },
+})
+
+const getStyles = (colors: any, isDark: boolean, insets: any) => StyleSheet.create({
+    root: { flex: 1 },
     uiOverlay: { ...StyleSheet.absoluteFillObject, paddingHorizontal: 20, justifyContent: 'space-between' },
     header: {
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
         paddingHorizontal: 20, paddingVertical: 14, borderRadius: 24, overflow: 'hidden',
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)',
-        ...shadows.lg,
+        borderWidth: 1,
     },
     headerLeft: { flex: 1 },
-    greeting: { color: C.text, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
     statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
     statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
-    statusLabel: { fontSize: 13, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
     toggleContainer: { paddingLeft: 12 },
-
     topWidgets: { marginTop: 16, alignItems: 'flex-start' },
-
     bottomPanel: { marginBottom: 12 },
     idleCard: {
         padding: 32, borderRadius: 40, overflow: 'hidden',
-        borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)',
+        borderWidth: 1,
         alignItems: 'center',
-        backgroundColor: 'rgba(255, 255, 255, 0.85)',
-        ...shadows.xl,
     },
-    idleTitle: { color: C.text, fontSize: 22, fontWeight: '900', marginBottom: 8, letterSpacing: -0.5 },
-    idleSub: { color: C.sub, fontSize: 15, textAlign: 'center', marginBottom: 24, lineHeight: 22 },
     requestBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
-        backgroundColor: C.green,
         paddingHorizontal: 28,
         paddingVertical: 16,
         borderRadius: 18,
-        ...shadows.primary,
     },
     requestBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
-
     marker: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 })
+
+export default DriverDashboardScreen;

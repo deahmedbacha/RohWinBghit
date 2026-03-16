@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
     StyleSheet,
     View,
@@ -23,10 +23,11 @@ import {
     ArrowRight
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
+import { spacing, radius, typography, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
 import { LoadingState, EmptyState } from '../../components/common/States';
+import { useTheme } from '../../context/ThemeContext';
 import { driverApi } from '../../services/api';
 import { BlurView } from 'expo-blur';
 import BlurBox from '../../components/common/BlurBox';
@@ -37,8 +38,25 @@ import { useNavigation } from '@react-navigation/native';
 const { width } = Dimensions.get('window');
 
 const DriverWalletScreen = () => {
+    const { colors, isDark } = useTheme();
     const navigation = useNavigation<any>();
     const [refreshing, setRefreshing] = useState(false);
+
+    const D = useMemo(() => ({
+        bg: colors.background,
+        card: colors.surface,
+        border: colors.border,
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        primary: colors.primary,
+        white: '#FFFFFF',
+        shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.05)',
+        itemBg: colors.surfaceElevated,
+        success: colors.success,
+        danger: colors.danger,
+    }), [colors, isDark]);
+
+    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
     const { data: stats, refetch: refetchStats } = useQuery({
         queryKey: ['driver-stats'],
@@ -75,12 +93,12 @@ const DriverWalletScreen = () => {
             <View style={styles.chartContainer}>
                 <View style={styles.chartHeader}>
                     <View>
-                        <Typography variant="bodyBold">Revenus hebdomadaires</Typography>
-                        <Typography variant="micro" color={colors.textMuted}>Cette semaine</Typography>
+                        <Typography variant="bodyBold" color={D.text}>Revenus hebdomadaires</Typography>
+                        <Typography variant="micro" color={D.muted}>Cette semaine</Typography>
                     </View>
                     <View style={styles.growthBadge}>
-                        <TrendingUp size={12} color={colors.success} />
-                        <Typography variant="micro" color={colors.success} style={{ fontWeight: '800', marginLeft: 4 }}>+12%</Typography>
+                        <TrendingUp size={12} color={D.success} />
+                        <Typography variant="micro" color={D.success} style={{ fontWeight: '800', marginLeft: 4 }}>+12%</Typography>
                     </View>
                 </View>
                 <View style={styles.barsRow}>
@@ -88,11 +106,11 @@ const DriverWalletScreen = () => {
                         <View key={i} style={styles.barWrapper}>
                             <View style={styles.barBackground}>
                                 <LinearGradient
-                                    colors={[colors.primary, '#BE123C']}
+                                    colors={[D.primary, '#BE123C']}
                                     style={[styles.bar, { height: `${h}%` }]}
                                 />
                             </View>
-                            <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 8 }}>{days[i]}</Typography>
+                            <Typography variant="micro" color={D.muted} style={{ marginTop: 8 }}>{days[i]}</Typography>
                         </View>
                     ))}
                 </View>
@@ -111,14 +129,14 @@ const DriverWalletScreen = () => {
 
             {/* Premium Header */}
             <View style={styles.headerWrapper}>
-                <BlurBox intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <ChevronLeft size={24} color={colors.primary} />
+                        <ChevronLeft size={24} color={D.primary} />
                     </TouchableOpacity>
                     <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Mon Portefeuille</Typography>
                     <TouchableOpacity style={styles.moreBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
-                        <MoreVertical size={22} color={colors.textPrimary} />
+                        <MoreVertical size={22} color={D.text} />
                     </TouchableOpacity>
                 </View>
             </View>
@@ -126,7 +144,7 @@ const DriverWalletScreen = () => {
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={D.primary} />}
             >
                 {/* Main Balance Card (Premium Glassmorphism) */}
                 <View style={styles.balanceContainer}>
@@ -138,12 +156,12 @@ const DriverWalletScreen = () => {
                         <View style={styles.balanceHeader}>
                             <Typography variant="micro" color="rgba(255,255,255,0.6)" style={{ fontWeight: '800', letterSpacing: 1.5 }}>SOLDE DISPONIBLE</Typography>
                             <View style={styles.walletIconBox}>
-                                <Wallet size={18} color={colors.textWhite} />
+                                <Wallet size={18} color="#FFF" />
                             </View>
                         </View>
 
                         <View style={styles.balanceMain}>
-                            <Typography variant="hero" color={colors.textWhite} style={styles.balanceValue}>
+                            <Typography variant="hero" color="#FFF" style={styles.balanceValue}>
                                 {(stats?.totalRevenue || 12500).toLocaleString()}
                             </Typography>
                             <Typography variant="h3" color="rgba(255,255,255,0.6)" style={{ marginLeft: 8, marginBottom: 8, fontWeight: '800' }}>DZD</Typography>
@@ -153,22 +171,22 @@ const DriverWalletScreen = () => {
 
                         <View style={styles.cardStats}>
                             <View style={styles.statItem}>
-                                <View style={[styles.miniCircle, { backgroundColor: colors.success + '20' }]}>
-                                    <ArrowDownLeft size={12} color={colors.success} />
+                                <View style={[styles.miniCircle, { backgroundColor: D.success + '20' }]}>
+                                    <ArrowDownLeft size={12} color={D.success} />
                                 </View>
                                 <View style={{ marginLeft: 10 }}>
                                     <Typography variant="micro" color="rgba(255,255,255,0.5)">Recettes</Typography>
-                                    <Typography variant="captionBold" color={colors.textWhite}>+18,400 DA</Typography>
+                                    <Typography variant="captionBold" color="#FFF">+18,400 DA</Typography>
                                 </View>
                             </View>
                             <View style={styles.statSeparator} />
                             <View style={styles.statItem}>
-                                <View style={[styles.miniCircle, { backgroundColor: colors.danger + '20' }]}>
-                                    <ArrowUpRight size={12} color={colors.danger} />
+                                <View style={[styles.miniCircle, { backgroundColor: D.danger + '20' }]}>
+                                    <ArrowUpRight size={12} color={D.danger} />
                                 </View>
                                 <View style={{ marginLeft: 10 }}>
                                     <Typography variant="micro" color="rgba(255,255,255,0.5)">Dépenses</Typography>
-                                    <Typography variant="captionBold" color={colors.textWhite}>-5,900 DA</Typography>
+                                    <Typography variant="captionBold" color="#FFF">-5,900 DA</Typography>
                                 </View>
                             </View>
                         </View>
@@ -180,10 +198,10 @@ const DriverWalletScreen = () => {
                 {/* Transactions Section */}
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <Typography variant="bodyBold">Transactions récentes</Typography>
+                        <Typography variant="bodyBold" color={D.text}>Transactions récentes</Typography>
                         <TouchableOpacity style={styles.seeAllBtn}>
-                            <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>VOIR TOUT</Typography>
-                            <ArrowRight size={14} color={colors.primary} style={{ marginLeft: 4 }} />
+                            <Typography variant="micro" color={D.primary} style={{ fontWeight: '800' }}>VOIR TOUT</Typography>
+                            <ArrowRight size={14} color={D.primary} style={{ marginLeft: 4 }} />
                         </TouchableOpacity>
                     </View>
 
@@ -194,33 +212,33 @@ const DriverWalletScreen = () => {
                             {(transactions || []).length > 0 ? (
                                 transactions.map((item: any) => (
                                     <TouchableOpacity key={item.id} style={styles.txnItem} activeOpacity={0.7}>
-                                        <View style={[styles.txnIcon, { backgroundColor: item.type === 'credit' ? colors.success + '10' : colors.danger + '10' }]}>
+                                        <View style={[styles.txnIcon, { backgroundColor: item.type === 'credit' ? D.success + '10' : D.danger + '10' }]}>
                                             {item.type === 'credit' ? (
-                                                <ArrowDownLeft size={20} color={colors.success} />
+                                                <ArrowDownLeft size={20} color={D.success} />
                                             ) : (
-                                                <ArrowUpRight size={20} color={colors.danger} />
+                                                <ArrowUpRight size={20} color={D.danger} />
                                             )}
                                         </View>
                                         <View style={styles.txnInfo}>
-                                            <Typography variant="bodyBold">{item.description || 'Paiement reçu'}</Typography>
-                                            <Typography variant="micro" color={colors.textMuted}>Auj. à 14:30</Typography>
+                                            <Typography variant="bodyBold" color={D.text}>{item.description || 'Paiement reçu'}</Typography>
+                                            <Typography variant="micro" color={D.muted}>Auj. à 14:30</Typography>
                                         </View>
                                         <View style={{ alignItems: 'flex-end' }}>
                                             <Typography
                                                 variant="bodyBold"
-                                                color={item.type === 'credit' ? colors.success : colors.danger}
+                                                color={item.type === 'credit' ? D.success : D.danger}
                                             >
                                                 {item.type === 'credit' ? '+' : '-'}{item.amount} DA
                                             </Typography>
-                                            <Typography variant="micro" color={colors.textMuted}>Complété</Typography>
+                                            <Typography variant="micro" color={D.muted}>Complété</Typography>
                                         </View>
                                     </TouchableOpacity>
                                 ))
                             ) : (
                                 <View style={styles.emptyCard}>
-                                    <BlurBox intensity={20} tint="light" style={StyleSheet.absoluteFill} />
-                                    <Calendar size={32} color={colors.border} />
-                                    <Typography variant="caption" color={colors.textMuted} style={{ marginTop: 12 }}>Aucun historique pour le moment</Typography>
+                                    <BlurBox intensity={20} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+                                    <Calendar size={32} color={D.border} />
+                                    <Typography variant="caption" color={D.muted} style={{ marginTop: 12 }}>Aucun historique pour le moment</Typography>
                                 </View>
                             )}
                         </View>
@@ -233,30 +251,30 @@ const DriverWalletScreen = () => {
             {/* Premium FAB */}
             <TouchableOpacity style={styles.fab} onPress={handleWithdraw} activeOpacity={0.9}>
                 <LinearGradient
-                    colors={[colors.primary, '#BE123C']}
+                    colors={[D.primary, '#BE123C']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 0 }}
                     style={styles.fabGradient}
                 >
-                    <Download size={22} color={colors.textWhite} strokeWidth={2.5} />
-                    <Typography variant="bodyBold" color={colors.textWhite} style={{ marginLeft: 12, letterSpacing: 0.5 }}>DEMANDER UN RETRAIT</Typography>
+                    <Download size={22} color="#FFF" strokeWidth={2.5} />
+                    <Typography variant="bodyBold" color="#FFF" style={{ marginLeft: 12, letterSpacing: 0.5 }}>DEMANDER UN RETRAIT</Typography>
                 </LinearGradient>
             </TouchableOpacity>
         </View>
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: D.bg,
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.05)',
+        borderBottomColor: D.border,
     },
     header: {
         flexDirection: 'row',
@@ -269,7 +287,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#FFF',
+        backgroundColor: D.itemBg,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
@@ -278,7 +296,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: 'rgba(0,0,0,0.03)',
+        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -348,12 +366,12 @@ const styles = StyleSheet.create({
     chartContainer: {
         marginHorizontal: spacing.xl,
         padding: spacing.xl,
-        backgroundColor: '#FFF',
+        backgroundColor: D.card,
         borderRadius: radius.xxl,
         ...shadows.md,
         marginBottom: spacing.xl,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.02)',
+        borderColor: D.border,
     },
     chartHeader: {
         flexDirection: 'row',
@@ -364,7 +382,7 @@ const styles = StyleSheet.create({
     growthBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.success + '10',
+        backgroundColor: 'rgba(70, 201, 107, 0.1)',
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 8,
@@ -382,7 +400,7 @@ const styles = StyleSheet.create({
     barBackground: {
         width: 12,
         height: 100,
-        backgroundColor: colors.backgroundLight,
+        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#F1F5F9',
         borderRadius: 6,
         justifyContent: 'flex-end',
         overflow: 'hidden',
@@ -411,13 +429,13 @@ const styles = StyleSheet.create({
     txnItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFF',
+        backgroundColor: D.itemBg,
         padding: spacing.lg,
         borderRadius: radius.xxl,
         marginBottom: spacing.md,
         ...shadows.sm,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.02)',
+        borderColor: D.border,
     },
     txnIcon: {
         width: 48,
@@ -434,11 +452,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 40,
-        backgroundColor: 'rgba(0,0,0,0.01)',
+        backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
         borderRadius: radius.xxl,
         borderWidth: 1,
         borderStyle: 'dashed',
-        borderColor: colors.border,
+        borderColor: D.border,
         overflow: 'hidden',
     },
     fab: {

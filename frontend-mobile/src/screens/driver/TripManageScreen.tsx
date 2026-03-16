@@ -35,27 +35,47 @@ import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { tripsApi, bookingsApi } from '../../services/api';
 import http from '../../services/http';
-import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
+import { spacing, radius, shadows, gradients } from '../../constants/theme';
 import { Button } from '../../components/common/Button';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
 import { Image } from 'expo-image';
+import { useTheme } from '../../context/ThemeContext';
 
 
 const { width } = Dimensions.get('window');
 
 export default function TripManageScreen({ route, navigation }: any) {
+    const { colors, isDark } = useTheme();
     const { tripId } = route.params || {};
     const [refreshing, setRefreshing] = useState(false);
     const [routeGeometry, setRouteGeometry] = useState<any>(null);
     const [invitingIds, setInvitingIds] = useState<string[]>([]);
     const queryClient = useQueryClient();
 
+    const D = useMemo(() => ({
+        bg: colors.background,
+        card: colors.surface,
+        border: colors.border,
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        primary: colors.primary,
+        white: '#FFFFFF',
+        shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.05)',
+        itemBg: colors.surfaceElevated,
+        success: colors.success,
+        warning: colors.warning,
+        danger: colors.danger,
+        info: colors.primary,
+    }), [colors, isDark]);
+
+    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
+
     if (!tripId) {
         return (
-            <View style={[styles.container, styles.center]}>
-                <XCircle size={48} color={colors.danger} />
-                <Typography variant="bodyMedium" style={{ marginTop: 16 }}>ID du trajet manquant</Typography>
+            <View style={[styles.container, styles.center, { backgroundColor: D.bg }]}>
+                <XCircle size={48} color={D.danger} />
+                <Typography variant="bodyMedium" style={{ marginTop: 16 }} color={D.text}>ID du trajet manquant</Typography>
                 <Button title="Retour" onPress={() => navigation.goBack()} style={{ marginTop: 24 }} />
             </View>
         );
@@ -273,19 +293,19 @@ export default function TripManageScreen({ route, navigation }: any) {
 
     if (tripLoading) {
         return (
-            <View style={[styles.container, styles.center]}>
-                <ActivityIndicator size="large" color={colors.primary} />
+            <View style={[styles.container, styles.center, { backgroundColor: D.bg }]}>
+                <ActivityIndicator size="large" color={D.primary} />
             </View>
         );
     }
 
     const statusInfo = {
-        active: { label: 'Actif', color: colors.success },
-        scheduled: { label: 'Programmé', color: colors.info },
-        in_progress: { label: 'En cours', color: colors.warning },
-        completed: { label: 'Terminé', color: colors.textMuted },
-        cancelled: { label: 'Annulé', color: colors.danger },
-    }[trip?.status as string] || { label: trip?.status, color: colors.textMuted };
+        active: { label: 'Actif', color: D.success },
+        scheduled: { label: 'Programmé', color: D.info },
+        in_progress: { label: 'En cours', color: D.warning },
+        completed: { label: 'Terminé', color: D.muted },
+        cancelled: { label: 'Annulé', color: D.danger },
+    }[trip?.status as string] || { label: trip?.status, color: D.muted };
 
     return (
         <View style={styles.container}>
@@ -405,7 +425,7 @@ export default function TripManageScreen({ route, navigation }: any) {
                 </View>
 
                 {/* 2. Map Visual Preview */}
-                <View style={[styles.mapBanner, { height: 160 }]}>
+                <View style={styles.mapBanner}>
                     {isMapboxAvailable() ? (
                         <Mapbox.MapView
                             style={StyleSheet.absoluteFill}
@@ -661,10 +681,10 @@ export default function TripManageScreen({ route, navigation }: any) {
     );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FAFAFA',
+        backgroundColor: D.bg,
     },
     center: {
         justifyContent: 'center',
@@ -676,7 +696,7 @@ const styles = StyleSheet.create({
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.05)',
+        borderBottomColor: D.border,
     },
     header: {
         flexDirection: 'row',
@@ -689,7 +709,7 @@ const styles = StyleSheet.create({
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#FFF',
+        backgroundColor: D.itemBg,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
@@ -700,19 +720,19 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: 'rgba(0,0,0,0.03)',
+        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
     },
     scrollContent: {
         paddingTop: spacing.xl,
     },
     tripCard: {
-        backgroundColor: colors.backgroundCard,
+        backgroundColor: D.card,
         marginHorizontal: spacing.xl,
         borderRadius: radius.xxl,
         padding: spacing.xl,
         ...shadows.lg,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.03)',
+        borderColor: D.border,
         overflow: 'hidden',
     },
     cardHeader: {
@@ -760,13 +780,13 @@ const styles = StyleSheet.create({
         height: 10,
         borderRadius: 5,
         borderWidth: 2,
-        borderColor: '#FFF',
+        borderColor: D.card,
         zIndex: 2,
     },
     routeDashedLine: {
         width: 1.5,
         height: 40,
-        backgroundColor: colors.border,
+        backgroundColor: D.border,
         opacity: 0.5,
         position: 'absolute',
         top: 15,
@@ -779,7 +799,7 @@ const styles = StyleSheet.create({
         marginTop: spacing.xl,
         paddingTop: spacing.xl,
         borderTopWidth: 1,
-        borderTopColor: colors.border + '60',
+        borderTopColor: D.border,
         gap: spacing.xl,
     },
     footerStat: {
@@ -790,7 +810,7 @@ const styles = StyleSheet.create({
         width: 28,
         height: 28,
         borderRadius: 14,
-        backgroundColor: colors.primary + '10',
+        backgroundColor: D.primary + '10',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -799,76 +819,65 @@ const styles = StyleSheet.create({
         marginTop: spacing.xl,
         borderRadius: radius.xxl,
         overflow: 'hidden',
+        height: 160,
         ...shadows.md,
-    },
-    mapGradient: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: spacing.lg,
+        borderWidth: 1,
+        borderColor: D.border,
     },
     mapLabel: {
         position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        padding: 12,
-        height: 50,
+        top: 15,
+        left: 15,
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: radius.lg,
+        overflow: 'hidden',
     },
     mapMarker: {
-        width: 14,
-        height: 14,
-        borderRadius: 7,
-        backgroundColor: colors.primary,
-        borderWidth: 3,
-        borderColor: '#FFF',
+        width: 32,
+        height: 32,
+        backgroundColor: D.card,
+        borderRadius: 16,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.sm,
+        borderWidth: 2,
+        borderColor: D.primary,
     },
     inviteBtn: {
         paddingHorizontal: 12,
         paddingVertical: 6,
-        borderRadius: 8,
-        backgroundColor: colors.primary + '10',
+        borderRadius: radius.lg,
+        backgroundColor: D.primary + '10',
         marginRight: 8,
-    },
-    mapIconBox: {
-        width: 44,
-        height: 44,
-        borderRadius: 14,
-        backgroundColor: 'rgba(255,255,255,0.15)',
-        justifyContent: 'center',
-        alignItems: 'center',
     },
     section: {
         marginTop: spacing.xxl,
-        paddingHorizontal: spacing.xl,
     },
     sectionHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+        paddingHorizontal: spacing.xl,
         marginBottom: spacing.lg,
-        paddingHorizontal: 4,
     },
     sectionTitleRow: {
         flexDirection: 'row',
         alignItems: 'center',
     },
     countBadge: {
-        backgroundColor: colors.primary,
-        width: 20,
-        height: 20,
-        borderRadius: 10,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginLeft: 8,
+        backgroundColor: D.primary,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: radius.full,
+        marginLeft: spacing.md,
     },
     bookingCard: {
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xl,
+        backgroundColor: D.itemBg,
+        marginHorizontal: spacing.xl,
         padding: spacing.lg,
+        borderRadius: radius.xl,
         marginBottom: spacing.md,
+        ...shadows.sm,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.03)',
-        ...shadows.md,
+        borderColor: D.border,
     },
     passengerRow: {
         flexDirection: 'row',
@@ -878,35 +887,33 @@ const styles = StyleSheet.create({
         position: 'relative',
     },
     passengerAvatar: {
-        width: 48,
-        height: 48,
-        borderRadius: 16,
-        backgroundColor: colors.backgroundLight,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.05)',
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        backgroundColor: D.border,
     },
     pendingBadge: {
         position: 'absolute',
-        top: -4,
-        right: -4,
-        backgroundColor: colors.warning,
-        width: 18,
-        height: 18,
-        borderRadius: 9,
+        bottom: 0,
+        right: 0,
+        width: 16,
+        height: 16,
+        borderRadius: 8,
+        backgroundColor: D.warning,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 2,
-        borderColor: '#FFF',
+        borderColor: D.itemBg,
     },
     passengerMeta: {
         flex: 1,
-        marginLeft: spacing.md,
+        marginLeft: spacing.lg,
     },
     chatIcon: {
         width: 40,
         height: 40,
-        borderRadius: 12,
-        backgroundColor: colors.primary + '10',
+        borderRadius: 20,
+        backgroundColor: D.primary + '10',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -918,78 +925,77 @@ const styles = StyleSheet.create({
     actionBtn: {
         flex: 1,
         flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 12,
+        height: 44,
         borderRadius: radius.lg,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     confirmBtn: {
-        backgroundColor: colors.primary,
-        ...shadows.primary,
+        backgroundColor: D.primary,
     },
     rejectBtn: {
-        backgroundColor: colors.danger + '08',
+        backgroundColor: 'transparent',
         borderWidth: 1,
-        borderColor: colors.danger + '15',
+        borderColor: D.danger,
     },
     confirmedItem: {
-        backgroundColor: '#FFF',
-        borderRadius: radius.xl,
+        backgroundColor: D.itemBg,
+        marginHorizontal: spacing.xl,
         padding: spacing.md,
+        borderRadius: radius.xl,
         marginBottom: spacing.sm,
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.02)',
-        ...shadows.sm,
+        borderColor: D.border,
     },
     avatarContainer: {
         position: 'relative',
     },
     confirmedBadge: {
         position: 'absolute',
-        bottom: -2,
-        right: -2,
-        backgroundColor: colors.success,
+        bottom: 0,
+        right: 0,
         width: 18,
         height: 18,
         borderRadius: 9,
+        backgroundColor: D.success,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 2,
-        borderColor: '#FFF',
+        borderColor: D.itemBg,
     },
     passengerActions: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: spacing.sm,
+        gap: spacing.md,
     },
     circleBtn: {
         width: 36,
         height: 36,
-        borderRadius: 10,
-        backgroundColor: colors.primary + '08',
+        borderRadius: 18,
+        backgroundColor: D.primary + '10',
         justifyContent: 'center',
         alignItems: 'center',
     },
     emptyCard: {
         alignItems: 'center',
         justifyContent: 'center',
-        padding: spacing.xxl,
-        backgroundColor: 'rgba(0,0,0,0.01)',
-        borderRadius: radius.xl,
+        padding: 40,
+        backgroundColor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.01)',
+        borderRadius: radius.xxl,
         borderWidth: 1,
         borderStyle: 'dashed',
-        borderColor: colors.border,
+        borderColor: D.border,
+        marginHorizontal: spacing.xl,
         overflow: 'hidden',
     },
     cancelTripBtn: {
         flexDirection: 'row',
-        backgroundColor: colors.danger + '06',
-        padding: spacing.lg,
-        borderRadius: radius.xxl,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: colors.danger + '20',
-        borderStyle: 'dashed',
+        padding: spacing.lg,
+        marginHorizontal: spacing.xl,
+        borderRadius: radius.xl,
+        borderWidth: 1.5,
+        borderColor: D.danger,
     },
 });

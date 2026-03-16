@@ -1,7 +1,8 @@
 import React from 'react';
 import { Text, StyleSheet, TextStyle, StyleProp } from 'react-native';
-import { typography, colors } from '../../constants/theme';
+import { typography, colors as defaultColors } from '../../constants/theme';
 import { Fonts } from '../../constants/fonts';
+import { useTheme } from '../../context/ThemeContext';
 
 type TypographyVariant = keyof typeof typography;
 
@@ -16,13 +17,16 @@ interface TypographyProps {
 
 export const Typography: React.FC<TypographyProps> = ({
     variant = 'body',
-    color = colors.textPrimary,
+    color,
     align = 'left',
     numberOfLines,
     children,
     style,
 }) => {
+    const { colors } = useTheme();
+    const finalColor = color || colors.textPrimary;
     const variantStyle = typography[variant] as any;
+
 
     // Map FontWeight to OpenSans Font Family
     let fontFamily = Fonts.regular;
@@ -40,7 +44,7 @@ export const Typography: React.FC<TypographyProps> = ({
             style={[
                 styles.base,
                 variantStyle,
-                { color, textAlign: align, fontFamily },
+                { color: finalColor, textAlign: align, fontFamily },
                 style,
             ]}
         >

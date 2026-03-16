@@ -32,9 +32,11 @@ import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 
 // Tes imports existants...
-import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
+import { colors as defaultColors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
+import { useTheme } from '../../context/ThemeContext';
+
 import { wilayasApi } from '../../services/api';
 import http from '../../services/http';
 import { WILAYAS } from '../../constants/wilayas';
@@ -51,7 +53,24 @@ const ALGIERS: [number, number] = [3.0865, 36.7372];
 
 const SearchScreen = () => {
   const navigation = useNavigation<any>();
+  const { colors, isDark } = useTheme();
   const cameraRef = useRef<MapboxCameraRef>(null);
+
+  // --- Dynamic Styles ---
+  const D = useMemo(() => ({
+    bg: colors.background,
+    surface: colors.surface,
+    primary: colors.primary,
+    text: colors.textPrimary,
+    muted: colors.textSecondary,
+    border: colors.border,
+    card: isDark ? colors.surfaceElevated : '#FFFFFF',
+    shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.08)',
+    inputBg: isDark ? colors.slateSoft : 'rgba(255, 255, 255, 0.45)',
+    zelligeOpacity: isDark ? 0.05 : 0.08,
+  }), [colors, isDark]);
+
+  const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
   // --- States ---
   const [from, setFrom] = useState<any>(null);
@@ -69,7 +88,7 @@ const SearchScreen = () => {
   const [currentLoc, setCurrentLoc] = useState<[number, number] | null>(null);
   const [routeGeometry, setRouteGeometry] = useState<any>(null);
 
-  // Exact Place Search States (Google Places API)
+  // Exact Place Search States (Mapbox)
   const [placesData, setPlacesData] = useState<any[]>([]);
   const [isFetchingPlaces, setIsFetchingPlaces] = useState(false);
   const [isRouteLoading, setIsRouteLoading] = useState(false);
@@ -93,14 +112,14 @@ const SearchScreen = () => {
   // Get user location on mount
   useEffect(() => {
     ; (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync()
-      if (status !== 'granted') return
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
-      const coords: [number, number] = [loc.coords.longitude, loc.coords.latitude]
-      setMapCenter(coords)
-      setCurrentLoc(coords)
-    })()
-  }, [])
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') return;
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const coords: [number, number] = [loc.coords.longitude, loc.coords.latitude];
+      setMapCenter(coords);
+      setCurrentLoc(coords);
+    })();
+  }, []);
 
   // --- Exact Places Fetcher ---
   useEffect(() => {
@@ -111,27 +130,25 @@ const SearchScreen = () => {
         try {
           const res = await fetch(url);
           const data = await res.json();
-
           setPlacesData(data.features || []);
         } catch (e) {
           console.error("Erreur Fetch Places :", e);
         } finally {
           setIsFetchingPlaces(false);
         }
-      }, 500); // 500ms debounce
+      }, 500);
       return () => clearTimeout(timer);
     } else {
       setPlacesData([]);
       setIsFetchingPlaces(false);
     }
   }, [searchQuery]);
-  const filteredWilayas = useMemo(() => {
-    if (isLoadingWilayas) return [];
 
+  const filteredWilayas = useMemo(() => {
     const results: any[] = [];
 
-    // 0. Ajouter "Ma position actuelle" au début si pas de recherche longue
-    if (searchQuery.length < 2 && currentLoc) {
+    // 0. Ajouter "Ma position actuelle" au début si la recherche n'est pas trop précise
+    if (searchQuery.length < 3 && currentLoc) {
       results.push({
         _isCurrentLocation: true,
         id: 'current-location',
@@ -145,14 +162,15 @@ const SearchScreen = () => {
     const places = (placesData || []).map(p => ({
       _isPlace: true,
       id: p.id,
-      name: p.place_name || p.text,
+      name: p.text || p.place_name,
       subtitle: p.place_name,
-      coordinates: p.center, // [lng, lat]
+      coordinates: p.center,
+      context: p.context,
     }));
 
     // 2. Filtre les Wilayas locales
     const query = searchQuery.toLowerCase();
-    const locals = (wilayasData || []).filter((w: any) =>
+    const locals = (wilayasData || WILAYAS).filter((w: any) =>
       (w.name && w.name.toLowerCase().includes(query)) ||
       (w.name_fr && w.name_fr.toLowerCase().includes(query)) ||
       (w.name_ar && w.name_ar.includes(query)) ||
@@ -166,23 +184,18 @@ const SearchScreen = () => {
       coordinates: w.longitude && w.latitude ? [w.longitude, w.latitude] : null
     }));
 
-    // Fusion des listes : on montre les wilayas d'abord si la recherche est courte,
-    // sinon on montre les résultats Mapbox plus précis en haut.
     if (searchQuery.length < 3) {
       return [...results, ...locals];
     }
 
     return [...results, ...places, ...locals.filter(l => !places.some(p => p.name.toLowerCase() === l.name.toLowerCase()))];
-  }, [wilayasData, searchQuery, placesData, isLoadingWilayas, currentLoc]);
+  }, [wilayasData, searchQuery, placesData, currentLoc]);
 
-  // --- Logic : Focus sur le trajet (Zoom) et tracé de la route ---
+  // --- Route Logic ---
   useEffect(() => {
-    // Si on change l'un des points, on reset la route précédente
     setRouteGeometry(null);
-
     if (!from || !to || !cameraRef.current) return;
 
-    // 1. Fit camera to bounds
     const lats = [from.latitude, to.latitude];
     const lngs = [from.longitude, to.longitude];
     const minLat = Math.min(...lats);
@@ -191,13 +204,12 @@ const SearchScreen = () => {
     const maxLng = Math.max(...lngs);
 
     cameraRef.current.fitBounds(
-      [maxLng, maxLat], // NorthEast
-      [minLng, minLat], // SouthWest
-      Platform.OS === 'ios' ? [120, 40, 420, 40] : [100, 40, 400, 40], // Padding to avoid overlap with UI
+      [maxLng, maxLat],
+      [minLng, minLat],
+      Platform.OS === 'ios' ? [120, 40, 420, 40] : [100, 40, 400, 40],
       1000
     );
 
-    // 2. Fetch Route Geometry
     const fetchRoute = async () => {
       setIsRouteLoading(true);
       try {
@@ -209,13 +221,10 @@ const SearchScreen = () => {
             dropoffLng: to.longitude
           }
         });
-
-        // Unwrapping response data properly
         const data = res.data?.data || res.data;
         const geo = data?.geometry;
 
         if (geo && from && to) {
-          // Injection des points précis de départ/arrivée pour connecter les marqueurs à la route
           setRouteGeometry({
             type: 'Feature',
             geometry: {
@@ -253,15 +262,7 @@ const SearchScreen = () => {
   const handleFieldFocus = (field: 'from' | 'to') => {
     setActiveField(field);
     setMode('expanded');
-
-    // Si on clique sur un champ déjà rempli, on met son nom exact ou nom de wilaya dans la recherche
-    if (field === 'from' && from) {
-      setSearchQuery(from.exact_name || from.name || from.name_fr || '');
-    } else if (field === 'to' && to) {
-      setSearchQuery(to.exact_name || to.name || to.name_fr || '');
-    } else {
-      setSearchQuery('');
-    }
+    setSearchQuery('');
 
     Animated.spring(panelHeight, {
       toValue: EXPANDED_HEIGHT,
@@ -282,29 +283,31 @@ const SearchScreen = () => {
     }).start();
   };
 
-  const selectWilaya = async (location: any) => {
-    let coords = location.coordinates;
-    let code = location.code;
-    let name = location.name;
-    let subtitle = location.subtitle;
+  const selectWilaya = async (item: any) => {
+    let coords = item.coordinates;
+    let code = item.code;
+    let name = item.name;
+    let subtitle = item.subtitle;
 
-    // Si c'est "Ma position actuelle", on résout l'adresse
-    if (location._isCurrentLocation && currentLoc) {
-      coords = currentLoc;
-      const feature = await reverseGeocode(coords[0], coords[1]);
-      if (feature) {
-        name = feature.place_name || feature.text || name;
-        subtitle = feature.place_name || subtitle;
-        location.context = feature.context;
+    // Current Location logic from PublishTripScreen
+    if (item._isCurrentLocation && (name === 'Ma position actuelle' || !coords || (coords[0] === currentLoc?.[0] && coords[1] === currentLoc?.[1]))) {
+      const finalCoords = currentLoc || coords;
+      if (finalCoords) {
+        const feature = await reverseGeocode(finalCoords[0], finalCoords[1]);
+        if (feature) {
+          name = feature.place_name || feature.text || name;
+          subtitle = feature.place_name || subtitle;
+          item.context = feature.context;
+          coords = finalCoords;
+        }
       }
     }
 
-    // Détection de Wilaya via contexte Mapbox
-    if (location.context && Array.isArray(location.context)) {
-      const region = location.context.find((ctx: any) => ctx.id.startsWith('region'));
+    // Detect Wilaya from Mapbox context
+    if (item.context && Array.isArray(item.context)) {
+      const region = item.context.find((ctx: any) => ctx.id.startsWith('region'));
       if (region) {
         const regionName = region.text.toLowerCase();
-        // Check local WILAYAS first, then fallback to wilayasData if needed
         const matched = (wilayasData || WILAYAS).find((w: any) =>
           (w.name_fr && w.name_fr.toLowerCase() === regionName) ||
           (w.name && w.name.toLowerCase() === regionName)
@@ -313,25 +316,25 @@ const SearchScreen = () => {
       }
     }
 
-    // Fallback par texte
-    if (!code && (location._isPlace || location._isCurrentLocation)) {
+    // Fallback by text matching
+    if (!code && (item._isPlace || item._isCurrentLocation)) {
       const searchTerms = [name, subtitle].filter(Boolean).join(' ').toLowerCase();
       const matched = (wilayasData || WILAYAS).find((w: any) => {
-          const wNameFr = (w.name_fr || w.name || '').toLowerCase();
-          const wNameAr = w.name_ar || '';
-          return (wNameFr && searchTerms.includes(wNameFr)) || (wNameAr && searchTerms.includes(wNameAr));
+        const wNameFr = (w.name_fr || w.name || '').toLowerCase();
+        const wNameAr = w.name_ar || '';
+        return (wNameFr && searchTerms.includes(wNameFr)) || (wNameAr && searchTerms.includes(wNameAr));
       });
       if (matched) code = matched.code;
     }
 
-    if (!code) code = 16; // Default to Algiers
+    if (!code) code = 16;
 
     const finalItem = {
-      ...location,
+      ...item,
       name,
       subtitle,
       code,
-      wilayaId: typeof code === 'string' ? parseInt(code) : code,
+      wilayaCode: code?.toString(),
       latitude: coords?.[1] || 36.75,
       longitude: coords?.[0] || 3.04
     };
@@ -345,17 +348,11 @@ const SearchScreen = () => {
       handleCloseSearch();
     }
   };
-  // Traitement d'un clic sur la liste
-  const handleSelectItem = async (item: any) => {
-    await selectWilaya(item);
-  };
 
   const onDateChange = (event: any, selectedDate?: Date) => {
     setShowDatePicker(Platform.OS === 'ios');
     if (selectedDate) setDate(selectedDate);
   };
-
-  const isWeb = Platform.OS === 'web';
 
   const handleSearch = () => {
     navigation.navigate('SearchResults', {
@@ -366,14 +363,15 @@ const SearchScreen = () => {
     });
   };
 
+  const isWeb = Platform.OS === 'web';
+
   return (
     <View style={styles.container}>
-
-      {/* 1. MAP AVEC ROUTE ET MARQUEURS */}
+      {/* 1. MAP */}
       {!isWeb && isMapboxAvailable() ? (
         <Mapbox.MapView
           style={StyleSheet.absoluteFill}
-          styleURL="mapbox://styles/mapbox/streets-v12"
+          styleURL={isDark ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/streets-v12"}
           logoEnabled={false}
           attributionEnabled={false}
           compassEnabled={false}
@@ -397,7 +395,7 @@ const SearchScreen = () => {
               <Mapbox.LineLayer
                 id="routeFill"
                 style={{
-                  lineColor: colors.primary, // Vert (couleur de l'app)
+                  lineColor: D.primary,
                   lineWidth: 5,
                   lineJoin: 'round',
                   lineCap: 'round',
@@ -407,14 +405,12 @@ const SearchScreen = () => {
             </Mapbox.ShapeSource>
           )}
 
-          {/* Marqueur DÉPART */}
+          {/* Marqueurs */}
           {from && (
             <Mapbox.PointAnnotation id="pickup" coordinate={[from.longitude, from.latitude]}>
               <View style={styles.marker}><Text style={{ fontSize: 28 }}>📍</Text></View>
             </Mapbox.PointAnnotation>
           )}
-
-          {/* Marqueur ARRIVÉE */}
           {to && (
             <Mapbox.PointAnnotation id="dropoff" coordinate={[to.longitude, to.latitude]}>
               <View style={styles.marker}><Text style={{ fontSize: 28 }}>🏁</Text></View>
@@ -422,9 +418,9 @@ const SearchScreen = () => {
           )}
         </Mapbox.MapView>
       ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#f0f0f0', justifyContent: 'center', alignItems: 'center' }]}>
-          <Typography variant="bodyMedium" style={{ marginTop: 16 }}>
-            {isWeb ? "Carte indisponible sur Web" : "Carte non disponible (Lancez en mode natif)"}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: D.bg, justifyContent: 'center', alignItems: 'center' }]}>
+          <Typography variant="bodyMedium" style={{ marginTop: 16, color: D.text }}>
+            {isWeb ? "Carte indisponible sur Web" : "Carte non disponible"}
           </Typography>
         </View>
       )}
@@ -437,12 +433,10 @@ const SearchScreen = () => {
 
       {/* 2. LE PANNEAU FLOTTANT */}
       <Animated.View style={[styles.bottomPanel, { height: panelHeight }]}>
-        {/* 1. Couche de fond blanc avec clipping des bords */}
-        <View style={styles.backgroundLayer}>
-          {/* 2. Motif Zellige par-dessus le fond blanc */}
+        <View style={[styles.backgroundLayer, { backgroundColor: D.surface }]}>
           <Image
             source={require('../../Image/full_page_zellige_background_image.png')}
-            style={{ ...StyleSheet.absoluteFillObject, opacity: 0.08 }}
+            style={{ ...StyleSheet.absoluteFillObject, opacity: D.zelligeOpacity }}
             contentFit="cover"
           />
         </View>
@@ -450,42 +444,63 @@ const SearchScreen = () => {
         <View style={styles.panelHandle} />
 
         <View style={styles.panelContent}>
-          {/* Inputs Groupés - Design Premium */}
-          <View style={styles.inputsWrapper}>
+          {/* Inputs Groupés */}
+          <View style={[styles.inputsWrapper, { backgroundColor: D.inputBg, borderColor: D.border }]}>
             <View style={styles.inputsInner}>
               <TouchableOpacity style={styles.fieldRow} activeOpacity={0.7} onPress={() => handleFieldFocus('from')}>
                 <View style={styles.fieldIconContainer}>
-                  <View style={[styles.fieldDot, { borderColor: colors.primary }]}>
-                    <View style={[styles.fieldDotInner, { backgroundColor: colors.primary }]} />
+                  <View style={[styles.fieldDot, { borderColor: D.primary }]}>
+                    <View style={[styles.fieldDotInner, { backgroundColor: D.primary }]} />
                   </View>
                 </View>
                 <View style={styles.fieldTextContent}>
-                  <Typography variant="micro" style={styles.fieldLabel}>POINT DE DÉPART</Typography>
+                  <Typography variant="micro" color={D.primary} style={styles.fieldLabel}>POINT DE DÉPART</Typography>
                   {activeField === 'from' ? (
-                    <TextInput style={styles.fieldInput} placeholder="Alger, Centre-Ville" value={searchQuery} onChangeText={setSearchQuery} autoFocus placeholderTextColor={colors.textMuted} />
+                    <TextInput
+                      style={[styles.fieldInput, { color: D.text }]}
+                      placeholder="D'où partez-vous ?"
+                      value={searchQuery}
+                      onChangeText={setSearchQuery}
+                      autoFocus
+                      placeholderTextColor={D.muted}
+                    />
                   ) : (
-                    <Typography variant="bodyMedium" style={[styles.fieldValue, !from && { color: colors.textMuted }]}>{from ? from.name : "D'où partez-vous ?"}</Typography>
+                    <Typography variant="bodyMedium" style={[styles.fieldValue, { color: from ? D.text : D.muted }]}>
+                      {from ? from.name : "D'où partez-vous ?"}
+                    </Typography>
                   )}
                 </View>
               </TouchableOpacity>
 
               <View style={styles.fieldSeparatorLayer}>
-                <View style={styles.separatorLine} />
-                <TouchableOpacity style={styles.swapRoundBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); const temp = from; setFrom(to); setTo(temp); }}>
+                <View style={[styles.separatorLine, { backgroundColor: D.border }]} />
+                <TouchableOpacity
+                  style={styles.swapRoundBtn}
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); const temp = from; setFrom(to); setTo(temp); }}
+                >
                   <ArrowUpDown size={18} color="#FFF" strokeWidth={2.5} />
                 </TouchableOpacity>
               </View>
 
               <TouchableOpacity style={styles.fieldRow} activeOpacity={0.7} onPress={() => handleFieldFocus('to')}>
                 <View style={styles.fieldIconContainer}>
-                  <MapPin size={22} color={colors.primary} fill={colors.primary + '20'} />
+                  <MapPin size={22} color={D.primary} fill={D.primary + '20'} />
                 </View>
                 <View style={styles.fieldTextContent}>
-                  <Typography variant="micro" style={styles.fieldLabel}>DESTINATION</Typography>
+                  <Typography variant="micro" color={D.primary} style={styles.fieldLabel}>DESTINATION</Typography>
                   {activeField === 'to' ? (
-                    <TextInput style={styles.fieldInput} placeholder="Où allez-vous ?" value={searchQuery} onChangeText={setSearchQuery} autoFocus placeholderTextColor={colors.textMuted} />
+                    <TextInput
+                      style={[styles.fieldInput, { color: D.text }]}
+                      placeholder="Où allez-vous ?"
+                      value={searchQuery}
+                      onChangeText={setSearchQuery}
+                      autoFocus
+                      placeholderTextColor={D.muted}
+                    />
                   ) : (
-                    <Typography variant="bodyMedium" style={[styles.fieldValue, !to && { color: colors.textMuted }]}>{to ? to.name : "Où allez-vous ?"}</Typography>
+                    <Typography variant="bodyMedium" style={[styles.fieldValue, { color: to ? D.text : D.muted }]}>
+                      {to ? to.name : "Où allez-vous ?"}
+                    </Typography>
                   )}
                 </View>
               </TouchableOpacity>
@@ -496,13 +511,13 @@ const SearchScreen = () => {
           {mode === 'collapsed' ? (
             <View style={styles.collapsedContent}>
               <View style={styles.optionsGrid}>
-                <TouchableOpacity style={styles.glassChip} onPress={() => setShowDatePicker(true)}>
-                  <Calendar size={20} color={colors.primary} />
-                  <Typography variant="bodyMedium" style={styles.chipText}>{format(date, 'd MMM', { locale: fr })}</Typography>
+                <TouchableOpacity style={[styles.glassChip, { backgroundColor: D.inputBg, borderColor: D.border }]} onPress={() => setShowDatePicker(true)}>
+                  <Calendar size={20} color={D.primary} />
+                  <Typography variant="bodyMedium" style={[styles.chipText, { color: D.text }]}>{format(date, 'd MMM', { locale: fr })}</Typography>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.glassChip} onPress={() => setSeatsModalVisible(true)}>
-                  <Users size={20} color={colors.primary} />
-                  <Typography variant="bodyMedium" style={styles.chipText}>{seats} pers.</Typography>
+                <TouchableOpacity style={[styles.glassChip, { backgroundColor: D.inputBg, borderColor: D.border }]} onPress={() => setSeatsModalVisible(true)}>
+                  <Users size={20} color={D.primary} />
+                  <Typography variant="bodyMedium" style={[styles.chipText, { color: D.text }]}>{seats} pers.</Typography>
                 </TouchableOpacity>
               </View>
               <Button
@@ -517,13 +532,13 @@ const SearchScreen = () => {
           ) : (
             <View style={{ flex: 1, marginTop: spacing.md }}>
               <View style={styles.listHeader}>
-                <Typography variant="captionBold" color={colors.textMuted}>RÉSULTATS</Typography>
+                <Typography variant="captionBold" color={D.muted}>RÉSULTATS</Typography>
                 <TouchableOpacity onPress={handleCloseSearch} style={{ padding: 4 }}>
-                  <Typography variant="captionBold" color={colors.primary}>FERMER</Typography>
+                  <Typography variant="captionBold" color={D.primary}>FERMER</Typography>
                 </TouchableOpacity>
               </View>
               {isLoadingWilayas || isFetchingPlaces ? (
-                <View style={{ marginTop: 50, alignItems: 'center' }}><Typography variant="bodyMedium">Chargement...</Typography></View>
+                <View style={{ marginTop: 50, alignItems: 'center' }}><Typography variant="bodyMedium" color={D.muted}>Chargement...</Typography></View>
               ) : (
                 <FlatList
                   data={filteredWilayas}
@@ -532,23 +547,23 @@ const SearchScreen = () => {
                   showsVerticalScrollIndicator={false}
                   style={{ flex: 1 }}
                   contentContainerStyle={{ paddingBottom: 20 }}
-                  ListEmptyComponent={<View style={{ alignItems: 'center', marginTop: 30 }}><Typography variant="body" color={colors.textMuted}>Aucun lieu trouvé pour "{searchQuery}"</Typography></View>}
+                  ListEmptyComponent={<View style={{ alignItems: 'center', marginTop: 30 }}><Typography variant="body" color={D.muted}>Aucun lieu trouvé</Typography></View>}
                   renderItem={({ item }) => (
-                    <TouchableOpacity style={styles.resultItem} onPress={() => handleSelectItem(item)}>
-                      <View style={[styles.resultIcon, item._isCurrentLocation && { backgroundColor: colors.primary + '15' }]}>
+                    <TouchableOpacity style={[styles.resultItem, { borderBottomColor: D.border }]} onPress={() => selectWilaya(item)}>
+                      <View style={[styles.resultIcon, { backgroundColor: item._isCurrentLocation ? D.primary + '15' : D.inputBg }]}>
                         {item._isCurrentLocation ? (
-                          <Navigation size={18} color={colors.primary} fill={colors.primary} />
-                        ) : item._isPlace ? (
-                          <Navigation size={18} color={colors.textSecondary} />
+                          <Navigation size={18} color={D.primary} fill={D.primary} />
                         ) : (
-                          <MapPin size={18} color={colors.textSecondary} />
+                          <MapPin size={18} color={D.muted} />
                         )}
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Typography variant="bodyMedium" style={{ fontWeight: '600', color: item._isCurrentLocation ? colors.primary : colors.textPrimary }}>{item.name || item.name_fr}</Typography>
-                        <Typography variant="micro" color={colors.textMuted}>{item.subtitle || `Wilaya ${item.code}`}</Typography>
+                        <Typography variant="bodyMedium" style={{ fontWeight: '600', color: item._isCurrentLocation ? D.primary : D.text }}>
+                          {item.name || item.name_fr}
+                        </Typography>
+                        <Typography variant="micro" color={D.muted}>{item.subtitle || `Wilaya ${item.code}`}</Typography>
                       </View>
-                      <ChevronRight size={16} color={colors.border} />
+                      <ChevronRight size={16} color={D.border} />
                     </TouchableOpacity>
                   )}
                 />
@@ -563,28 +578,18 @@ const SearchScreen = () => {
         <DateTimePicker value={date} mode="date" display="default" onChange={onDateChange} minimumDate={new Date()} />
       )}
 
-      {showDatePicker && isWeb && (
-        <Modal visible={showDatePicker} transparent animationType="fade">
-          <View style={styles.modalOverlay}>
-            <View style={styles.popupCard}>
-              <Typography variant="cardTitle" style={{ marginBottom: spacing.lg }}>Sélectionner une date</Typography>
-              <Typography variant="bodyMedium" color={colors.textSecondary} style={{ marginBottom: spacing.xl, textAlign: 'center' }}>
-                Le sélecteur de date n'est pas disponible sur le Web.
-              </Typography>
-              <Button title="Ok" onPress={() => setShowDatePicker(false)} style={{ width: '100%' }} />
-            </View>
-          </View>
-        </Modal>
-      )}
-
       <Modal visible={seatsModalVisible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.popupCard}>
-            <Typography variant="sectionTitle" style={{ marginBottom: 20 }}>Passagers</Typography>
+          <View style={[styles.popupCard, { backgroundColor: D.surface }]}>
+            <Typography variant="sectionTitle" style={{ marginBottom: 20, color: D.text }}>Passagers</Typography>
             <View style={styles.counterRow}>
-              <TouchableOpacity onPress={() => setSeats(Math.max(1, seats - 1))} style={styles.roundBtn}><Minus size={20} color="#000" /></TouchableOpacity>
-              <Typography variant="hero" color={colors.primary} style={{ marginHorizontal: 30 }}>{seats}</Typography>
-              <TouchableOpacity onPress={() => setSeats(Math.min(8, seats + 1))} style={styles.roundBtn}><Plus size={20} color="#000" /></TouchableOpacity>
+              <TouchableOpacity onPress={() => setSeats(Math.max(1, seats - 1))} style={[styles.roundBtn, { backgroundColor: D.inputBg, borderColor: D.border }]}>
+                <Minus size={20} color={D.text} />
+              </TouchableOpacity>
+              <Typography variant="hero" color={D.primary} style={{ marginHorizontal: 30 }}>{seats}</Typography>
+              <TouchableOpacity onPress={() => setSeats(Math.min(8, seats + 1))} style={[styles.roundBtn, { backgroundColor: D.inputBg, borderColor: D.border }]}>
+                <Plus size={20} color={D.text} />
+              </TouchableOpacity>
             </View>
             <Button title="Valider" onPress={() => setSeatsModalVisible(false)} style={{ marginTop: 30, width: '100%' }} />
           </View>
@@ -594,51 +599,37 @@ const SearchScreen = () => {
   );
 };
 
-// --- STYLES "GPS" ---
-const mapStyle = [
-  { "elementType": "geometry", "stylers": [{ "color": "#f5f5f5" }] },
-  { "featureType": "road", "elementType": "geometry", "stylers": [{ "color": "#ffffff" }] },
-  { "featureType": "water", "elementType": "geometry", "stylers": [{ "color": "#c9c9c9" }] },
-  { "featureType": "poi", "stylers": [{ "visibility": "off" }] } // Cache les commerces pour cleaner la carte
-];
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: D.bg },
   floatingBackBtn: {
     position: 'absolute', top: 50, left: 20,
     width: 44, height: 44, borderRadius: 22, overflow: 'hidden',
     justifyContent: 'center', alignItems: 'center', zIndex: 10,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', ...shadows.md
   },
-  // MARKERS PERSO
   marker: { alignItems: 'center', justifyContent: 'center' },
-  // PANNEAU
   bottomPanel: {
     position: 'absolute', bottom: 120, left: 16, right: 16,
     borderRadius: 40,
     backgroundColor: 'transparent',
     ...shadows.xl,
-    borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)',
+    borderWidth: 1.5, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.8)',
     zIndex: 99,
   },
   backgroundLayer: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
     borderRadius: 40,
     overflow: 'hidden',
   },
   panelHandle: {
-    width: 36, height: 4, borderRadius: 2, backgroundColor: '#CBD5E1',
+    width: 36, height: 4, borderRadius: 2, backgroundColor: D.border,
     alignSelf: 'center', marginTop: 12
   },
   panelContent: { flex: 1, padding: 22, paddingTop: 20, paddingBottom: 30 },
-
-  // INPUTS LOOK GPS (Mockup style)
   inputsWrapper: {
-    backgroundColor: 'rgba(255, 255, 255, 0.45)', // Verre givré interne
     borderRadius: 24,
     padding: 8,
-    borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.6)',
+    borderWidth: 1,
   },
   inputsInner: { gap: 0 },
   fieldRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12 },
@@ -646,53 +637,45 @@ const styles = StyleSheet.create({
   fieldDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
   fieldDotInner: { width: 6, height: 6, borderRadius: 3 },
   fieldTextContent: { flex: 1, marginLeft: 12 },
-  fieldLabel: { color: colors.primary, fontWeight: '900', opacity: 0.5, letterSpacing: 1, marginBottom: 2 },
-  fieldInput: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, padding: 0 },
-  fieldValue: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-
+  fieldLabel: { fontWeight: '900', opacity: 0.5, letterSpacing: 1, marginBottom: 2 },
+  fieldInput: { fontSize: 17, fontWeight: '700', padding: 0 },
+  fieldValue: { fontSize: 17, fontWeight: '700' },
   fieldSeparatorLayer: { height: 1, marginHorizontal: 40, position: 'relative', marginVertical: 4 },
-  separatorLine: { height: 1, width: '100%', backgroundColor: colors.border, opacity: 0.4 },
+  separatorLine: { height: 1, width: '100%', opacity: 0.4 },
   swapRoundBtn: {
     position: 'absolute', right: -28, top: -20,
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: colors.primary,
+    backgroundColor: D.primary,
     justifyContent: 'center', alignItems: 'center',
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6,
+    shadowColor: D.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6,
     elevation: 4
   },
-
-  // LISTE
   resultItem: {
     flexDirection: 'row', alignItems: 'center', paddingVertical: 14,
-    borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)'
+    borderBottomWidth: 1,
   },
   resultIcon: {
-    width: 40, height: 40, borderRadius: 12, backgroundColor: '#F1F5F9',
+    width: 40, height: 40, borderRadius: 12,
     justifyContent: 'center', alignItems: 'center', marginRight: 14
   },
   listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
-
-  // OPTIONS (Chips)
   collapsedContent: { flex: 1, marginTop: 16 },
   optionsGrid: { flexDirection: 'row', gap: 12 },
   glassChip: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.45)', paddingVertical: 14, borderRadius: 16,
-    borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.6)'
+    paddingVertical: 14, borderRadius: 16,
+    borderWidth: 1,
   },
-  chipText: { marginLeft: 10, fontWeight: '800', color: '#334155', fontSize: 15 },
-
-
+  chipText: { marginLeft: 10, fontWeight: '800', fontSize: 15 },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.4)',
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
   },
   popupCard: {
     width: '100%',
-    backgroundColor: '#fff',
     padding: 30,
     borderRadius: 32,
     alignItems: 'center',
@@ -707,11 +690,9 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#F8FAFC',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
   }
 });
 

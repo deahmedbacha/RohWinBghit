@@ -1,15 +1,9 @@
 import React from 'react';
-import {
-    StyleSheet,
-    View,
-    ScrollView,
-    ViewStyle,
-    KeyboardAvoidingView,
-    Platform,
-    StatusBar,
-} from 'react-native';
+import { StyleProp, ViewStyle, StyleSheet, View, ScrollView, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../../constants/theme';
+import { spacing } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
+
 
 interface ContainerProps {
     children: React.ReactNode;
@@ -17,19 +11,22 @@ interface ContainerProps {
     padding?: keyof typeof spacing | number | boolean;
     backgroundColor?: string;
     useSelection?: boolean; // For KeyboardAvoidingView
-    style?: ViewStyle;
-    contentContainerStyle?: ViewStyle;
+    style?: StyleProp<ViewStyle>;
+    contentContainerStyle?: StyleProp<ViewStyle>;
 }
 
 export const Container: React.FC<ContainerProps> = ({
     children,
     scrollable = false,
     padding,
-    backgroundColor = colors.backgroundLight,
+    backgroundColor: userBackgroundColor,
     useSelection = false,
     style,
     contentContainerStyle,
 }) => {
+    const { colors, isDark } = useTheme();
+    const backgroundColor = userBackgroundColor || colors.background;
+
     const paddingValue =
         padding === true ? spacing.lg :
             padding === false ? 0 :
@@ -58,7 +55,8 @@ export const Container: React.FC<ContainerProps> = ({
 
     return (
         <SafeAreaView style={[styles.safeArea, { backgroundColor }]}>
-            <StatusBar barStyle="dark-content" />
+            <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+
             <Wrapper {...wrapperProps}>
                 {scrollable ? (
                     <ScrollView
