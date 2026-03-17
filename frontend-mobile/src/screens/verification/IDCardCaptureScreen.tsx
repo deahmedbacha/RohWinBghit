@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   Dimensions, SafeAreaView, Image, Alert
@@ -8,6 +8,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../../store/authStore';
 import { ChevronLeft } from 'lucide-react-native';
+import { API_URL } from '../../constants/config';
 
 const { width: W, height: H } = Dimensions.get('window');
 
@@ -26,9 +27,7 @@ export const IDCardCaptureScreen = () => {
     const [step, setStep] = useState<'front' | 'back'>('front');
     const [mode, setMode] = useState<ScreenMode>('capture');
     
-    // Pour l'UX fluide sans bloquer la caméra Android, on force le statut à 'good' 
-    // afin que l'utilisateur puisse prendre la photo quand il se sent prêt, guidé par le cadre.
-    const [status, setStatus] = useState<CardStatus>('good'); 
+    const [status, setStatus] = useState<CardStatus>('idle'); 
     
     const [frontUri, setFrontUri] = useState<string | null>(null);
     const [previewUri, setPreviewUri] = useState<string | null>(null);
@@ -37,6 +36,78 @@ export const IDCardCaptureScreen = () => {
     const cameraRef = useRef<CameraView>(null);
     const user = useAuthStore(state => state.user);
     const role = user?.role || 'passenger';
+
+    // ── Simulation / Real-time API Polling ───────────────────────────────────
+    useEffect(() => {
+        if (mode !== 'capture' || isCapturing) {
+            return;
+        }
+
+        if (step === 'back') {
+            // Pas de détection de visage au verso, on autorise directement
+            setStatus('good');
+            return;
+        }
+
+        let isPolling = true;
+
+        const pollDetection = async () => {
+            if (!isPolling || !cameraRef.current || isCapturing || mode !== 'capture') return;
+
+            try {
+                // Photo très basse résolution sans bloquer le main thread
+                const photo = await cameraRef.current.takePictureAsync({
+                    quality: 0.1,
+                    skipProcessing: true,
+                });
+
+                if (photo && isPolling) {
+                    const formData = new FormData();
+                    formData.append('image', {
+                        uri: photo.uri,
+                        name: 'frame.jpg',
+                        type: 'image/jpeg'
+                    } as any);
+
+                    const token = useAuthStore.getState().accessToken;
+                    const response = await fetch(`${API_URL}/verification/detect-face`, {
+                        method: 'POST',
+                        headers: { 'Authorization': `Bearer ${token}` },
+                        body: formData
+                    });
+
+                    if (response.ok && isPolling) {
+                        const data = await response.json();
+                        const result = data.data || data;
+
+                        if (!result.faceDetected) {
+                            setStatus('no_card');
+                        } else if (!result.isCentered) {
+                            setStatus('bad_angle');
+                        } else if (!result.isCloseEnough) {
+                            setStatus('too_far');
+                        } else {
+                            setStatus('good');
+                        }
+                    }
+                }
+            } catch (e) {
+                // Ignore silent background network errors
+            }
+
+            if (isPolling) {
+                // Polling toutes les 1500ms
+                setTimeout(pollDetection, 1500);
+            }
+        };
+
+        const timeoutId = setTimeout(pollDetection, 1000);
+
+        return () => {
+            isPolling = false;
+            clearTimeout(timeoutId);
+        };
+    }, [mode, isCapturing, step]);
 
     // ── Capture ──────────────────────────────────────────────────────────────
     const capture = useCallback(async () => {
