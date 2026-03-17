@@ -51,23 +51,31 @@ const STATUS_CFG: Record<FaceStatus, { color: string; msg: string; arrow?: strin
 };
 
 // ── Helper — classify face within frame ─────────────────────────────────────
-function classifyFace(face: FaceDetector.FaceFeature): FaceStatus {
+// IMPORTANT : detectFacesAsync retourne des coordonnées en pixels IMAGE
+// (ex : 1920×1080) et non en dp écran (ex : 390×844).
+// Il FAUT utiliser imgW/imgH pour normaliser, pas W/H de l'écran.
+function classifyFace(
+    face: FaceDetector.FaceFeature,
+    imgW: number,
+    imgH: number,
+): FaceStatus {
     const { bounds } = face;
-    const fh = bounds.size.height;
-    const fx = bounds.origin.x + bounds.size.width / 2;
-    const fy = bounds.origin.y + bounds.size.height / 2;
+    const faceW = bounds.size.width;
+    const faceH = bounds.size.height;
+    // Centre du visage en pixels image
+    const fx = bounds.origin.x + faceW / 2;
+    const fy = bounds.origin.y + faceH / 2;
 
-    // Reference center: center of the oval on screen
-    // detectFacesAsync returns pixel coords relative to image dimensions.
-    // We compare proportionally (image W ≈ device W for front camera at full size).
-    const cx = W / 2;
-    const cy = H * 0.42;
+    // Centre de référence (milieu de l'image)
+    const cx = imgW / 2;
+    const cy = imgH * 0.42;   // l'ovale est légèrement au-dessus du centre
 
-    if (fh < H * 0.12)            return 'too_far';
-    if (fx < cx - W * 0.12)       return 'too_left';
-    if (fx > cx + W * 0.12)       return 'too_right';
-    if (fy < cy - H * 0.10)       return 'too_high';
-    if (fy > cy + H * 0.10)       return 'too_low';
+    // Seuils proportionnels à l'image (pas à l'écran)
+    if (faceH < imgH * 0.15)          return 'too_far';    // visage trop petit
+    if (fx < cx - imgW * 0.14)        return 'too_left';   // trop à gauche image → flèche →
+    if (fx > cx + imgW * 0.14)        return 'too_right';  // trop à droite image → flèche ←
+    if (fy < cy - imgH * 0.12)        return 'too_high';
+    if (fy > cy + imgH * 0.12)        return 'too_low';
     return 'centered';
 }
 
@@ -143,7 +151,7 @@ export const LivenessCaptureScreen = () => {
         if (screenStateRef.current !== 'intro') return;
         if (!cameraRef.current) return;
         try {
-            // takePictureAsync is allowed ONLY when cameraMode === 'picture'
+            // takePictureAsync valide uniquement en mode picture
             const photo = await cameraRef.current.takePictureAsync({
                 quality: 0.15,
                 skipProcessing: true,
@@ -159,14 +167,16 @@ export const LivenessCaptureScreen = () => {
             const faces = result.faces;
             let next: FaceStatus = 'no_face';
             if (faces.length > 0) {
-                next = classifyFace(faces[0]);
+                // Passer les dimensions réelles de l'image capturée
+                // photo.width / photo.height = pixels image (pas dp écran)
+                next = classifyFace(faces[0], photo.width, photo.height);
             }
-            // avoid re-render if status didn't change
+            // Éviter re-render si le status n'a pas changé
             if (next !== prevStatusRef.current) {
                 prevStatusRef.current = next;
                 setFaceStatus(next);
             }
-        } catch (_) { /* silent — camera busy or photo failed */ }
+        } catch (_) { /* silencieux — caméra occupée ou photo ratée */ }
     }, []);
 
     useEffect(() => {
