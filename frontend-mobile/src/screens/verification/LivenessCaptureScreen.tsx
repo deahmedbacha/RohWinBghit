@@ -192,20 +192,19 @@ export const LivenessCaptureScreen = () => {
         };
     }, [screenState, cameraMode, analyseFace]);
 
-    // ── doRecord : appelé par onCameraReady quand la caméra VIDEO est prête ────
-    // ⚠️  NE PAS appeler directement — toujours via handleCameraReady
+    // ── doRecord : appelé par handleCameraReady avec un délai ───────────────────
     const doRecord = useCallback(() => {
         if (!cameraRef.current) return;
         pendingRecordRef.current = false;
 
-        // Animation de progression
+        // Lancer l'animation de progression
         Animated.timing(progressAnim, {
             toValue: 1,
             duration: RECORD_DURATION_MS,
             useNativeDriver: false,
         }).start();
 
-        // Instructions + countdown cycling
+        // Instruction + countdown
         let si = 0; let cd = 4;
         stepTimerRef.current = setInterval(() => {
             si = Math.min(si + 1, INSTRUCTIONS.length - 1);
@@ -214,9 +213,11 @@ export const LivenessCaptureScreen = () => {
             setCountdown(cd);
         }, 1000);
 
-        // SDK 54 : pattern .then() obligatoire (PAS await direct)
+        // SDK 54 : recordAsync s'arrêtera seul au bout de maxDuration
         cameraRef.current
-            .recordAsync({ maxDuration: RECORD_DURATION_MS / 1000 })
+            .recordAsync({ 
+                maxDuration: (RECORD_DURATION_MS + 500) / 1000
+            })
             .then((video) => {
                 if (stepTimerRef.current) clearInterval(stepTimerRef.current);
                 if (video?.uri) {
@@ -234,19 +235,14 @@ export const LivenessCaptureScreen = () => {
                 setScreenState('error');
             });
 
-        // Auto-stop après RECORD_DURATION_MS + 600ms de buffer de sécurité
-        stopTimerRef.current = setTimeout(() => {
-            try { cameraRef.current?.stopRecording(); } catch (_) {}
-        }, RECORD_DURATION_MS + 600);
+        // Suppression du stopRecording manuel qui causait le conflit "stopped before data"
     }, [progressAnim]);
 
     // ── onCameraReady : callback CameraView après chaque remount ──────────────
-    // Quand on change cameraMode picture→video (key change = remount complet),
-    // onCameraReady est le signal fiable que la caméra est initialisée
-    // et prête à enregistrer — on lance doRecord() ici, pas avec setTimeout.
     const handleCameraReady = useCallback(() => {
         if (pendingRecordRef.current) {
-            doRecord();
+            // Buffer de sécurité de 800ms pour laisser le hardware Android se stabiliser
+            setTimeout(doRecord, 800);
         }
     }, [doRecord]);
 
