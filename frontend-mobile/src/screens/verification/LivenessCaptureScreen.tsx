@@ -303,7 +303,7 @@ export const LivenessCaptureScreen = () => {
                 </>
             )}
             <View style={styles.bottomBar}>
-                {!isRecording ? (
+                {screenState !== 'recording' ? (
                     <TouchableOpacity style={[styles.startBtn, faceStatus !== 'centered' && styles.startBtnOff]} onPress={startRecording} disabled={faceStatus !== 'centered'}>
                         <Text style={styles.startBtnText}>{faceStatus === 'centered' ? '▶ Démarrer' : 'Centrez votre visage'}</Text>
                     </TouchableOpacity>
