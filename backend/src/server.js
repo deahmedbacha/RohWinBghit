@@ -95,8 +95,10 @@ const chatModel = new ChatModel(db);
 // Middleware
 // =============================================
 
-// Security headers
-app.use(helmet());
+// Security headers — allow cross-origin resource loading for static files (images)
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 
 // CORS
 const corsOptions = {
@@ -137,8 +139,11 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
-// Static files
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Static files — served with cross-origin policy so frontend (port 3000) can load images from backend (port 5001)
+app.use('/uploads', (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+}, express.static(path.join(__dirname, '../uploads')));
 
 // =============================================
 // Multer Configuration
@@ -146,8 +151,9 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         let dir = 'uploads/general/';
+        if (file.fieldname === 'avatar') dir = 'uploads/avatars/';
         if (file.fieldname.includes('vehicle')) dir = 'uploads/vehicles/';
-        if (file.fieldname.includes('identity') || file.fieldname.includes('license')) dir = 'uploads/verifications/';
+        if (file.fieldname.includes('identity') || file.fieldname.includes('license') || file.fieldname.includes('medical') || file.fieldname.includes('portrait')) dir = 'uploads/verifications/';
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         cb(null, dir);
     },
@@ -159,13 +165,14 @@ const storage = multer.diskStorage({
 
 const upload = multer({
     storage,
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
     fileFilter: (req, file, cb) => {
-        const filetypes = /jpeg|jpg|png|webp/;
-        const mimetype = filetypes.test(file.mimetype);
-        const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-        if (mimetype && extname) return cb(null, true);
-        cb(new Error('Only images are allowed!'));
+        const allowedExtensions = /\.(jpeg|jpg|png|webp|pdf)$/i;
+        const allowedMimetypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'];
+        const extOk = allowedExtensions.test(path.extname(file.originalname));
+        const mimeOk = allowedMimetypes.includes(file.mimetype);
+        if (extOk || mimeOk) return cb(null, true);
+        cb(new Error(`File type not allowed: ${file.mimetype} / ${path.extname(file.originalname)}`));
     },
 });
 
@@ -183,7 +190,7 @@ const chatsController = new ChatsController(deps);
 const usersController = new UsersController(deps);
 const driverController = new DriverController(deps);
 const adminController = new AdminController(deps);
-const paymentsController = new PaymentsController();
+const paymentsController = new PaymentsController(deps);
 const wilayasController = new WilayasController(deps);
 
 // =============================================

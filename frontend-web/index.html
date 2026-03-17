@@ -13,6 +13,24 @@
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <title>RohWinBghit — Transport Inter-wilayas Intelligent</title>
+    <script>
+      (function() {
+        try {
+          var localTheme = localStorage.getItem('theme-storage');
+          var theme = 'light';
+          if (localTheme) {
+            var parsed = JSON.parse(localTheme);
+            if (parsed && parsed.state && parsed.state.theme) {
+              theme = parsed.state.theme;
+            }
+          }
+          if (theme === 'system') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+          document.documentElement.classList.add(theme);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div class="page-bg"></div>

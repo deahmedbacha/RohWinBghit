@@ -258,13 +258,17 @@ class UserModel {
       identityCardBackUrl: sanitized.identity_card_back_url,
       licenseFrontUrl: sanitized.license_front_url,
       licenseBackUrl: sanitized.license_back_url,
+      identityDocUrl: sanitized.identity_doc_url,
+      medicalCertUrl: sanitized.medical_cert_url,
+      portraitPhotoUrl: sanitized.portrait_photo_url,
       verificationNotes: sanitized.verification_notes,
       verifiedAt: sanitized.verified_at,
       isActive: sanitized.is_active,
       emailVerifiedAt: sanitized.email_verified_at,
       lastLoginAt: sanitized.last_login_at,
       createdAt: sanitized.created_at,
-      updatedAt: sanitized.updated_at
+      updatedAt: sanitized.updated_at,
+      walletBalance: parseFloat(sanitized.wallet_balance || 0),
     };
   }
 }

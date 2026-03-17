@@ -191,10 +191,10 @@ class AuthController {
      */
     sendOtp = async (req, res) => {
         try {
-            const { phone } = req.body;
+            const { phone, firstName, lastName, role } = req.body;
 
-            // 1. Generate OTP (Fixed for development/testing)
-            const otpCode = '123456'; // crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+            // 1. Generate OTP (Fixed to 000000 for development/testing)
+            const otpCode = '000000'; // crypto.randomInt(0, 1000000).toString().padStart(6, '0');
             const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
             const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
 
@@ -206,11 +206,11 @@ class AuthController {
                 const placeholderEmail = `user_${crypto.randomBytes(8).toString('hex')}@rohwinbghit.local`;
                 await this.db('users').insert({
                     phone: phone,
-                    first_name: 'Utilisateur',
-                    last_name: 'Nouveau',
+                    first_name: firstName || 'Utilisateur',
+                    last_name: lastName || 'Nouveau',
                     email: placeholderEmail,
                     password: crypto.randomBytes(32).toString('hex'), // Inaccessible password
-                    role: 'passenger',
+                    role: role || 'passenger',
                     is_verified: false,
                     otp_hash: otpHash,
                     otp_expires_at: expiresAt

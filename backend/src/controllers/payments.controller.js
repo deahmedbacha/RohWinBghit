@@ -5,7 +5,8 @@ const ResponseUtil = require('../utils/response.util');
 const PaymentFactory = require('../services/patterns/payment/payment.factory');
 
 class PaymentsController {
-    constructor() {
+    constructor(deps = {}) {
+        this.db = deps.db;
         this.paymentFactory = new PaymentFactory({
             cib: { testMode: process.env.NODE_ENV !== 'production' },
             edahabia: { testMode: process.env.NODE_ENV !== 'production' },
@@ -105,6 +106,64 @@ class PaymentsController {
         } catch (error) {
             console.error('Refund error:', error);
             ResponseUtil.error(res, 'Failed to process refund: ' + error.message);
+        }
+    };
+
+    redeemGiftCard = async (req, res) => {
+        try {
+            const { code } = req.body;
+            if (!code) {
+                return ResponseUtil.badRequest(res, 'Le code de la carte cadeau est requis');
+            }
+
+            const cleanCode = code.toUpperCase().trim();
+            const userId = req.user.userId || req.user.id; // Correctly extract from JWT payload
+
+            // Use transaction to prevent race conditions (double spending)
+            const result = await this.db.transaction(async (trx) => {
+                // Find and lock the gift card row
+                const giftCard = await trx('gift_cards')
+                    .where({ code: cleanCode })
+                    .forUpdate()
+                    .first();
+
+                if (!giftCard) {
+                    throw new Error('Code invalide ou introuvable');
+                }
+
+                if (giftCard.is_used) {
+                    throw new Error('Ce code a déjà été utilisé');
+                }
+
+                if (giftCard.expires_at && new Date(giftCard.expires_at) < new Date()) {
+                    throw new Error('Ce code a expiré');
+                }
+
+                // Mark as used
+                await trx('gift_cards')
+                    .where({ id: giftCard.id })
+                    .update({
+                        is_used: true,
+                        used_by: userId,
+                        used_at: new Date()
+                    });
+
+                // Update user wallet balance
+                const [updatedUser] = await trx('users')
+                    .where({ id: userId })
+                    .increment('wallet_balance', giftCard.amount)
+                    .returning('*');
+
+                return {
+                    amountAdded: giftCard.amount,
+                    newBalance: updatedUser.wallet_balance
+                };
+            });
+
+            ResponseUtil.success(res, result, `${result.amountAdded} DZD ont été ajoutés à votre solde`);
+        } catch (error) {
+            console.error('GiftCard redeem error:', error);
+            ResponseUtil.badRequest(res, error.message);
         }
     };
 }

@@ -32,6 +32,9 @@ const resetPasswordSchema = z.object({
 
 const sendOtpSchema = z.object({
     phone: z.string().min(8, 'Phone number must be at least 8 characters'),
+    firstName: z.string().min(2, 'First name must be at least 2 characters').max(50).optional(),
+    lastName: z.string().min(2, 'Last name must be at least 2 characters').max(50).optional(),
+    role: z.enum(['passenger', 'driver']).optional(),
 });
 
 const verifyOtpSchema = z.object({

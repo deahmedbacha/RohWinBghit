@@ -17,6 +17,7 @@ export interface User {
   licenseFrontUrl?: string
   licenseBackUrl?: string
   bio?: string
+  walletBalance?: number
 }
 
 export interface AuthState {

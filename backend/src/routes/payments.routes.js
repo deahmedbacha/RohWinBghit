@@ -11,6 +11,7 @@ module.exports = (controller) => {
     router.post('/process', authenticate, controller.process);
     router.post('/intent', authenticate, controller.createIntent);
     router.post('/refund/:bookingId', authenticate, controller.refund);
+    router.post('/redeem-giftcard', authenticate, controller.redeemGiftCard);
 
     return router;
 };

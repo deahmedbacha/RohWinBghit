@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { cn } from '@/utils/cn';
+import { resolveMediaUrl } from '../../utils/media';
+import ThemeToggle from '../common/ThemeToggle';
 
 const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
     const { user, logout } = useAuthStore();
@@ -27,14 +29,14 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
     const currentTabLabel = menuItems.find(m => m.path === location.pathname)?.label || 'Tableau de bord';
 
     return (
-        <div className="bg-[#F8FAFC] min-h-screen flex relative font-sans text-slate-900 overflow-hidden">
+        <div className="bg-[#F8FAFC] dark:bg-slate-950 min-h-screen flex relative font-sans text-slate-900 dark:text-slate-100 overflow-hidden">
             {/* Background Pattern */}
             <div className="fixed inset-0 z-0 zellige-pattern opacity-[0.03] pointer-events-none transform scale-150"></div>
 
             {/* Sidebar */}
             <aside
                 className={cn(
-                    "bg-white/95 backdrop-blur-xl border-r border-slate-100 z-[60] flex flex-col h-screen fixed left-0 top-0 transition-all duration-300 ease-in-out shadow-[0_0_40px_rgba(0,0,0,0.03)]",
+                    "bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-r border-slate-100 dark:border-slate-800 z-[60] flex flex-col h-screen fixed left-0 top-0 transition-all duration-300 ease-in-out shadow-[0_0_40px_rgba(0,0,0,0.03)]",
                     isCollapsed ? 'w-[80px]' : 'w-[280px]',
                     isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
                 )}
@@ -56,7 +58,7 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                             <span className="material-symbols-outlined text-2xl font-bold">commute</span>
                         </div>
                         {!isCollapsed && (
-                            <span className="text-xl font-black text-slate-900 tracking-tight animate-in fade-in slide-in-from-left-2 duration-500">
+                            <span className="text-xl font-black text-slate-900 dark:text-white tracking-tight animate-in fade-in slide-in-from-left-2 duration-500">
                                 Roh<span className="text-brand-green">Win</span>Bghit
                             </span>
                         )}
@@ -79,7 +81,7 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                                     isCollapsed ? "justify-center p-3.5" : "px-4 py-3.5",
                                     isActive
                                         ? "bg-brand-green text-white shadow-xl shadow-brand-green/30 scale-[1.02]"
-                                        : "text-slate-500 hover:bg-slate-50 hover:text-brand-green"
+                                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-brand-green"
                                 )}
                             >
                                 <span className={cn(
@@ -136,7 +138,7 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                 "flex-1 relative z-10 min-h-screen flex flex-col transition-all duration-300",
                 isPinned ? "lg:ml-[280px]" : "lg:ml-[80px]"
             )}>
-                <header className="bg-white/80 backdrop-blur-xl sticky top-0 z-30 border-b border-slate-100/50 px-8 h-24 flex items-center justify-between shadow-sm">
+                <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl sticky top-0 z-30 border-b border-slate-100/50 dark:border-slate-800 px-8 h-24 flex items-center justify-between shadow-sm">
                     <div className="flex items-center gap-6">
                         <button
                             onClick={() => setIsMobileMenuOpen(true)}
@@ -146,17 +148,18 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                         </button>
 
                         <div className="hidden lg:flex items-center gap-5">
-                            <div className="flex items-center gap-3 px-5 py-2.5 bg-slate-950 rounded-full shadow-2xl shadow-slate-200">
+                            <div className="flex items-center gap-3 px-5 py-2.5 bg-slate-950 dark:bg-slate-800 rounded-full shadow-2xl shadow-slate-200 dark:shadow-none">
                                 <span className="w-2 h-2 rounded-full bg-brand-green animate-pulse"></span>
                                 <span className="text-[10px] font-black text-white tracking-[0.3em] uppercase">Pilot Mode</span>
                             </div>
-                            <span className="w-1 h-1 rounded-full bg-slate-200"></span>
-                            <h2 className="text-xl font-black text-slate-900 tracking-tighter">{currentTabLabel}</h2>
+                            <span className="w-1 h-1 rounded-full bg-slate-200 dark:bg-slate-700"></span>
+                            <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tighter">{currentTabLabel}</h2>
                         </div>
                     </div>
 
                     <div className="flex items-center gap-4 md:gap-8">
                         {/* Publish Trip Shortcut */}
+                        <ThemeToggle className="ml-2" />
                         <button
                             onClick={() => navigate('/driver/publish')}
                             className="hidden sm:flex items-center gap-3 px-8 py-3.5 bg-brand-green text-white rounded-[1.5rem] text-[10px] font-black uppercase tracking-[0.2em] hover:shadow-2xl hover:shadow-brand-green/30 hover:-translate-y-1 transition-all duration-500 shadow-xl shadow-brand-green/10 active:scale-95"
@@ -174,14 +177,14 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                         </button>
 
                         {/* Profile Section */}
-                        <div className="flex items-center gap-4 pl-4 border-l border-slate-100 md:border-none md:pl-0">
+                        <div className="flex items-center gap-4 pl-4 border-l border-slate-100 dark:border-slate-800 md:border-none md:pl-0">
                             <div className="hidden md:block text-right">
-                                <p className="text-sm font-black text-slate-900 leading-none mb-1">{user?.firstName} {user?.lastName}</p>
+                                <p className="text-sm font-black text-slate-900 dark:text-white leading-none mb-1">{user?.firstName} {user?.lastName}</p>
                                 <p className="text-[10px] font-black text-brand-green uppercase tracking-widest leading-none">Vérifié ✅</p>
                             </div>
-                            <div className="w-12 h-12 rounded-[1.25rem] bg-indigo-50 border-2 border-white shadow-xl overflow-hidden cursor-pointer hover:scale-110 active:scale-95 transition-all transition-duration-500 ring-4 ring-slate-50">
+                            <div className="w-12 h-12 rounded-[1.25rem] bg-indigo-50 dark:bg-slate-800 border-2 border-white dark:border-slate-700 shadow-xl overflow-hidden cursor-pointer hover:scale-110 active:scale-95 transition-all transition-duration-500 ring-4 ring-slate-50 dark:ring-slate-900">
                                 <img
-                                    src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=4f46e5&color=fff&font-size=0.35&bold=true`}
+                                    src={resolveMediaUrl(user?.avatarUrl) || `https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=16a34a&color=fff&font-size=0.35&bold=true`}
                                     alt="Avatar"
                                     className="w-full h-full object-cover"
                                 />

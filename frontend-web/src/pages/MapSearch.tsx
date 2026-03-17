@@ -3,6 +3,7 @@ import { useAuthStore } from '../store/authStore';
 import { useQuery } from '@tanstack/react-query';
 import { tripsApi } from '../services/api';
 import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
 import React, { useState, useEffect, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -92,21 +93,15 @@ const TripCard = ({ trip, isSelected, onClick, onReserver, geocodeTrigger }: any
   useEffect(() => {
     const computeArrival = () => {
       const dep = new Date(trip.departure_time);
-
-      // Prefer server-supplied duration
       if (trip.duration) {
         setArrivalTime(format(new Date(dep.getTime() + trip.duration * 60_000), 'HH:mm'));
         return;
       }
-
       const cacheKey = `${trip.from_city}-${trip.to_city}`;
       if (routeCache[cacheKey]) {
-        setArrivalTime(
-          format(new Date(dep.getTime() + routeCache[cacheKey].duration * 1000), 'HH:mm')
-        );
+        setArrivalTime(format(new Date(dep.getTime() + routeCache[cacheKey].duration * 1000), 'HH:mm'));
         return;
       }
-
       const from = getCoords(trip.from_city);
       const to = getCoords(trip.to_city);
       if (from && to) {
@@ -115,85 +110,68 @@ const TripCard = ({ trip, isSelected, onClick, onReserver, geocodeTrigger }: any
         setArrivalTime(format(new Date(dep.getTime() + durationSec * 1000), 'HH:mm'));
       }
     };
-
     computeArrival();
   }, [trip, geocodeTrigger]);
 
-  const dep = format(new Date(trip.departure_time), 'HH:mm');
+  const depTime = new Date(trip.departure_time);
+  const depTimeValid = depTime instanceof Date && !isNaN(depTime.getTime());
+  const availableSeats = trip.available_seats ?? 0;
+  const isFull = availableSeats === 0;
 
   return (
     <div
-      className={`bg-white rounded-xl p-4 border shadow-sm transition-all cursor-pointer group ${
-        isSelected
-          ? 'border-brand-green ring-2 ring-brand-green/40 shadow-md z-10 relative'
-          : 'border-slate-200 hover:shadow-md hover:border-brand-green/30'
-      }`}
       onClick={onClick}
+      className={`relative bg-white dark:bg-slate-900 rounded-2xl border ${
+        isSelected
+          ? 'border-brand-green ring-2 ring-brand-green/20 shadow-lg dark:shadow-brand-green/10 z-10'
+          : 'border-gray-100 dark:border-slate-800 hover:border-brand-green/40 dark:hover:border-brand-green/30 hover:shadow-md'
+      } overflow-hidden transition-all duration-300 cursor-pointer group`}
     >
-      <div className="flex justify-between items-start mb-3">
-        <div className="flex gap-3">
-          <div className="flex flex-col items-center gap-1 pt-1">
-            <div className="text-sm font-bold text-slate-900">{dep}</div>
-            <div className="h-8 border-l-2 border-dotted border-slate-300" />
-            <div className="text-sm font-bold text-brand-green">{arrivalTime || '--:--'}</div>
-          </div>
-          <div className="flex flex-col justify-between h-full gap-2">
-            <div>
-              <h4 className="font-bold text-slate-900 text-sm">{trip.from_city}</h4>
-              <p className="text-slate-500 text-xs truncate max-w-[140px]">
-                {trip.pickup_address || trip.from_city}
-              </p>
+      {/* Accent top line */}
+      <div className={`absolute top-0 left-0 right-0 h-0.5 ${isFull ? 'bg-gray-200 dark:bg-slate-700' : 'bg-gradient-to-r from-brand-green via-emerald-400 to-teal-400'}`} />
+
+      <div className="p-4">
+        {/* Top details: Driver & Price */}
+        <div className="flex justify-between items-start mb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="relative">
+              <img src={trip.driver_avatar || `https://ui-avatars.com/api/?name=${trip.driver_name || 'Driver'}&background=22c55e&color=fff&size=40`}
+                   className="w-10 h-10 rounded-full object-cover border border-gray-100 dark:border-slate-700" alt={trip.driver_name || 'Driver'} />
+              <div className="absolute -bottom-0.5 -right-0.5 bg-brand-green text-white p-[2px] rounded-full border-2 border-white dark:border-slate-900">
+                <span className="material-symbols-outlined text-[8px] font-bold block">check</span>
+              </div>
             </div>
             <div>
-              <h4 className="font-bold text-slate-900 text-sm">{trip.to_city}</h4>
-              <p className="text-slate-500 text-xs truncate max-w-[140px]">
-                {trip.dropoff_address || trip.to_city}
-              </p>
+              <p className="text-sm font-bold text-gray-900 dark:text-white leading-tight">{trip.driver_name || 'Conducteur'}</p>
+              <div className="flex items-center gap-0.5 mt-0.5">
+                <span className="material-symbols-outlined text-amber-400 text-xs fill-1">star</span>
+                <span className="text-xs font-semibold text-gray-500 dark:text-slate-400">{trip.driver_rating || 'Nouveau'}</span>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="text-right">
-          <div className="text-lg font-extrabold text-brand-orange">{trip.price_per_seat} DA</div>
-          <div className="text-xs font-semibold text-green-600 bg-green-50 px-2 py-0.5 rounded mt-1 inline-block">
-            {trip.available_seats} places
+          <div className="text-right">
+            <p className="text-xl font-black text-brand-green tracking-tight">{trip.price_per_seat} <span className="text-xs text-gray-500 dark:text-slate-400 font-bold">DA</span></p>
+            <p className={`text-[10px] font-bold mt-0.5 uppercase ${isFull ? 'text-red-500' : 'text-gray-500 dark:text-slate-400'}`}>
+              {isFull ? 'Complet' : `${availableSeats} place${availableSeats > 1 ? 's' : ''}`}
+            </p>
           </div>
         </div>
-      </div>
-      <div className="flex items-center justify-between pt-3 border-t border-slate-100 flex-wrap gap-2">
-        <div className="flex items-center gap-2">
-          <div className="relative w-8 h-8">
-            <img
-              alt={trip.driver_name || 'Conducteur'}
-              className="w-full h-full rounded-full object-cover border border-slate-200"
-              src={trip.driver_avatar || `https://ui-avatars.com/api/?name=${trip.driver_name || 'Driver'}`}
-            />
-            <div className="absolute -bottom-1 -right-1 bg-brand-green text-white p-[2px] rounded-full border border-white">
-              <span className="material-symbols-outlined text-[10px] block">verified</span>
+
+        {/* Route Times */}
+        <div className="bg-gray-50 dark:bg-slate-800/50 rounded-xl p-3 flex items-center gap-3 mt-3">
+          <div className="flex flex-col items-center gap-0.5">
+            <p className="text-sm font-black text-gray-900 dark:text-white">{depTimeValid ? format(depTime, 'HH:mm') : '--:--'}</p>
+            <div className="w-0.5 h-4 bg-gray-200 dark:bg-slate-700 rounded-full" />
+            <p className="text-sm font-black text-gray-400 dark:text-slate-500">{arrivalTime || '--:--'}</p>
+          </div>
+          <div className="flex-1 min-w-0 flex flex-col justify-between h-full gap-2 py-0.5">
+            <div>
+              <p className="text-xs font-bold text-gray-800 dark:text-slate-200 truncate">{trip.from_city}</p>
+            </div>
+            <div>
+              <p className="text-xs font-bold text-gray-600 dark:text-slate-400 truncate">{trip.to_city}</p>
             </div>
           </div>
-          <div className="text-xs">
-            <div className="font-bold text-slate-900">{trip.driver_name || 'Conducteur'}</div>
-            <div className="flex items-center gap-0.5 text-slate-500">
-              <span className="material-symbols-outlined text-[10px] text-yellow-400">star</span>{' '}
-              {trip.driver_rating || 'N/A'}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {trip.preferences?.includes('women_only') && (
-            <span className="flex items-center gap-1 text-xs font-bold text-pink-600 bg-pink-50 px-2 py-0.5 rounded-full">
-              <span className="material-symbols-outlined text-xs">female</span> Femmes
-            </span>
-          )}
-          <button
-            onClick={e => {
-              e.stopPropagation();
-              onReserver();
-            }}
-            className="px-3 py-1.5 bg-brand-green hover:bg-green-700 text-white text-sm font-bold rounded-lg transition-colors shadow-sm"
-          >
-            Réserver
-          </button>
         </div>
       </div>
     </div>
@@ -203,7 +181,6 @@ const TripCard = ({ trip, isSelected, onClick, onReserver, geocodeTrigger }: any
 // ── MapSearch ──────────────────────────────────────────────────────────────────
 const MapSearch = () => {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
   const [searchParams] = useSearchParams();
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
@@ -247,9 +224,16 @@ const MapSearch = () => {
   // ── Init map ──
   useEffect(() => {
     if (map.current || !mapContainer.current) return;
+
+    // Use dark mode mapping style if the document has 'dark' class
+    const isDark = document.documentElement.classList.contains('dark');
+    const styleUrl = isDark 
+      ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+      : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+
     const m = new maplibregl.Map({
       container: mapContainer.current,
-      style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+      style: styleUrl,
       center: [3.0, 28.0],
       zoom: 5,
       attributionControl: false,
@@ -363,15 +347,10 @@ const MapSearch = () => {
     } catch (e) { /* ignore */ }
   };
 
-  /**
-   * drawRoute — Uses Haversine + straight-line rendering as an instant fallback,
-   * then fetches the precise curvy road directions from OSRM via the Vite proxy.
-   */
   const drawRoute = async (trip: any) => {
     const m = map.current;
     if (!m) return;
 
-    // Wait for style if needed
     if (!mapLoaded.current) {
       await new Promise<void>(resolve => { m.once('load', () => resolve()); });
       mapLoaded.current = true;
@@ -379,22 +358,17 @@ const MapSearch = () => {
 
     const from = getCoords(trip.from_city);
     const to = getCoords(trip.to_city);
-    if (!from || !to) {
-      console.warn(`No coords for: ${trip.from_city} or ${trip.to_city}`);
-      return;
-    }
+    if (!from || !to) return;
 
     const { distanceM, durationSec } = haversineRoute(from, to);
     const dep = new Date(trip.departure_time);
     const arr = new Date(dep.getTime() + durationSec * 1000);
 
-    // Cache for TripCard reuse
     routeCache[`${trip.from_city}-${trip.to_city}`] = {
       duration: durationSec,
       distance: distanceM,
     };
 
-    // Draw a dashed straight line (accurate enough for Algeria intercity routes) instantly
     renderLineOnMap([from, to], true);
 
     setRouteInfo({
@@ -404,7 +378,6 @@ const MapSearch = () => {
       arrivalTime: format(arr, 'HH:mm'),
     });
 
-    // Attempt to fetch exact road line via OSRM proxy
     try {
       const res = await axios.get(
         `/osrm/route/v1/driving/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`,
@@ -427,7 +400,6 @@ const MapSearch = () => {
           arrivalTime: format(exactArr, 'HH:mm'),
         });
 
-        // Replace dashed straight line with the accurate curved road polyline
         renderLineOnMap(route.geometry.coordinates, false);
       }
     } catch (err: any) {
@@ -440,38 +412,48 @@ const MapSearch = () => {
     markers.current.forEach(m => m.remove());
     markers.current = [];
 
+    const isDark = document.documentElement.classList.contains('dark');
+    const brandGreen = '#16a34a';
+
     allTrips.forEach((trip: any) => {
       const coords = getCoords(trip.from_city);
       if (!coords) return;
 
       const isSelected = active?.id === trip.id;
-      if (active && !isSelected) return; // hide others when one is active
+      if (active && !isSelected) return; 
 
       const el = document.createElement('div');
-      el.style.cssText = 'cursor:pointer;';
+      el.style.cssText = 'cursor:pointer; z-index: 10;';
+      
+      const bgColor = isSelected ? brandGreen : (isDark ? '#1e293b' : '#ffffff');
+      const fgColor = isSelected ? '#ffffff' : (isDark ? '#f8fafc' : '#0f172a');
+      const borderColor = isSelected ? brandGreen : (isDark ? '#334155' : '#e2e8f0');
+      
       el.innerHTML = `
         <div style="
-          background:${isSelected ? '#f97316' : '#fff'};
-          color:${isSelected ? '#fff' : '#0f172a'};
-          border:2px solid ${isSelected ? '#f97316' : '#e2e8f0'};
+          background:${bgColor};
+          color:${fgColor};
+          border:1px solid ${borderColor};
           border-radius:12px;
-          padding:4px 8px;
-          font-size:11px;
-          font-weight:700;
-          box-shadow:0 2px 8px rgba(0,0,0,0.15);
+          padding:6px 10px;
+          font-size:12px;
+          font-weight:800;
+          font-family: 'Inter', sans-serif;
+          box-shadow:0 4px 12px rgba(0,0,0,0.25);
           white-space:nowrap;
           position:relative;
           transform:${isSelected ? 'scale(1.1)' : 'scale(1)'};
-          transition:transform 0.15s;
+          transition:all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
         ">
           ${trip.price_per_seat} DA
           <div style="
-            position:absolute; bottom:-5px; left:50%;
+            position:absolute; bottom:-4px; left:50%;
             transform:translateX(-50%) rotate(45deg);
             width:8px; height:8px;
-            background:${isSelected ? '#f97316' : '#fff'};
-            border-right:2px solid ${isSelected ? '#f97316' : '#e2e8f0'};
-            border-bottom:2px solid ${isSelected ? '#f97316' : '#e2e8f0'};
+            background:${bgColor};
+            border-right:1px solid ${borderColor};
+            border-bottom:1px solid ${borderColor};
+            z-index:-1;
           "></div>
         </div>
       `;
@@ -485,187 +467,194 @@ const MapSearch = () => {
   };
 
   return (
-    <div className="bg-white h-screen flex flex-col relative overflow-hidden font-sans text-slate-900">
+    <div className="bg-gray-50 dark:bg-slate-950 h-screen flex flex-col relative overflow-hidden font-sans transition-colors duration-200">
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; }
         @keyframes fade-in-up { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
       `}</style>
 
       {/* Header */}
-      <header className="bg-white z-50 border-b border-slate-200 flex-shrink-0">
+      <header className="bg-white dark:bg-slate-900 z-50 border-b border-gray-200 dark:border-slate-800 flex-shrink-0 transition-colors duration-200">
         <div className="w-full px-4 sm:px-6">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-soft transform rotate-3">
-                <span className="material-symbols-outlined text-xl">commute</span>
+              <div className="w-8 h-8 rounded-lg bg-brand-green flex items-center justify-center text-white shadow-soft">
+                <span className="material-symbols-outlined text-lg">commute</span>
               </div>
-              <span className="text-xl font-extrabold text-slate-900 tracking-tight">
+              <span className="text-lg font-extrabold text-gray-900 dark:text-white tracking-tight hidden sm:block">
                 Roh<span className="text-brand-green">Win</span>Bghit
               </span>
             </div>
-            <div className="hidden md:flex items-center bg-slate-100 rounded-full px-4 py-1.5 border border-slate-200">
-              <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                <span>{searchParams.get('from') || 'Départ'}</span>
-                <span className="material-symbols-outlined text-slate-400 text-xs">arrow_forward</span>
-                <span>{searchParams.get('to') || 'Destination'}</span>
+            
+            {/* Search Pill */}
+            <div className="hidden md:flex items-center bg-gray-50 dark:bg-slate-800 rounded-full pl-4 pr-1.5 py-1.5 border border-gray-200 dark:border-slate-700 shadow-sm transition-colors duration-200 flex-1 max-w-xl mx-8">
+              <div className="flex items-center gap-2 text-gray-900 dark:text-white font-bold text-sm min-w-0">
+                <span className="truncate">{searchParams.get('from') || 'Départ'}</span>
+                <span className="material-symbols-outlined text-gray-400 dark:text-slate-500 text-sm shrink-0">arrow_forward</span>
+                <span className="truncate">{searchParams.get('to') || 'Destination'}</span>
               </div>
-              <span className="h-4 w-px bg-slate-300 mx-3" />
-              <div className="text-slate-600 text-xs font-medium">
-                {searchParams.get('date') || "Aujourd'hui"}, {searchParams.get('seats') || 1} Passager
+              <span className="h-4 w-px bg-gray-300 dark:bg-slate-600 mx-3 shrink-0" />
+              <div className="text-gray-500 dark:text-slate-400 text-xs font-semibold flex-1 truncate">
+                {searchParams.get('date') ? format(new Date(searchParams.get('date') as string), 'd MMM', { locale: fr }) : "Aujourd'hui"}, {searchParams.get('seats') || 1} passager
               </div>
               <button
-                className="ml-3 text-brand-green p-1"
-                onClick={() => navigate('/trips/search?' + searchParams.toString())}
+                className="ml-2 bg-white dark:bg-slate-700 w-8 h-8 rounded-full shadow-sm flex items-center justify-center text-gray-400 dark:text-slate-300 hover:text-brand-green dark:hover:text-brand-green transition-colors border border-gray-100 dark:border-slate-600 shrink-0"
+                onClick={() => navigate('/passenger/search?' + searchParams.toString())}
               >
-                <span className="material-symbols-outlined text-lg">edit</span>
+                <span className="material-symbols-outlined text-sm font-bold">edit</span>
               </button>
             </div>
+
             <div className="flex items-center gap-4">
               <nav className="hidden md:flex items-center gap-6">
                 <a
-                  className="flex items-center gap-1 text-slate-600 hover:text-brand-green transition-colors font-semibold text-sm cursor-pointer"
-                  onClick={() => navigate('/trips/search')}
+                  className="flex items-center gap-1.5 text-gray-600 dark:text-slate-400 hover:text-brand-green dark:hover:text-brand-green transition-colors font-bold text-sm cursor-pointer"
+                  onClick={() => navigate('/passenger/search')}
                 >
                   <span className="material-symbols-outlined text-lg">search</span> Rechercher
                 </a>
                 <a
-                  className="flex items-center gap-1 text-slate-600 hover:text-brand-green transition-colors font-semibold text-sm cursor-pointer"
+                  className="flex items-center gap-1.5 text-gray-600 dark:text-slate-400 hover:text-brand-green dark:hover:text-brand-green transition-colors font-bold text-sm cursor-pointer"
                   onClick={() => navigate('/driver/publish')}
                 >
                   <span className="material-symbols-outlined text-lg">add_circle</span> Publier
                 </a>
               </nav>
-              <div className="w-8 h-8 rounded-full bg-slate-200 overflow-hidden border border-slate-300 cursor-pointer">
-                <img
-                  alt="Profile"
-                  className="w-full h-full object-cover"
-                  src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.fullName || 'User'}`}
-                />
-              </div>
+              {/* Profile icon REMOVED completely as requested - pure search interface */}
+              <button 
+                  onClick={() => navigate('/passenger/search')}
+                  className="bg-brand-green text-white w-8 h-8 rounded-full flex items-center justify-center cursor-pointer shadow-md hover:scale-105 transition-transform md:hidden"
+              >
+                <span className="material-symbols-outlined text-sm">search</span>
+              </button>
             </div>
           </div>
         </div>
       </header>
 
       {/* Body */}
-      <div className="flex flex-1 overflow-hidden relative z-10">
+      <div className="flex flex-1 overflow-hidden relative z-10 w-full h-full max-w-[100vw]">
         {/* Sidebar */}
-        <div className="w-full md:w-[420px] lg:w-[480px] flex-shrink-0 bg-white shadow-xl z-20 flex flex-col h-full border-r border-slate-200">
-          <div className="p-4 border-b border-slate-100 bg-white sticky top-0 z-30">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-slate-900">
-                {trips?.length || 0} trajets disponibles
+        <div className="w-full md:w-[460px] flex-shrink-0 bg-white dark:bg-slate-900 shadow-2xl dark:shadow-none z-20 flex flex-col h-full border-r border-gray-200 dark:border-slate-800 transition-colors duration-200">
+          <div className="p-5 border-b border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-30 transition-colors duration-200">
+            <div className="flex items-center justify-between mb-0">
+              <h2 className="text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
+                <span className="material-symbols-outlined text-brand-green">map</span>
+                {isLoading ? 'Recherche...' : `${trips?.length || 0} trajets disponibles`}
               </h2>
-              <button className="flex items-center gap-1 text-slate-500 hover:text-brand-green text-sm font-medium border border-slate-200 rounded-lg px-3 py-1.5 transition-colors">
-                <span className="material-symbols-outlined text-lg">tune</span> Filtres
-              </button>
-            </div>
-            <div className="flex bg-slate-100 p-1 rounded-xl">
-              <button className="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg font-bold text-sm bg-white text-brand-green shadow-sm">
-                <span className="material-symbols-outlined text-lg">directions_car</span> Covoiturage
-              </button>
-              <button className="flex-1 flex items-center justify-center gap-2 py-2 rounded-lg font-semibold text-sm text-slate-500">
-                <span className="material-symbols-outlined text-lg">directions_bus</span> Bus
-              </button>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4 bg-slate-50/50">
+          <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4 bg-gray-50 dark:bg-slate-950 transition-colors duration-200">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center py-20">
-                <div className="w-12 h-12 border-4 border-brand-green/30 border-t-brand-green rounded-full animate-spin mb-4" />
-                <p className="text-slate-500 font-medium">Chargement des trajets...</p>
+                <div className="w-12 h-12 border-4 border-gray-200 dark:border-slate-800 border-t-brand-green rounded-full animate-spin mb-4" />
+                <p className="text-gray-500 dark:text-slate-400 font-medium text-sm">Chargement de la carte...</p>
               </div>
             ) : trips && trips.length > 0 ? (
-              trips.map((trip: any) => (
-                <TripCard
-                  key={trip.id}
-                  trip={trip}
-                  isSelected={selectedTrip?.id === trip.id}
-                  onClick={() =>
-                    setSelectedTrip((prev: any) => (prev?.id === trip.id ? null : trip))
-                  }
-                  onReserver={() => navigate(`/trips/${trip.id}`)}
-                  geocodeTrigger={geocodeTrigger}
-                />
-              ))
+              <div className="space-y-4 pb-20">
+                {trips.map((trip: any) => (
+                  <TripCard
+                    key={trip.id}
+                    trip={trip}
+                    isSelected={selectedTrip?.id === trip.id}
+                    onClick={() => setSelectedTrip((prev: any) => (prev?.id === trip.id ? null : trip))}
+                    onReserver={() => navigate(`/passenger/trips/${trip.id}`)}
+                    geocodeTrigger={geocodeTrigger}
+                  />
+                ))}
+              </div>
             ) : (
-              <div className="text-center py-10">
-                <h3 className="font-bold text-slate-900">Aucun trajet trouvé</h3>
-                <p className="text-sm text-slate-500">Essayez une autre recherche.</p>
+              <div className="text-center py-16">
+                <div className="w-16 h-16 bg-gray-100 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <span className="material-symbols-outlined text-3xl text-gray-400 dark:text-slate-500">search_off</span>
+                </div>
+                <h3 className="font-bold text-gray-900 dark:text-white text-lg">Aucun trajet trouvé</h3>
+                <p className="text-sm text-gray-500 dark:text-slate-400 mt-1 px-4">Modifiez vos critères de recherche pour voir plus de résultats.</p>
+                <button 
+                  onClick={() => navigate('/passenger/search')}
+                  className="mt-6 text-brand-green font-bold text-sm bg-brand-green/10 px-5 py-2.5 rounded-full hover:bg-brand-green/20 transition-colors"
+                >
+                  Modifier la recherche
+                </button>
               </div>
             )}
           </div>
         </div>
 
         {/* Map */}
-        <div className="flex-1 relative bg-slate-200 h-full w-full">
-          <div
-            ref={mapContainer}
-            className="absolute inset-0 w-full h-full"
-            onClick={() => setSelectedTrip(null)}
-          />
+        <div className="flex-1 relative bg-gray-200 dark:bg-slate-800 h-full w-full">
+          <div ref={mapContainer} className="absolute inset-0 w-full h-full [&_.maplibregl-canvas]:outline-none" onClick={() => setSelectedTrip(null)} />
 
           {/* Route overlay card */}
           {selectedTrip && routeInfo && (
             <div
-              className="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-white rounded-2xl shadow-2xl p-4 border border-slate-200 z-10 w-[340px] pointer-events-auto"
+              className="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl dark:shadow-none p-5 border border-gray-200 dark:border-slate-700 z-10 w-[340px] pointer-events-auto transition-colors duration-200"
               style={{ animation: 'fade-in-up 0.2s ease-out' }}
               onClick={e => e.stopPropagation()}
             >
-              <div className="flex justify-between items-center mb-3">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                  Détails du Trajet
+              <div className="flex justify-between items-center mb-4">
+                <p className="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest bg-gray-100 dark:bg-slate-800 px-2 py-1 rounded">
+                  Itinéraire sélectionné
                 </p>
                 <button
                   onClick={() => setSelectedTrip(null)}
-                  className="text-slate-400 hover:text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-full w-6 h-6 flex items-center justify-center transition-colors"
+                  className="text-gray-400 dark:text-slate-500 hover:text-gray-900 dark:hover:text-white bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full w-7 h-7 flex items-center justify-center transition-colors"
                 >
-                  <span className="material-symbols-outlined text-sm">close</span>
+                  <span className="material-symbols-outlined text-sm font-bold">close</span>
                 </button>
               </div>
-              <div className="flex items-center justify-between mb-4">
+              
+              <div className="flex items-center justify-between mb-5">
                 <div className="text-center w-[85px]">
-                  <p className="text-xl font-black text-slate-900">{routeInfo.departureTime}</p>
-                  <div className="flex items-center gap-1.5 mt-1 justify-center">
-                    <span className="w-2.5 h-2.5 rounded-full bg-brand-green" />
-                    <span className="text-xs font-bold text-slate-600 truncate">
+                  <p className="text-2xl font-black text-gray-900 dark:text-white">{routeInfo.departureTime}</p>
+                  <div className="flex items-center gap-1 mt-1 justify-center">
+                    <span className="w-2.5 h-2.5 rounded-full border border-brand-green bg-brand-green/20" />
+                    <span className="text-xs font-bold text-gray-600 dark:text-slate-300 truncate max-w-[60px]">
                       {selectedTrip.from_city}
                     </span>
                   </div>
                 </div>
+                
                 <div className="flex-1 flex flex-col items-center justify-center px-1">
-                  <span className="material-symbols-outlined text-brand-green text-lg">local_taxi</span>
-                  <p className="text-[10px] font-bold text-slate-500 mt-1 whitespace-nowrap">
-                    ~{formatDuration(routeInfo.duration)}
-                  </p>
+                  <span className="material-symbols-outlined text-brand-green text-xl mb-1">directions_car</span>
+                  <div className="w-full h-px bg-gradient-to-r from-transparent via-gray-300 dark:via-slate-600 to-transparent relative">
+                     <span className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white dark:bg-slate-900 px-1 text-[10px] font-bold text-gray-500 dark:text-slate-400 whitespace-nowrap">
+                        {formatDuration(routeInfo.duration)}
+                     </span>
+                  </div>
                 </div>
+                
                 <div className="text-center w-[85px]">
-                  <p className="text-xl font-black text-brand-green">{routeInfo.arrivalTime}</p>
-                  <div className="flex items-center gap-1.5 mt-1 justify-center">
-                    <span className="w-2.5 h-2.5 rounded-full bg-brand-orange" />
-                    <span className="text-xs font-bold text-slate-600 truncate">
+                  <p className="text-2xl font-black text-gray-400 dark:text-slate-500">{routeInfo.arrivalTime}</p>
+                  <div className="flex items-center gap-1 mt-1 justify-center">
+                    <span className="w-2.5 h-2.5 rounded-full border border-gray-400 dark:border-slate-500 bg-gray-200 dark:bg-slate-700" />
+                    <span className="text-xs font-bold text-gray-600 dark:text-slate-300 truncate max-w-[60px]">
                       {selectedTrip.to_city}
                     </span>
                   </div>
                 </div>
               </div>
-              <div className="bg-slate-50 rounded-xl py-2 flex items-center justify-center gap-3 border border-slate-100 mb-3">
-                <span className="font-bold text-brand-orange text-lg">
-                  {selectedTrip.price_per_seat} DA
-                </span>
-                <span className="h-4 w-px bg-slate-300" />
-                <span className="text-[10px] uppercase font-bold text-slate-500">
-                  ~{(routeInfo.distance / 1000).toFixed(0)} km
-                </span>
+              
+              <div className="flex gap-2">
+                  <div className="flex-1 bg-gray-50 dark:bg-slate-800/80 rounded-xl p-3 flex flex-col items-center justify-center border border-gray-100 dark:border-slate-700/50">
+                    <span className="text-[10px] uppercase font-bold text-gray-400 dark:text-slate-500 mb-0.5">Prix</span>
+                    <span className="font-black text-gray-900 dark:text-white text-sm">{selectedTrip.price_per_seat} DA</span>
+                  </div>
+                  <div className="flex-1 bg-gray-50 dark:bg-slate-800/80 rounded-xl p-3 flex flex-col items-center justify-center border border-gray-100 dark:border-slate-700/50">
+                    <span className="text-[10px] uppercase font-bold text-gray-400 dark:text-slate-500 mb-0.5">Distance</span>
+                    <span className="font-black text-gray-900 dark:text-white text-sm">{(routeInfo.distance / 1000).toFixed(0)} km</span>
+                  </div>
               </div>
+              
               <button
-                onClick={() => navigate(`/trips/${selectedTrip.id}`)}
-                className="w-full py-2.5 bg-brand-green hover:bg-green-700 text-white font-bold rounded-xl transition-colors shadow-sm cursor-pointer"
+                onClick={() => navigate(`/passenger/trips/${selectedTrip.id}`)}
+                className="w-full mt-4 py-3 bg-brand-green hover:bg-brand-dark text-white font-bold text-sm rounded-xl transition-all shadow-lg shadow-brand-green/20 hover:shadow-brand-green/30 active:scale-[0.98] flex items-center justify-center gap-2"
               >
-                Réserver ce trajet
+                Réservation <span className="material-symbols-outlined text-sm font-bold">arrow_forward</span>
               </button>
             </div>
           )}

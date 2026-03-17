@@ -11,7 +11,7 @@
 
 @layer base {
   body {
-    @apply font-sans antialiased text-slate-800 dark:text-slate-100 bg-background-light dark:bg-background-dark transition-colors duration-300;
+    @apply font-sans antialiased text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-950 transition-colors duration-300;
   }
 }
 
@@ -147,16 +147,15 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  @apply bg-transparent dark:bg-transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 3px;
+  @apply bg-slate-300 dark:bg-slate-700 rounded-full;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  @apply bg-slate-400 dark:bg-slate-600;
 }
 
 .mapcn-bg {
@@ -164,5 +163,5 @@
 }
 
 .mapcn-pattern {
-  @apply fixed inset-0 z-0 pointer-events-none zellige-pattern opacity-100 h-full w-full;
+  @apply fixed inset-0 z-0 pointer-events-none zellige-pattern opacity-100 dark:opacity-10 h-full w-full transition-opacity duration-300;
 }
