@@ -4,7 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, wit
 import { IdCard, ScanFace, CheckCircle2 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useVerification } from '../../hooks/useVerification';
+import { useVerificationV2 } from '../../hooks/useVerificationV2';
 import { useAuthStore } from '../../store/authStore';
 import { colors, shadows, radius, typography, spacing, animation as animations } from '../../constants/theme';
 import { useHaptics } from '../../hooks/useHaptics';
@@ -43,7 +43,8 @@ const InfoCard: React.FC<{ title: string; subtitle: string; icon: React.ReactNod
 
 export const VerificationIntroScreen = () => {
     const navigation = useNavigation<NavProp>();
-    const { startVerification, isLoading } = useVerification();
+    const { startVerification } = useVerificationV2();
+    const [isLoading, setIsLoading] = React.useState(false);
     const setHasSkippedVerification = useAuthStore(state => state.setHasSkippedVerification);
     const { triggerLight, triggerMedium } = useHaptics();
 
@@ -68,11 +69,14 @@ export const VerificationIntroScreen = () => {
     const handleContinue = async () => {
         triggerMedium();
         buttonScale.value = withSequence(withSpring(0.95), withSpring(1));
+        setIsLoading(true);
         try {
             await startVerification();
             navigation.navigate('IDCardCapture');
         } catch (e) {
             // Error is handled in the hook
+        } finally {
+            setIsLoading(false);
         }
     };
 

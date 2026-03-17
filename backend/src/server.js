@@ -134,8 +134,8 @@ if (isProduction) {
 app.use(cors(corsOptions));
 
 // Body parsing
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 // GLOBAL DEBUG LOGGER (After body parsing)
 app.use((req, res, next) => {
@@ -173,7 +173,12 @@ const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         let dir = 'uploads/general/';
         if (file.fieldname.includes('vehicle')) dir = 'uploads/vehicles/';
-        if (file.fieldname.includes('identity') || file.fieldname.includes('license')) dir = 'uploads/verifications/';
+        if (
+            file.fieldname.includes('identity') ||
+            file.fieldname.includes('license') ||
+            file.fieldname.includes('cin') ||
+            file.fieldname.includes('liveness')
+        ) dir = 'uploads/verifications/';
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         cb(null, dir);
     },
@@ -185,13 +190,14 @@ const storage = multer.diskStorage({
 
 const upload = multer({
     storage,
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: { fileSize: 50 * 1024 * 1024 }, // 50MB — covers liveness videos
     fileFilter: (req, file, cb) => {
-        const filetypes = /jpeg|jpg|png|webp/;
-        const mimetype = filetypes.test(file.mimetype);
-        const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-        if (mimetype && extname) return cb(null, true);
-        cb(new Error('Only images are allowed!'));
+        const imageTypes = /jpeg|jpg|png|webp/;
+        const videoTypes = /mp4|mov|mpeg|quicktime/;
+        const imageOk = imageTypes.test(file.mimetype) && imageTypes.test(path.extname(file.originalname).toLowerCase());
+        const videoOk = (videoTypes.test(file.mimetype) || file.mimetype === 'video/mp4') && videoTypes.test(path.extname(file.originalname).toLowerCase());
+        if (imageOk || videoOk) return cb(null, true);
+        cb(new Error('Only images (jpeg/png/webp) and videos (mp4/mov) are allowed!'));
     },
 });
 

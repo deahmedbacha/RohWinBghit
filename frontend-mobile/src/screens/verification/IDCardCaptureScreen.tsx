@@ -1,10 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions, SafeAreaView, ActivityIndicator } from 'react-native';
-import { Camera, CameraType, CameraView, useCameraPermissions } from 'expo-camera';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { ChevronLeft, Camera as CameraIcon, CheckCircle2, RefreshCcw } from 'lucide-react-native';
+import React, { useState, useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions, SafeAreaView } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useNavigation } from '@react-navigation/native';
+import { ChevronLeft, RefreshCcw } from 'lucide-react-native';
 import { Button } from '../../components/common/Button';
-import { useVerification } from '../../hooks/useVerification';
+import { useAuthStore } from '../../store/authStore';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 const { width } = Dimensions.get('window');
@@ -18,11 +18,11 @@ export const IDCardCaptureScreen = () => {
     const [permission, requestPermission] = useCameraPermissions();
     const [step, setStep] = useState<'front' | 'back'>('front');
     const [frontUri, setFrontUri] = useState<string | null>(null);
-    const [backUri, setBackUri] = useState<string | null>(null);
     const [previewUri, setPreviewUri] = useState<string | null>(null);
 
     const cameraRef = useRef<CameraView>(null);
-    const { uploadIdDocuments, isLoading } = useVerification();
+    const user = useAuthStore(state => state.user);
+    const role = user?.role || 'passenger';
 
     if (!permission) {
         return <View style={styles.container} />; // loading
@@ -39,7 +39,10 @@ export const IDCardCaptureScreen = () => {
 
     const handleCapture = async () => {
         if (cameraRef.current) {
-            const photo = await cameraRef.current.takePictureAsync({ quality: 0.8 });
+            const photo = await cameraRef.current.takePictureAsync({
+                quality: 0.85,
+                skipProcessing: false,
+            });
             setPreviewUri(photo.uri);
         }
     };
@@ -54,14 +57,11 @@ export const IDCardCaptureScreen = () => {
             setPreviewUri(null);
             setStep('back');
         } else {
-            setBackUri(previewUri);
-            // Both captured, proceed to upload
-            try {
-                await uploadIdDocuments(frontUri!, previewUri!, 'ID_PENDING_OCR');
-                navigation.navigate('FaceCapture');
-            } catch (e) {
-                // error handled by hook
-            }
+            navigation.navigate('LivenessCapture', {
+                cinRectoUri: frontUri!,
+                cinVersoUri: previewUri,
+                role: role // Use the actual user role
+            });
         }
     };
 
@@ -81,14 +81,13 @@ export const IDCardCaptureScreen = () => {
                     <View style={styles.actionCard}>
                         <Text style={styles.actionTitle}>Photo claire et lisible ?</Text>
                         <View style={styles.btnRow}>
-                            <TouchableOpacity style={styles.retakeBtn} onPress={handleRetake} disabled={isLoading}>
+                            <TouchableOpacity style={styles.retakeBtn} onPress={handleRetake}>
                                 <RefreshCcw size={20} color="#64748B" />
                                 <Text style={styles.retakeText}>Reprendre</Text>
                             </TouchableOpacity>
                             <Button
-                                title={step === 'front' ? "Confirmer le recto" : "Confirmer et Upload"}
+                                title={step === 'front' ? "Confirmer le recto" : "Confirmer et Suivant"}
                                 onPress={handleConfirm}
-                                loading={isLoading}
                                 style={{ flex: 1, paddingVertical: 14 }}
                             />
                         </View>
@@ -108,6 +107,11 @@ export const IDCardCaptureScreen = () => {
                             <Text style={styles.overlayText}>
                                 {step === 'front' ? 'Placez le RECTO de votre carte' : 'Placez le VERSO de votre carte'}
                             </Text>
+                            {step === 'back' && (
+                                <Text style={styles.overlaySubtitle}>
+                                    Nécessaire pour vérifier votre adresse et la validité
+                                </Text>
+                            )}
                         </View>
 
                         <View style={[styles.targetFrame, { width: FRAME_WIDTH, height: FRAME_HEIGHT }]}>
@@ -157,24 +161,31 @@ const styles = StyleSheet.create({
     },
     frameInstruction: {
         position: 'absolute',
-        top: '15%',
-        backgroundColor: 'rgba(0,0,0,0.7)',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
+        top: '12%',
+        backgroundColor: 'rgba(0,0,0,0.8)',
+        paddingHorizontal: 20,
+        paddingVertical: 12,
+        borderRadius: 16,
+        alignItems: 'center',
+        width: '80%',
     },
     overlayText: {
         color: '#FFF',
-        fontSize: 16,
-        fontFamily: 'Inter-SemiBold'
+        fontSize: 17,
+        fontFamily: 'Inter-Bold',
+        textAlign: 'center'
+    },
+    overlaySubtitle: {
+        color: '#10B981',
+        fontSize: 13,
+        fontFamily: 'Inter-Medium',
+        marginTop: 6,
+        textAlign: 'center'
     },
     targetFrame: {
         borderWidth: 2,
         borderColor: 'transparent',
-        backgroundColor: 'transparent', // Clear center
-        shadowColor: '#000',
-        shadowOpacity: 0.8,
-        shadowRadius: 100,
+        backgroundColor: 'transparent',
     },
     corner: { position: 'absolute', width: 40, height: 40, borderColor: '#10B981', borderWidth: 4 },
     tl: { top: 0, left: 0, borderRightWidth: 0, borderBottomWidth: 0, borderTopLeftRadius: 16 },
