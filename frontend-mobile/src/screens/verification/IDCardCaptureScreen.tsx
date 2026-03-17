@@ -33,75 +33,12 @@ export const IDCardCaptureScreen = () => {
     const role = user?.role || 'passenger';
 
     // ─────────────────────────────────────────────────────────────────
-    // Real-time API Polling (Recto only)
+    // Real-time Validation
     // ─────────────────────────────────────────────────────────────────
     useEffect(() => {
-        if (previewUri || isCapturing) return;
-
-        if (step === 'back') {
-            // Le verso n'a pas de visage, validation immédiate (ou manuelle)
-            setCardStatus('good');
-            return;
-        }
-
-        setCardStatus('idle');
-        let isPolling = true;
-
-        const pollDetection = async () => {
-            if (!isPolling || !cameraRef.current || isCapturing || previewUri || step !== 'front') return;
-
-            try {
-                const photo = await cameraRef.current.takePictureAsync({
-                    quality: 0.2, // Très basse qualité juste pour la détection
-                    skipProcessing: true,
-                });
-
-                if (!photo) return;
-
-                const formData = new FormData();
-                formData.append('image', {
-                    uri: photo.uri,
-                    name: 'frame.jpg',
-                    type: 'image/jpeg'
-                } as any);
-
-                const token = useAuthStore.getState().accessToken;
-                const response = await fetch(`${API_URL}/verification/detect-face`, {
-                    method: 'POST',
-                    headers: { 'Authorization': `Bearer ${token}` },
-                    body: formData
-                });
-
-                if (response.ok && isPolling) {
-                    const data = await response.json();
-                    const result = data.data || data;
-
-                    if (!result.faceDetected) {
-                        setCardStatus('idle');
-                    } else if (!result.isCentered) {
-                        setCardStatus('bad_angle');
-                    } else if (!result.isCloseEnough) {
-                        setCardStatus('too_far');
-                    } else {
-                        setCardStatus('good');
-                    }
-                }
-            } catch (e) {
-                // Silently ignore network errors during background polling
-            }
-
-            if (isPolling) {
-                 // Polling toutes les 1.5s
-                setTimeout(pollDetection, 1500);
-            }
-        };
-
-        const timeoutId = setTimeout(pollDetection, 1000);
-
-        return () => {
-            isPolling = false;
-            clearTimeout(timeoutId);
-        };
+        // Pour l'instant, validation visuelle locale uniquement (UX)
+        // Les envois continus de takePictureAsync bloquent le thread caméra sur Android
+        setCardStatus('good');
     }, [step, isCapturing, previewUri]);
 
 
@@ -121,14 +58,13 @@ export const IDCardCaptureScreen = () => {
     }
 
     const handleCapture = async () => {
-        if (!cameraRef.current || isCapturing || cardStatus !== 'good') return;
+        if (!cameraRef.current || isCapturing) return; // Autoriser la capture
         
         setIsCapturing(true);
         try {
             const photo = await cameraRef.current.takePictureAsync({
                 quality: 0.95, // Haute qualité pour l'IA et l'OCR
-                skipProcessing: false,
-                exif: true,
+                skipProcessing: true, // IMPORTANT pour ne pas bloquer
             });
             if (photo) setPreviewUri(photo.uri);
         } catch (e) {
