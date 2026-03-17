@@ -1,84 +1,78 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions, SafeAreaView } from 'react-native';
+import React, { useState, useRef, useCallback } from 'react';
+import {
+  View, Text, TouchableOpacity, StyleSheet,
+  Dimensions, SafeAreaView, Image, Alert
+} from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useNavigation } from '@react-navigation/native';
-import { ChevronLeft, RefreshCcw } from 'lucide-react-native';
-import { Button } from '../../components/common/Button';
-import { useAuthStore } from '../../store/authStore';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { API_URL } from '../../constants/config';
+import { useAuthStore } from '../../store/authStore';
+import { ChevronLeft } from 'lucide-react-native';
 
-const { width: SCREEN_W } = Dimensions.get('window');
-const FRAME_W = SCREEN_W * 0.85;
-const FRAME_H = FRAME_W * 0.63; // ratio exact CIN algérienne (85.6×54mm)
+const { width: W, height: H } = Dimensions.get('window');
 
-const CORNER_SIZE = 24;
-const CORNER_THICKNESS = 4;
+// Ratio exact CIN algérienne : 85.6mm × 54mm
+const FRAME_W = W * 0.85;
+const FRAME_H = FRAME_W * (54 / 85.6); // = 0.631
 
-type CardStatus = 'idle' | 'good' | 'too_far' | 'bad_angle';
+type CardStatus = 'idle' | 'good' | 'too_far' | 'bad_angle' | 'no_card';
+type ScreenMode = 'capture' | 'preview';
 type NavProp = NativeStackNavigationProp<any>;
 
 export const IDCardCaptureScreen = () => {
     const navigation = useNavigation<NavProp>();
     const [permission, requestPermission] = useCameraPermissions();
+
     const [step, setStep] = useState<'front' | 'back'>('front');
+    const [mode, setMode] = useState<ScreenMode>('capture');
+    
+    // Pour l'UX fluide sans bloquer la caméra Android, on force le statut à 'good' 
+    // afin que l'utilisateur puisse prendre la photo quand il se sent prêt, guidé par le cadre.
+    const [status, setStatus] = useState<CardStatus>('good'); 
+    
     const [frontUri, setFrontUri] = useState<string | null>(null);
     const [previewUri, setPreviewUri] = useState<string | null>(null);
-    
     const [isCapturing, setIsCapturing] = useState(false);
-    const [cardStatus, setCardStatus] = useState<CardStatus>('idle');
 
     const cameraRef = useRef<CameraView>(null);
     const user = useAuthStore(state => state.user);
     const role = user?.role || 'passenger';
 
-    // ─────────────────────────────────────────────────────────────────
-    // Real-time Validation
-    // ─────────────────────────────────────────────────────────────────
-    useEffect(() => {
-        // Pour l'instant, validation visuelle locale uniquement (UX)
-        // Les envois continus de takePictureAsync bloquent le thread caméra sur Android
-        setCardStatus('good');
-    }, [step, isCapturing, previewUri]);
-
-
-    if (!permission) {
-        return <View style={styles.container} />; // loading
-    }
-
-    if (!permission.granted) {
-        return (
-            <SafeAreaView style={styles.container}>
-                <View style={styles.permissionContainer}>
-                    <Text style={styles.permissionText}>Nous avons besoin d'accéder à votre caméra pour la vérification.</Text>
-                    <Button title="Autoriser la caméra" onPress={requestPermission} />
-                </View>
-            </SafeAreaView>
-        );
-    }
-
-    const handleCapture = async () => {
-        if (!cameraRef.current || isCapturing) return; // Autoriser la capture
-        
+    // ── Capture ──────────────────────────────────────────────────────────────
+    const capture = useCallback(async () => {
+        if (!cameraRef.current || isCapturing) return;
         setIsCapturing(true);
+
         try {
             const photo = await cameraRef.current.takePictureAsync({
-                quality: 0.95, // Haute qualité pour l'IA et l'OCR
-                skipProcessing: true, // IMPORTANT pour ne pas bloquer
+                quality: 0.95, // haute qualité pour InsightFace
+                skipProcessing: true,
+                exif: true,
             });
-            if (photo) setPreviewUri(photo.uri);
+            if (photo) {
+                setPreviewUri(photo.uri);
+                setMode('preview');
+            }
         } catch (e) {
-            console.error('[IDCardScanner] capture error:', e);
+            Alert.alert('Erreur', 'Impossible de capturer. Réessayez.');
         } finally {
             setIsCapturing(false);
         }
-    };
+    }, [isCapturing]);
 
-    const handleConfirm = () => {
+    // ── Reprendre ────────────────────────────────────────────────────────────
+    const retake = useCallback(() => {
+        setPreviewUri(null);
+        setMode('capture');
+    }, []);
+
+    // ── Confirmer ────────────────────────────────────────────────────────────
+    const confirm = useCallback(() => {
         if (step === 'front') {
             setFrontUri(previewUri);
             setPreviewUri(null);
             setStep('back');
+            setMode('capture');
         } else {
             navigation.navigate('LivenessCapture', {
                 cinRectoUri: frontUri!,
@@ -86,270 +80,315 @@ export const IDCardCaptureScreen = () => {
                 role: role
             });
         }
-    };
+    }, [step, previewUri, frontUri, navigation, role]);
 
-    const frameColor = {
-        idle:      '#FFFFFF',
-        good:      '#00FF88',  // Vert = parfait
-        too_far:   '#FF9500',  // Orange = trop loin
-        bad_angle: '#FF3B30',  // Rouge = mauvais angle
-    }[cardStatus];
+    // ── Config UI selon status ───────────────────────────────────────────────
+    const statusConfig = {
+        idle:      { color: '#FFFFFF', msg: step === 'front' ? 'Placez le recto de la CIN' : 'Placez le verso de la CIN' },
+        good:      { color: '#00FF88', msg: 'Parfait — appuyez pour capturer' },
+        too_far:   { color: '#FF9500', msg: 'Rapprochez la carte' },
+        bad_angle: { color: '#FF3B30', msg: 'Tenez la carte bien droite' },
+        no_card:   { color: '#FF3B30', msg: 'Aucune carte détectée' },
+    }[status];
 
-    const statusMessage = {
-        idle:      step === 'front' ? 'Placez le RECTO et centrez le visage' : 'Centrez le VERSO de la carte',
-        good:      'Parfait — appuyez pour capturer',
-        too_far:   'Rapprochez la carte',
-        bad_angle: 'Tenez la carte bien droite',
-    }[cardStatus];
+    const canCapture = status === 'good' && !isCapturing;
 
-    const canCapture = cardStatus === 'good' && !isCapturing;
+    // ── Permissions ──────────────────────────────────────────────────────────
+    if (!permission?.granted) {
+        return (
+            <SafeAreaView style={styles.center}>
+                <Text style={styles.permTitle}>Permission caméra requise</Text>
+                <TouchableOpacity style={styles.permBtn} onPress={requestPermission}>
+                    <Text style={styles.permBtnText}>Autoriser</Text>
+                </TouchableOpacity>
+            </SafeAreaView>
+        );
+    }
 
+    // ── MODE PREVIEW ─────────────────────────────────────────────────────────
+    if (mode === 'preview' && previewUri) {
+        return (
+            <View style={styles.root}>
+                <SafeAreaView style={styles.previewHeader}>
+                    <Text style={styles.headerTitle}>
+                        {step === 'front' ? 'Recto CIN' : 'Verso CIN'}
+                    </Text>
+                    <Text style={styles.headerStep}>
+                        {step === 'front' ? '1/2' : '2/2'}
+                    </Text>
+                </SafeAreaView>
+
+                {/* Photo capturée en plein écran */}
+                <Image
+                    source={{ uri: previewUri }}
+                    style={styles.previewImage}
+                    resizeMode="contain"
+                />
+
+                {/* Checklist visuelle */}
+                <View style={styles.checklistBox}>
+                    <Text style={styles.checklistTitle}>Photo claire et lisible ?</Text>
+                    <View style={styles.checklistRow}>
+                        <CheckItem label="Carte entière visible" />
+                        <CheckItem label="Texte lisible" />
+                        <CheckItem label="Pas de reflet" />
+                    </View>
+                </View>
+
+                {/* Actions */}
+                <View style={styles.previewActions}>
+                    <TouchableOpacity style={styles.retakeBtn} onPress={retake}>
+                        <Text style={styles.retakeBtnText}>↺  Reprendre</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.confirmBtn} onPress={confirm}>
+                        <Text style={styles.confirmBtnText}>
+                            Confirmer {step === 'front' ? 'le recto' : 'le verso'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    }
+
+    // ── MODE CAPTURE ─────────────────────────────────────────────────────────
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                    <ChevronLeft color="#0F172A" size={24} />
+        <View style={styles.root}>
+            <CameraView
+                ref={cameraRef}
+                style={StyleSheet.absoluteFill}
+                facing="back"
+            />
+
+            {/* Overlay sombre — 4 bandes autour du cadre calculé statiquement */}
+            <View style={[styles.overlay, { top: 0, height: (H - FRAME_H) / 2 - 20 }]} />
+            <View style={[styles.overlay, { bottom: 0, top: (H + FRAME_H) / 2 - 20 }]} />
+            <View style={[styles.overlay, {
+                top: (H - FRAME_H) / 2 - 20,
+                height: FRAME_H,
+                left: 0, width: (W - FRAME_W) / 2,
+            }]} />
+            <View style={[styles.overlay, {
+                top: (H - FRAME_H) / 2 - 20,
+                height: FRAME_H,
+                right: 0, width: (W - FRAME_W) / 2,
+            }]} />
+
+            {/* Cadre avec coins */}
+            <View style={[styles.frame, {
+                width: FRAME_W,
+                height: FRAME_H,
+                top: (H - FRAME_H) / 2 - 20,
+                left: (W - FRAME_W) / 2,
+                borderColor: statusConfig.color,
+            }]}>
+                {/* Coins guides */}
+                <Corner pos="TL" color={statusConfig.color} />
+                <Corner pos="TR" color={statusConfig.color} />
+                <Corner pos="BL" color={statusConfig.color} />
+                <Corner pos="BR" color={statusConfig.color} />
+
+                {/* Zone visage (gauche de la CIN) (Uniquement pour le recto) */}
+                {step === 'front' && (
+                    <View style={styles.faceHint}>
+                        <View style={[styles.faceHintBox, { borderColor: statusConfig.color === '#FFFFFF' ? 'rgba(255,255,255,0.3)' : statusConfig.color }]} />
+                        <Text style={[styles.faceHintLabel, { color: statusConfig.color === '#FFFFFF' ? 'rgba(255,255,255,0.6)' : statusConfig.color }]}>photo</Text>
+                    </View>
+                )}
+            </View>
+
+            {/* Header */}
+            <SafeAreaView style={styles.headerContainer}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                    <ChevronLeft color="#FFFFFF" size={28} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>
                     {step === 'front' ? 'Recto CIN' : 'Verso CIN'}
                 </Text>
-                <Text style={styles.stepText}>{step === 'front' ? '1/2' : '2/2'}</Text>
+                <Text style={styles.headerStep}>
+                    {step === 'front' ? '1/2' : '2/2'}
+                </Text>
+            </SafeAreaView>
+
+            {/* Status badge */}
+            <View style={[styles.statusBadge, { borderColor: `${statusConfig.color}66` }]}>
+                <View style={[styles.statusDot, { backgroundColor: statusConfig.color }]} />
+                <Text style={[styles.statusMsg, { color: statusConfig.color }]}>
+                    {statusConfig.msg}
+                </Text>
             </View>
 
-            {previewUri ? (
-                <View style={styles.previewContainer}>
-                    <Image source={{ uri: previewUri }} style={styles.previewImage} />
-                    <View style={styles.actionCard}>
-                        <Text style={styles.actionTitle}>Photo claire et lisible ?</Text>
-                        <View style={styles.btnRow}>
-                            <TouchableOpacity style={styles.retakeBtn} onPress={() => setPreviewUri(null)}>
-                                <RefreshCcw size={20} color="#64748B" />
-                                <Text style={styles.retakeText}>Reprendre</Text>
-                            </TouchableOpacity>
-                            <Button
-                                title={step === 'front' ? "Confirmer le recto" : "Confirmer et Suivant"}
-                                onPress={handleConfirm}
-                                style={{ flex: 1, paddingVertical: 14 }}
-                            />
-                        </View>
-                    </View>
-                </View>
-            ) : (
-                <View style={styles.cameraContainer}>
-                    <CameraView ref={cameraRef} style={StyleSheet.absoluteFillObject} facing="back" />
-                    
-                    {/* Dark Overlays & Custom Target Frame */}
-                    <View style={styles.overlayWrapper}>
-                        {/* Top Overlay */}
-                        <View style={styles.overlayTop}>
-                            {step === 'back' && (
-                                <Text style={styles.overlayHintText}>
-                                    Nécessaire pour vérifier votre adresse et la validité de la carte.
-                                </Text>
-                            )}
-                        </View>
+            {/* Conseil lumière */}
+            <View style={styles.tipsBox}>
+                <Text style={styles.tipsText}>
+                    💡 Fond uni · Bonne lumière · Carte à plat
+                </Text>
+            </View>
 
-                        {/* Middle Row with side overlays and transparent hole */}
-                        <View style={{ flexDirection: 'row', height: FRAME_H }}>
-                            <View style={styles.overlaySide} />
-                            
-                            <View style={[styles.frame, { borderColor: frameColor, width: FRAME_W }]}>
-                                {/* Coins */}
-                                <View style={[styles.corner, styles.cornerTL]} />
-                                <View style={[styles.corner, styles.cornerTR]} />
-                                <View style={[styles.corner, styles.cornerBL]} />
-                                <View style={[styles.corner, styles.cornerBR]} />
-
-                                {/* Cadre Visage (Indicateur visuel pour le recto) */}
-                                {step === 'front' && (
-                                    <View style={[styles.faceZone, { borderColor: frameColor === '#FFFFFF' ? 'rgba(255,255,255,0.35)' : frameColor }]}>
-                                        <Text style={[styles.faceZoneText, { color: frameColor === '#FFFFFF' ? 'rgba(255,255,255,0.7)' : frameColor }]}>visage</Text>
-                                    </View>
-                                )}
-                            </View>
-
-                            <View style={styles.overlaySide} />
-                        </View>
-
-                        {/* Bottom Overlay with Status Badge */}
-                        <View style={styles.overlayBottom}>
-                            <View style={[styles.statusBadge, { borderColor: frameColor }]}>
-                                <View style={[styles.statusDot, { backgroundColor: frameColor }]} />
-                                <Text style={[styles.statusText, { color: frameColor }]}>{statusMessage}</Text>
-                            </View>
-                        </View>
-                    </View>
-
-                    {/* Bottom Action Area */}
-                    <View style={styles.bottomActions}>
-                        <TouchableOpacity
-                            style={[
-                                styles.captureBtnInner,
-                                canCapture ? { borderColor: frameColor } : { borderColor: '#475569' }
-                            ]}
-                            onPress={handleCapture}
-                            disabled={!canCapture}
-                            activeOpacity={0.8}
-                        >
-                            <View style={[
-                                styles.captureBtnCore,
-                                canCapture ? { backgroundColor: frameColor } : { backgroundColor: '#334155' }
-                            ]} />
-                        </TouchableOpacity>
-                        <Text style={[styles.captureHint, !canCapture && { color: '#64748B' }]}>
-                            {isCapturing ? 'Capture...' : 'Appuyez pour capturer'}
-                        </Text>
-                    </View>
-                </View>
-            )}
-        </SafeAreaView>
+            {/* Bouton capture */}
+            <View style={styles.bottomBar}>
+                <TouchableOpacity
+                    style={[styles.captureBtn, !canCapture && styles.captureBtnOff]}
+                    onPress={capture}
+                    disabled={!canCapture}
+                    activeOpacity={0.85}
+                >
+                    <Text style={[styles.captureBtnText, !canCapture && styles.captureBtnTextOff]}>
+                        {isCapturing ? 'Capture...' : '📸  Capturer la carte'}
+                    </Text>
+                </TouchableOpacity>
+            </View>
+        </View>
     );
 };
 
+// ── Composant coin ─────────────────────────────────────────────────────────────
+function Corner({ pos, color }: { pos: 'TL' | 'TR' | 'BL' | 'BR'; color: string }) {
+    const s = 18;
+    const t = 3;
+    const base: any = { position: 'absolute', width: s, height: s };
+    const posStyle: any = {
+        TL: { top: -t, left: -t, borderTopWidth: t, borderLeftWidth: t, borderTopLeftRadius: 8 },
+        TR: { top: -t, right: -t, borderTopWidth: t, borderRightWidth: t, borderTopRightRadius: 8 },
+        BL: { bottom: -t, left: -t, borderBottomWidth: t, borderLeftWidth: t, borderBottomLeftRadius: 8 },
+        BR: { bottom: -t, right: -t, borderBottomWidth: t, borderRightWidth: t, borderBottomRightRadius: 8 },
+    }[pos];
+    return <View style={[base, posStyle, { borderColor: color }]} />;
+}
+
+// ── Composant check item ───────────────────────────────────────────────────────
+function CheckItem({ label }: { label: string }) {
+    return (
+        <View style={styles.checkItem}>
+            <View style={styles.checkIcon}>
+                <Text style={styles.checkIconText}>✓</Text>
+            </View>
+            <Text style={styles.checkLabel}>{label}</Text>
+        </View>
+    );
+}
+
+// ── Styles ─────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#FFFFFF' },
-    permissionContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-    permissionText: { fontSize: 16, marginBottom: 20, textAlign: 'center', color: '#0F172A', fontFamily: 'Inter-Medium' },
+    root: { flex: 1, backgroundColor: '#000' },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' },
 
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 16,
-        justifyContent: 'space-between',
-        backgroundColor: '#FFFFFF',
-        zIndex: 10
-    },
-    backBtn: { padding: 8 },
-    headerTitle: { fontSize: 18, fontFamily: 'Inter-Bold', color: '#0F172A' },
-    stepText: { fontSize: 16, fontFamily: 'Inter-SemiBold', color: '#10B981' },
-
-    cameraContainer: { flex: 1, position: 'relative' },
-    
-    // ─── OVERLAYS ──────────────────────────────────────────────────────────
-    overlayWrapper: {
-        ...StyleSheet.absoluteFillObject,
-        justifyContent: 'center',
-    },
-    overlayTop: { 
-        flex: 1, 
-        backgroundColor: 'rgba(0,0,0,0.75)', 
-        justifyContent: 'flex-end', 
-        alignItems: 'center',
-        paddingBottom: 24
-    },
-    overlaySide: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)' },
-    overlayBottom: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', paddingTop: 24, alignItems: 'center' },
-    overlayHintText: {
-        color: '#10B981',
-        fontSize: 14,
-        fontFamily: 'Inter-Medium',
-        textAlign: 'center',
-        paddingHorizontal: 32,
+    overlay: {
+        position: 'absolute', left: 0, right: 0,
+        backgroundColor: 'rgba(0,0,0,0.62)',
     },
 
-    // ─── CADRE DE LA CARTE ─────────────────────────────────────────────────
     frame: {
-        borderWidth: 2, 
-        borderRadius: 12,
-        position: 'relative',
-        backgroundColor: 'transparent'
-    },
-    corner: {
         position: 'absolute',
-        width: CORNER_SIZE, 
-        height: CORNER_SIZE,
-    },
-    cornerTL: {
-        top: -CORNER_THICKNESS, left: -CORNER_THICKNESS,
-        borderTopWidth: CORNER_THICKNESS, borderLeftWidth: CORNER_THICKNESS,
-        borderColor: '#fff', borderTopLeftRadius: 12,
-    },
-    cornerTR: {
-        top: -CORNER_THICKNESS, right: -CORNER_THICKNESS,
-        borderTopWidth: CORNER_THICKNESS, borderRightWidth: CORNER_THICKNESS,
-        borderColor: '#fff', borderTopRightRadius: 12,
-    },
-    cornerBL: {
-        bottom: -CORNER_THICKNESS, left: -CORNER_THICKNESS,
-        borderBottomWidth: CORNER_THICKNESS, borderLeftWidth: CORNER_THICKNESS,
-        borderColor: '#fff', borderBottomLeftRadius: 12,
-    },
-    cornerBR: {
-        bottom: -CORNER_THICKNESS, right: -CORNER_THICKNESS,
-        borderBottomWidth: CORNER_THICKNESS, borderRightWidth: CORNER_THICKNESS,
-        borderColor: '#fff', borderBottomRightRadius: 12,
-    },
-    faceZone: {
-        position: 'absolute', 
-        left: 20, 
-        top: '15%',
-        width: 70, 
-        bottom: '20%',
-        borderWidth: 1.5,
-        borderRadius: 8, 
-        justifyContent: 'flex-end',
-        alignItems: 'center', 
-        paddingBottom: 6,
-    },
-    faceZoneText: {
-        fontSize: 10, 
-        fontFamily: 'Inter-Medium'
+        borderWidth: 2,
+        borderRadius: 10,
     },
 
-    // ─── STATUS BADGE ──────────────────────────────────────────────────────
+    // Zone photo sur la CIN
+    faceHint: {
+        position: 'absolute', left: 16, top: 20, bottom: 20,
+        width: 60, alignItems: 'center', justifyContent: 'flex-end',
+        paddingBottom: 8,
+    },
+    faceHintBox: {
+        position: 'absolute', inset: 0,
+        borderWidth: 1.5,
+        borderRadius: 6,
+    },
+    faceHintLabel: { fontSize: 10, fontFamily: 'Inter-Medium' },
+
+    // Header
+    headerContainer: {
+        position: 'absolute', top: 0, left: 0, right: 0,
+        flexDirection: 'row', alignItems: 'center',
+        paddingHorizontal: 16, paddingTop: 16, zIndex: 10
+    },
+    backBtn: { padding: 8, marginRight: 4 },
+    headerTitle: { flex: 1, color: '#fff', fontSize: 17, fontFamily: 'Inter-Bold', textAlign: 'center' },
+    headerStep: { color: '#00C47A', fontSize: 16, fontFamily: 'Inter-Bold', minWidth: 32, textAlign: 'right' },
+
+    // Status badge
     statusBadge: {
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        gap: 8,
-        backgroundColor: 'rgba(0,0,0,0.85)',
-        paddingHorizontal: 20, 
-        paddingVertical: 10,
-        borderRadius: 24, 
-        borderWidth: 1.5,
-    },
-    statusDot:  { width: 10, height: 10, borderRadius: 5 },
-    statusText: { fontSize: 14, fontFamily: 'Inter-SemiBold' },
-
-    // ─── ACTIONS (Bas) ─────────────────────────────────────────────────────
-    bottomActions: {
         position: 'absolute',
-        bottom: 0, width: '100%',
-        paddingBottom: 40,
-        paddingTop: 20,
-        alignItems: 'center',
-        backgroundColor: '#000000',
+        bottom: 140,
+        alignSelf: 'center',
+        flexDirection: 'row', alignItems: 'center', gap: 7,
+        backgroundColor: 'rgba(0,0,0,0.85)',
+        paddingHorizontal: 16, paddingVertical: 10,
+        borderRadius: 24, borderWidth: 1.5,
     },
-    captureBtnInner: {
-        width: 76, height: 76,
-        borderRadius: 38,
-        borderWidth: 4,
-        justifyContent: 'center', alignItems: 'center',
-        marginBottom: 12,
-        backgroundColor: '#000'
-    },
-    captureBtnCore: {
-        width: 58, height: 58,
-        borderRadius: 29,
-    },
-    captureHint: { color: '#FFFFFF', fontFamily: 'Inter-Medium', fontSize: 14 },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+    statusMsg: { fontSize: 14, fontFamily: 'Inter-SemiBold' },
 
-    // ─── PREVIEW ───────────────────────────────────────────────────────────
-    previewContainer: { flex: 1, backgroundColor: '#000' },
-    previewImage: { flex: 1, resizeMode: 'contain' },
-    actionCard: {
-        backgroundColor: '#FFF',
-        padding: 24,
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
+    // Tips
+    tipsBox: {
+        position: 'absolute', bottom: 106,
+        alignSelf: 'center',
     },
-    actionTitle: { fontSize: 18, fontFamily: 'Inter-Bold', color: '#0F172A', marginBottom: 20, textAlign: 'center' },
-    btnRow: { flexDirection: 'row', gap: 12 },
+    tipsText: { color: 'rgba(255,255,255,0.6)', fontSize: 12, fontFamily: 'Inter-Medium' },
+
+    // Bottom bar
+    bottomBar: {
+        position: 'absolute', bottom: 0, left: 0, right: 0,
+        paddingHorizontal: 20, paddingBottom: 40, paddingTop: 20,
+        backgroundColor: 'rgba(0,0,0,0.85)',
+    },
+    captureBtn: {
+        backgroundColor: '#00FF88', borderRadius: 16,
+        padding: 18, alignItems: 'center',
+    },
+    captureBtnOff: { backgroundColor: '#1e1e1e' },
+    captureBtnText: { color: '#000', fontFamily: 'Inter-Bold', fontSize: 18 },
+    captureBtnTextOff: { color: '#444' },
+
+    // Preview
+    previewHeader: {
+        flexDirection: 'row', alignItems: 'center',
+        paddingHorizontal: 24, paddingTop: 16, paddingBottom: 16,
+        backgroundColor: '#000',
+    },
+    previewImage: {
+        flex: 1, backgroundColor: '#111',
+    },
+    checklistBox: {
+        backgroundColor: '#fff',
+        paddingHorizontal: 20, paddingTop: 24, paddingBottom: 16,
+        borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    },
+    checklistTitle: {
+        fontSize: 18, fontFamily: 'Inter-Bold', color: '#0F172A',
+        marginBottom: 16, textAlign: 'center',
+    },
+    checklistRow: {
+        flexDirection: 'row', justifyContent: 'space-around',
+        marginBottom: 8,
+    },
+    checkItem: { alignItems: 'center', gap: 6 },
+    checkIcon: {
+        width: 28, height: 28, borderRadius: 14,
+        backgroundColor: '#10B981', justifyContent: 'center', alignItems: 'center',
+    },
+    checkIconText: { color: '#fff', fontSize: 14, fontFamily: 'Inter-Bold' },
+    checkLabel: { fontSize: 11, color: '#64748B', fontFamily: 'Inter-Medium', textAlign: 'center', maxWidth: 80 },
+
+    previewActions: {
+        flexDirection: 'row', gap: 12,
+        paddingHorizontal: 20, paddingBottom: 40, paddingTop: 16,
+        backgroundColor: '#fff',
+    },
     retakeBtn: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center', justifyContent: 'center',
-        borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12,
-        gap: 8, paddingVertical: 14
+        flex: 1, borderWidth: 1.5, borderColor: '#CBD5E1',
+        borderRadius: 16, padding: 16, alignItems: 'center',
+        flexDirection: 'row', justifyContent: 'center', gap: 6,
     },
-    retakeText: { color: '#64748B', fontFamily: 'Inter-SemiBold', fontSize: 16 }
+    retakeBtnText: { color: '#64748B', fontFamily: 'Inter-SemiBold', fontSize: 15 },
+    confirmBtn: {
+        flex: 2, backgroundColor: '#10B981',
+        borderRadius: 16, padding: 16, alignItems: 'center',
+    },
+    confirmBtnText: { color: '#fff', fontFamily: 'Inter-Bold', fontSize: 16 },
+
+    // Permissions
+    permTitle: { color: '#fff', fontSize: 18, fontFamily: 'Inter-Bold', marginBottom: 16 },
+    permBtn: { backgroundColor: '#10B981', paddingVertical: 14, paddingHorizontal: 24, borderRadius: 12 },
+    permBtnText: { color: '#fff', fontFamily: 'Inter-Bold', fontSize: 16 },
 });
