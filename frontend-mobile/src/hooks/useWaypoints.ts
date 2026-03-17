@@ -84,11 +84,18 @@ export const useWaypoints = ({ initialPrice, initialWaypoints = [], onWaypointsC
         recalculatePrices(reindexed, basePrice);
     }, [waypoints, basePrice, recalculatePrices]);
 
+    const resetWaypoints = useCallback(() => {
+        setWaypoints([]);
+        setBasePrice(initialPrice);
+        setIsRecalculating(false);
+    }, [initialPrice]);
+
     return {
         waypoints,
         addWaypoint,
         updateWaypoint,
         removeWaypoint,
+        resetWaypoints,
         isRecalculating,
     };
 };

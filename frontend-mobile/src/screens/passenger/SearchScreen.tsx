@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -12,13 +12,14 @@ import {
   ScrollView,
   SafeAreaView,
   Modal,
-  Text
+  Text,
+  Alert
 } from 'react-native';
 import Mapbox, { isMapboxAvailable, MapboxCameraRef, reverseGeocode } from '../../services/mapbox';
 import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import {
   MapPin, ArrowLeft, ArrowUpDown, ChevronRight,
@@ -40,6 +41,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { wilayasApi } from '../../services/api';
 import http from '../../services/http';
 import { WILAYAS } from '../../constants/wilayas';
+import { extractWilayaFromAddress } from '../../utils/extractWilaya';
 
 // On retire Google Maps API au profit de Mapbox Directions
 // EXPO_PUBLIC_MAPBOX_TOKEN est utilisé pour les services
@@ -109,7 +111,7 @@ const SearchScreen = () => {
     },
   });
 
-  // Get user location on mount
+  // Get user location on mount and pre-fill "From" field
   useEffect(() => {
     ; (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -118,8 +120,40 @@ const SearchScreen = () => {
       const coords: [number, number] = [loc.coords.longitude, loc.coords.latitude];
       setMapCenter(coords);
       setCurrentLoc(coords);
+      
+      // Pré-remplir la position de départ avec l'adresse exacte via Reverse Geocode
+      const feature = await reverseGeocode(coords[0], coords[1]);
+      let defaultFrom: any = {
+        _isCurrentLocation: true,
+        id: 'current-location',
+        name: 'Ma position actuelle',
+        subtitle: 'Utiliser mes coordonnées GPS',
+        coordinates: coords,
+        longitude: coords[0],
+        latitude: coords[1],
+      };
+
+      if (feature) {
+        const name = feature.place_name || feature.text || defaultFrom.name;
+        const subtitle = feature.place_name || defaultFrom.subtitle;
+        const fullAddress = [name, subtitle].filter(Boolean).join(', ').trim();
+        const wilayaCode = extractWilayaFromAddress(fullAddress);
+
+        defaultFrom = {
+          ...defaultFrom,
+          name: name.split(',')[0], // Affiche juste le quartier/ville comme nom
+          subtitle: subtitle,       // Adresse complète en sous-titre
+          context: feature.context,
+          code: wilayaCode,
+          wilayaCode: wilayaCode
+        };
+      }
+      
+      setFrom(prev => prev || defaultFrom);
     })();
   }, []);
+
+
 
   // --- Exact Places Fetcher ---
   useEffect(() => {
@@ -169,26 +203,34 @@ const SearchScreen = () => {
     }));
 
     // 2. Filtre les Wilayas locales
-    const query = searchQuery.toLowerCase();
-    const locals = (wilayasData || WILAYAS).filter((w: any) =>
-      (w.name && w.name.toLowerCase().includes(query)) ||
-      (w.name_fr && w.name_fr.toLowerCase().includes(query)) ||
-      (w.name_ar && w.name_ar.includes(query)) ||
-      (w.code && w.code.toString().includes(query))
-    ).map((w: any) => ({
-      ...w,
-      _isWilaya: true,
-      id: `wilaya-${w.code}`,
-      name: w.name_fr || w.name,
-      subtitle: `Wilaya ${w.code}`,
-      coordinates: w.longitude && w.latitude ? [w.longitude, w.latitude] : null
-    }));
+    const query = searchQuery.toLowerCase().trim();
+    let locals: any[] = [];
+    
+    // On ne charge les wilayas que si l'utilisateur a commencé à taper
+    if (query.length > 0) {
+      const currentWilayas = (wilayasData && wilayasData.length > 0) ? wilayasData : WILAYAS;
+      locals = currentWilayas.filter((w: any) =>
+        (w.name && w.name.toLowerCase().includes(query)) ||
+        (w.name_fr && w.name_fr.toLowerCase().includes(query)) ||
+        (w.name_ar && (w.name_ar.includes(query) || (w.nameAr && w.nameAr.includes(query)))) ||
+        (w.code && w.code.toString().includes(query))
+      ).map((w: any) => ({
+        ...w,
+        _isWilaya: true,
+        id: `wilaya-${w.code}`,
+        name: w.name_fr || w.name,
+        subtitle: `Wilaya ${w.code}`,
+        coordinates: w.longitude && w.latitude ? [w.longitude, w.latitude] : null
+      }));
+    }
 
     if (searchQuery.length < 3) {
       return [...results, ...locals];
     }
 
-    return [...results, ...places, ...locals.filter(l => !places.some(p => p.name.toLowerCase() === l.name.toLowerCase()))];
+    // Affiche les wilayas en priorité, on retire les résultats Mapbox qui sont de simples doublons de wilayas
+    const filteredPlaces = places.filter(p => !locals.some(l => l.name.toLowerCase() === p.name.toLowerCase()));
+    return [...results, ...locals, ...filteredPlaces];
   }, [wilayasData, searchQuery, placesData, currentLoc]);
 
   // --- Route Logic ---
@@ -285,11 +327,10 @@ const SearchScreen = () => {
 
   const selectWilaya = async (item: any) => {
     let coords = item.coordinates;
-    let code = item.code;
     let name = item.name;
     let subtitle = item.subtitle;
 
-    // Current Location logic from PublishTripScreen
+    // 0. GPS / Current Location — resolve address via reverse geocode first
     if (item._isCurrentLocation && (name === 'Ma position actuelle' || !coords || (coords[0] === currentLoc?.[0] && coords[1] === currentLoc?.[1]))) {
       const finalCoords = currentLoc || coords;
       if (finalCoords) {
@@ -303,40 +344,37 @@ const SearchScreen = () => {
       }
     }
 
-    // Detect Wilaya from Mapbox context
-    if (item.context && Array.isArray(item.context)) {
-      const region = item.context.find((ctx: any) => ctx.id.startsWith('region'));
-      if (region) {
-        const regionName = region.text.toLowerCase();
-        const matched = (wilayasData || WILAYAS).find((w: any) =>
-          (w.name_fr && w.name_fr.toLowerCase() === regionName) ||
-          (w.name && w.name.toLowerCase() === regionName)
-        );
-        if (matched) code = matched.code;
-      }
-    }
+    // Build the full address string to pass to the utility
+    const fullAddress = [name, subtitle, item.place_name, item.text]
+      .filter(Boolean)
+      .join(', ')
+      .trim();
 
-    // Fallback by text matching
-    if (!code && (item._isPlace || item._isCurrentLocation)) {
-      const searchTerms = [name, subtitle].filter(Boolean).join(' ').toLowerCase();
-      const matched = (wilayasData || WILAYAS).find((w: any) => {
-        const wNameFr = (w.name_fr || w.name || '').toLowerCase();
-        const wNameAr = w.name_ar || '';
-        return (wNameFr && searchTerms.includes(wNameFr)) || (wNameAr && searchTerms.includes(wNameAr));
-      });
-      if (matched) code = matched.code;
-    }
+    // If wilaya is already set on the item (e.g. selected directly from wilayas list)
+    // use it, otherwise extract from address string
+    let wilayaCode: string | null =
+      item._isWilaya && (item.code || item.wilayaCode)
+        ? (item.code || item.wilayaCode)?.toString()
+        : extractWilayaFromAddress(fullAddress);
 
-    if (!code) code = 16;
+    // Show friendly alert if no wilaya could be determined
+    if (!wilayaCode) {
+      Alert.alert(
+        'Lieu non reconnu',
+        'Ce lieu n\'est pas en Algérie ou n\'est pas reconnu. Veuillez choisir un autre lieu.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
 
     const finalItem = {
       ...item,
       name,
       subtitle,
-      code,
-      wilayaCode: code?.toString(),
+      code: wilayaCode,
+      wilayaCode,
       latitude: coords?.[1] || 36.75,
-      longitude: coords?.[0] || 3.04
+      longitude: coords?.[0] || 3.04,
     };
 
     if (activeField === 'from') {

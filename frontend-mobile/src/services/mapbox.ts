@@ -46,7 +46,7 @@ export const reverseGeocode = async (lng: number, lat: number) => {
     if (!token) return null;
     try {
         const response = await fetch(
-            `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${token}&country=dz&language=fr&types=place,address`
+            `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${token}&country=dz&language=fr`
         );
         const data = await response.json();
         return data.features?.[0];

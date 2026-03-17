@@ -7,6 +7,7 @@ import BookingScreen from '../screens/passenger/BookingScreen';
 import TicketScreen from '../screens/passenger/TicketScreen';
 import CreateTripRequestScreen from '../screens/passenger/CreateTripRequestScreen';
 import VerificationStack from './VerificationStack';
+import ChatDetailScreen from '../screens/ChatDetailScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -20,6 +21,7 @@ const PassengerStack = () => {
             <Stack.Screen name="Ticket" component={TicketScreen} />
             <Stack.Screen name="CreateTripRequest" component={CreateTripRequestScreen} />
             <Stack.Screen name="Verification" component={VerificationStack} />
+            <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
         </Stack.Navigator>
     );
 };

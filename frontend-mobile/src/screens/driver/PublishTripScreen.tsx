@@ -47,6 +47,7 @@ import { Image } from 'expo-image';
 import http from '../../services/http';
 import * as Location from 'expo-location';
 import { WILAYAS } from '../../constants/wilayas';
+import { extractWilayaFromAddress } from '../../utils/extractWilaya';
 import { useUserStore } from '../../store/userStore';
 
 
@@ -133,6 +134,7 @@ const PublishTripScreen = () => {
         addWaypoint,
         updateWaypoint,
         removeWaypoint,
+        resetWaypoints,
         isRecalculating
     } = useWaypoints({
         initialPrice: parseInt(formData.price || '0'),
@@ -245,10 +247,11 @@ const PublishTripScreen = () => {
 
         // 2. Filtre les Wilayas locales
         const query = searchQuery.toLowerCase();
-        const locals = (wilayasData || []).filter((w: any) =>
+        const currentWilayas = (wilayasData && wilayasData.length > 0) ? wilayasData : WILAYAS;
+        const locals = currentWilayas.filter((w: any) =>
             (w.name && w.name.toLowerCase().includes(query)) ||
             (w.name_fr && w.name_fr.toLowerCase().includes(query)) ||
-            (w.name_ar && w.name_ar.includes(query)) ||
+            (w.name_ar && (w.name_ar.includes(query) || (w.nameAr && w.nameAr.includes(query)))) ||
             (w.code && w.code.toString().includes(query))
         ).map((w: any) => ({
             ...w,
@@ -370,11 +373,13 @@ const PublishTripScreen = () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             queryClient.invalidateQueries({ queryKey: ['driver-trips'] });
             queryClient.invalidateQueries({ queryKey: ['driver-upcoming'] });
+            // Invalidate home screen trips so the new "départ imminent" shows up instantly
+            queryClient.invalidateQueries({ queryKey: ['recent-trips'] });
 
             // Navigate first to see the change
             navigation.navigate('DriverTrips');
 
-            // Reset state after a short delay so the user doesn't see the screen flip back to Step 1 during transition
+            // Reset ALL state after navigation so next publish is clean
             setTimeout(() => {
                 setStep(1);
                 setFormData({
@@ -390,6 +395,10 @@ const PublishTripScreen = () => {
                     luggage: true,
                     driverTip: 0,
                 });
+                resetWaypoints();       // ✅ vide les arrêts
+                setShowWaypoints(false); // ✅ referme le panel arrêts
+                setRouteGeometry(null);  // ✅ efface la route
+                setRouteInfo(null);      // ✅ efface distance/durée
             }, 500);
         },
         onError: (error: any) => {
@@ -409,11 +418,10 @@ const PublishTripScreen = () => {
 
     const selectWilaya = async (item: any) => {
         let coords = item.coordinates;
-        let code = item.code;
         let name = item.name;
         let subtitle = item.subtitle;
 
-        // Si c'est "Ma position actuelle", on essaie de résoudre le vrai nom immédiatement
+        // 0. GPS / Current Location — resolve address via reverse geocode first
         if (item._isCurrentLocation && (name === 'Ma position actuelle' || !coords)) {
             const feature = await reverseGeocode(coords[0], coords[1]);
             if (feature) {
@@ -423,40 +431,37 @@ const PublishTripScreen = () => {
             }
         }
 
-        // Amélioration de la détection de Wilaya via le contexte Mapbox
-        if (item.context && Array.isArray(item.context)) {
-            const region = item.context.find((ctx: any) => ctx.id.startsWith('region'));
-            if (region) {
-                const regionName = region.text.toLowerCase();
-                const matched = (wilayasData || []).find((w: any) =>
-                    (w.name_fr && w.name_fr.toLowerCase() === regionName) ||
-                    (w.name && w.name.toLowerCase() === regionName)
-                );
-                if (matched) code = matched.code;
-            }
-        }
+        // Build the full address string to pass to the utility
+        const fullAddress = [name, subtitle, item.place_name, item.text]
+            .filter(Boolean)
+            .join(', ')
+            .trim();
 
-        // Fallback sur le mapping par texte si pas de contexte ou pas de match
-        if (!code && (item._isPlace || item._isCurrentLocation)) {
-            const searchTerms = [name, subtitle].filter(Boolean).join(' ').toLowerCase();
-            const matched = (wilayasData || []).find((w: any) =>
-                (w.name_fr && searchTerms.includes(w.name_fr.toLowerCase())) ||
-                (w.name_ar && searchTerms.includes(w.name_ar))
+        // If wilaya is already set on the item (e.g. selected directly from wilayas list)
+        // use it, otherwise extract from address string
+        let wilayaCode: string | null =
+            item._isWilaya && (item.code || item.wilayaCode)
+                ? (item.code || item.wilayaCode)?.toString()
+                : extractWilayaFromAddress(fullAddress);
+
+        // Show friendly alert if no wilaya could be determined
+        if (!wilayaCode) {
+            Alert.alert(
+                'Lieu non reconnu',
+                'Ce lieu n\'est pas en Algérie ou n\'est pas reconnu. Veuillez choisir un autre lieu.',
+                [{ text: 'OK' }]
             );
-            if (matched) code = matched.code;
+            return;
         }
-
-        // Fallback final (Alger)
-        if (!code) code = 16;
 
         const finalItem = {
             ...item,
             name,
             subtitle,
-            code,
-            wilayaCode: code?.toString(),
+            code: wilayaCode,
+            wilayaCode,
             latitude: coords?.[1] || 36.75,
-            longitude: coords?.[0] || 3.04
+            longitude: coords?.[0] || 3.04,
         };
 
         if (selectionType === 'from') {
@@ -466,7 +471,7 @@ const PublishTripScreen = () => {
         } else if (selectionType === 'waypoint' && activeWaypointIndex !== null) {
             updateWaypoint(activeWaypointIndex, {
                 cityName: finalItem.name,
-                wilayaCode: finalItem.wilayaCode
+                wilayaCode: finalItem.wilayaCode,
             });
         }
         setModalVisible(false);
@@ -486,18 +491,27 @@ const PublishTripScreen = () => {
         if (selectedTime) setFormData({ ...formData, time: selectedTime });
     };
 
-    const renderStepIndicator = () => (
-        <View style={styles.stepIndicatorWrapper}>
-            <View style={styles.stepIndicator}>
-                {[1, 2, 3, 4].map(i => (
-                    <View key={i} style={[styles.stepLine, step >= i && { backgroundColor: D.primary }, step === i && styles.stepLineCurrent]} />
-                ))}
+    const renderStepIndicator = () => {
+        return (
+            <View style={styles.stepIndicatorWrapper}>
+                <View style={styles.stepIndicator}>
+                    {[1, 2, 3, 4].map((i) => (
+                        <View 
+                            key={i} 
+                            style={[
+                                styles.stepLine, 
+                                step >= i && { backgroundColor: D.primary }, 
+                                step === i && styles.stepLineCurrent
+                            ]} 
+                        />
+                    ))}
+                </View>
+                <Typography variant="micro" color={D.inkMid} style={{ marginTop: 12, fontWeight: '900', letterSpacing: 1.5 }}>
+                    ÉTAPE {step} SUR 4
+                </Typography>
             </View>
-            <Typography variant="micro" color={D.inkMid} style={{ marginTop: 12, fontWeight: '900', letterSpacing: 1.5 }}>
-                ÉTAPE {step} SUR 4
-            </Typography>
-        </View>
-    );
+        );
+    };
 
     const renderStep1 = () => (
         <ScrollView
@@ -1048,11 +1062,21 @@ const PublishTripScreen = () => {
 
                 {showWaypoints && waypoints.length > 0 && (
                     <View style={{ marginTop: spacing.md }}>
-                        <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800' }}>ARRÊTS PRÉVUS ({waypoints.length})</Typography>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                        <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800', marginBottom: 8 }}>ARRÊTS PRÉVUS ({waypoints.length})</Typography>
+                        <View style={{ backgroundColor: 'rgba(70,201,107,0.05)', borderRadius: 12, padding: 10, gap: 6 }}>
                             {waypoints.map((wp, i) => (
-                                <View key={i} style={styles.wpChip}>
-                                    <Typography variant="micro" color={D.inkMid} style={{ fontWeight: '600' }}>{wp.cityName}</Typography>
+                                <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 }}>
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: D.primary, marginRight: 8 }} />
+                                        <Typography variant="caption" color={D.inkMid} style={{ flex: 1 }}>
+                                            {wp.cityName || `Arrêt ${i + 1}`}
+                                        </Typography>
+                                    </View>
+                                    {wp.priceFromHere ? (
+                                        <Typography variant="captionBold" color={D.primary}>{wp.priceFromHere} DA</Typography>
+                                    ) : (
+                                        <Typography variant="micro" color={D.inkFaint}>— DA</Typography>
+                                    )}
                                 </View>
                             ))}
                         </View>
@@ -1065,17 +1089,10 @@ const PublishTripScreen = () => {
                         <View style={{ marginTop: spacing.md }}>
                             <Typography variant="micro" color={D.inkFaint} style={{ fontWeight: '800', marginBottom: 8 }}>VOTRE GAIN ESTIMÉ</Typography>
                             {(() => {
-                                const fareResult = FareService.calculateCarpoolFare({
-                                    distanceM: routeInfo.distanceM,
-                                    driverTip: formData.driverTip,
-                                });
-
                                 const currentPrice = parseInt(formData.price || '0');
                                 const totalRevenue = currentPrice * formData.seats;
                                 const platformFee = Math.round(totalRevenue * 0.15);
-                                const driverGross = totalRevenue - platformFee;
-                                const fuelCost = fareResult.fuelCostDa;
-                                const driverNet = driverGross - fuelCost;
+                                const driverNet = totalRevenue - platformFee;
 
                                 return (
                                     <View style={{ backgroundColor: 'rgba(70,201,107,0.05)', padding: 12, borderRadius: 12 }}>
@@ -1083,13 +1100,9 @@ const PublishTripScreen = () => {
                                             <Typography variant="caption" color={D.inkMid}>Recette ({formData.seats} places)</Typography>
                                             <Typography variant="captionBold">{totalRevenue} DA</Typography>
                                         </View>
-                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
+                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
                                             <Typography variant="caption" color={D.inkMid}>Commission RohWin (15%)</Typography>
                                             <Typography variant="captionBold" color="#E74C3C">-{platformFee} DA</Typography>
-                                        </View>
-                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
-                                            <Typography variant="caption" color={D.inkMid}>Coût carburant estimé</Typography>
-                                            <Typography variant="captionBold" color="#E74C3C">-{fuelCost} DA</Typography>
                                         </View>
                                         <View style={{ height: 1, backgroundColor: 'rgba(0,0,0,0.05)', marginVertical: 8 }} />
                                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1181,20 +1194,35 @@ const PublishTripScreen = () => {
                             }
 
                             // Helper to get wilaya ID safely
-                            const getWilayaId = (loc: any) => {
+                            const getWilayaId = (loc: any, fieldName: string) => {
                                 let idRaw = loc?.code || loc?.wilayaCode || loc?.id;
                                 if (typeof idRaw === 'string' && idRaw.startsWith('wilaya-')) {
                                     idRaw = idRaw.replace('wilaya-', '');
                                 }
                                 const id = parseInt(idRaw);
-                                return isNaN(id) ? 16 : id; // Default to Alger (16) if detection fails
+                                if (isNaN(id)) {
+                                    console.warn(`[getWilayaId] Detection failed for ${fieldName}:`, loc);
+                                    return null;
+                                }
+                                return id;
                             };
 
+                            const fromWId = getWilayaId(formData.from, 'Départ');
+                            const toWId = getWilayaId(formData.to, 'Destination');
+
+                            if (!fromWId || !toWId) {
+                                Alert.alert(
+                                    'Lieu non reconnu',
+                                    'Nous n\'avons pas pu identifier la wilaya pour l\'un de vos lieux. Veuillez sélectionner une ville suggérée dans la liste.'
+                                );
+                                return;
+                            }
+
                             const payload: any = {
-                                fromWilayaId: getWilayaId(formData.from),
+                                fromWilayaId: fromWId,
                                 fromCity: formData.from?.name,
                                 fromAddress: formData.from?.subtitle || `${formData.from?.name}, Algérie`,
-                                toWilayaId: getWilayaId(formData.to),
+                                toWilayaId: toWId,
                                 toCity: formData.to?.name,
                                 toAddress: formData.to?.subtitle || `${formData.to?.name}, Algérie`,
                                 departureDate: format(formData.date, 'yyyy-MM-dd'),
@@ -1372,7 +1400,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         backgroundColor: D.itemBg,
         justifyContent: 'center',
         alignItems: 'center',
-        ...shadows.sm,
+        ...(shadows.sm as any),
     },
     stepIndicatorWrapper: {
         alignItems: 'center',
@@ -1391,7 +1419,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
     },
     stepLineCurrent: {
         backgroundColor: D.primary,
-        ...shadows.primary,
+        ...(shadows.primary as any),
     },
     pagesContainer: {
         flexDirection: 'row',
@@ -1433,7 +1461,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         marginLeft: 12,
-        ...shadows.primary,
+        ...(shadows.primary as any),
     },
     inputGroup: {
         backgroundColor: D.itemBg,
@@ -1441,7 +1469,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: D.border,
-        ...shadows.lg,
+        ...(shadows.lg as any),
         marginBottom: spacing.lg,
     },
     inputBox: {
@@ -1452,7 +1480,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         borderRadius: radius.xxl,
         borderWidth: 1,
         borderColor: D.border,
-        ...shadows.sm,
+        ...(shadows.sm as any),
     },
     iconBox: {
         width: 44,
@@ -1470,7 +1498,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         borderRadius: radius.xxl,
         overflow: 'hidden',
         marginBottom: spacing.md,
-        ...shadows.md,
+        ...(shadows.md as any),
         borderWidth: 1,
         borderColor: D.border,
     },
@@ -1488,7 +1516,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         padding: 5,
         backgroundColor: D.card,
         borderRadius: 12,
-        ...shadows.md,
+        ...(shadows.md as any),
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -1506,7 +1534,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         borderRadius: radius.xxl,
         borderWidth: 1,
         borderColor: D.border,
-        ...shadows.sm,
+        ...(shadows.sm as any),
     },
     miniIconBox: {
         width: 34,
@@ -1568,7 +1596,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         marginTop: spacing.xxl,
-        ...shadows.lg,
+        ...(shadows.lg as any),
         borderWidth: 1,
         borderColor: D.border,
     },
@@ -1600,7 +1628,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         backgroundColor: D.itemBg,
         padding: spacing.lg,
         borderRadius: radius.xl,
-        ...shadows.md,
+        ...(shadows.md as any),
         borderWidth: 1,
         borderColor: D.border,
     },
@@ -1623,7 +1651,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         backgroundColor: D.card,
         borderRadius: radius.xxl,
         padding: spacing.xl,
-        ...shadows.lg,
+        ...(shadows.lg as any),
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: D.border,
@@ -1682,7 +1710,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         height: 56,
         borderRadius: 16,
         marginBottom: spacing.lg,
-        ...shadows.md,
+        ...(shadows.md as any),
         borderWidth: 1,
         borderColor: D.border,
     },
@@ -1729,7 +1757,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         borderWidth: 1,
         borderColor: D.border,
         padding: spacing.md,
-        ...shadows.sm,
+        ...(shadows.sm as any),
     },
     wpInputBox: {
         flex: 1,
@@ -1777,7 +1805,7 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         borderRadius: 12,
         flexDirection: 'row',
         alignItems: 'center',
-        ...shadows.sm,
+        ...(shadows.sm as any),
     },
     wpPricePreview: {
         marginTop: spacing.md,

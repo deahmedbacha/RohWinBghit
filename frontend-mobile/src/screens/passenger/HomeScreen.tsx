@@ -3,7 +3,7 @@
  * Premium Home Experience with Nature Green theme and Zellige patterns.
  */
 
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Search,
@@ -87,7 +87,7 @@ const HomeScreen = () => {
 
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  const { data: recentTrips, isLoading: isTripsLoading, isError: isTripsError } = useQuery({
+  const { data: recentTrips, isLoading: isTripsLoading, isError: isTripsError, refetch: refetchTrips } = useQuery({
     queryKey: ['recent-trips'],
     queryFn: async () => {
       const res = await tripsApi.search({ limit: 3 });
@@ -95,6 +95,13 @@ const HomeScreen = () => {
       return Array.isArray(data) ? data : [];
     }
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      refetchTrips();
+    }, [refetchTrips])
+  );
+
 
   const { data: wilayasData, isLoading: leadsWilayas } = useQuery({
     queryKey: ['wilayas'],

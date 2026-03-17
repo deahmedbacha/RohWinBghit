@@ -492,19 +492,7 @@ const TripDetailsScreen = () => {
 
                         </View>
 
-                        <TouchableOpacity
-                            style={[
-                                styles.reserveBtn,
-                                (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled') && { backgroundColor: colors.border, shadowOpacity: 0 }
-                            ]}
-                            onPress={handleBooking}
-                            disabled={getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled'}
-                        >
-                            <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>
-                                {trip.status === 'cancelled' ? 'Trajet annulé' : (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full') ? 'Trajet complet' : 'Réserver'}
-                            </Typography>
-                            {(getAvailableSeats(trip) > 0 && trip.status !== 'completed' && trip.status !== 'full' && trip.status !== 'cancelled') && <ArrowRight size={20} color="white" strokeWidth={2.5} />}
-                        </TouchableOpacity>
+
 
                     </View>
                 </View>

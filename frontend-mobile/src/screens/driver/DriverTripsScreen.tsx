@@ -120,13 +120,23 @@ const DriverTripsScreen = () => {
                     <View style={styles.ticketBody}>
                         <View style={styles.ticketColumnLeft}>
                             <Typography variant="h2" style={styles.bigTime}>
-                                {item.departure?.time ? format(new Date(item.departure.time), 'HH:mm') : '08:00'}
+                                {item.departure?.time ? format(new Date(item.departure.time), 'HH:mm') : '--:--'}
                             </Typography>
                             {(() => {
-                                const fromLoc = item.from || { city: item.from_city, wilayaId: item.fromWilayaId };
-                                const wilaya = WILAYAS.find(w => parseInt(w.code) === fromLoc.wilayaId);
+                                const fromLoc = item.from || { city: item.from_city, wilayaId: item.from_wilaya_id };
+                                const segments = (item.from_address || item.from_city || '').split(',');
+                                let detectedCode = (fromLoc.wilayaId || item.from_wilaya_id)?.toString();
+                                if (segments.length > 1) {
+                                    const afterComma = segments.slice(1).join(' ').toLowerCase();
+                                    const matched = WILAYAS.find(w => afterComma.includes(w.name.toLowerCase()));
+                                    if (matched) detectedCode = matched.code.toString();
+                                }
+
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === parseInt(detectedCode || ''));
                                 const wilayaName = wilaya ? wilaya.name : (fromLoc.city === 'Ma position actuelle' ? 'Position' : fromLoc.city);
-                                const rawCity = fromLoc.city;
+                                const rawCity = fromLoc.city || item.from_city;
+                                
+                                // Precise name is shown only if it's different from wilaya name
                                 const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
                                 const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
                                 
@@ -164,10 +174,19 @@ const DriverTripsScreen = () => {
                                 })()}
                             </Typography>
                             {(() => {
-                                const toLoc = item.to || { city: item.to_city, wilayaId: item.toWilayaId };
-                                const wilaya = WILAYAS.find(w => parseInt(w.code) === toLoc.wilayaId);
+                                const toLoc = item.to || { city: item.to_city, wilayaId: item.to_wilaya_id };
+                                const segments = (item.to_address || item.to_city || '').split(',');
+                                let detectedCode = (toLoc.wilayaId || item.to_wilaya_id)?.toString();
+                                if (segments.length > 1) {
+                                    const afterComma = segments.slice(1).join(' ').toLowerCase();
+                                    const matched = WILAYAS.find(w => afterComma.includes(w.name.toLowerCase()));
+                                    if (matched) detectedCode = matched.code.toString();
+                                }
+
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === parseInt(detectedCode || ''));
                                 const wilayaName = wilaya ? wilaya.name : (toLoc.city === 'Ma position actuelle' ? 'Position' : toLoc.city);
-                                const rawCity = toLoc.city;
+                                const rawCity = toLoc.city || item.to_city;
+                                
                                 const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
                                 const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
                                 
