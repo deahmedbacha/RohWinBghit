@@ -25,7 +25,27 @@ const OVAL_H = OVAL_W * 1.38;
 const OVAL_TOP = (H - OVAL_H) / 2 - 30;   // oval y-offset from top
 const OVAL_LEFT = (W - OVAL_W) / 2;
 
-const RECORD_DURATION_MS = 4300; // ms
+const RECORD_DURATION_MS = 4300;
+
+// ── Ratios de détection dérivés de la position EXACTE de l'ovale à l'écran ──
+// L'ovale est centré en X et décalé de -30dp en Y.
+// On calcule des RATIOS proportionnels (0..1) pour convertir
+// dans l'espace pixels de l'image capturée.
+//
+//  Centre X de l'ovale = W / 2                    → ratio X = 0.5
+//  Centre Y de l'ovale = OVAL_TOP + OVAL_H / 2
+//                      = (H - OVAL_H)/2 - 30 + OVAL_H/2
+//                      = H/2 - 30
+//                      → ratio Y = (H/2 - 30) / H
+//
+//  Largeur du couloir autorisé (de chaque coté) = OVAL_W * 0.30 / 2
+//  Hauteur du couloir autorisé (haut+bas)        = OVAL_H * 0.35 / 2
+//  Taille minimale du visage                      = OVAL_H * 0.40
+const CX_RATIO   = 0.5;                                  // toujours centre X
+const CY_RATIO   = (H / 2 - 30) / H;                    // ≈ 0.464 selon l'écran
+const TOL_X      = (OVAL_W * 0.30) / W;                  // tolérance X (ratio écran)
+const TOL_Y      = (OVAL_H * 0.35) / H;                  // tolérance Y (ratio écran)
+const MIN_FACE_H = (OVAL_H * 0.40) / H;                  // % de H pour "trop loin"
 
 const INSTRUCTIONS = [
     'Regardez droit vers la caméra',
@@ -51,33 +71,38 @@ const STATUS_CFG: Record<FaceStatus, { color: string; msg: string; arrow?: strin
 };
 
 // ── Helper — classify face within frame ─────────────────────────────────────
-// IMPORTANT : detectFacesAsync retourne des coordonnées en pixels IMAGE
-// (ex : 1920×1080) et non en dp écran (ex : 390×844).
-// Il FAUT utiliser imgW/imgH pour normaliser, pas W/H de l'écran.
+// detectFacesAsync retourne des coordonnées en PIXELS IMAGE (ex: 1920×1080).
+// On convertit la position de l'ovale (en dp écran) en ratios 0..1
+// puis on les applique aux dimensions de l'image pour être en phase
+// avec ce que l'utilisateur voit à l'écran.
 function classifyFace(
     face: FaceDetector.FaceFeature,
     imgW: number,
     imgH: number,
 ): FaceStatus {
     const { bounds } = face;
-    const faceW = bounds.size.width;
     const faceH = bounds.size.height;
     // Centre du visage en pixels image
-    const fx = bounds.origin.x + faceW / 2;
-    const fy = bounds.origin.y + faceH / 2;
+    const fx = bounds.origin.x + bounds.size.width  / 2;
+    const fy = bounds.origin.y + bounds.size.height / 2;
 
-    // Centre de référence (milieu de l'image)
-    const cx = imgW / 2;
-    const cy = imgH * 0.42;   // l'ovale est légèrement au-dessus du centre
+    // Centre cible de l'ovale converti en pixels image
+    const cx = imgW * CX_RATIO;                 // = imgW / 2 (toujours)
+    const cy = imgH * CY_RATIO;                 // ex: 1080 * 0.464 = 501 px
 
-    // Seuils proportionnels à l'image (pas à l'écran)
-    if (faceH < imgH * 0.15)          return 'too_far';    // visage trop petit
-    if (fx < cx - imgW * 0.14)        return 'too_left';   // trop à gauche image → flèche →
-    if (fx > cx + imgW * 0.14)        return 'too_right';  // trop à droite image → flèche ←
-    if (fy < cy - imgH * 0.12)        return 'too_high';
-    if (fy > cy + imgH * 0.12)        return 'too_low';
+    // Seuils dérivés des ratios de l'ovale
+    const tolX     = imgW * TOL_X;              // couloir horizontal autorisé
+    const tolY     = imgH * TOL_Y;              // couloir vertical autorisé
+    const minFaceH = imgH * MIN_FACE_H;         // taille minimale du visage
+
+    if (faceH < minFaceH)          return 'too_far';
+    if (fx < cx - tolX)            return 'too_left';
+    if (fx > cx + tolX)            return 'too_right';
+    if (fy < cy - tolY)            return 'too_high';
+    if (fy > cy + tolY)            return 'too_low';
     return 'centered';
 }
+
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // LivenessCaptureScreen
