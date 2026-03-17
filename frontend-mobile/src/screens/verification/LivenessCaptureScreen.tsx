@@ -125,9 +125,12 @@ export const LivenessCaptureScreen = () => {
     const cameraRef = useRef<CameraView>(null);
 
     // ── Timers / intervals ───────────────────────────────────────────────────
-    const faceTimerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const stopTimerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const faceTimerRef   = useRef<ReturnType<typeof setTimeout>  | null>(null);
+    const stopTimerRef   = useRef<ReturnType<typeof setTimeout>  | null>(null);
     const stepTimerRef   = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    // Flag : recordAsync à lancer dès que la caméra video est prête (onCameraReady)
+    const pendingRecordRef = useRef(false);
 
     // ── Animations ───────────────────────────────────────────────────────────
     const progressAnim = useRef(new Animated.Value(0)).current;
@@ -221,21 +224,12 @@ export const LivenessCaptureScreen = () => {
         };
     }, [screenState, cameraMode, analyseFace]);
 
-    // ── Start recording ───────────────────────────────────────────────────────
-    const startRecording = useCallback(async () => {
-        if (screenState !== 'intro') return;
+    // ── doRecord : appelé dès que la caméra video est prête ─────────────────────
+    const doRecord = useCallback(() => {
+        if (!cameraRef.current) return;
+        pendingRecordRef.current = false;
 
-        // Stop face polling
-        if (faceTimerRef.current) clearTimeout(faceTimerRef.current);
-
-        // Switch camera to video mode — this will cause a CameraView remount
-        setCameraMode('video');
-        setScreenState('recording');
-        setFaceStatus('no_face');
-        setInstructionIdx(0);
-        setCountdown(4);
-        progressAnim.setValue(0);
-
+        // Lancer l'animation de progression
         Animated.timing(progressAnim, {
             toValue: 1,
             duration: RECORD_DURATION_MS,
@@ -251,35 +245,62 @@ export const LivenessCaptureScreen = () => {
             setCountdown(cd);
         }, 1000);
 
-        // Small delay to allow CameraView to switch to video mode before calling recordAsync
-        setTimeout(() => {
-            if (!cameraRef.current) return;
-
-            // SDK 54 pattern: .then() NOT await  
-            cameraRef.current
-                .recordAsync({ maxDuration: RECORD_DURATION_MS / 1000 })
-                .then((video) => {
-                    if (stepTimerRef.current) clearInterval(stepTimerRef.current);
-                    if (video?.uri) {
-                        setVideoUri(video.uri);
-                        setScreenState('success');
-                    } else {
-                        setErrorMsg('Vidéo non capturée. Réessayez.');
-                        setScreenState('error');
-                    }
-                })
-                .catch((err: Error) => {
-                    if (stepTimerRef.current) clearInterval(stepTimerRef.current);
-                    console.error('[LivenessCapture] recordAsync error:', err.message);
-                    setErrorMsg(err.message);
+        // SDK 54 : pattern .then() obligatoire, PAS await direct
+        cameraRef.current
+            .recordAsync({ maxDuration: RECORD_DURATION_MS / 1000 })
+            .then((video) => {
+                if (stepTimerRef.current) clearInterval(stepTimerRef.current);
+                if (video?.uri) {
+                    setVideoUri(video.uri);
+                    setScreenState('success');
+                } else {
+                    setErrorMsg('Vidéo non capturée. Réessayez.');
                     setScreenState('error');
-                });
+                }
+            })
+            .catch((err: Error) => {
+                if (stepTimerRef.current) clearInterval(stepTimerRef.current);
+                console.error('[LivenessCapture] recordAsync error:', err.message);
+                setErrorMsg(err.message);
+                setScreenState('error');
+            });
 
-            // Auto-stop after RECORD_DURATION_MS + 300ms buffer
-            stopTimerRef.current = setTimeout(() => {
-                try { cameraRef.current?.stopRecording(); } catch (_) {}
-            }, RECORD_DURATION_MS + 300);
-        }, 400); // 400ms for CameraView mode switch to settle
+        // Auto-stop avec buffer de 500ms
+        stopTimerRef.current = setTimeout(() => {
+            try { cameraRef.current?.stopRecording(); } catch (_) {}
+        }, RECORD_DURATION_MS + 500);
+    }, [progressAnim]);
+
+    // ── onCameraReady : déclenché par CameraView après chaque remount ─────────
+    // Quand on passe de mode picture → video (key change force remount),
+    // onCameraReady confirme que la caméra est initialisée et qu'on peut
+    // appeler recordAsync sans risque d'erreur.
+    const handleCameraReady = useCallback(() => {
+        if (pendingRecordRef.current) {
+            // La caméra video est prête — lancer l'enregistrement
+            doRecord();
+        }
+    }, [doRecord]);
+
+    // ── Start recording ───────────────────────────────────────────────────────
+    const startRecording = useCallback(() => {
+        if (screenState !== 'intro') return;
+
+        // Arrêter le polling facial
+        if (faceTimerRef.current) clearTimeout(faceTimerRef.current);
+
+        // Réinitialiser UI
+        setScreenState('recording');
+        setFaceStatus('no_face');
+        setInstructionIdx(0);
+        setCountdown(4);
+        progressAnim.setValue(0);
+
+        // Signaler qu'on veut enregistrer dès que la caméra video sera ready
+        pendingRecordRef.current = true;
+
+        // Changer le mode → force un remount de CameraView → onCameraReady déclenché
+        setCameraMode('video');
 
     }, [screenState, progressAnim]);
 
@@ -432,7 +453,9 @@ export const LivenessCaptureScreen = () => {
                 facing="front"
                 mode={cameraMode}
                 videoQuality="480p"
+                onCameraReady={handleCameraReady}
             />
+
 
             {/* Dark overlay: top / left / right / bottom bands around oval */}
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>
