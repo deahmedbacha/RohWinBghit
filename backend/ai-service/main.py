@@ -216,14 +216,20 @@ async def verify_face(
 async def detect_face(image: UploadFile = File(...)):
     """Quick check: does this image contain a detectable face?"""
     img_bytes = await image.read()
-    result = analyzer.detect_only(img_bytes)
+    res = analyzer.detect_only(img_bytes)
+    
+    # Helper to convert numpy tags to native python tags
+    def to_val(v):
+        if hasattr(v, "item"): return v.item()
+        return v
+
     return {
-        "faceDetected": result["detected"],
-        "faceCount": result["count"],
-        "boundingBox": result["bbox"],
-        "isCentered": result["is_centered"],
-        "isCloseEnough": result["is_close_enough"],
-        "landmarks": result["landmarks"]
+        "faceDetected":  bool(to_val(res["detected"])),
+        "faceCount":     int(to_val(res["count"])),
+        "isCentered":    bool(to_val(res["is_centered"])),
+        "isCloseEnough": bool(to_val(res["is_close_enough"])),
+        "boundingBox":   res["bbox"],
+        "landmarks":     res["landmarks"]
     }
 
 
