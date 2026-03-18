@@ -5,8 +5,9 @@ import { fr } from 'date-fns/locale';
 import React from 'react';
 import { WILAYAS_STR } from '../constants/wilayas';
 
-import heroBg from '../Image/screen5.png';
-import securityImg from '../Image/screen6.png';
+// Hero images (fallback URLs - replace with local images when available)
+const heroBg = 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=2000';
+const securityImg = 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1000';
 
 // ─── Wilaya Select ───────────────────────────────────────────
 const HeroWilayaSelect: React.FC<{
