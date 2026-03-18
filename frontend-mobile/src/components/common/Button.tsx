@@ -1,19 +1,20 @@
 import React, { useRef } from 'react';
 import {
-    TouchableOpacity,
-    Text,
-    StyleSheet,
-    ActivityIndicator,
     View,
     Animated,
     ViewStyle,
     TextStyle,
     Pressable,
     Platform,
+    StyleSheet,
+    ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radius, shadows, typography, glassmorphism } from '../../constants/theme';
-import * as Haptics from 'expo-haptics';
+import { colors as defaultColors, spacing, radius, shadows, gradients, sizes } from '../../constants/theme';
+import { useHaptics } from '../../hooks/useHaptics';
+import { Typography } from './Typography';
+import { useTheme } from '../../context/ThemeContext';
+
 
 interface ButtonProps {
     title: string;
@@ -42,10 +43,13 @@ export const Button: React.FC<ButtonProps> = ({
     textStyle,
     haptic = true,
 }) => {
+    const { colors } = useTheme();
     const scaleAnim = useRef(new Animated.Value(1)).current;
+    const { triggerLight, triggerMedium } = useHaptics();
+
 
     const handlePressIn = () => {
-        if (haptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (haptic) triggerLight();
         Animated.spring(scaleAnim, {
             toValue: 0.96,
             useNativeDriver: Platform.OS !== 'web',
@@ -64,7 +68,7 @@ export const Button: React.FC<ButtonProps> = ({
     };
 
     const handlePress = () => {
-        if (haptic) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        if (haptic) triggerMedium();
         onPress();
     };
 
@@ -72,46 +76,48 @@ export const Button: React.FC<ButtonProps> = ({
         switch (variant) {
             case 'primary':
                 return {
-                    container: [styles.primary, shadows.bordeaux],
-                    text: styles.textWhite,
+                    container: [styles.primary, shadows.md], // Premium floating glow
+                    text: colors.textWhite,
                     loaderColor: colors.textWhite,
                 };
             case 'secondary':
                 return {
                     container: styles.secondary,
-                    text: styles.textPrimary,
+                    text: colors.textPrimary,
                     loaderColor: colors.primary,
                 };
             case 'outline':
                 return {
                     container: styles.outline,
-                    text: styles.textPrimary,
+                    text: colors.textPrimary,
                     loaderColor: colors.primary,
                 };
             case 'ghost':
                 return {
                     container: styles.ghost,
-                    text: styles.textPrimary,
+                    text: colors.textPrimary,
                     loaderColor: colors.primary,
                 };
             case 'danger':
                 return {
                     container: styles.danger,
-                    text: styles.textWhite,
+                    text: colors.textWhite,
                     loaderColor: colors.textWhite,
                 };
             case 'glass':
+                // Glassmorphism deprecated for opaque modern design
                 return {
-                    container: styles.glass,
-                    text: styles.textPrimary,
+                    container: styles.secondary,
+                    text: colors.textPrimary,
                     loaderColor: colors.primary,
                 };
             default:
                 return {
-                    container: styles.primary,
-                    text: styles.textWhite,
+                    container: [styles.primary, shadows.md],
+                    text: colors.textWhite,
                     loaderColor: colors.textWhite,
                 };
+
         }
     };
 
@@ -120,17 +126,17 @@ export const Button: React.FC<ButtonProps> = ({
             case 'sm':
                 return {
                     container: styles.sizeSm,
-                    text: typography.captionBold,
+                    textVariant: 'captionBold' as const,
                 };
             case 'lg':
                 return {
                     container: styles.sizeLg,
-                    text: typography.bodyMedium,
+                    textVariant: 'bodyBold' as const,
                 };
             default:
                 return {
                     container: styles.sizeMd,
-                    text: typography.bodyMedium,
+                    textVariant: 'bodyBold' as const,
                 };
         }
     };
@@ -145,16 +151,18 @@ export const Button: React.FC<ButtonProps> = ({
             ) : (
                 <>
                     {leftIcon && <View style={styles.iconLeft}>{leftIcon}</View>}
-                    <Text style={[sizeStyles.text, variantStyles.text, textStyle]}>
+                    <Typography
+                        variant={sizeStyles.textVariant}
+                        color={variantStyles.text}
+                        style={textStyle}
+                    >
                         {title}
-                    </Text>
+                    </Typography>
                     {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
                 </>
             )}
         </View>
     );
-
-    const ButtonTarget = disabled || loading ? View : Pressable;
 
     return (
         <Animated.View
@@ -174,15 +182,19 @@ export const Button: React.FC<ButtonProps> = ({
                 style={({ pressed }) => [
                     styles.pressable,
                     variant !== 'primary' && variantStyles.container,
-                    pressed && variant === 'ghost' && { backgroundColor: 'rgba(0,0,0,0.05)' },
+                    variant === 'secondary' && { backgroundColor: colors.slateSoft },
+                    variant === 'outline' && { borderColor: colors.border },
+                    variant === 'danger' && { backgroundColor: colors.danger },
+                    pressed && variant === 'ghost' && { backgroundColor: colors.slateSoft },
                 ]}
+
             >
                 {variant === 'primary' ? (
                     <LinearGradient
-                        colors={colors.primaryGradient as [string, string]}
+                        colors={gradients.primary as [string, string]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 1, y: 0 }}
-                        style={[styles.gradient, sizeStyles.container]}
+                        style={[styles.gradient, sizeStyles.container, variantStyles.container]}
                     >
                         {renderContent()}
                     </LinearGradient>
@@ -197,64 +209,55 @@ export const Button: React.FC<ButtonProps> = ({
 const styles = StyleSheet.create({
     base: {
         borderRadius: radius.full,
-        overflow: 'hidden',
     },
     pressable: {
         width: '100%',
         height: '100%',
         justifyContent: 'center',
         alignItems: 'center',
+        borderRadius: radius.full,
     },
     content: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        paddingHorizontal: spacing.lg,
     },
     gradient: {
         width: '100%',
         height: '100%',
         justifyContent: 'center',
         alignItems: 'center',
+        borderRadius: radius.full,
     },
     sizeSm: {
-        height: 36,
-        paddingHorizontal: spacing.md,
+        height: sizes.buttonSm, // 40
+        paddingHorizontal: spacing.lg,
     },
     sizeMd: {
-        height: 48,
+        height: sizes.buttonMd, // 52
         paddingHorizontal: spacing.xl,
     },
     sizeLg: {
-        height: 56,
+        height: sizes.buttonLg, // 60
         paddingHorizontal: spacing.xxl,
     },
     primary: {
-        // Gradient handles background
+        // Gradient handles background color
     },
     secondary: {
-        backgroundColor: '#F1F5F9', // Light gray background for secondary
     },
     outline: {
         backgroundColor: 'transparent',
         borderWidth: 1.5,
-        borderColor: colors.border,
     },
+
     ghost: {
         backgroundColor: 'transparent',
     },
     danger: {
-        backgroundColor: colors.danger,
     },
-    glass: {
-        ...glassmorphism.light,
-        borderWidth: 1.5,
-    },
-    textWhite: {
-        color: colors.textWhite,
-    },
-    textPrimary: {
-        color: colors.textPrimary,
-    },
+
     iconLeft: {
         marginRight: spacing.sm,
     },
@@ -265,3 +268,110 @@ const styles = StyleSheet.create({
         opacity: 0.5,
     },
 });
+
+// ============================================
+// ICON BUTTON
+// ============================================
+
+export interface IconButtonProps {
+    icon: React.ElementType<{ size?: number; color?: string;[key: string]: any }>;
+    onPress: () => void;
+    variant?: 'primary' | 'secondary' | 'ghost';
+    size?: 'sm' | 'md' | 'lg';
+    disabled?: boolean;
+    loading?: boolean;
+    style?: ViewStyle;
+    haptic?: boolean;
+}
+
+export const IconButton: React.FC<IconButtonProps> = ({
+    icon: Icon,
+    onPress,
+    variant = 'ghost',
+    size = 'md',
+    disabled = false,
+    loading = false,
+    style,
+    haptic = true,
+}) => {
+    const { colors } = useTheme();
+    const scaleAnim = useRef(new Animated.Value(1)).current;
+    const { triggerLight, triggerMedium } = useHaptics();
+
+
+    const handlePressIn = () => {
+        if (haptic) triggerLight();
+        Animated.spring(scaleAnim, {
+            toValue: 0.95,
+            useNativeDriver: Platform.OS !== 'web',
+            tension: 100,
+            friction: 10,
+        }).start();
+    };
+
+    const handlePressOut = () => {
+        Animated.spring(scaleAnim, {
+            toValue: 1,
+            useNativeDriver: Platform.OS !== 'web',
+            tension: 100,
+            friction: 10,
+        }).start();
+    };
+
+    const handlePress = () => {
+        if (haptic) triggerMedium();
+        onPress();
+    };
+
+    const sizeConfig = {
+        sm: { size: 32, iconSize: 14 },
+        md: { size: 40, iconSize: 18 },
+        lg: { size: 48, iconSize: 22 },
+    }[size];
+
+    const bgConfig = {
+        primary: colors.primary,
+        secondary: colors.slateSoft,
+        ghost: 'transparent' as const,
+    };
+
+    const backgroundColor = bgConfig[variant];
+    const iconColor = variant === 'primary' ? colors.white : colors.textPrimary;
+
+    return (
+        <Animated.View
+            style={[
+                { transform: [{ scale: scaleAnim }] },
+                {
+                    width: sizeConfig.size,
+                    height: sizeConfig.size,
+                    borderRadius: radius.full,
+                    backgroundColor: backgroundColor,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    overflow: 'hidden',
+                },
+                disabled && styles.disabled,
+                style,
+            ]}
+        >
+            <Pressable
+                onPress={handlePress}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                disabled={disabled || loading}
+                style={[
+                    styles.pressable,
+                    { width: sizeConfig.size, height: sizeConfig.size, borderRadius: radius.full }
+                ]}
+            >
+                {loading ? (
+                    <ActivityIndicator color={iconColor} size="small" />
+                ) : (
+                    <Icon size={sizeConfig.iconSize} color={iconColor} />
+                )}
+            </Pressable>
+        </Animated.View>
+    );
+};
+

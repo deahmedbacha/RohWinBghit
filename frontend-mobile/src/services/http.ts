@@ -35,6 +35,14 @@ http.interceptors.request.use(
         if (token && config.headers) {
             config.headers.Authorization = `Bearer ${token}`
         }
+
+        // Axios + React Native FormData bug fix:
+        // Removing manual Content-Type lets Fetch auto-generate the multipart boundary!
+        if (config.data instanceof FormData && config.headers) {
+            delete config.headers['Content-Type'];
+            delete config.headers['content-type'];
+        }
+
         return config
     },
     (error) => {
@@ -49,7 +57,12 @@ http.interceptors.response.use(
         const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
 
         // Handle 401 Unauthorized
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        const isAuthRoute = originalRequest.url?.includes('/auth/login') ||
+            originalRequest.url?.includes('/auth/verify-otp') ||
+            originalRequest.url?.includes('/auth/send-otp') ||
+            originalRequest.url?.includes('/auth/complete-registration');
+
+        if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
 
             if (isRefreshing) {
                 // If already refreshing, queue this request

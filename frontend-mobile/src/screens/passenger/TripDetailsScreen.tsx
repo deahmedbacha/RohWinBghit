@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
     View,
     StyleSheet,
@@ -8,67 +8,78 @@ import {
     Alert,
     Platform,
     Animated,
+    StatusBar,
+    Modal,
 } from 'react-native';
+import { formatDateDDMonth } from '../../utils/date';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import {
-    ArrowLeft,
-    MapPin,
-    Clock,
-    Car,
-    Users,
-    Star,
-    CheckCircle2,
-    Music,
-    Snowflake,
-    Dog,
-    ShieldAlert,
     ChevronRight,
-    MessageCircle
+    MessageCircle,
+    ArrowLeftRight,
+    ChevronDown,
+    ChevronUp,
+    Navigation as NavIcon,
+    Bus,
+    ArrowLeft,
+    Users,
+    MapPin,
+    Star,
+    ArrowRight,
+    Minus,
+    Plus,
+    X,
 } from 'lucide-react-native';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
+import { colors as AppColors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
+import { useTheme } from '../../context/ThemeContext';
+
+
 import { Button } from '../../components/common/Button';
 import { LoadingState, ErrorState } from '../../components/common/States';
 import { tripsApi, reviewsApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { useUserStore } from '../../store/userStore';
+import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
+import http from '../../services/http';
+import { WILAYAS } from '../../constants/wilayas';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
+
+const D = {
+    primary: AppColors.primary, // Vert Émeraude Signature du thème
+    bg: '#F1F5F4',
+    dark: '#1E293B',
+    emerald: '#10B981',
+    amber: '#F59E0B',
+    slate: '#64748B',
+    slateLight: '#94A3B8',
+};
 
 const TripDetailsScreen = () => {
+    const { colors, isDark } = useTheme();
+
+
     const route = useRoute();
     const navigation = useNavigation<any>();
+    const insets = useSafeAreaInsets();
     const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+    const { identityStatus, showVerificationModal } = useUserStore();
     const { tripId } = (route.params as { tripId: string }) || {};
+
     const [seats, setSeats] = useState(1);
     const scrollY = useRef(new Animated.Value(0)).current;
-
-    const heroHeight = 340;
-
-    const headerOpacity = scrollY.interpolate({
-        inputRange: [0, heroHeight - 100],
-        outputRange: [0, 1],
-        extrapolate: 'clamp',
-    });
-
-    const imageScale = scrollY.interpolate({
-        inputRange: [-100, 0, 100],
-        outputRange: [1.2, 1, 1],
-        extrapolate: 'clamp',
-    });
-
-    const imageTranslate = scrollY.interpolate({
-        inputRange: [0, heroHeight],
-        outputRange: [0, -heroHeight / 3],
-        extrapolate: 'clamp',
-    });
-
+    const cameraRef = useRef<MapboxCameraRef>(null);
+    const [routeGeometry, setRouteGeometry] = useState<any>(null);
 
     const { data: trip, isLoading, isError, refetch } = useQuery({
         queryKey: ['trip-details', tripId],
@@ -79,24 +90,56 @@ const TripDetailsScreen = () => {
         enabled: !!tripId,
     });
 
+    const [seatsModalVisible, setSeatsModalVisible] = useState(false);
+
     const { data: reviews } = useQuery({
         queryKey: ['reviews', trip?.driverId],
         enabled: !!trip?.driverId,
         queryFn: async () => {
             const response = await reviewsApi.getByUser(trip.driverId);
-            return response.data.data;
+            const data = response.data?.data || response.data;
+            return Array.isArray(data) ? data : [];
         },
     });
 
-    const formatFullDate = (dateString: string) => {
-        if (!dateString) return '–';
-        try {
-            const date = new Date(dateString);
-            if (isNaN(date.getTime())) return '–';
-            return format(date, 'EEEE d MMMM', { locale: fr });
-        } catch (e) {
-            return '–';
+    // --- Geolocation & Route Handling ---
+    useEffect(() => {
+        if (!trip || !isMapboxAvailable()) return;
+
+        const fromCoords = trip.from?.longitude && trip.from?.latitude ? [trip.from.longitude, trip.from.latitude] : null;
+        const toCoords = trip.to?.longitude && trip.to?.latitude ? [trip.to.longitude, trip.to.latitude] : null;
+
+        if (fromCoords && toCoords) {
+            // 1. Fit Camera
+            setTimeout(() => {
+                cameraRef.current?.fitBounds(
+                    [Math.max(fromCoords[0], toCoords[0]), Math.max(fromCoords[1], toCoords[1])],
+                    [Math.min(fromCoords[0], toCoords[0]), Math.min(fromCoords[1], toCoords[1])],
+                    [100, 50, 150, 50],
+                    1000
+                );
+            }, 500);
+
+            // 2. Fetch Route Geometry
+            const fetchRoute = async () => {
+                try {
+                    const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${fromCoords.join(',')};${toCoords.join(',')}?geometries=geojson&access_token=${process.env.EXPO_PUBLIC_MAPBOX_TOKEN}`;
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    if (data.routes && data.routes[0]) {
+                        setRouteGeometry(data.routes[0].geometry);
+                    }
+                } catch (e) {
+                    console.warn("[TripDetails] Route fetch failed", e);
+                }
+            };
+            fetchRoute();
         }
+    }, [trip]);
+
+    const getAvailableSeats = (t: any) => {
+        if (!t) return 0;
+        return t.availableSeats ?? t.seats?.available ?? 0;
     };
 
     const formatDuration = (minutes: number) => {
@@ -106,8 +149,13 @@ const TripDetailsScreen = () => {
         return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`;
     };
 
+    const currentUser = useAuthStore(state => state.user);
+
     const handleBooking = () => {
+        console.log("[TripDetails] handleBooking triggered", { isAuthenticated, identityStatus, tripId });
+        
         if (!isAuthenticated) {
+            console.log("[TripDetails] User not authenticated");
             Alert.alert(
                 'Connexion requise',
                 'Veuillez vous connecter pour réserver votre trajet.',
@@ -115,556 +163,527 @@ const TripDetailsScreen = () => {
             );
             return;
         }
+
+        if (currentUser && trip && String(trip.driverId) === String(currentUser.id)) {
+            Alert.alert('Action impossible', 'Vous ne pouvez pas réserver votre propre trajet.');
+            return;
+        }
+
+        // Identity check bypassed for testing per user request
+        /*
+        if (identityStatus !== 'verified') {
+            showVerificationModal();
+            return;
+        }
+        */
+
+        console.log("[TripDetails] Navigating to Booking screen", { tripId, seats });
         navigation.navigate('Booking', { tripId, seats, trip });
     };
+
+    const displayWaypoints = trip?.waypoints?.sort((a: any, b: any) => a.stopOrder - b.stopOrder) || [];
 
     if (isLoading) return <LoadingState message="Chargement du trajet..." />;
     if (isError || !trip) return <ErrorState message="Oups! Trajet introuvable." onRetry={refetch} />;
 
     return (
-        <View style={styles.container}>
-            {/* 0. Sticky Header */}
-            <Animated.View style={[styles.stickyHeader, { opacity: headerOpacity }]}>
-                <BlurView intensity={Platform.OS === 'ios' ? 80 : 100} tint="light" style={StyleSheet.absoluteFill} />
-                <View style={styles.stickyHeaderContent}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtnSmall}>
-                        <ArrowLeft size={20} color={colors.textPrimary} />
-                    </TouchableOpacity>
-                    <Typography variant="bodyMedium" style={{ fontWeight: '800' }}>
-                        {trip.from?.city} → {trip.to?.city}
-                    </Typography>
-                    <TouchableOpacity style={styles.headerBtnSmall}>
-                        <ShieldAlert size={20} color={colors.textPrimary} />
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+            <StatusBar barStyle={isDark ? "light-content" : "dark-content"} />
+
+
+            {/* --- MAP HEADER AREA --- */}
+            <View style={styles.mapContainer}>
+                {isMapboxAvailable() ? (
+                    <Mapbox.MapView
+                        style={StyleSheet.absoluteFill}
+                        styleURL={isDark ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/light-v11"}
+                        logoEnabled={false}
+
+                        attributionEnabled={false}
+                    >
+                        <Mapbox.Camera ref={cameraRef} />
+
+                        {/* Route Line */}
+                        {routeGeometry && (
+                            <Mapbox.ShapeSource id="routeSource" shape={routeGeometry}>
+                                <Mapbox.LineLayer
+                                    id="routeFill"
+                                    style={{
+                                        lineColor: colors.primary,
+                                        lineWidth: 4,
+                                        lineCap: 'round',
+                                        lineJoin: 'round',
+                                        lineOpacity: 0.7,
+                                    }}
+
+                                />
+                            </Mapbox.ShapeSource>
+                        )}
+
+                        {/* From Marker */}
+                        {trip.from?.longitude && trip.from?.latitude && (
+                            <Mapbox.PointAnnotation id="departure" coordinate={[trip.from.longitude, trip.from.latitude]}>
+                                <View style={styles.mapMarkerContainer}>
+                                    <View style={[styles.markerLabel, { backgroundColor: colors.surface }]}>
+                                        <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '800' }}>{trip.from?.city}</Typography>
+                                    </View>
+                                    <View style={[styles.markerDot, { borderColor: isDark ? colors.border : colors.textPrimary, backgroundColor: colors.surface }]} />
+                                </View>
+                            </Mapbox.PointAnnotation>
+                        )}
+
+
+                        {/* Destination Marker */}
+                        {trip.to?.longitude && trip.to?.latitude && (
+                            <Mapbox.PointAnnotation id="arrival" coordinate={[trip.to.longitude, trip.to.latitude]}>
+                                <View style={styles.mapMarkerContainer}>
+                                    <View style={[styles.markerLabelDest, { backgroundColor: isDark ? colors.surface : colors.textPrimary }]}>
+                                        <Typography variant="micro" style={{ fontWeight: '800', color: isDark ? colors.textPrimary : 'white' }}>{trip.to?.city}</Typography>
+                                    </View>
+                                    <View style={[styles.destTip, { borderTopColor: isDark ? colors.surface : colors.textPrimary }]} />
+                                </View>
+                            </Mapbox.PointAnnotation>
+                        )}
+
+
+                        {/* Waypoint Markers */}
+                        {displayWaypoints.map((wp: any) => (
+                            wp.longitude && wp.latitude ? (
+                                <Mapbox.PointAnnotation key={`wp-${wp.id}`} id={`wp-${wp.id}`} coordinate={[wp.longitude, wp.latitude]}>
+                                    <View style={styles.mapMarkerContainer}>
+                                        <View style={[styles.markerLabel, { borderColor: D.amber, borderWidth: 1 }]} >
+                                            <Typography variant="micro" style={{ fontWeight: '800', color: D.amber }}>{wp.cityName}</Typography>
+                                        </View>
+                                        <View style={[styles.markerDot, { borderColor: D.amber }]} />
+                                    </View>
+                                </Mapbox.PointAnnotation>
+                            ) : null
+                        ))}
+                    </Mapbox.MapView>
+                ) : (
+                    <View style={styles.mapBg}>
+                        <View style={styles.gridLineV} />
+                        <View style={styles.gridLineH} />
+                    </View>
+                )}
+
+                {/* Overlays */}
+                <View style={[styles.headerOverlays, { paddingTop: insets.top + 10 }]}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, { backgroundColor: colors.surface }]}>
+                        <ArrowLeft size={22} color={colors.textPrimary} />
                     </TouchableOpacity>
                 </View>
-            </Animated.View>
 
+                <TouchableOpacity style={[styles.locationBtn, { backgroundColor: colors.surface }]}>
+                    <NavIcon size={20} color={colors.textPrimary} />
+                </TouchableOpacity>
+
+            </View>
+
+            {/* --- SLIDING CONTENT --- */}
             <Animated.ScrollView
                 showsVerticalScrollIndicator={false}
+                style={styles.scrollView}
                 contentContainerStyle={styles.scrollContent}
-                onScroll={Animated.event(
-                    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-                    { useNativeDriver: false }
-                )}
-                scrollEventThrottle={16}
+                onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
             >
-                {/* 1. Parallax Hero Area */}
-                <View style={styles.heroContainer}>
-                    <Animated.View style={{
-                        transform: [
-                            { scale: imageScale },
-                            { translateY: imageTranslate }
-                        ]
-                    }}>
-                        <Image
-                            source={{ uri: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=1200' }}
-                            style={styles.heroImage as any}
-                        />
-                    </Animated.View>
-                    <LinearGradient
-                        colors={['rgba(15,23,42,0.8)', 'transparent', 'rgba(15,23,42,1)']}
-                        style={styles.heroOverlay}
-                    />
-                    <View style={styles.topControls}>
-                        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
-                            <ArrowLeft size={24} color={colors.textWhite} />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.headerBtn}>
-                            <ShieldAlert size={24} color={colors.textWhite} />
-                        </TouchableOpacity>
-                    </View>
+                <View style={[styles.contentCard, { backgroundColor: colors.surface, shadowColor: isDark ? '#000' : colors.textPrimary }]}>
+                    {/* Price Header */}
+                    <View style={styles.priceHeader}>
 
-                    <View style={styles.heroBottom}>
-                        <LinearGradient
-                            colors={gradients.primary}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
-                            style={styles.glassBadge}
-                        >
-                            <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '900', letterSpacing: 1 }}>
-                                {formatFullDate(trip.departure?.date).toUpperCase()}
-                            </Typography>
-                        </LinearGradient>
-                        <Animated.Text style={[styles.heroTitle, { transform: [{ translateY: Animated.multiply(scrollY, 0.2) }] }]}>
-                            {trip.from?.city} → {trip.to?.city}
-                        </Animated.Text>
-                    </View>
-                </View>
-
-                {/* 2. Content */}
-                <View style={styles.content}>
-                    <Image
-                        source={require('../../Image/full_page_zellige_background_image.png')}
-                        style={[StyleSheet.absoluteFill, { opacity: 0.03 }]}
-                        contentFit="cover"
-                        cachePolicy="memory-disk"
-                    />
-                    {/* Driver Card */}
-                    <TouchableOpacity
-                        style={styles.driverCard3D}
-                        onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                            navigation.navigate('UserProfile', { userId: trip.driverId });
-                        }}
-                    >
-                        <View style={styles.driverInfo}>
-                            <View style={styles.avatarWrapper}>
-                                <Image
-                                    source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.fullName}` }}
-                                    style={styles.avatarImage as any}
-                                />
-                                <LinearGradient colors={gradients.primary} style={styles.verifiedIcon}>
-                                    <CheckCircle2 size={10} color={colors.textWhite} />
-                                </LinearGradient>
-                            </View>
-                            <View style={styles.driverText}>
-                                <Typography variant="cardTitle" style={{ fontWeight: '800' }}>{trip.driver?.fullName}</Typography>
-                                <View style={styles.ratingRow}>
-                                    <Star size={14} color={colors.warning} fill={colors.warning} />
-                                    <Typography variant="bodyMedium" style={{ marginLeft: 4, fontWeight: '900', color: colors.warning }}>
-                                        {trip.driver?.rating || 'Nouveau'}
-                                    </Typography>
-                                    <Typography variant="caption" color={colors.textMuted} style={{ marginLeft: 6 }}>
-                                        ({reviews?.length || 0} avis)
-                                    </Typography>
+                        <View style={styles.badgeRow}>
+                            {trip.status === 'cancelled' ? (
+                                <View style={[styles.cheapestBadge, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
+                                    <Typography variant="micro" style={{ color: '#EF4444', fontWeight: '800' }}>ANNULÉ</Typography>
                                 </View>
-                            </View>
+                            ) : (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full') ? (
+                                <View style={[styles.cheapestBadge, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
+                                    <Typography variant="micro" style={{ color: '#EF4444', fontWeight: '800' }}>COMPLET</Typography>
+                                </View>
+                            ) : (
+                                <View style={[styles.cheapestBadge, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30' }]}>
+                                    <Typography variant="micro" style={{ color: colors.primary, fontWeight: '800' }}>PRIX LE PLUS BAS</Typography>
+                                </View>
+                            )}
                         </View>
-                        <TouchableOpacity
-                            style={styles.chatBtnPremium}
-                            onPress={() => navigation.navigate('ChatDetail', { otherUser: trip.driver })}
-                        >
-                            <MessageCircle size={22} color={colors.textWhite} />
-                        </TouchableOpacity>
-                    </TouchableOpacity>
-
-                    {/* Trip Itinerary summary */}
-                    <View style={styles.itineraryCard}>
-                        <View style={styles.routeContainer}>
-                            <View style={styles.timeline}>
-                                <View style={styles.timePoint}>
-                                    <View style={{ alignItems: 'flex-end', marginRight: 15, minWidth: 90 }}>
-                                        <Typography variant="bodyMedium" style={{ fontWeight: '900', color: colors.primary, fontSize: 18 }}>
-                                            {trip.departure?.time ? (isNaN(new Date(trip.departure.time).getTime()) ? trip.departure.time : format(new Date(trip.departure.time), 'HH:mm')) : '00:00'}
-                                        </Typography>
-                                        <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>
-                                            {trip.departure?.time && !isNaN(new Date(trip.departure.time).getTime()) ? format(new Date(trip.departure.time), 'd MMMM', { locale: fr }) : ''}
-                                        </Typography>
-                                    </View>
-                                    <View style={styles.dot} />
-                                </View>
-                                <View style={styles.line} />
-                                <View style={styles.timePoint}>
-                                    <Typography variant="bodyMedium" style={{ fontWeight: '800', marginRight: 12, color: colors.textSecondary }}>
-                                        ~ {formatDuration(trip.distance?.durationMinutes)}
-                                    </Typography>
-                                    <View style={[styles.dot, { backgroundColor: colors.secondary }]} />
-                                </View>
-                            </View>
-
-                            <View style={styles.routeText}>
-                                <View style={styles.locationBlock}>
-                                    <Typography variant="bodyMedium" style={{ fontWeight: '800', fontSize: 18 }}>{trip.from?.city}</Typography>
-                                    <Typography variant="caption" color={colors.textMuted}>{trip.from?.name_fr || 'Centre Ville'}</Typography>
-                                </View>
-                                <View style={styles.locationBlock}>
-                                    <Typography variant="bodyMedium" style={{ fontWeight: '800', fontSize: 18 }}>{trip.to?.city}</Typography>
-                                    <Typography variant="caption" color={colors.textMuted}>{trip.to?.name_fr || 'Destination'}</Typography>
-                                </View>
-                            </View>
-                        </View>
-                    </View>
-
-                    {/* Features & Details */}
-                    <View style={styles.featuresSection}>
-                        <Typography variant="bodyMedium" style={styles.sectionTitle}>Aujourd'hui dans ce voyage</Typography>
-                        <View style={styles.featuresGrid}>
-                            <View style={styles.featureItem}>
-                                <View style={styles.featureIcon}>
-                                    <Car size={20} color={colors.primary} />
-                                </View>
-                                <View>
-                                    <Typography variant="caption" color={colors.textSecondary}>Véhicule</Typography>
-                                    <Typography variant="micro" style={{ fontWeight: '700' }}>{trip.vehicle?.model || "Standard"}</Typography>
-                                </View>
-                            </View>
-                            <View style={styles.featureItem}>
-                                <View style={styles.featureIcon}>
-                                    <Users size={20} color={colors.primary} />
-                                </View>
-                                <View>
-                                    <Typography variant="caption" color={colors.textSecondary}>Places</Typography>
-                                    <Typography variant="micro" style={{ fontWeight: '700' }}>{trip.seats?.available} libres</Typography>
-                                </View>
-                            </View>
-                        </View>
-                    </View>
-
-                    {/* Amenities chips */}
-                    <View style={styles.amenitiesSection}>
-                        <Typography variant="bodyMedium" style={styles.sectionTitle}>Équipements</Typography>
-                        <View style={styles.amenities}>
-                            <View style={styles.amenityChip}><Music size={16} color={colors.textPrimary} /><Typography variant="micro" style={{ marginLeft: 6 }}>Music</Typography></View>
-                            <View style={styles.amenityChip}><Snowflake size={16} color={colors.textPrimary} /><Typography variant="micro" style={{ marginLeft: 6 }}>AC</Typography></View>
-                            <View style={styles.amenityChip}><Dog size={16} color={colors.textPrimary} /><Typography variant="micro" style={{ marginLeft: 6 }}>Pets</Typography></View>
-                        </View>
-                    </View>
-
-                    {/* Passenger count selector */}
-                    <View style={styles.seatsSelector}>
-                        <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>Nombre de places</Typography>
-                        <View style={styles.counter}>
-                            <TouchableOpacity
-                                disabled={seats <= 1}
-                                onPress={() => {
-                                    setSeats(s => s - 1);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                }}
-                                style={[styles.counterBtn, seats <= 1 && { opacity: 0.3 }]}
-                            >
-                                <Typography variant="sectionTitle">−</Typography>
-                            </TouchableOpacity>
-                            <Typography variant="sectionTitle" style={styles.counterVal}>{seats}</Typography>
-                            <TouchableOpacity
-                                disabled={seats >= (trip.seats?.available || 1)}
-                                onPress={() => {
-                                    setSeats(s => s + 1);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                }}
-                                style={[styles.counterBtn, seats >= (trip.seats?.available || 1) && { opacity: 0.3 }]}
-                            >
-                                <Typography variant="sectionTitle">+</Typography>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    {/* Trust Banner */}
-                    <View style={styles.policyBanner}>
-                        <ShieldAlert size={20} color="#EA580C" />
-                        <Typography variant="caption" style={{ flex: 1, marginLeft: 10, color: '#9A3412' }}>
-                            Annulation gratuite 24h avant. Paiement sécurisé via RohWinBghit.
+                        <Typography variant="hero" style={{ color: colors.textPrimary, fontWeight: '900' }}>
+                            {trip.pricing?.perSeat} <Typography variant="bodyMedium" color={colors.textSecondary}>DA</Typography>
                         </Typography>
+                    </View>
+
+
+                    {/* Quick Journey Details */}
+                    <View style={styles.journeySummary}>
+                        <View style={styles.timeBlock}>
+                            <View style={[styles.dateBadge, { backgroundColor: colors.primary + '15' }]}>
+                                <Typography variant="micro" style={[styles.dateBadgeText, { color: colors.primary }]}>
+                                    {formatDateDDMonth(trip.departure?.time || trip.departure_time)}
+                                </Typography>
+                            </View>
+
+                            <Typography variant="h2" style={{ color: D.dark, fontWeight: '900' }}>
+                                {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '13:40'}
+                            </Typography>
+                            {(() => {
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.from?.wilayaId);
+                                const wilayaName = wilaya ? wilaya.name : (trip.from?.city === 'Ma position actuelle' ? 'Position' : trip.from?.city);
+                                const rawCity = trip.from?.city;
+                                const preciseName = rawCity === 'Ma position actuelle' ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ flex: 1 }}>
+                                        <Typography variant="bodyBold" style={{ fontWeight: '800', color: colors.textPrimary }}>{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: -4 }}>
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+
+                            })()}
+                        </View>
+
+                        <View style={styles.durationLineWrap}>
+                            <View style={[styles.durationBadge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                                <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '700' }}>
+                                    {formatDuration(trip.distance?.durationMinutes)}
+                                </Typography>
+                            </View>
+                            <View style={[styles.dashLine, { backgroundColor: colors.border }]} />
+                        </View>
+
+
+                        <View style={[styles.timeBlock, { alignItems: 'flex-end', flex: 1 }]}>
+                            <Typography variant="micro" style={{ color: D.slate, marginBottom: 4 }}>Arrivée estimée</Typography>
+                            <Typography variant="h2" style={{ color: D.dark, fontWeight: '900' }}>
+                                {trip.arrival?.time ? format(new Date(trip.arrival.time), 'HH:mm') : '20:40'}
+                            </Typography>
+                            {(() => {
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.to?.wilayaId);
+                                const wilayaName = wilaya ? wilaya.name : (trip.to?.city === 'Ma position actuelle' ? 'Position' : trip.to?.city);
+                                const rawCity = trip.to?.city;
+                                const preciseName = rawCity === 'Ma position actuelle' ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ alignItems: 'flex-end', flex: 1 }}>
+                                        <Typography variant="bodyBold" style={{ fontWeight: '800', color: colors.textPrimary }} align="right">{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: -4 }} align="right">
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+
+                            })()}
+                        </View>
+                    </View>
+
+                    {/* Action Chips */}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+                        <TouchableOpacity style={[styles.actionChip, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={() => setSeatsModalVisible(true)}>
+                            <Users size={16} color={colors.textSecondary} />
+                            <Typography variant="captionBold" style={{ color: colors.textPrimary }}>{seats} passager{seats > 1 ? 's' : ''}</Typography>
+                            <ChevronDown size={14} color={colors.textSecondary} />
+                        </TouchableOpacity>
+
+                        <View style={[styles.actionChip, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                            <Typography variant="captionBold" style={{ color: colors.textPrimary }}>Détails</Typography>
+                            <ChevronUp size={14} color={colors.textSecondary} />
+                        </View>
+
+                    </ScrollView>
+
+                    {/* Itinerary Timeline */}
+                    <View style={styles.timelineSection}>
+                        {/* Start */}
+                        <View style={styles.timelineItem}>
+                            <View style={[styles.itineryLine, { backgroundColor: colors.border }]} />
+                            <View style={[styles.timelineIcon, { backgroundColor: colors.textPrimary }]}>
+                                <Bus size={20} color={colors.surface} />
+                            </View>
+
+                            <View style={styles.itineraryText}>
+                                {(() => {
+                                    const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.from?.wilayaId);
+                                    const wilayaName = wilaya ? wilaya.name : trip.from?.city;
+                                    const preciseName = trip.from?.city;
+                                    const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                    
+                                    return (
+                                        <View>
+                                            <Typography variant="bodyBold" style={{ color: colors.textPrimary }}>
+                                                {wilayaName}{showsPrecise ? ` (${preciseName})` : ''}
+                                            </Typography>
+                                            <Typography variant="micro" color={colors.textSecondary}>
+                                                Départ • {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '13:40'}
+                                            </Typography>
+                                        </View>
+                                    );
+
+                                })()}
+                            </View>
+                        </View>
+
+                        {/* Waypoints Middle */}
+                        {displayWaypoints.map((wp: any, index: number) => (
+                            <View key={`wp-${wp.id}`} style={styles.timelineItem}>
+                                <View style={[styles.itineryLine, { backgroundColor: colors.border }]} />
+                                <View style={[styles.timelineIcon, { backgroundColor: colors.surface, borderColor: colors.warning, borderWidth: 2 }]}>
+                                    <ArrowLeftRight size={20} color={colors.warning} />
+                                </View>
+                                <View style={[styles.midCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                    <Typography variant="bodyBold" style={{ color: colors.textPrimary }}>{wp.cityName}</Typography>
+                                    <Typography variant="micro" color={colors.textSecondary}>Arrêt régulier</Typography>
+                                </View>
+                            </View>
+
+                        ))}
+
+                        {/* End */}
+                        <View style={styles.timelineItem}>
+                            <View style={[styles.timelineIcon, { backgroundColor: colors.background }]}>
+                                <MapPin size={20} color={colors.textPrimary} />
+                            </View>
+
+                            <View style={styles.itineraryText}>
+                                {(() => {
+                                    const wilaya = WILAYAS.find(w => parseInt(w.code) === trip.to?.wilayaId);
+                                    const wilayaName = wilaya ? wilaya.name : trip.to?.city;
+                                    const preciseName = trip.to?.city;
+                                    const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                    
+                                    return (
+                                        <View>
+                                            <Typography variant="bodyBold" style={{ color: colors.textPrimary }}>
+                                                {wilayaName}{showsPrecise ? ` (${preciseName})` : ''}
+                                            </Typography>
+                                            <Typography variant="micro" color={colors.textSecondary}>Votre destination</Typography>
+                                        </View>
+                                    );
+
+                                })()}
+                            </View>
+                        </View>
+                    </View>
+
+                    {/* Driver Section */}
+                    <View style={styles.driverSection}>
+                        <View style={styles.driverProfileRow}>
+                            <Image
+                                source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.fullName}&background=46C96B&color=fff` }}
+                                style={[styles.driverAvatar, { backgroundColor: colors.background }]}
+                            />
+
+                            <View style={styles.driverMeta}>
+                                <Typography variant="bodyBold" style={{ color: colors.textPrimary }}>{trip.driver?.fullName}</Typography>
+                                <View style={styles.ratingBox}>
+                                    <Star size={12} fill={colors.warning} color={colors.warning} />
+                                    <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '700' }}>4.9 (156 avis)</Typography>
+                                </View>
+                            </View>
+
+                            <TouchableOpacity style={styles.profileLink} onPress={() => navigation.navigate('DriverProfile', { driverId: trip.driverId })}>
+                                <Typography variant="captionBold" color={colors.primary}>Voir le profil</Typography>
+                            </TouchableOpacity>
+
+                        </View>
+
+
+
                     </View>
                 </View>
             </Animated.ScrollView>
 
-            {/* Bottom Booking Action */}
-            <View style={styles.bottomAction}>
-                <View style={styles.priceContainer}>
-                    <Typography variant="micro" color={colors.textSecondary}>TOTAL ({seats} PLACES)</Typography>
-                    <Typography variant="sectionTitle" color={colors.primary}>{trip.pricing?.perSeat * seats} DZD</Typography>
+            {/* SEATS MODAL */}
+            <Modal visible={seatsModalVisible} transparent animationType="fade">
+                <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+                    <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
+                    <View style={[styles.seatsModal, { backgroundColor: colors.surface }]}>
+                        <View style={styles.seatsHeader}>
+                            <Typography variant="cardTitle" color={colors.textPrimary} style={{ fontWeight: '800' }}>Modifier les places</Typography>
+                            <TouchableOpacity onPress={() => setSeatsModalVisible(false)}>
+                                <X size={24} color={colors.textSecondary} />
+                            </TouchableOpacity>
+                        </View>
+                        <View style={styles.seatsCounter}>
+                            <TouchableOpacity
+                                style={[styles.counterBtn, { backgroundColor: colors.background, borderColor: colors.border }, seats <= 1 && styles.counterBtnDisabled]}
+                                onPress={() => setSeats(Math.max(1, seats - 1))}
+                                disabled={seats <= 1}
+                            >
+                                <Minus size={24} color={seats <= 1 ? colors.border : colors.primary} />
+                            </TouchableOpacity>
+                            <View style={styles.seatsDisplay}>
+                                <Typography variant="hero" style={{ fontSize: 48, fontWeight: '900', color: colors.primary }}>{seats}</Typography>
+                                <Typography variant="caption" style={{ fontWeight: '700', color: colors.textSecondary }}>passager(s)</Typography>
+                            </View>
+                            <TouchableOpacity
+                                style={[styles.counterBtn, { backgroundColor: colors.background, borderColor: colors.border }, seats >= getAvailableSeats(trip) && styles.counterBtnDisabled]}
+                                onPress={() => setSeats(Math.min(getAvailableSeats(trip), seats + 1))}
+                                disabled={seats >= getAvailableSeats(trip)}
+                            >
+                                <Plus size={24} color={seats >= getAvailableSeats(trip) ? colors.border : colors.primary} />
+                            </TouchableOpacity>
+                        </View>
+                        <Button title="Valider" onPress={() => setSeatsModalVisible(false)} variant="primary" style={{ marginTop: 20 }} />
+                    </View>
                 </View>
-                <Button
-                    title="Réserver"
+
+            </Modal>
+
+            {/* FIXED BOTTOM CTA */}
+            <View style={[styles.fixedBottom, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 20) }]}>
+                <View style={styles.priceInfoFixed}>
+                    <Typography variant="caption" color={colors.textSecondary}>Total pour {seats} place(s)</Typography>
+                    <Typography variant="h2" style={{ color: colors.textPrimary, fontWeight: '900' }}>
+                        {(trip.pricing?.perSeat * seats) || 0} DA
+                    </Typography>
+                </View>
+                <TouchableOpacity
+                    style={[
+                        styles.reserveBtnFixed,
+                        { backgroundColor: colors.primary },
+                        (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled') && { backgroundColor: colors.border, shadowOpacity: 0 }
+                    ]}
                     onPress={handleBooking}
-                    style={styles.bookBtn}
-                    size="lg"
-                />
+                    disabled={getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled'}
+                >
+                    <Typography variant="bodyBold" color="white">Réserver</Typography>
+                    <ArrowRight size={18} color="white" />
+                </TouchableOpacity>
             </View>
+
         </View>
     );
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: colors.backgroundLight,
+    container: { flex: 1 },
+    mapContainer: { height: 350, position: 'relative' },
+    mapBg: { flex: 1, backgroundColor: '#e5e7eb', overflow: 'hidden' },
+    gridLineV: { position: 'absolute', left: '50%', width: 1, height: '100%', backgroundColor: 'rgba(0,0,0,0.05)' },
+    gridLineH: { position: 'absolute', top: '50%', width: '100%', height: 1, backgroundColor: 'rgba(0,0,0,0.05)' },
+    marker: { position: 'absolute', alignItems: 'center' },
+    markerDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: 'white', borderWidth: 3, marginTop: 4 },
+    markerLabel: { backgroundColor: 'white', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, ...shadows.md },
+    markerLabelDest: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, ...shadows.md },
+    destTip: { width: 0, height: 0, borderLeftWidth: 6, borderLeftColor: 'transparent', borderRightWidth: 6, borderRightColor: 'transparent', borderTopWidth: 6, alignSelf: 'center' },
+    mapMarkerContainer: { alignItems: 'center', justifyContent: 'center' },
+
+    headerOverlays: { position: 'absolute', top: 0, left: 0, right: 0, padding: 24, zIndex: 10 },
+    iconBtn: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', ...shadows.md },
+    locationBtn: { position: 'absolute', right: 24, bottom: 60, width: 48, height: 48, borderRadius: 14, justifyContent: 'center', alignItems: 'center', ...shadows.lg },
+
+    scrollView: { flex: 1, marginTop: -40 },
+    contentCard: {
+        borderTopLeftRadius: 40,
+        borderTopRightRadius: 40,
+        padding: 24,
+        paddingBottom: 40,
+        ...shadows.xl
+    },
+    priceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, paddingTop: 10 },
+    cheapestBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1 },
+
+    journeySummary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 30 },
+    timeBlock: { flex: 1 },
+    durationLineWrap: { flex: 0.8, alignItems: 'center', paddingHorizontal: 10 },
+    durationBadge: { borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, zIndex: 1, marginBottom: -4 },
+    dashLine: { width: '100%', height: 1 },
+
+    chipRow: { gap: 10, marginBottom: 30 },
+    actionChip: {
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        borderWidth: 1,
+        paddingHorizontal: 16, paddingVertical: 10, borderRadius: 16
+    },
+
+    timelineSection: { gap: 0, marginBottom: 40 },
+    timelineItem: { flexDirection: 'row', gap: 16, minHeight: 80, position: 'relative' },
+    itineryLine: { position: 'absolute', left: 23, top: 40, bottom: 0, width: 2 },
+    timelineIcon: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', zIndex: 2 },
+    itineraryText: { flex: 1, paddingTop: 6 },
+    midCard: { flex: 1, padding: 16, borderRadius: 20, borderWidth: 1 },
+
+    driverSection: { borderTopWidth: 1, paddingTop: 24 },
+    driverProfileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
+    driverAvatar: { width: 48, height: 48, borderRadius: 24 },
+    driverMeta: { flex: 1, marginLeft: 12 },
+    ratingBox: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+    profileLink: { paddingHorizontal: 8 },
+    reserveBtn: {
+        height: 64,
+        borderRadius: 20,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 10,
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.35,
+        shadowRadius: 15,
+        elevation: 8,
     },
     scrollContent: {
         paddingBottom: 120,
     },
-    heroContainer: {
-        height: 320,
-        position: 'relative',
-    },
-    heroImage: {
-        width: '100%',
-        height: '100%',
-    },
-    heroOverlay: {
-        ...StyleSheet.absoluteFillObject,
-    },
-    topControls: {
+    badgeRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingHorizontal: spacing.xl,
-        paddingTop: Platform.OS === 'ios' ? 50 : 30,
-    },
-    headerBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: 'rgba(0,0,0,0.3)',
-        justifyContent: 'center',
         alignItems: 'center',
     },
-    heroBottom: {
-        position: 'absolute',
-        bottom: spacing.xl,
-        left: spacing.xl,
-        right: spacing.xl,
+    modalOverlay: { flex: 1, justifyContent: 'flex-end' },
+    seatsModal: {
+        borderTopLeftRadius: 32, borderTopRightRadius: 32,
+        padding: 30, paddingBottom: 50,
+        ...shadows.xl
     },
+    seatsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 30 },
+    seatsCounter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 30 },
+    counterBtn: { width: 64, height: 64, borderRadius: 32, justifyContent: 'center', alignItems: 'center', borderWidth: 1 },
+    counterBtnDisabled: { opacity: 0.5 },
+    seatsDisplay: { alignItems: 'center' },
     dateBadge: {
-        alignSelf: 'flex-start',
-        backgroundColor: colors.textWhite,
         paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: radius.sm,
-        marginBottom: 8,
-    },
-    heroTitle: {
-        fontSize: 34,
-        fontWeight: '900',
-        color: colors.textWhite,
-        letterSpacing: -0.5,
-    },
-    glassBadge: {
+        paddingVertical: 2,
+        borderRadius: 6,
+        marginBottom: 6,
         alignSelf: 'flex-start',
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: radius.full,
-        marginBottom: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.3)',
     },
-    stickyHeader: {
+    dateBadgeText: {
+        fontWeight: '700',
+        fontSize: 10,
+        textTransform: 'capitalize',
+    },
+    fixedBottom: {
         position: 'absolute',
-        top: 0,
+        bottom: 0,
         left: 0,
         right: 0,
-        height: Platform.OS === 'ios' ? 100 : 80,
-        zIndex: 1000,
-        backgroundColor: 'rgba(255,255,255,0.8)',
-    },
-    stickyHeaderContent: {
-        flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: spacing.xl,
-        paddingTop: Platform.OS === 'ios' ? 40 : 20,
-    },
-    headerBtnSmall: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        backgroundColor: colors.backgroundLight,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    content: {
-        padding: spacing.xl,
-        marginTop: -35,
-        backgroundColor: colors.backgroundLight,
-        borderTopLeftRadius: 35,
-        borderTopRightRadius: 35,
-        ...shadows.lg,
-        overflow: 'hidden',
-    },
-    driverCard3D: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: colors.backgroundCard,
-        padding: spacing.lg,
-        borderRadius: radius.xxl,
-        ...shadows.floating,
-        marginBottom: spacing.xl,
-        transform: [{ perspective: 1000 }, { rotateX: '-2deg' }],
-    },
-    avatarImage: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        borderWidth: 3,
-        borderColor: colors.textWhite,
-    },
-    driverInfo: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    avatarWrapper: {
-        position: 'relative',
-    },
-    avatar: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        borderWidth: 2,
-        borderColor: colors.primaryLight + '40',
-    },
-    verifiedIcon: {
-        position: 'absolute',
-        bottom: 0,
-        right: 0,
-        backgroundColor: colors.primary,
-        width: 18,
-        height: 18,
-        borderRadius: 9,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 2,
-        borderColor: colors.backgroundCard,
-    },
-    driverText: {
-        marginLeft: spacing.lg,
-    },
-    ratingRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginTop: 2,
-    },
-    chatBtnPremium: {
-        width: 50,
-        height: 50,
-        borderRadius: 25,
-        backgroundColor: colors.primary,
-        justifyContent: 'center',
-        alignItems: 'center',
-        ...shadows.bordeaux,
-    },
-    itineraryCard: {
-        backgroundColor: colors.backgroundCard,
-        borderRadius: radius.xxl,
-        padding: spacing.xl,
-        marginBottom: spacing.xl,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    routeContainer: {
-        flexDirection: 'row',
-    },
-    timeline: {
-        width: 80,
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 4,
-    },
-    timePoint: {
-        alignItems: 'center',
-    },
-    dot: {
-        width: 10,
-        height: 10,
-        borderRadius: 5,
-        backgroundColor: colors.primary,
-        marginTop: 4,
-    },
-    line: {
-        flex: 1,
-        width: 2,
-        backgroundColor: colors.border,
-        marginVertical: 6,
-    },
-    routeText: {
-        flex: 1,
-        marginLeft: spacing.lg,
-        justifyContent: 'space-between',
-    },
-    locationBlock: {
-        gap: 2,
-    },
-    featuresSection: {
-        marginBottom: spacing.xl,
-    },
-    sectionTitle: {
-        fontWeight: '700',
-        marginBottom: spacing.lg,
-    },
-    featuresGrid: {
-        flexDirection: 'row',
-        gap: spacing.md,
-    },
-    featureItem: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: colors.backgroundCard,
-        padding: spacing.lg,
-        borderRadius: radius.xl,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    featureIcon: {
-        marginRight: spacing.md,
-    },
-    amenitiesSection: {
-        marginBottom: spacing.xl,
-    },
-    amenities: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: spacing.sm,
-    },
-    amenityChip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: colors.border + '30',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: radius.full,
-    },
-    seatsSelector: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: spacing.lg,
+        paddingHorizontal: 24,
+        paddingTop: 16,
         borderTopWidth: 1,
-        borderBottomWidth: 1,
-        borderColor: colors.border,
-        marginBottom: spacing.xl,
-    },
-    counter: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.xl,
-    },
-    counterBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: colors.backgroundLight,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
-    counterVal: {
-        width: 30,
-        textAlign: 'center',
-    },
-    policyBanner: {
-        flexDirection: 'row',
-        backgroundColor: '#FFF7ED',
-        padding: spacing.lg,
-        borderRadius: radius.xl,
-        borderWidth: 1,
-        borderColor: '#FFEDD5',
-    },
-    bottomAction: {
-        position: 'absolute',
-        bottom: 0,
-        width: '100%',
-        backgroundColor: colors.backgroundCard,
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: spacing.xl,
-        paddingTop: spacing.lg,
-        paddingBottom: Platform.OS === 'ios' ? 40 : spacing.xl,
         ...shadows.xl,
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
     },
-    priceContainer: {
+    priceInfoFixed: {
         flex: 1,
     },
-    bookBtn: {
-        flex: 1.5,
+    reserveBtnFixed: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingHorizontal: 24,
+        paddingVertical: 14,
+        borderRadius: 16,
+        ...shadows.md,
     },
 });
 
-export default TripDetailsScreen;
 
+export default TripDetailsScreen;

@@ -12,6 +12,8 @@ import PublishTripScreen from '../screens/driver/PublishTripScreen';
 import DriverVehiclesScreen from '../screens/driver/DriverVehiclesScreen';
 import ProfileScreen from '../screens/driver/ProfileScreen';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 const Tab = createBottomTabNavigator();
 
 const TabIcon = ({ imageSource, focused, isMain = false }: any) => (
@@ -23,16 +25,18 @@ const TabIcon = ({ imageSource, focused, isMain = false }: any) => (
         <Image
             source={imageSource}
             style={{
-                width: isMain ? 32 : 24,
-                height: isMain ? 32 : 24,
+                width: isMain ? 32 : 28,
+                height: isMain ? 32 : 28,
             }}
             contentFit="contain"
-            tintColor={focused || isMain ? (isMain ? colors.textWhite : colors.primary) : colors.textMuted}
+            tintColor={focused || isMain ? (isMain ? colors.white : colors.primary) : colors.textMuted}
         />
     </View>
 );
 
 const DriverTabs = () => {
+    const insets = useSafeAreaInsets();
+
     return (
         <Tab.Navigator
             screenOptions={{
@@ -43,21 +47,24 @@ const DriverTabs = () => {
                 tabBarLabelStyle: {
                     fontSize: 10,
                     fontWeight: '800',
-                    marginBottom: 4,
+                    marginBottom: 6,
                     letterSpacing: 0.2,
                 },
                 tabBarStyle: {
-                    backgroundColor: colors.backgroundCard,
+                    backgroundColor: colors.white,
                     borderTopWidth: 0,
-                    height: 70,
-                    paddingBottom: 12,
-                    paddingTop: 10,
+                    height: 65,
+                    paddingBottom: 6,
+                    paddingTop: 6,
                     position: 'absolute',
-                    bottom: 20,
+                    bottom: Platform.OS === 'ios' ? insets.bottom || 50 : 50, // Support Android Nav bar
                     left: 20,
                     right: 20,
-                    borderRadius: 25,
-                    ...shadows.xl,
+                    borderRadius: 32, // Floating pill
+                    ...shadows.lg,
+                    elevation: 10,
+                    shadowColor: '#000',
+                    shadowOpacity: 0.1,
                 },
             }}
             screenListeners={{
@@ -139,7 +146,7 @@ const DriverTabs = () => {
 const styles = StyleSheet.create({
     iconContainer: {
         width: 44,
-        height: 32,
+        height: 36,
         justifyContent: 'center',
         alignItems: 'center',
         borderRadius: radius.md,
@@ -148,14 +155,16 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primary + '10',
     },
     mainIconContainer: {
-        width: 58,
-        height: 58,
-        borderRadius: 29,
+        width: 60,
+        height: 60,
+        borderRadius: 30,
         backgroundColor: colors.primary,
-        marginTop: -25,
-        ...shadows.bordeaux,
-        borderWidth: 4,
-        borderColor: colors.backgroundCard,
+        marginTop: 15,
+        ...shadows.primary,
+        borderWidth: 5,
+        borderColor: colors.white,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });
 

@@ -1,0 +1,10 @@
+{
+  "venvPath": "backend/ai-service",
+  "venv": "venv",
+  "extraPaths": [
+    "backend/ai-service",
+    "backend/ai-service/venv/lib/python3.11/site-packages"
+  ],
+  "reportMissingModuleSource": "none",
+  "reportMissingImports": "none"
+}

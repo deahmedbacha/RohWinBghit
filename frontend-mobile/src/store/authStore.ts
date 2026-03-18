@@ -14,7 +14,10 @@ export interface User {
   avatarUrl?: string
   role: 'passenger' | 'driver' | 'admin'
   isVerified: boolean
+  identityStatus?: 'unverified' | 'pending' | 'verified' | 'rejected'
+  identityRejectionReason?: string | null
   verificationStatus?: 'pending' | 'approved' | 'rejected'
+  vehicleId?: string
 }
 
 interface AuthState {
@@ -24,6 +27,7 @@ interface AuthState {
   accessToken: string | null
   refreshToken: string | null
   hasSeenOnboarding: boolean
+  hasSkippedVerification: boolean
 
   // Actions
   setUser: (user: User | null) => void
@@ -33,7 +37,9 @@ interface AuthState {
   updateUser: (updates: Partial<User>) => void
   setLoading: (loading: boolean) => void
   setHasSeenOnboarding: (value: boolean) => void
+  setHasSkippedVerification: () => void
   initializeAuth: () => Promise<void>
+  checkAuth: () => Promise<void>
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -45,6 +51,7 @@ export const useAuthStore = create<AuthState>()(
       accessToken: null,
       refreshToken: null,
       hasSeenOnboarding: false,
+      hasSkippedVerification: false,
 
       setUser: (user) => set({ user, isAuthenticated: !!user }),
 
@@ -86,12 +93,10 @@ export const useAuthStore = create<AuthState>()(
 
       setHasSeenOnboarding: (value) => set({ hasSeenOnboarding: value }),
 
+      setHasSkippedVerification: () => set({ hasSkippedVerification: true }),
+
       initializeAuth: async () => {
         try {
-          // Check stored auth state
-          const state = get()
-
-          // Load tokens from SecureStore
           const secureAccessToken = await SecureStore.getItemAsync('accessToken')
           const secureRefreshToken = await SecureStore.getItemAsync('refreshToken')
 
@@ -99,7 +104,7 @@ export const useAuthStore = create<AuthState>()(
             set({
               accessToken: secureAccessToken,
               refreshToken: secureRefreshToken,
-              isAuthenticated: !!state.user, // Only authenticated if user data is also present
+              isAuthenticated: true,
               isLoading: false
             })
           } else {
@@ -109,6 +114,11 @@ export const useAuthStore = create<AuthState>()(
           console.error("Failed to initialize auth:", error)
           set({ isLoading: false, isAuthenticated: false })
         }
+      },
+
+      checkAuth: async () => {
+        const state = get()
+        await state.initializeAuth()
       },
 
     }),

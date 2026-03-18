@@ -4,9 +4,7 @@ export const userApi = {
     updateProfile: (data: any) => http.put('/users/profile', data),
 
     uploadAvatar: (formData: FormData) => {
-        return http.post('/users/avatar', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        })
+        return http.post('/users/avatar', formData)
     },
 
     changePassword: (data: { currentPassword: string; newPassword: string }) =>
@@ -26,9 +24,7 @@ export const userApi = {
     }) => http.post('/users/verification/submit', data),
 
     uploadVerificationDocs: (formData: FormData) =>
-        http.post('/users/upload-docs', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        }),
+        http.post('/users/upload-docs', formData),
 }
 
 export const reviewsApi = {

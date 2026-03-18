@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "RohWinBghit Mobile",
+    "name": "RohWinBghit",
     "slug": "rohwinbghit-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,13 +13,19 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.rohwinbghitmobile"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "package": "com.anonymous.rohwinbghitmobile",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -31,7 +37,34 @@
       "web"
     ],
     "plugins": [
-      "@sentry/react-native"
-    ]
+      [
+        "@sentry/react-native/expo",
+        {
+          "uploadNativeSymbols": false,
+          "autoUploadNativeSymbols": false
+        }
+      ],
+      [
+        "@rnmapbox/maps",
+        {
+          "RNMapboxMapsImpl": "mapbox",
+          "RNMapboxMapsDownloadToken": "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tcXVlc3RuMTR5ZjJyczJmcHB3NW8xaiJ9.3KHT7u5uJAKbgA8HcyXqNg"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Autoriser RohWinBghit à utiliser la caméra",
+          "microphonePermission": "Autoriser RohWinBghit à utiliser le microphone",
+          "recordAudioAndroid": true
+        }
+      ],
+      "./plugins/withMapboxGradle"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7e33bff3-a1d8-4dac-9f3c-dd74dba75eae"
+      }
+    }
   }
 }

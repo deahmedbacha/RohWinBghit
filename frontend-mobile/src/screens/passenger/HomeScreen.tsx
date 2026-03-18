@@ -1,85 +1,114 @@
-import React, { useState, useRef, useMemo } from 'react';
+/**
+ * HomeScreen.tsx
+ * Premium Home Experience with Nature Green theme and Zellige patterns.
+ */
+
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
   TouchableOpacity,
-  ScrollView,
   Animated,
-  Dimensions,
-  Platform,
   Modal,
   TextInput,
   FlatList,
+  StatusBar,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Search,
   MapPin,
   Calendar,
-  ShieldCheck,
-  CheckCircle2,
-  Star,
   X,
   Minus,
   Plus,
-  User,
-  Clock,
-  ArrowRight,
+  Users,
+  ArrowUpDown,
+  Circle,
   ChevronRight,
+  Bus,
+  Bell,
+  Sun,
+  Moon,
+  Cloud,
+  Activity
 } from 'lucide-react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-// Imports de tes services et composants existants
 import { wilayasApi, tripsApi } from '../../services/api';
 import { LoadingState } from '../../components/common/States';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { colors as AppColors, lightColors, darkColors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Button } from '../../components/common/Button';
 import { useAuthStore } from '../../store/authStore';
 import { useQuery } from '@tanstack/react-query';
+import { VerificationBanner } from '../../components/shared/VerificationBanner';
+import { TripCard } from '../../components/trips/TripCard';
+import { Wilaya } from '../../types';
+import { useTheme } from '../../context/ThemeContext';
 
-const { width } = Dimensions.get('window');
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
   const user = useAuthStore((state) => state.user);
   const insets = useSafeAreaInsets();
 
-  // --- States ---
-  const [from, setFrom] = useState<any>(null);
-  const [to, setTo] = useState<any>(null);
+  const [from, setFrom] = useState<Wilaya | null>(null);
+  const [to, setTo] = useState<Wilaya | null>(null);
   const [date, setDate] = useState(new Date());
   const [seats, setSeats] = useState(1);
   const [modalVisible, setModalVisible] = useState(false);
   const [selectionType, setSelectionType] = useState<'from' | 'to'>('from');
   const [searchQuery, setSearchQuery] = useState('');
+  const { colors, isDark, toggleTheme } = useTheme();
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [seatsModalVisible, setSeatsModalVisible] = useState(false);
 
-  // --- Animation ---
+  const themeAnim = useRef(new Animated.Value(isDark ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(themeAnim, {
+      toValue: isDark ? 1 : 0,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  }, [isDark]);
+
+  const bgInterpolation = themeAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [lightColors.background, darkColors.background],
+  });
+
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  // --- Data Fetching ---
-  const { data: recentTrips } = useQuery({
+  const { data: recentTrips, isLoading: isTripsLoading, isError: isTripsError, refetch: refetchTrips } = useQuery({
     queryKey: ['recent-trips'],
     queryFn: async () => {
       const res = await tripsApi.search({ limit: 3 });
-      return res.data.data;
+      const data = res.data?.data || res.data;
+      return Array.isArray(data) ? data : [];
     }
   });
+
+  useFocusEffect(
+    useCallback(() => {
+      refetchTrips();
+    }, [refetchTrips])
+  );
+
 
   const { data: wilayasData, isLoading: leadsWilayas } = useQuery({
     queryKey: ['wilayas'],
     queryFn: async () => {
       const res = await wilayasApi.getAll();
-      return res.data.data;
+      const data = res.data?.data || res.data;
+      return Array.isArray(data) ? data : [];
     },
   });
 
@@ -91,7 +120,6 @@ const HomeScreen = () => {
     );
   }, [wilayasData, searchQuery]);
 
-  // --- Handlers ---
   const selectWilaya = (wilaya: any) => {
     if (selectionType === 'from') setFrom(wilaya);
     else setTo(wilaya);
@@ -102,55 +130,22 @@ const HomeScreen = () => {
 
   const handleSearch = () => {
     if (!from || !to) {
-      // Tu peux ajouter une animation de secousse ici si vide
       setModalVisible(true);
       return;
     }
     navigation.navigate('SearchResults', { from, to, date: format(date, 'yyyy-MM-dd'), seats });
   };
 
-  // --- Interpolations ---
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [0, 100],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-
-  const headerTranslate = scrollY.interpolate({
-    inputRange: [0, 100],
-    outputRange: [-20, 0],
-    extrapolate: 'clamp',
-  });
-
-  const popularRoutes = [
-    { from: 'Alger', to: 'Oran', price: '2500', duration: '2h 30min', rating: '4.8', image: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400' },
-    { from: 'Alger', to: 'Annaba', price: '2500', duration: '5h 15min', rating: '4.7', image: 'https://images.unsplash.com/photo-1540339832862-4745199bb41f?w=400' },
-    { from: 'Oran', to: 'Constantine', price: '1800', duration: '5h 00min', rating: '4.9', image: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=400' },
-  ];
-
   return (
-    <View style={styles.mainContainer}>
-      {/* Background Layer */}
-      <View style={StyleSheet.absoluteFill}>
-        <Image
-          source={require('../../Image/screen2.png')}
-          style={styles.fullPageBackground}
-          contentFit="cover"
-        />
-      </View>
+    <Animated.View style={[styles.mainContainer, { backgroundColor: bgInterpolation }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
 
-      {/* Sticky Header */}
-      <Animated.View style={[styles.stickyHeader, { height: insets.top + 60, opacity: headerOpacity, transform: [{ translateY: headerTranslate }] }]}>
-        <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
-        <View style={[styles.stickyHeaderContent, { paddingTop: insets.top }]}>
-          <Typography variant="cardTitle" style={{ fontWeight: '800', color: colors.primary }}>RohWinBghit</Typography>
-          <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
-            <View style={styles.stickyAvatar}>
-              <Image source={{ uri: user?.avatarUrl }} style={styles.fullImage as any} />
-            </View>
-          </TouchableOpacity>
-        </View>
-      </Animated.View>
+      {/* --- PREMIUM BACKGROUND --- */}
+      <Image
+        source={require('../../Image/background.png')}
+        style={[StyleSheet.absoluteFill, { opacity: 0.3 }]}
+        contentFit="cover"
+      />
 
       <Animated.ScrollView
         showsVerticalScrollIndicator={false}
@@ -158,284 +153,220 @@ const HomeScreen = () => {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
         scrollEventThrottle={16}
       >
-        {/* Hero Illustration */}
-        <View style={styles.heroIllustrationContainer}>
-          <Image
-            source={require('../../Image/screen3.png')}
-            style={styles.heroIllustration}
-            contentFit="cover" // Important pour remplir la zone sans déformer
-            transition={1000}
-          />
-          {/* CORRECTION ICI */}
-          <LinearGradient
-            // On utilise 3 couleurs : transparent au début, transparent au milieu, et la couleur de fond à la fin
-            colors={['transparent', 'transparent', '#F8FAFC']}
+        {/* HEADER — Modern & Contextual */}
+        <View style={[styles.headerContainer, { paddingTop: insets.top + 8 }]}>
+          <View style={styles.headerMain}>
+            <View style={styles.headerBrand}>
+              <View style={styles.logoBox}>
+                <Image
+                  source={require('../../../assets/brand/app_icon.png')}
+                  style={{ width: 44, height: 44 }}
+                  contentFit="contain"
+                />
+              </View>
+              <View>
+                <Typography variant="cardTitle" style={[styles.logoText, { color: colors.textPrimary }]}>
+                  RohWinBghit
+                </Typography>
 
-            // On définit les points d'arrêt :
-            // 0 = Haut, 0.7 = 70% de la hauteur, 1 = Bas
-            // Cela signifie : "Reste transparent du haut jusqu'à 70% de l'écran, puis deviens blanc."
-            locations={[0, 0.7, 1]}
+                {/* Weather Context */}
+                <View style={styles.weatherContext}>
+                  <Sun size={12} color="#F59E0B" />
+                  <Typography variant="micro" color="#64748B" style={{ marginLeft: 4 }}>
+                    Alger, 24°C • Ensoleillé
+                  </Typography>
+                </View>
+              </View>
+            </View>
 
-            style={StyleSheet.absoluteFill}
-          />
+            <View style={styles.headerActions}>
+              <TouchableOpacity 
+                style={[styles.actionBtn, { backgroundColor: colors.surface }]} 
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  toggleTheme();
+                }}
+              >
+                <Animated.View style={{ transform: [{ rotate: themeAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+                  {isDark ? <Sun size={22} color="#F59E0B" /> : <Moon size={22} color="#1E293B" />}
+                </Animated.View>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.surface }]} onPress={() => navigation.navigate('Notifications')}>
+                <View style={styles.notifBadge} />
+                <Bell size={22} color={colors.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
+                <Image
+                  source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=46C96B&color=fff` }}
+                  style={[styles.avatarImg, { borderColor: colors.primaryLight }]}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
 
-        {/* --- SEARCH CARD (Redesigned) --- */}
-        <View style={styles.searchCardContainer}>
-          <BlurView intensity={60} tint="light" style={styles.glassCard}>
+        {/* --- VERIFICATION BANNER --- */}
+        <VerificationBanner />
 
-            {/* Départ */}
-            <TouchableOpacity style={styles.inputRow} onPress={() => { setSelectionType('from'); setModalVisible(true); }}>
-              <View style={[styles.iconBox, { backgroundColor: '#E0F2FE' }]}>
-                <MapPin size={20} color="#0284C7" strokeWidth={2.5} />
-              </View>
-              <View style={styles.inputTextContainer}>
-                <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700', marginBottom: 2 }}>DÉPART</Typography>
-                <Typography variant="bodyMedium" style={[styles.inputValue, !from && { color: colors.textMuted }]}>
-                  {from ? from.name : "D'où partez-vous ?"}
-                </Typography>
-              </View>
-            </TouchableOpacity>
+        {/* --- PREMIUM SEARCH CARD --- */}
+        <View style={styles.searchContainer}>
+          <View style={[styles.premiumCard, { backgroundColor: colors.surface, borderColor: isDark ? colors.border : 'rgba(255,255,255,0.5)' }]}>
 
-            <View style={styles.dividerContainer}>
-              <View style={styles.dashedLine} />
-            </View>
+            {/* Zellige subtle overlay inside card */}
+            <Image
+              source={require('../../Image/full_page_zellige_background_image.png')}
+              style={[StyleSheet.absoluteFill, { opacity: 0.05, borderRadius: 32 }]}
+              contentFit="cover"
+            />
 
-            {/* Arrivée */}
-            <TouchableOpacity style={styles.inputRow} onPress={() => { setSelectionType('to'); setModalVisible(true); }}>
-              <View style={[styles.iconBox, { backgroundColor: '#DCFCE7' }]}>
-                <MapPin size={20} color="#16A34A" strokeWidth={2.5} />
-              </View>
-              <View style={styles.inputTextContainer}>
-                <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700', marginBottom: 2 }}>DESTINATION</Typography>
-                <Typography variant="bodyMedium" style={[styles.inputValue, !to && { color: colors.textMuted }]}>
-                  {to ? to.name : "Où allez-vous ?"}
-                </Typography>
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.hDivider} />
-
-            {/* Date & Passagers */}
-            <View style={styles.optionsRow}>
-              <TouchableOpacity style={styles.optionItem} onPress={() => setShowDatePicker(true)}>
-                <Calendar size={18} color={colors.textPrimary} style={{ marginRight: 8 }} />
-                <View>
-                  <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>DATE</Typography>
-                  <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>{format(date, 'd MMM', { locale: fr })}</Typography>
+            <View style={styles.inputStack}>
+              {/* FROM */}
+              <TouchableOpacity
+                style={styles.searchRow}
+                onPress={() => { setSelectionType('from'); setModalVisible(true); }}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.iconContainer, { backgroundColor: '#F1F5F9' }]}>
+                  <Circle size={18} color={AppColors.primary} strokeWidth={3} />
                 </View>
+                <View style={styles.searchTextInput}>
+                  <Typography variant="micro" style={styles.inputLabel}>DÉPLACEMENT DE</Typography>
+                  <Typography variant="bodyBold" style={[styles.valTextLarge, { color: from ? colors.textPrimary : colors.textMuted }]}>
+                    {from ? from.name : "Position actuelle"}
+                  </Typography>
+
+                </View>
+                <ChevronRight size={18} color="#94A3B8" />
               </TouchableOpacity>
 
-              <View style={styles.vDivider} />
+              <View style={styles.lineWithSwap}>
+                <View style={styles.horizontalDivider} />
+                <TouchableOpacity
+                  style={styles.swapFab}
+                  onPress={() => {
+                    const temp = from;
+                    setFrom(to);
+                    setTo(temp);
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  }}
+                >
+                  <ArrowUpDown size={18} color="white" strokeWidth={2.5} />
+                </TouchableOpacity>
+              </View>
 
-              <TouchableOpacity style={styles.optionItem} onPress={() => setSeatsModalVisible(true)}>
-                <User size={18} color={colors.textPrimary} style={{ marginRight: 8 }} />
-                <View>
-                  <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '700' }}>PLACES</Typography>
-                  <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>{seats} passager{seats > 1 ? 's' : ''}</Typography>
+              {/* TO */}
+              <TouchableOpacity
+                style={styles.searchRow}
+                onPress={() => { setSelectionType('to'); setModalVisible(true); }}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.iconContainer, { backgroundColor: '#F1F5F9' }]}>
+                  <MapPin size={20} color={AppColors.primary} fill={AppColors.primary + '20'} />
                 </View>
+                <View style={styles.searchTextInput}>
+                  <Typography variant="micro" style={styles.inputLabel}>VERS DESTINATION</Typography>
+                  <Typography variant="bodyBold" style={[styles.valTextLarge, { color: to ? colors.textPrimary : colors.textMuted }]}>
+                    {to ? to.name : "Où allez-vous ?"}
+                  </Typography>
+
+                </View>
+                <ChevronRight size={18} color="#94A3B8" />
               </TouchableOpacity>
+
+              <View style={styles.premiumDivider} />
+
+              {/* ACTIONS ROW */}
+              <View style={styles.actionsGrid}>
+                <TouchableOpacity style={styles.glassAction} onPress={() => setShowDatePicker(true)}>
+                  <Calendar size={20} color={AppColors.primary} />
+                  <Typography variant="bodyBold" style={[styles.actionText, { color: colors.textPrimary }]}>
+                    {format(date, 'dd MMM', { locale: fr })}
+                  </Typography>
+
+                </TouchableOpacity>
+
+                <View style={styles.vertDivider} />
+
+                <TouchableOpacity style={styles.glassAction} onPress={() => setSeatsModalVisible(true)}>
+                  <Users size={20} color={AppColors.primary} />
+                  <Typography variant="bodyBold" style={[styles.actionText, { color: colors.textPrimary }]}>
+                    {seats} pers.
+                  </Typography>
+
+                </TouchableOpacity>
+              </View>
             </View>
 
-            {/* BOUTON RECHERCHER (Large) */}
-            <TouchableOpacity style={styles.searchButtonLarge} onPress={handleSearch}>
+            {/* SEARCH BUTTON */}
+            <TouchableOpacity style={styles.searchButtonFixed} onPress={handleSearch}>
               <LinearGradient
-                colors={[colors.primary, '#BE123C']}
+                colors={[AppColors.primary, '#32A855']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.searchGradient}
               >
-                <Typography variant="bodyMedium" color="white" style={{ fontWeight: '800', marginRight: 8 }}>RECHERCHER</Typography>
-                <ArrowRight size={20} color="white" strokeWidth={2.5} />
+                <Search size={22} color="white" strokeWidth={2.5} />
+                <Typography variant="bodyBold" color="white" style={{ fontSize: 18 }}>Lancer la recherche</Typography>
               </LinearGradient>
             </TouchableOpacity>
-
-          </BlurView>
+          </View>
         </View>
 
-        {/* --- POPULAR ROUTES --- */}
+        {/* --- RECENT TRIPS SECTION --- */}
         <View style={styles.sectionWrap}>
-          <Typography variant="cardTitle" style={styles.sectionTitle}>Populaires cette semaine</Typography>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.popularScroll}>
-            {popularRoutes.map((route, idx) => (
-              <TouchableOpacity key={idx} style={styles.popularCardContainer} activeOpacity={0.9}>
-                <Image source={{ uri: route.image }} style={styles.popularImg} contentFit="cover" />
-                <LinearGradient
-                  colors={['transparent', 'rgba(15,23,42,0.6)', 'rgba(15,23,42,0.95)']}
-                  style={StyleSheet.absoluteFill}
-                />
-                <View style={styles.popularDetailsOverlay}>
-                  <Typography variant="bodyMedium" style={{ fontWeight: '900', color: 'white', letterSpacing: -0.5, fontSize: 18 }}>{route.from} → {route.to}</Typography>
-                  <View style={styles.popularRowBottom}>
-                    <View style={styles.starsRow}>
-                      <Star size={14} color="#EAB308" fill="#EAB308" />
-                      <Typography variant="caption" style={{ fontWeight: '800', marginLeft: 4, color: 'rgba(255,255,255,0.9)' }}>{route.rating}</Typography>
-                    </View>
-                    <View style={styles.priceTag}>
-                      <Typography variant="caption" style={{ fontWeight: '900', color: colors.primary }}>{route.price} DA</Typography>
-                    </View>
-                  </View>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* --- LIVE FEED (Départs imminents) --- */}
-        <View style={styles.sectionWrap}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: spacing.xl, marginBottom: 16 }}>
-            <Typography variant="cardTitle" style={styles.sectionTitle}>Départs imminents</Typography>
-            {/* Petit indicateur Pulse rouge pour le Live */}
-            <View style={styles.liveIndicator}>
-              <View style={styles.pulseDot} />
-              <Typography variant="micro" style={{ color: '#e11d48', fontWeight: '800' }}>LIVE</Typography>
-            </View>
+          <View style={styles.sectionHeader}>
+            <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Départs imminents</Typography>
+            <TouchableOpacity>
+              <Typography variant="captionBold" color={AppColors.primary}>Voir tout</Typography>
+            </TouchableOpacity>
           </View>
 
-          <View style={styles.liveFeed}>
-            {recentTrips?.map((trip: any) => (
-              <TouchableOpacity
-                key={trip.id}
-                activeOpacity={0.9}
-                onPress={() => navigation.navigate('TripDetails', { tripId: trip.id })}
-                style={styles.liveCardContainer}
-              >
-                {/* 1. Fond Glassmorphism + Zellige */}
-                <View style={styles.liveCardBg} />
-                <Image
-                  source={require('../../Image/full_page_zellige_background_image.png')}
-                  style={styles.zelligeOverlay}
-                  contentFit="cover"
+          <View style={styles.tripsGrid}>
+            {isTripsLoading ? (
+              <LoadingState message="Recherche des trajets..." />
+            ) : isTripsError ? (
+              <Typography variant="body">Erreur lors de la récupération.</Typography>
+            ) : (
+              recentTrips?.map((trip: any) => (
+                <TripCard
+                  key={trip.id}
+                  trip={trip}
+                  onPress={() => navigation.navigate('TripDetails', { tripId: trip.id })}
                 />
-
-                <View style={styles.liveCardContent}>
-
-                  {/* A. HEADER : Chauffeur & Prix */}
-                  <View style={styles.liveHeader}>
-                    <View style={styles.liveDriver}>
-                      <Image
-                        source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.firstName}` }}
-                        style={styles.liveAvatar}
-                      />
-                      <View style={{ marginLeft: 10 }}>
-                        <Typography variant="bodyMedium" style={{ fontWeight: '800', color: colors.textPrimary }}>
-                          {trip.driver?.firstName} {trip.driver?.lastName?.[0]}.
-                        </Typography>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}>
-                          <Star size={12} fill="#EAB308" color="#EAB308" />
-                          <Typography variant="micro" style={{ fontWeight: '700', color: '#64748B', marginLeft: 4 }}>4.9</Typography>
-                        </View>
-                      </View>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Typography variant="h3" style={{ color: colors.primary, fontWeight: '900' }}>
-                        {trip.price || 1200} <Typography variant="micro" style={{ fontWeight: '700', color: colors.primary }}>DA</Typography>
-                      </Typography>
-                    </View>
-                  </View>
-
-                  {/* B. ROUTE (Horizontale / Wide) */}
-                  <View style={styles.liveRouteBox}>
-                    {/* Départ */}
-                    <View style={{ alignItems: 'flex-start', minWidth: 60 }}>
-                      <Typography variant="bodyBold" style={{ fontSize: 16 }}>
-                        {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '08:00'}
-                      </Typography>
-                      <Typography variant="micro" color={colors.textMuted} numberOfLines={1} style={{ maxWidth: 70 }}>
-                        {trip.from?.city || 'Alger'}
-                      </Typography>
-                    </View>
-
-                    {/* Connecteur Graphique */}
-                    <View style={styles.liveConnector}>
-                      <Typography variant="micro" style={{ fontSize: 10, fontWeight: '700', color: '#94A3B8', marginBottom: 4 }}>
-                        {trip.duration || '2h 30'}
-                      </Typography>
-                      <View style={styles.liveLineContainer}>
-                        <View style={styles.liveDotStart} />
-                        <View style={styles.liveLine} />
-                        <View style={styles.liveDotEnd} />
-                      </View>
-                    </View>
-
-                    {/* Arrivée */}
-                    <View style={{ alignItems: 'flex-end', minWidth: 60 }}>
-                      <Typography variant="bodyBold" style={{ fontSize: 16 }}>
-                        {trip.arrival?.time ? format(new Date(trip.arrival.time), 'HH:mm') : '10:30'}
-                      </Typography>
-                      <Typography variant="micro" color={colors.textMuted} numberOfLines={1} style={{ maxWidth: 70 }}>
-                        {trip.to?.city || 'Oran'}
-                      </Typography>
-                    </View>
-                  </View>
-
-                  {/* C. FOOTER : Véhicule & Action */}
-                  <View style={styles.liveFooter}>
-                    {/* Badge Véhicule */}
-                    <View style={styles.vehicleBadge}>
-                      <Typography variant="caption" style={{ fontWeight: '700', color: '#475569' }}>
-                        {trip.vehicle?.model || 'Golf 7'}
-                      </Typography>
-                    </View>
-
-                    {/* Bouton Réserver */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                      <Typography variant="captionBold" color={colors.primary} style={{ marginRight: 4 }}>Réserver</Typography>
-                      <ArrowRight size={16} color={colors.primary} />
-                    </View>
-                  </View>
-
-                </View>
-              </TouchableOpacity>
-            ))}
+              ))
+            )}
           </View>
         </View>
 
         <View style={styles.footerSpace} />
       </Animated.ScrollView>
 
-      {/* --- MODALS (Wilaya & Seats) --- */}
+      {/* MODALS */}
       <Modal visible={modalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={styles.modalContainer}>
+        <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
           <View style={styles.modalHeader}>
-            <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>
-              {selectionType === 'from' ? 'Lieu de départ' : 'Destination'}
-            </Typography>
-            <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeBtn}>
+            <Typography variant="h3" style={{ fontWeight: '800', color: colors.textPrimary }}>{selectionType === 'from' ? 'Départ' : 'Destination'}</Typography>
+            <TouchableOpacity onPress={() => setModalVisible(false)} style={[styles.closeBtn, { backgroundColor: colors.surface }]}>
               <X size={24} color={colors.textPrimary} />
             </TouchableOpacity>
           </View>
-
-          <View style={styles.modalSearch}>
-            <Search size={20} color={colors.textMuted} />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Chercher une wilaya..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoFocus
-              placeholderTextColor={colors.textMuted}
-            />
+          <View style={[styles.modalSearch, { backgroundColor: colors.surface }]}>
+            <Search size={20} color={colors.textSecondary} />
+            <TextInput style={[styles.modalInput, { color: colors.textPrimary }]} placeholder="Chercher une wilaya..." placeholderTextColor={colors.textMuted} value={searchQuery} onChangeText={setSearchQuery} autoFocus />
           </View>
 
-          {leadsWilayas ? (
-            <LoadingState />
-          ) : (
+          {leadsWilayas ? <LoadingState /> : (
             <FlatList
               data={filteredWilayas}
-              keyExtractor={(item, index) => (item?.id || index).toString()}
+              keyExtractor={(item) => item.code.toString()}
               contentContainerStyle={styles.wilayaList}
               renderItem={({ item }) => (
-                <TouchableOpacity style={styles.wilayaItem} onPress={() => selectWilaya(item)}>
-                  <View style={styles.wilayaIcon}>
-                    <Typography variant="bodyMedium" color={colors.primary} style={{ fontWeight: '800' }}>{item.code}</Typography>
-                  </View>
-                  <View style={styles.wilayaNames}>
-                    <Typography variant="bodyMedium" style={{ fontWeight: '600' }}>{item.name}</Typography>
-                    <Typography variant="caption" color={colors.textMuted}>{item.name_ar}</Typography>
-                  </View>
+                <TouchableOpacity style={[styles.wilayaItem, { borderBottomColor: colors.border }]} onPress={() => selectWilaya(item)}>
+                  <View style={[styles.wilayaIcon, { backgroundColor: colors.slateSoft }]}><Typography variant="bodyBold" color={AppColors.primary}>{item.code}</Typography></View>
+                  <View style={styles.wilayaNames}><Typography variant="bodyBold" style={{ color: colors.textPrimary }}>{item.name}</Typography><Typography variant="caption" style={{ color: colors.textSecondary }}>{item.name_ar}</Typography></View>
                   <ChevronRight size={20} color={colors.border} />
                 </TouchableOpacity>
+
               )}
             />
           )}
@@ -445,43 +376,27 @@ const HomeScreen = () => {
       <Modal visible={seatsModalVisible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
-          <View style={styles.seatsModal}>
+          <View style={[styles.seatsModal, { backgroundColor: colors.surface }]}>
             <View style={styles.seatsHeader}>
-              <Typography variant="cardTitle" style={{ fontWeight: '800' }}>Nombre de places</Typography>
-              <TouchableOpacity onPress={() => setSeatsModalVisible(false)} style={styles.closeBtnSmall}>
-                <X size={20} color={colors.textMuted} />
+              <Typography variant="cardTitle" style={{ fontWeight: '800', color: colors.textPrimary }}>Nombre de places</Typography>
+              <TouchableOpacity onPress={() => setSeatsModalVisible(false)} style={[styles.closeBtnSmall, { backgroundColor: colors.slateSoft }]}>
+                <X size={20} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-
             <View style={styles.seatsCounter}>
-              <TouchableOpacity
-                style={[styles.counterBtnSmall, seats <= 1 && styles.counterBtnDisabled]}
-                onPress={() => { setSeats(Math.max(1, seats - 1)); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                disabled={seats <= 1}
-              >
+              <TouchableOpacity style={[styles.counterBtn, { backgroundColor: colors.slateSoft }, seats <= 1 && styles.counterBtnDisabled]} onPress={() => setSeats(Math.max(1, seats - 1))} disabled={seats <= 1}>
                 <Minus size={24} color={seats <= 1 ? colors.border : colors.primary} />
               </TouchableOpacity>
-
               <View style={styles.seatsDisplay}>
                 <Typography variant="hero" color={colors.primary} style={{ fontSize: 48, fontWeight: '900' }}>{seats}</Typography>
                 <Typography variant="caption" color={colors.textSecondary} style={{ fontWeight: '700' }}>passager(s)</Typography>
               </View>
-
-              <TouchableOpacity
-                style={[styles.counterBtnSmall, seats >= 8 && styles.counterBtnDisabled]}
-                onPress={() => { setSeats(Math.min(8, seats + 1)); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                disabled={seats >= 8}
-              >
+              <TouchableOpacity style={[styles.counterBtn, { backgroundColor: colors.slateSoft }, seats >= 8 && styles.counterBtnDisabled]} onPress={() => setSeats(Math.min(8, seats + 1))} disabled={seats >= 8}>
                 <Plus size={24} color={seats >= 8 ? colors.border : colors.primary} />
               </TouchableOpacity>
             </View>
 
-            <Button
-              title="Valider"
-              onPress={() => setSeatsModalVisible(false)}
-              style={{ marginTop: spacing.xl, height: 56, borderRadius: radius.xl }}
-              variant="primary"
-            />
+            <Button title="Valider" onPress={() => setSeatsModalVisible(false)} style={{ height: 56 }} variant="primary" />
           </View>
         </View>
       </Modal>
@@ -498,180 +413,217 @@ const HomeScreen = () => {
           minimumDate={new Date()}
         />
       )}
-    </View>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
-  mainContainer: { flex: 1, backgroundColor: 'transparent' },
-  fullPageBackground: { ...StyleSheet.absoluteFillObject, opacity: 1 },
+  mainContainer: { flex: 1, backgroundColor: '#F8FAF9' },
   scrollContent: { paddingBottom: 100 },
 
-  // Header
-  stickyHeader: {
-    position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1000,
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.5)'
+  // HEADER — Modern & Contextual
+  headerContainer: {
+    paddingHorizontal: 24,
+    paddingBottom: 20,
   },
-  stickyHeaderContent: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl },
-  stickyAvatar: { width: 36, height: 36, borderRadius: 18, overflow: 'hidden', borderWidth: 2, borderColor: colors.primary },
-  fullImage: { width: '100%', height: '100%' },
-
-  // Hero
-  heroIllustrationContainer: {
-    height: 620,
-    width: '100%',
-    position: 'absolute',
-    top: 0,
-    zIndex: 0,
+  headerMain: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderBottomLeftRadius: 45,
-    borderBottomRightRadius: 45,
+    marginBottom: 16,
+  },
+  headerBrand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logoBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     overflow: 'hidden',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 5,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  heroIllustration: { width: '100%', height: '100%' },
-
-  // Search Card
-  searchCardContainer: { paddingHorizontal: spacing.xl, marginTop: 470, zIndex: 10 },
-  glassCard: {
-    padding: 16, borderRadius: 20, overflow: 'hidden',
-    backgroundColor: 'rgba(255, 255, 255, 0.65)',
-    borderWidth: 1, borderColor: 'white',
-    ...shadows.lg,
+  logoText: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1E293B',
+    marginLeft: 12,
   },
-  inputRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  iconBox: { width: 32, height: 32, borderRadius: 10, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
-  inputTextContainer: { flex: 1 },
-  inputValue: { fontWeight: '700', color: colors.textPrimary, fontSize: 14 },
-  dividerContainer: { paddingLeft: 42 },
-  dashedLine: { height: 1, width: '100%', borderBottomWidth: 1, borderColor: colors.border, borderStyle: 'dashed' },
-  hDivider: { height: 1, backgroundColor: colors.border + '40', marginVertical: 8 },
-  optionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
-  optionItem: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-  vDivider: { width: 1, height: 30, backgroundColor: colors.border + '40', marginHorizontal: 16 },
-
-  // Big Search Button
-  searchButtonLarge: { marginTop: 16, borderRadius: 16, overflow: 'hidden', ...shadows.md },
-  searchGradient: { paddingVertical: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-
-  // Popular
-  sectionWrap: { marginTop: 32 },
-  sectionTitle: { fontWeight: '800', fontSize: 20, marginBottom: 16, paddingHorizontal: spacing.xl, color: '#1E293B', letterSpacing: -0.5 },
-  popularScroll: { paddingHorizontal: spacing.xl, gap: 16, paddingBottom: 20 },
-  popularCardContainer: { width: 220, height: 160, borderRadius: 24, overflow: 'hidden', ...shadows.md, borderWidth: 1, borderColor: colors.border },
-  popularImg: { ...StyleSheet.absoluteFillObject },
-  popularDetailsOverlay: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, gap: 8 },
-  popularRowBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  priceTag: { backgroundColor: 'white', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  starsRow: { flexDirection: 'row', alignItems: 'center' },
-
-  // --- LIVE FEED STYLES (NEW) ---
-  liveIndicator: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffe4e6',
-    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12
+  weatherContext: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: 12,
+    marginTop: 2,
   },
-  pulseDot: {
-    width: 6, height: 6, borderRadius: 3, backgroundColor: '#e11d48', marginRight: 6
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  liveFeed: {
-    paddingHorizontal: spacing.xl,
-    gap: 16,
+  actionBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...shadows.sm,
   },
-  liveCardContainer: {
-    borderRadius: 24,
+  notifBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    borderColor: '#FFF',
+    zIndex: 1,
+  },
+  avatarImg: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: AppColors.primaryLight,
+  },
+  // PREMIUM SEARCH CARD
+  searchContainer: {
+    paddingHorizontal: 24,
+    zIndex: 10,
+  },
+  premiumCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 32,
+    padding: 24,
+    ...shadows.xl,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
+  },
+  inputStack: { gap: 0 },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  iconContainer: {
+    width: 44, height: 44,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  searchTextInput: {
+    flex: 1,
+    marginLeft: 16,
+  },
+  inputLabel: {
+    color: AppColors.primary,
+    fontWeight: '900',
+    letterSpacing: 1.5,
     marginBottom: 4,
-    ...shadows.md, // Ombre douce
-    backgroundColor: 'transparent',
-    overflow: 'hidden', // Important pour le border radius
   },
-  liveCardBg: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255, 255, 255, 0.92)', // Fond blanc quasi opaque
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 1)',
+  valTextLarge: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  lineWithSwap: {
+    height: 20,
+    justifyContent: 'center',
+    position: 'relative',
+    marginVertical: 4,
+  },
+  horizontalDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: 40,
+  },
+  swapFab: {
+    position: 'absolute',
+    right: 0,
+    width: 48,
+    height: 48,
     borderRadius: 24,
+    backgroundColor: AppColors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...shadows.md,
+    borderWidth: 4,
+    borderColor: 'white',
   },
-  zelligeOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.08, // Très subtil
+  premiumDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginVertical: 20,
   },
-  liveCardContent: {
-    padding: 16,
+  actionsGrid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-
-  // Header
-  liveHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16
+  glassAction: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
   },
-  liveDriver: {
-    flexDirection: 'row', alignItems: 'center'
+  vertDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: 16,
   },
-  liveAvatar: {
-    width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: '#FFF',
-    backgroundColor: '#F1F5F9'
+  actionText: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1E293B',
   },
-
-  // Route Box (Gris clair)
-  liveRouteBox: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    backgroundColor: '#F8FAFC', // Fond gris clair du HTML
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    marginBottom: 12,
+  searchButtonFixed: {
+    marginTop: 30,
+    borderRadius: 24,
+    overflow: 'hidden',
+    ...shadows.primary,
   },
-  liveConnector: {
-    flex: 1, alignItems: 'center', paddingHorizontal: 10
-  },
-  liveLineContainer: {
-    width: '100%', height: 2, backgroundColor: '#E2E8F0', position: 'relative', borderRadius: 1
-  },
-  liveLine: {
-    height: 2, backgroundColor: colors.primary, borderRadius: 1
-  },
-  liveDotStart: {
-    position: 'absolute', left: 0, top: -3, width: 8, height: 8, borderRadius: 4,
-    backgroundColor: '#FFF', borderWidth: 2, borderColor: '#CBD5E1'
-  },
-  liveDotEnd: {
-    position: 'absolute', right: 0, top: -3, width: 8, height: 8, borderRadius: 4,
-    backgroundColor: colors.primary, borderWidth: 2, borderColor: '#FFF'
-  },
-
-  // Footer
-  liveFooter: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4
-  },
-  vehicleBadge: {
-    backgroundColor: '#F1F5F9', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8,
-    borderWidth: 1, borderColor: '#E2E8F0'
+  searchGradient: {
+    height: 64,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
   },
 
-  // Modals
-  modalContainer: { flex: 1, backgroundColor: 'white' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.xl },
-  closeBtn: { padding: 8, backgroundColor: '#F1F5F9', borderRadius: 20 },
-  modalSearch: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F1F5F9', marginHorizontal: spacing.xl, padding: 12, borderRadius: 12 },
-  modalInput: { flex: 1, marginLeft: 10, fontSize: 16, color: '#0F172A', fontWeight: '600' },
-  wilayaList: { padding: spacing.xl },
-  wilayaItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  wilayaIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#E0F2FE', justifyContent: 'center', alignItems: 'center' },
+  // SECTIONS
+  sectionWrap: { marginTop: 40, paddingHorizontal: 24 },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  tripsGrid: { gap: 16 },
+
+  // MODAL STYLES
+  modalContainer: { flex: 1, backgroundColor: '#F8FAF9' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 24 },
+  closeBtn: { padding: 8, backgroundColor: '#FFF', borderRadius: 14, ...shadows.sm },
+  modalSearch: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF', marginHorizontal: 24, padding: 14, borderRadius: 16, ...shadows.sm },
+  modalInput: { flex: 1, marginLeft: 10, fontSize: 16, color: '#1E293B', fontWeight: '600' },
+  wilayaList: { padding: 24 },
+  wilayaItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  wilayaIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
   wilayaNames: { flex: 1, marginLeft: 16 },
-  modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.3)' },
-  seatsModal: { backgroundColor: 'white', borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 24, paddingBottom: 48 },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end' },
+  seatsModal: { backgroundColor: '#FFF', borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 24, paddingBottom: 48 },
   seatsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   closeBtnSmall: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
   seatsCounter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 32 },
-  counterBtnSmall: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
-  counterBtnDisabled: { opacity: 0.3 },
+  counterBtn: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(0,0,0,0.03)', justifyContent: 'center', alignItems: 'center' },
+  counterBtnDisabled: { opacity: 0.2 },
   seatsDisplay: { alignItems: 'center' },
-  footerSpace: { height: 100 },
+  footerSpace: { height: 120 },
 });
 
 export default HomeScreen;

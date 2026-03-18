@@ -21,11 +21,14 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { colors, spacing, radius, typography, shadows } from '../../constants/theme';
+import { colors as AppColors, spacing, radius, typography, shadows } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
 import { Typography } from '../../components/common/Typography';
+
 import { Container } from '../../components/common/Container';
 import { LoadingState, EmptyState } from '../../components/common/States';
 import { chatApi } from '../../services/api';
@@ -34,7 +37,9 @@ import { useAuthStore } from '../../store/authStore';
 const MessagesScreen = () => {
   const currentUser = useAuthStore(state => state.user);
   const navigation = useNavigation<any>();
+  const { colors, isDark } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
+
 
   const { data: chats, isLoading, refetch } = useQuery({
     queryKey: ['chats'],
@@ -47,7 +52,7 @@ const MessagesScreen = () => {
 
   const recentUsers = useMemo(() => {
     if (!chats) return [];
-    return chats.slice(0, 8).map((c: any) =>
+    return (chats || []).slice(0, 8).map((c: any) =>
       c.participants?.find((p: any) => p.id !== currentUser?.id)
     ).filter(Boolean);
   }, [chats, currentUser]);
@@ -74,18 +79,20 @@ const MessagesScreen = () => {
 
     return (
       <TouchableOpacity
-        style={styles.chatCard}
+        style={[styles.chatCard, { backgroundColor: colors.surface, borderBottomColor: colors.border + '50' }]}
         onPress={() => onChatPress(item.id, otherUser)}
         activeOpacity={0.7}
       >
+
         <View style={styles.avatarWrapper}>
           <Image
             source={{ uri: otherUser.avatarUrl || `https://ui-avatars.com/api/?name=${otherUser.firstName || 'U'}` }}
-            style={styles.avatar}
+            style={[styles.avatar, { backgroundColor: colors.background }]}
             cachePolicy="memory-disk"
           />
-          <View style={[styles.onlineDot, { backgroundColor: index % 3 === 0 ? colors.success : colors.textMuted }]} />
+          <View style={[styles.onlineDot, { backgroundColor: index % 3 === 0 ? colors.success : colors.textSecondary, borderColor: colors.surface }]} />
         </View>
+
 
         <View style={styles.chatInfo}>
           <View style={styles.chatHeader}>
@@ -129,12 +136,12 @@ const MessagesScreen = () => {
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentsList}>
             <TouchableOpacity style={styles.addChatBtn}>
-              <View style={styles.addIconCircle}>
-                <Plus size={24} color={colors.primary} />
-              </View>
+                <View style={[styles.addIconCircle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Plus size={24} color={colors.primary} />
+                </View>
               <Typography variant="micro" style={{ marginTop: 8, fontWeight: '600' }}>Nouveau</Typography>
             </TouchableOpacity>
-            {recentUsers.map((u, i) => (
+            {recentUsers?.map((u, i) => (
               <TouchableOpacity key={i} style={styles.recentUser} onPress={() => onChatPress('', u)}>
                 <View style={[styles.recentAvatarRing, { borderColor: i % 2 === 0 ? colors.primary : colors.border }]}>
                   <Image source={{ uri: u.avatarUrl || `https://ui-avatars.com/api/?name=${u.firstName}` }} style={styles.recentAvatar} cachePolicy="memory-disk" />
@@ -150,37 +157,41 @@ const MessagesScreen = () => {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Image
         source={require('../../Image/full_page_zellige_background_image.png')}
-        style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
+        style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.1 : 0.05 }]}
         contentFit="cover"
       />
 
-      <View style={styles.headerWrapper}>
+
+      <View style={[styles.headerWrapper, { backgroundColor: colors.surface }]}>
         <LinearGradient
-          colors={['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.8)']}
+          colors={isDark ? ['rgba(30, 41, 59, 0.95)', 'rgba(15, 23, 42, 0.8)'] : ['rgba(255, 255, 255, 0.95)', 'rgba(255, 255, 255, 0.8)']}
           style={StyleSheet.absoluteFill}
         />
-        <BlurView intensity={30} tint="light" style={StyleSheet.absoluteFill} />
+        <BlurBox intensity={30} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <Typography variant="hero" style={{ fontSize: 28 }}>Messages</Typography>
-            <TouchableOpacity style={styles.newBtn} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}>
+            <TouchableOpacity style={[styles.newBtn, { backgroundColor: colors.primary + '10', borderColor: colors.primary + '20' }]} onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}>
               <SquarePen size={22} color={colors.primary} />
             </TouchableOpacity>
+
           </View>
 
-          <View style={styles.searchBar}>
-            <Search size={18} color={colors.textMuted} />
+          <View style={[styles.searchBar, { backgroundColor: isDark ? colors.background : colors.backgroundLight, borderColor: colors.border }]}>
+            <Search size={18} color={colors.textSecondary} />
             <TextInput
               placeholder="Rechercher..."
-              placeholderTextColor={colors.textMuted}
-              style={styles.searchInput}
+              placeholderTextColor={colors.textSecondary}
+              style={[styles.searchInput, { color: colors.textPrimary }]}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
           </View>
+
         </View>
       </View>
 
@@ -202,7 +213,9 @@ const MessagesScreen = () => {
                   subtitle="Vos messages s'afficheront ici."
                   actionLabel="Démarrer une conversation"
                 />
+
               </View>
+
             }
           />
         )}
@@ -214,14 +227,13 @@ const MessagesScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAFAFA',
   },
   headerWrapper: {
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    backgroundColor: colors.backgroundCard,
     ...shadows.sm,
     zIndex: 10,
   },
+
   header: {
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.lg,
@@ -236,32 +248,30 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.primary + '10',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.primary + '20',
   },
+
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.backgroundLight,
     borderRadius: radius.xl,
     paddingHorizontal: spacing.lg,
     height: 46,
     borderWidth: 1,
-    borderColor: colors.border,
   },
+
   searchInput: {
     flex: 1,
     marginLeft: spacing.md,
     fontSize: 15,
-    color: colors.textPrimary,
     fontWeight: '500',
   },
+
   listHeader: {
-    backgroundColor: colors.backgroundLight,
   },
+
   recentsSection: {
     paddingTop: spacing.xl,
     paddingBottom: spacing.sm,
@@ -288,13 +298,12 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colors.backgroundCard,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.border,
     borderStyle: 'dashed',
   },
+
   recentUser: {
     alignItems: 'center',
     marginRight: spacing.xl,
@@ -320,10 +329,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xl,
-    backgroundColor: colors.backgroundCard,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border + '50',
   },
+
   avatarWrapper: {
     position: 'relative',
   },
@@ -331,8 +339,8 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colors.backgroundLight,
   },
+
   onlineDot: {
     position: 'absolute',
     bottom: 2,
@@ -340,10 +348,9 @@ const styles = StyleSheet.create({
     width: 15,
     height: 15,
     borderRadius: 7.5,
-    backgroundColor: colors.success,
     borderWidth: 3,
-    borderColor: colors.backgroundCard,
   },
+
   chatInfo: {
     flex: 1,
     marginLeft: spacing.lg,
@@ -372,8 +379,8 @@ const styles = StyleSheet.create({
     minWidth: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.sm,
   },
+
   emptyContainer: {
     marginTop: 100,
   },

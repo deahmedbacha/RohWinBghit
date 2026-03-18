@@ -11,10 +11,23 @@ import { fr } from 'date-fns/locale';
 import { Container } from '../../components/common/Container';
 import { Typography } from '../../components/common/Typography';
 import { LoadingState, EmptyState } from '../../components/common/States';
+import { useTheme } from '../../context/ThemeContext';
+import { useMemo } from 'react';
 
 const MessagesScreen = () => {
+  const { colors, isDark } = useTheme();
   const { user: currentUser } = useAuthStore();
   const navigation = useNavigation<any>();
+
+  const D = useMemo(() => ({
+    bg: colors.background,
+    card: colors.surface,
+    border: colors.border,
+    text: colors.textPrimary,
+    muted: colors.textSecondary,
+    primary: colors.primary,
+    headerBg: isDark ? colors.surfaceElevated : colors.white,
+  }), [colors, isDark]);
 
   const { data: chats, isLoading } = useQuery({
     queryKey: ['chats'],
@@ -41,27 +54,27 @@ const MessagesScreen = () => {
 
     return (
       <TouchableOpacity
-        style={styles.chatItem}
+        style={[styles.chatItem, { backgroundColor: D.card, borderBottomColor: D.border }]}
         activeOpacity={0.7}
         onPress={() => navigation.navigate('ChatDetail', { chatId: item.id, otherUser })}
       >
         <Image
           source={{ uri: otherUser.avatarUrl || `https://ui-avatars.com/api/?name=${displayName}&background=10b981&color=fff` }}
-          style={styles.avatar}
+          style={[styles.avatar, { backgroundColor: D.primary + '15' }]}
         />
         <View style={styles.chatContent}>
           <View style={styles.chatHeader}>
-            <Typography variant="bodyMedium" style={styles.name}>{displayName}</Typography>
-            <Typography variant="micro" color={colors.textMuted}>
+            <Typography variant="bodyMedium" style={[styles.name, { color: D.text }]}>{displayName}</Typography>
+            <Typography variant="micro" color={D.muted}>
               {formatTime(item.lastMessage?.createdAt)}
             </Typography>
           </View>
           <View style={styles.chatFooter}>
-            <Typography variant="caption" numberOfLines={1} style={styles.lastMessage} color={colors.textSecondary}>
+            <Typography variant="caption" numberOfLines={1} style={styles.lastMessage} color={D.muted}>
               {item.lastMessage?.content || 'Nouvelle conversation'}
             </Typography>
             {item.unreadCount > 0 && (
-              <View style={styles.unreadBadge}>
+              <View style={[styles.unreadBadge, { backgroundColor: D.primary }]}>
                 <Typography variant="micro" color={colors.textWhite} style={{ fontWeight: '700' }}>{item.unreadCount}</Typography>
               </View>
             )}
@@ -72,11 +85,11 @@ const MessagesScreen = () => {
   };
 
   return (
-    <Container scrollable={false} padding={0} style={styles.container}>
-      <View style={styles.header}>
-        <Typography variant="sectionTitle">Messages</Typography>
-        <TouchableOpacity style={styles.newMessageButton}>
-          <Ionicons name="create-outline" size={24} color={colors.primary} />
+    <Container scrollable={false} padding={0} style={[styles.container, { backgroundColor: D.bg }]}>
+      <View style={[styles.header, { backgroundColor: D.headerBg, borderBottomWidth: 1, borderBottomColor: D.border }]}>
+        <Typography variant="sectionTitle" style={{ color: D.text }}>Messages</Typography>
+        <TouchableOpacity style={[styles.newMessageButton, { backgroundColor: D.primary + '15' }]}>
+          <Ionicons name="create-outline" size={24} color={D.primary} />
         </TouchableOpacity>
       </View>
 
@@ -94,7 +107,7 @@ const MessagesScreen = () => {
               <EmptyState
                 title="Aucun message"
                 subtitle="Vos conversations avec les conducteurs ou passagers s'afficheront ici."
-                icon={<Ionicons name="chatbubble-outline" size={64} color={colors.textMuted} />}
+                icon={<Ionicons name="chatbubble-outline" size={64} color={D.muted} />}
               />
             </View>
           }
@@ -107,7 +120,7 @@ const MessagesScreen = () => {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.backgroundLight,
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
@@ -116,13 +129,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: 60,
     paddingBottom: spacing.md,
-    backgroundColor: colors.backgroundCard,
   },
   newMessageButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.primary + '15',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -133,15 +144,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.lg,
-    backgroundColor: colors.backgroundCard,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   avatar: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.primary + '15',
   },
   chatContent: {
     flex: 1,

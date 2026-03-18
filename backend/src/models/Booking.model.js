@@ -54,6 +54,8 @@ class BookingModel {
       .select(
         'bookings.*',
         'trips.departure_time',
+        'trips.estimated_arrival',
+        'trips.duration_minutes',
         'trips.from_city',
         'trips.to_city',
         'passenger.first_name as passenger_first_name',
@@ -81,6 +83,8 @@ class BookingModel {
         date: booking.departure_time,
         time: booking.departure_time
       },
+      estimatedArrival: booking.estimated_arrival,
+      durationMinutes: booking.duration_minutes,
       from: { city: booking.from_city },
       to: { city: booking.to_city },
       driverId: booking.driver_id,
@@ -92,6 +96,23 @@ class BookingModel {
         avatarUrl: booking.driver_avatar
       }
     };
+
+    const waypoints = await this.knex('trip_waypoints')
+      .where('trip_id', booking.trip_id)
+      .orderBy('stop_order', 'asc');
+
+    if (waypoints && waypoints.length > 0) {
+      formatted.trip.waypoints = waypoints.map(wp => ({
+        id: wp.id,
+        cityName: wp.city_name,
+        wilayaCode: wp.wilaya_code,
+        stopOrder: wp.stop_order,
+        estimatedArrival: wp.estimated_arrival,
+        stopDurationMinutes: wp.stop_duration_minutes,
+        availableSeatsFromHere: wp.available_seats_from_here,
+        priceFromHere: wp.price_from_here
+      }));
+    }
 
     formatted.passenger = {
       id: booking.passenger_id,
@@ -141,6 +162,8 @@ class BookingModel {
       .select(
         'bookings.*',
         'trips.departure_time',
+        'trips.estimated_arrival',
+        'trips.duration_minutes',
         'trips.from_city',
         'trips.to_city',
         'driver.id as driver_id',
@@ -162,6 +185,29 @@ class BookingModel {
       .offset(offset)
       .orderBy('bookings.created_at', 'desc');
 
+    const tripIds = [...new Set(bookings.map(b => b.trip_id))];
+    let waypointsMap = {};
+
+    if (tripIds.length > 0) {
+      const waypoints = await this.knex('trip_waypoints')
+        .whereIn('trip_id', tripIds)
+        .orderBy('stop_order', 'asc');
+
+      waypoints.forEach(wp => {
+        if (!waypointsMap[wp.trip_id]) waypointsMap[wp.trip_id] = [];
+        waypointsMap[wp.trip_id].push({
+          id: wp.id,
+          cityName: wp.city_name,
+          wilayaCode: wp.wilaya_code,
+          stopOrder: wp.stop_order,
+          estimatedArrival: wp.estimated_arrival,
+          stopDurationMinutes: wp.stop_duration_minutes,
+          availableSeatsFromHere: wp.available_seats_from_here,
+          priceFromHere: wp.price_from_here
+        });
+      });
+    }
+
     return bookings.map(booking => {
       const formatted = this.format(booking);
       formatted.trip = {
@@ -170,6 +216,8 @@ class BookingModel {
           date: booking.departure_time,
           time: booking.departure_time
         },
+        estimatedArrival: booking.estimated_arrival,
+        durationMinutes: booking.duration_minutes,
         from: {
           city: booking.from_city
         },
@@ -185,6 +233,11 @@ class BookingModel {
           avatarUrl: booking.driver_avatar
         }
       };
+
+      if (waypointsMap[booking.trip_id]) {
+        formatted.trip.waypoints = waypointsMap[booking.trip_id];
+      }
+
       return formatted;
     });
   }

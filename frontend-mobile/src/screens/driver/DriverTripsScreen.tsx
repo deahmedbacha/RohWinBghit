@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
+import BlurBox from '../../components/common/BlurBox';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useQuery } from '@tanstack/react-query';
@@ -30,20 +31,40 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useNavigation } from '@react-navigation/native';
-import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
+import { spacing, radius, shadows, gradients } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
 import { LoadingState, EmptyState } from '../../components/common/States';
+import { useTheme } from '../../context/ThemeContext';
 import { tripsApi } from '../../services/api';
+import Mapbox, { MapboxCameraRef, reverseGeocode, isMapboxAvailable } from '../../services/mapbox';
+import { WILAYAS } from '../../constants/wilayas';
 
 const { width } = Dimensions.get('window');
 const TABS = ['Actifs', 'Terminés', 'Annulés'];
 const TAB_KEYS: Record<number, string> = { 0: 'active', 1: 'completed', 2: 'cancelled' };
 
 const DriverTripsScreen = () => {
+    const { colors, isDark } = useTheme();
     const [activeTab, setActiveTab] = useState(0);
     const navigation = useNavigation<any>();
     const [refreshing, setRefreshing] = useState(false);
+
+    const D = useMemo(() => ({
+        bg: colors.background,
+        card: colors.surface,
+        footer: colors.surfaceElevated,
+        border: colors.border,
+        text: colors.textPrimary,
+        muted: colors.textSecondary,
+        primary: colors.primary,
+        dim: colors.primary + '15',
+        shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.05)',
+        notch: colors.background,
+        white: '#FFFFFF',
+    }), [colors, isDark]);
+
+    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
     const { data: trips, isLoading, refetch } = useQuery({
         queryKey: ['driver-trips', activeTab],
@@ -62,13 +83,13 @@ const DriverTripsScreen = () => {
 
     const TripTicket = ({ item }: { item: any }) => {
         // Couleurs selon statut
-        let statusColor = colors.success;
+        let statusColor: string = colors.success;
         let StatusIcon = CheckCircle2;
         let statusLabel = "ACTIF";
 
         if (item.status === 'pending') { statusColor = colors.warning; StatusIcon = Clock; statusLabel = "À VENIR"; }
         else if (item.status === 'cancelled') { statusColor = colors.danger; StatusIcon = XCircle; statusLabel = "ANNULÉ"; }
-        else if (item.status === 'completed') { statusColor = colors.textMuted; StatusIcon = History; statusLabel = "TERMINÉ"; }
+        else if (item.status === 'completed') { statusColor = D.muted; StatusIcon = History; statusLabel = "TERMINÉ"; }
 
         const isPast = activeTab !== 0;
 
@@ -82,8 +103,8 @@ const DriverTripsScreen = () => {
                 <View style={styles.ticketTop}>
                     <View style={styles.ticketHeader}>
                         <View style={styles.dateBadge}>
-                            <Calendar size={14} color={colors.primary} />
-                            <Typography variant="captionBold" color={colors.primary} style={{ marginLeft: 6 }}>
+                            <Calendar size={14} color={D.primary} />
+                            <Typography variant="captionBold" color={D.primary} style={{ marginLeft: 6 }}>
                                 {item.departure?.time ? format(new Date(item.departure.time), 'EEE d MMM', { locale: fr }).toUpperCase() : 'DATE INC.'}
                             </Typography>
                         </View>
@@ -97,27 +118,89 @@ const DriverTripsScreen = () => {
                     </View>
 
                     <View style={styles.ticketBody}>
-                        <View style={{ alignItems: 'flex-start' }}>
+                        <View style={styles.ticketColumnLeft}>
                             <Typography variant="h2" style={styles.bigTime}>
-                                {item.departure?.time ? format(new Date(item.departure.time), 'HH:mm') : '08:00'}
+                                {item.departure?.time ? format(new Date(item.departure.time), 'HH:mm') : '--:--'}
                             </Typography>
-                            <Typography variant="bodyBold" color={colors.textPrimary}>{item.from?.city || item.from_city}</Typography>
+                            {(() => {
+                                const fromLoc = item.from || { city: item.from_city, wilayaId: item.from_wilaya_id };
+                                const segments = (item.from_address || item.from_city || '').split(',');
+                                let detectedCode = (fromLoc.wilayaId || item.from_wilaya_id)?.toString();
+                                if (segments.length > 1) {
+                                    const afterComma = segments.slice(1).join(' ').toLowerCase();
+                                    const matched = WILAYAS.find(w => afterComma.includes(w.name.toLowerCase()));
+                                    if (matched) detectedCode = matched.code.toString();
+                                }
+
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === parseInt(detectedCode || ''));
+                                const wilayaName = wilaya ? wilaya.name : (fromLoc.city === 'Ma position actuelle' ? 'Position' : fromLoc.city);
+                                const rawCity = fromLoc.city || item.from_city;
+                                
+                                // Precise name is shown only if it's different from wilaya name
+                                const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ flex: 1 }}>
+                                        <Typography variant="bodyBold" color={D.text}>{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" color={D.muted} style={{ marginTop: -2 }}>
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+                            })()}
                         </View>
 
                         <View style={styles.connector}>
-                            <NavIcon size={14} color={colors.primary} style={{ marginBottom: 4 }} />
+                            <NavIcon size={14} color={D.primary} style={{ marginBottom: 4 }} />
                             <View style={styles.line}>
                                 <View style={styles.dotStart} />
                                 <View style={styles.dotEnd} />
                             </View>
-                            <ArrowRight size={14} color={colors.border} style={{ marginTop: 4 }} />
+                            <ArrowRight size={14} color={D.border} style={{ marginTop: 4 }} />
                         </View>
-
-                        <View style={{ alignItems: 'flex-end' }}>
-                            <Typography variant="h2" style={styles.bigTime}>
-                                {item.arrival?.time ? format(new Date(item.arrival.time), 'HH:mm') : '--:--'}
+                        
+                        <View style={styles.ticketColumnRight}>
+                            <Typography variant="h2" style={[styles.bigTime, { textAlign: 'right' }]}>
+                                {(() => {
+                                    if (item.arrival?.time) return format(new Date(item.arrival.time), 'HH:mm');
+                                    if (item.departure?.time && item.distance?.durationMinutes) {
+                                        const arr = new Date(new Date(item.departure.time).getTime() + item.distance.durationMinutes * 60 * 1000);
+                                        return format(arr, 'HH:mm');
+                                    }
+                                    return '--:--';
+                                })()}
                             </Typography>
-                            <Typography variant="bodyBold" color={colors.textPrimary}>{item.to?.city || item.to_city}</Typography>
+                            {(() => {
+                                const toLoc = item.to || { city: item.to_city, wilayaId: item.to_wilaya_id };
+                                const segments = (item.to_address || item.to_city || '').split(',');
+                                let detectedCode = (toLoc.wilayaId || item.to_wilaya_id)?.toString();
+                                if (segments.length > 1) {
+                                    const afterComma = segments.slice(1).join(' ').toLowerCase();
+                                    const matched = WILAYAS.find(w => afterComma.includes(w.name.toLowerCase()));
+                                    if (matched) detectedCode = matched.code.toString();
+                                }
+
+                                const wilaya = WILAYAS.find(w => parseInt(w.code) === parseInt(detectedCode || ''));
+                                const wilayaName = wilaya ? wilaya.name : (toLoc.city === 'Ma position actuelle' ? 'Position' : toLoc.city);
+                                const rawCity = toLoc.city || item.to_city;
+                                
+                                const preciseName = (rawCity === 'Ma position actuelle' || !rawCity) ? null : rawCity;
+                                const showsPrecise = preciseName && preciseName.toLowerCase() !== wilayaName?.toLowerCase();
+                                
+                                return (
+                                    <View style={{ alignItems: 'flex-end', flex: 1 }}>
+                                        <Typography variant="bodyBold" color={D.text} align="right">{wilayaName}</Typography>
+                                        {showsPrecise && (
+                                            <Typography variant="micro" color={D.muted} align="right" style={{ marginTop: -2 }}>
+                                                ({preciseName})
+                                            </Typography>
+                                        )}
+                                    </View>
+                                );
+                            })()}
                         </View>
                     </View>
                 </View>
@@ -133,12 +216,12 @@ const DriverTripsScreen = () => {
                 <View style={styles.ticketBottom}>
                     <View style={styles.detailsSection}>
                         <View style={styles.statBox}>
-                            <Users size={18} color={colors.textSecondary} />
-                            <Typography variant="captionBold" style={{ marginLeft: 6 }}>
+                            <Users size={18} color={D.muted} />
+                            <Typography variant="captionBold" style={{ marginLeft: 6 }} color={D.text}>
                                 {item.seats?.total - (item.seats?.available || 0)} / {item.seats?.total} passagers
                             </Typography>
                         </View>
-                        <Typography variant="bodyBold" color={colors.primary}>{item.pricing?.perSeat || item.price} DA</Typography>
+                        <Typography variant="bodyBold" color={D.primary}>{item.pricing?.perSeat || item.price} DA</Typography>
                     </View>
 
                     <TouchableOpacity
@@ -164,7 +247,7 @@ const DriverTripsScreen = () => {
 
             {/* Header Fixe */}
             <View style={styles.headerWrapper}>
-                <BlurView intensity={90} tint="light" style={StyleSheet.absoluteFill} />
+                <BlurBox intensity={90} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
                 <View style={styles.header}>
                     <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Mes Trajets</Typography>
                     <TouchableOpacity
@@ -192,7 +275,7 @@ const DriverTripsScreen = () => {
                             <Typography
                                 variant="bodyMedium"
                                 style={{ fontWeight: activeTab === index ? '800' : '600' }}
-                                color={activeTab === index ? colors.primary : colors.textMuted}
+                                color={activeTab === index ? D.primary : D.muted}
                             >
                                 {tab}
                             </Typography>
@@ -215,7 +298,7 @@ const DriverTripsScreen = () => {
                         showsVerticalScrollIndicator={false}
                         contentContainerStyle={styles.list}
                         refreshControl={
-                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={D.primary} />
                         }
                         ListEmptyComponent={
                             <View style={{ marginTop: 60 }}>
@@ -234,17 +317,17 @@ const DriverTripsScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#FAFAFA',
+        backgroundColor: D.bg,
     },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.05)',
+        borderBottomColor: D.border,
     },
     header: {
         flexDirection: 'row',
@@ -255,7 +338,7 @@ const styles = StyleSheet.create({
     },
     addBtn: {
         width: 40, height: 40, borderRadius: 12,
-        backgroundColor: colors.primary,
+        backgroundColor: D.primary,
         justifyContent: 'center', alignItems: 'center',
         ...shadows.md,
     },
@@ -263,18 +346,18 @@ const styles = StyleSheet.create({
     tab: { paddingRight: spacing.xl, paddingVertical: spacing.md, position: 'relative' },
     indicator: {
         position: 'absolute', bottom: 0, left: 0, right: spacing.xl,
-        height: 3, backgroundColor: colors.primary, borderRadius: 2
+        height: 3, backgroundColor: D.primary, borderRadius: 2
     },
     list: { padding: spacing.xl, paddingBottom: 120 },
 
     ticketContainer: {
-        backgroundColor: '#FFF',
+        backgroundColor: D.card,
         borderRadius: radius.xl,
         marginBottom: spacing.lg,
         ...shadows.lg,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.03)',
+        borderColor: D.border,
     },
     ticketTop: {
         padding: spacing.lg,
@@ -287,7 +370,7 @@ const styles = StyleSheet.create({
     },
     dateBadge: {
         flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.primary + '10',
+        backgroundColor: D.dim,
         paddingHorizontal: 10, paddingVertical: 4,
         borderRadius: radius.full,
     },
@@ -298,32 +381,41 @@ const styles = StyleSheet.create({
     },
     ticketBody: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: spacing.md,
+    },
+    ticketColumnLeft: {
+        flex: 1.2,
+        alignItems: 'flex-start',
+    },
+    ticketColumnRight: {
+        flex: 1.2,
+        alignItems: 'flex-end',
     },
     bigTime: {
         fontSize: 28,
-        fontWeight: '800',
-        color: colors.textPrimary,
+        fontWeight: '900',
+        color: D.text,
         lineHeight: 32,
     },
     connector: {
         alignItems: 'center',
-        width: 80,
+        width: 60,
     },
     line: {
-        width: '100%', height: 2, backgroundColor: '#E2E8F0',
+        width: '100%', height: 2, backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0',
         position: 'relative', borderRadius: 1,
     },
     dotStart: {
         position: 'absolute', left: 0, top: -3,
         width: 8, height: 8, borderRadius: 4,
-        backgroundColor: '#FFF', borderWidth: 2, borderColor: '#CBD5E1'
+        backgroundColor: D.card, borderWidth: 2, borderColor: isDark ? 'rgba(255,255,255,0.2)' : '#CBD5E1'
     },
     dotEnd: {
         position: 'absolute', right: 0, top: -3,
         width: 8, height: 8, borderRadius: 4,
-        backgroundColor: colors.primary, borderWidth: 2, borderColor: '#FFF'
+        backgroundColor: D.primary, borderWidth: 2, borderColor: D.card
     },
     separatorContainer: {
         flexDirection: 'row',
@@ -331,29 +423,29 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         position: 'relative',
         height: 20,
-        backgroundColor: '#FFF',
+        backgroundColor: D.card,
         overflow: 'hidden',
     },
     notchLeft: {
         width: 20, height: 20, borderRadius: 10,
-        backgroundColor: '#FAFAFA',
+        backgroundColor: D.notch,
         position: 'absolute', left: -10,
     },
     notchRight: {
         width: 20, height: 20, borderRadius: 10,
-        backgroundColor: '#FAFAFA',
+        backgroundColor: D.notch,
         position: 'absolute', right: -10,
     },
     dashedLine: {
         flex: 1, height: 1,
-        borderWidth: 1, borderColor: '#E2E8F0',
+        borderWidth: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0',
         borderStyle: 'dashed', borderRadius: 1,
         marginHorizontal: 16,
     },
     ticketBottom: {
         padding: spacing.md,
         paddingHorizontal: spacing.lg,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: D.footer,
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -369,7 +461,7 @@ const styles = StyleSheet.create({
     manageBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.primary,
+        backgroundColor: D.primary,
         paddingHorizontal: 16,
         paddingVertical: 10,
         borderRadius: radius.full,

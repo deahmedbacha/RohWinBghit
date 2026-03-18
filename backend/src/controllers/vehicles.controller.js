@@ -5,7 +5,7 @@ const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 
 const VEHICLE_CREATE_FIELDS = [
-    'make', 'model', 'year', 'color', 'licensePlate', 'vehicleType',
+    'make', 'model', 'condition', 'color', 'licensePlate', 'vehicleType',
     'seats', 'luggageCapacity', 'hasAc', 'hasWifi', 'allowsPets', 'allowsSmoking',
 ];
 
@@ -20,9 +20,11 @@ class VehiclesController {
 
     myVehicles = async (req, res) => {
         try {
-            const vehicles = await this.db('vehicles').where({ owner_id: req.user.userId });
-            ResponseUtil.success(res, vehicles, 'Vehicles retrieved');
+            const vehicles = await this.db('vehicles').where({ owner_id: req.user.userId, is_active: true });
+            const formatted = vehicles.map(v => this.vehicleModel.format(v));
+            ResponseUtil.success(res, formatted, 'Vehicles retrieved');
         } catch (error) {
+            console.error('[MyVehicles Error]', error);
             ResponseUtil.error(res, 'Failed to get vehicles');
         }
     };
@@ -44,19 +46,30 @@ class VehiclesController {
 
     update = async (req, res) => {
         try {
+            // 1. D'abord vérifier que le véhicule appartient bien à l'utilisateur
+            const existingVehicle = await this.db('vehicles')
+                .where({ id: req.params.id, owner_id: req.user.userId })
+                .first();
+
+            if (!existingVehicle) {
+                return ResponseUtil.notFound(res, 'Véhicule non trouvé ou non autorisé');
+            }
+
+            // 2. Vérifier si déjà vérifié (blocage modification)
+            if (existingVehicle.is_verified) {
+                return ResponseUtil.error(res, 'Vous ne pouvez pas modifier un véhicule déjà vérifié par l\'administration.', 403);
+            }
+
+            // 3. Extraire les données autorisées
             const safeData = pickAllowedFields(req.body, VEHICLE_UPDATE_FIELDS);
 
-            const [vehicle] = await this.db('vehicles')
-                .where({ id: req.params.id, owner_id: req.user.userId })
-                .update({ ...safeData, updated_at: new Date() })
-                .returning('*');
+            // 4. Utiliser le MODÈLE pour la mise à jour (gère le cryptage/formatage)
+            const updatedVehicle = await this.vehicleModel.update(req.params.id, safeData);
 
-            if (!vehicle) {
-                return ResponseUtil.notFound(res, 'Vehicle not found or unauthorized');
-            }
-            ResponseUtil.success(res, vehicle, 'Vehicle updated successfully');
+            ResponseUtil.success(res, updatedVehicle, 'Véhicule mis à jour avec succès');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to update vehicle');
+            console.error('[VehicleUpdate Error]', error);
+            ResponseUtil.error(res, 'Échec de la mise à jour du véhicule : ' + error.message);
         }
     };
 

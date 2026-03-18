@@ -1,0 +1,9 @@
+frontend-mobile/node_modules
+frontend-mobile/.expo
+frontend-mobile/android
+frontend-mobile/ios
+frontend-mobile/dist
+frontend-mobile/web
+backend
+frontend-web
+.DS_Store

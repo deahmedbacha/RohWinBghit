@@ -13,11 +13,14 @@ export const authApi = {
         role: string
     }) => http.post('/auth/register', data),
 
-    sendOtp: (phone: string) =>
-        http.post('/auth/send-otp', { phone }),
+    sendOtp: (phone: string, role?: string) =>
+        http.post('/auth/send-otp', { phone, role }),
 
     verifyOtp: (phone: string, code: string) =>
         http.post('/auth/verify-otp', { phone, code }),
+
+    completeRegistration: (data: any) =>
+        http.post('/auth/complete-registration', data),
 
     forgotPassword: (email: string) =>
         http.post('/auth/forgot-password', { email }),

@@ -408,12 +408,36 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
   🇩🇿 روح وين بغيت - Go Where You Want 🇩🇿
 </p>
 
+
 ```
 rohwinbghit
+├─ .easignore
+├─ .idea
+│  ├─ RohWinBghit.iml
+│  ├─ markdown.xml
+│  ├─ misc.xml
+│  ├─ modules.xml
+│  └─ vcs.xml
 ├─ README.md
 ├─ backend
-│  ├─ checkTrips.js
-│  ├─ database.sqlite
+│  ├─ ai-service
+│  │  ├─ Dockerfile
+│  │  ├─ main.py
+│  │  ├─ models
+│  │  │  └─ models
+│  │  │     ├─ buffalo_l
+│  │  │     │  ├─ 1k3d68.onnx
+│  │  │     │  ├─ 2d106det.onnx
+│  │  │     │  ├─ det_10g.onnx
+│  │  │     │  ├─ genderage.onnx
+│  │  │     │  └─ w600k_r50.onnx
+│  │  │     └─ buffalo_l.zip
+│  │  ├─ requirements.txt
+│  │  └─ services
+│  │     ├─ face_analyzer.py
+│  │     └─ liveness_detector.py
+│  ├─ check_db.js
+│  ├─ docker-compose.yml
 │  ├─ knexfile.js
 │  ├─ migrations
 │  │  ├─ 20260211151843_initial_schema.js
@@ -426,7 +450,16 @@ rohwinbghit
 │  │  ├─ 20260213174613_update_trip_and_user_statuses.js
 │  │  ├─ 20260213180115_drop_trip_status_constraint.js
 │  │  ├─ 20260213180634_drop_booking_status_constraint.js
-│  │  └─ 20260217220000_add_reset_token_to_users.js
+│  │  ├─ 20260217220000_add_reset_token_to_users.js
+│  │  ├─ 20260227022123_create_otp_verifications_table.js
+│  │  ├─ 20260228001600_add_rating_and_seats_fields.js
+│  │  ├─ 20260228001700_create_rides_table.js
+│  │  ├─ 20260228001800_create_surge_pricing_rules.js
+│  │  ├─ 20260228001900_create_earnings_table.js
+│  │  ├─ 20260228002000_create_ratings_table.js
+│  │  ├─ 20260301000000_create_trip_requests.js
+│  │  ├─ 20260307223500_add_trip_waypoints.js
+│  │  └─ 20260308010915_add_identity_verification.js
 │  ├─ package-lock.json
 │  ├─ package.json
 │  ├─ seeds
@@ -434,23 +467,29 @@ rohwinbghit
 │  │  └─ 02_test_data.js
 │  ├─ src
 │  │  ├─ config
-│  │  │  └─ database.js
+│  │  │  ├─ database.js
+│  │  │  └─ redis.js
 │  │  ├─ controllers
 │  │  │  ├─ admin.controller.js
 │  │  │  ├─ auth.controller.js
 │  │  │  ├─ bookings.controller.js
 │  │  │  ├─ chats.controller.js
 │  │  │  ├─ driver.controller.js
+│  │  │  ├─ earnings.controller.js
 │  │  │  ├─ payments.controller.js
+│  │  │  ├─ ratings.controller.js
 │  │  │  ├─ reviews.controller.js
+│  │  │  ├─ rides.controller.js
 │  │  │  ├─ trips.controller.js
 │  │  │  ├─ users.controller.js
 │  │  │  ├─ vehicles.controller.js
+│  │  │  ├─ verification.controller.js
 │  │  │  └─ wilayas.controller.js
 │  │  ├─ middlewares
 │  │  │  ├─ auth.middleware.js
 │  │  │  ├─ error.middleware.js
-│  │  │  └─ validate.middleware.js
+│  │  │  ├─ validate.middleware.js
+│  │  │  └─ verification.middleware.js
 │  │  ├─ models
 │  │  │  ├─ Booking.model.js
 │  │  │  ├─ Chat.model.js
@@ -466,32 +505,40 @@ rohwinbghit
 │  │  │  ├─ bookings.routes.js
 │  │  │  ├─ chats.routes.js
 │  │  │  ├─ driver.routes.js
+│  │  │  ├─ earnings.routes.js
 │  │  │  ├─ payments.routes.js
+│  │  │  ├─ ratings.routes.js
 │  │  │  ├─ reviews.routes.js
+│  │  │  ├─ rides.routes.js
 │  │  │  ├─ trips.routes.js
 │  │  │  ├─ users.routes.js
 │  │  │  ├─ vehicles.routes.js
+│  │  │  ├─ verification.routes.js
 │  │  │  └─ wilayas.routes.js
 │  │  ├─ server.js
 │  │  ├─ services
 │  │  │  ├─ email.service.js
 │  │  │  ├─ encryption.service.js
-│  │  │  └─ patterns
-│  │  │     ├─ notification
-│  │  │     │  ├─ email.observer.js
-│  │  │     │  ├─ push.observer.js
-│  │  │     │  └─ sms.observer.js
-│  │  │     ├─ payment
-│  │  │     │  ├─ cash.strategy.js
-│  │  │     │  ├─ cib.strategy.js
-│  │  │     │  ├─ edahabia.strategy.js
-│  │  │     │  ├─ payment.factory.js
-│  │  │     │  ├─ paypal.strategy.js
-│  │  │     │  └─ stripe.strategy.js
-│  │  │     └─ pricing
-│  │  │        ├─ dynamic.pricing.js
-│  │  │        ├─ index.js
-│  │  │        └─ standard.pricing.js
+│  │  │  ├─ fare.service.js
+│  │  │  ├─ location.service.js
+│  │  │  ├─ matching.service.js
+│  │  │  ├─ patterns
+│  │  │  │  ├─ notification
+│  │  │  │  │  ├─ email.observer.js
+│  │  │  │  │  ├─ push.observer.js
+│  │  │  │  │  └─ sms.observer.js
+│  │  │  │  ├─ payment
+│  │  │  │  │  ├─ cash.strategy.js
+│  │  │  │  │  ├─ cib.strategy.js
+│  │  │  │  │  ├─ edahabia.strategy.js
+│  │  │  │  │  ├─ payment.factory.js
+│  │  │  │  │  ├─ paypal.strategy.js
+│  │  │  │  │  └─ stripe.strategy.js
+│  │  │  │  └─ pricing
+│  │  │  │     ├─ dynamic.pricing.js
+│  │  │  │     ├─ index.js
+│  │  │  │     └─ standard.pricing.js
+│  │  │  └─ surge.service.js
 │  │  ├─ utils
 │  │  │  ├─ date.util.js
 │  │  │  ├─ jwt.util.js
@@ -506,70 +553,228 @@ rohwinbghit
 │  │     ├─ trip.validator.js
 │  │     ├─ user.validator.js
 │  │     └─ vehicle.validator.js
-│  ├─ update_admin.js
+│  ├─ test_db.js
+│  ├─ test_search.js
 │  └─ uploads
+│     ├─ general
+│     │  ├─ back-1773101179598-606663659.jpg
+│     │  ├─ back-1773101276216-102344651.jpg
+│     │  ├─ back-1773102432340-267043392.jpg
+│     │  ├─ back-1773102495342-12893897.jpg
+│     │  ├─ back-1773237950839-714740561.jpg
+│     │  ├─ back-1773238914258-278920292.jpg
+│     │  ├─ back-1773239433467-565565716.jpg
+│     │  ├─ back-1773244321920-124577795.jpg
+│     │  ├─ back-1773244338943-297935662.jpg
+│     │  ├─ back-1773244443974-732777885.jpg
+│     │  ├─ back-1773244570927-162003778.jpg
+│     │  ├─ back-1773244580996-579633961.jpg
+│     │  ├─ front-1773101179029-387092306.jpg
+│     │  ├─ front-1773101275920-122436491.jpg
+│     │  ├─ front-1773102432192-825542564.jpg
+│     │  ├─ front-1773102495217-217562974.jpg
+│     │  ├─ front-1773237950624-692672134.jpg
+│     │  ├─ front-1773238914187-910667563.jpg
+│     │  ├─ front-1773239433411-566343002.jpg
+│     │  ├─ front-1773244321867-694606162.jpg
+│     │  ├─ front-1773244338894-259967373.jpg
+│     │  ├─ front-1773244443917-409743768.jpg
+│     │  ├─ front-1773244570866-40152437.jpg
+│     │  ├─ front-1773244580138-83297891.jpg
+│     │  └─ selfie-1773237983448-679080117.jpg
 │     └─ vehicles
 │        ├─ vehicle-1770826050420-319347981.jpeg
 │        └─ vehicle-1770844731441-69507039.jpeg
 ├─ frontend-mobile
-│  ├─ .expo
-│  │  ├─ README.md
-│  │  ├─ devices.json
-│  │  └─ web
-│  │     └─ cache
-│  │        └─ production
-│  │           └─ images
-│  │              └─ favicon
-│  │                 └─ favicon-a4e030697a7571b3e95d31860e4da55d2f98e5e861e2b55e414f45a8556828ba-contain-transparent
-│  │                    └─ favicon-48.png
+│  ├─ .easignore
+│  ├─ .npmrc
 │  ├─ App.tsx
+│  ├─ android
+│  │  ├─ .gradle
+│  │  │  ├─ 8.14.3
+│  │  │  │  ├─ checksums
+│  │  │  │  │  ├─ checksums.lock
+│  │  │  │  │  ├─ md5-checksums.bin
+│  │  │  │  │  └─ sha1-checksums.bin
+│  │  │  │  ├─ executionHistory
+│  │  │  │  │  └─ executionHistory.lock
+│  │  │  │  ├─ expanded
+│  │  │  │  ├─ fileChanges
+│  │  │  │  │  └─ last-build.bin
+│  │  │  │  ├─ fileHashes
+│  │  │  │  │  ├─ fileHashes.bin
+│  │  │  │  │  ├─ fileHashes.lock
+│  │  │  │  │  └─ resourceHashesCache.bin
+│  │  │  │  ├─ gc.properties
+│  │  │  │  └─ vcsMetadata
+│  │  │  ├─ buildOutputCleanup
+│  │  │  │  ├─ buildOutputCleanup.lock
+│  │  │  │  └─ cache.properties
+│  │  │  ├─ noVersion
+│  │  │  │  └─ buildLogic.lock
+│  │  │  └─ vcs-1
+│  │  │     └─ gc.properties
+│  │  ├─ app
+│  │  │  ├─ build.gradle
+│  │  │  ├─ debug.keystore
+│  │  │  ├─ proguard-rules.pro
+│  │  │  └─ src
+│  │  │     ├─ debug
+│  │  │     │  └─ AndroidManifest.xml
+│  │  │     ├─ debugOptimized
+│  │  │     │  └─ AndroidManifest.xml
+│  │  │     └─ main
+│  │  │        ├─ AndroidManifest.xml
+│  │  │        ├─ java
+│  │  │        │  └─ com
+│  │  │        │     └─ anonymous
+│  │  │        │        └─ rohwinbghitmobile
+│  │  │        │           ├─ MainActivity.kt
+│  │  │        │           └─ MainApplication.kt
+│  │  │        └─ res
+│  │  │           ├─ drawable
+│  │  │           │  ├─ ic_launcher_background.xml
+│  │  │           │  └─ rn_edit_text_material.xml
+│  │  │           ├─ drawable-hdpi
+│  │  │           │  └─ splashscreen_logo.png
+│  │  │           ├─ drawable-mdpi
+│  │  │           │  └─ splashscreen_logo.png
+│  │  │           ├─ drawable-xhdpi
+│  │  │           │  └─ splashscreen_logo.png
+│  │  │           ├─ drawable-xxhdpi
+│  │  │           │  └─ splashscreen_logo.png
+│  │  │           ├─ drawable-xxxhdpi
+│  │  │           │  └─ splashscreen_logo.png
+│  │  │           ├─ mipmap-anydpi-v26
+│  │  │           │  ├─ ic_launcher.xml
+│  │  │           │  └─ ic_launcher_round.xml
+│  │  │           ├─ mipmap-hdpi
+│  │  │           │  ├─ ic_launcher.webp
+│  │  │           │  ├─ ic_launcher_foreground.webp
+│  │  │           │  └─ ic_launcher_round.webp
+│  │  │           ├─ mipmap-mdpi
+│  │  │           │  ├─ ic_launcher.webp
+│  │  │           │  ├─ ic_launcher_foreground.webp
+│  │  │           │  └─ ic_launcher_round.webp
+│  │  │           ├─ mipmap-xhdpi
+│  │  │           │  ├─ ic_launcher.webp
+│  │  │           │  ├─ ic_launcher_foreground.webp
+│  │  │           │  └─ ic_launcher_round.webp
+│  │  │           ├─ mipmap-xxhdpi
+│  │  │           │  ├─ ic_launcher.webp
+│  │  │           │  ├─ ic_launcher_foreground.webp
+│  │  │           │  └─ ic_launcher_round.webp
+│  │  │           ├─ mipmap-xxxhdpi
+│  │  │           │  ├─ ic_launcher.webp
+│  │  │           │  ├─ ic_launcher_foreground.webp
+│  │  │           │  └─ ic_launcher_round.webp
+│  │  │           ├─ values
+│  │  │           │  ├─ colors.xml
+│  │  │           │  ├─ strings.xml
+│  │  │           │  └─ styles.xml
+│  │  │           └─ values-night
+│  │  │              └─ colors.xml
+│  │  ├─ build.gradle
+│  │  ├─ gradle
+│  │  │  └─ wrapper
+│  │  │     ├─ gradle-wrapper.jar
+│  │  │     └─ gradle-wrapper.properties
+│  │  ├─ gradle.properties
+│  │  ├─ gradlew
+│  │  ├─ gradlew.bat
+│  │  ├─ local.properties
+│  │  ├─ sentry.properties
+│  │  └─ settings.gradle
 │  ├─ app.json
 │  ├─ assets
+│  │  ├─ adaptive-icon.jpg
 │  │  ├─ adaptive-icon.png
 │  │  ├─ favicon.png
+│  │  ├─ icon.jpg
 │  │  ├─ icon.png
+│  │  ├─ splash-icon.jpg
 │  │  └─ splash-icon.png
 │  ├─ babel.config.js
+│  ├─ eas.json
 │  ├─ metro.config.js
 │  ├─ package-lock.json
 │  ├─ package.json
 │  ├─ src
+│  │  ├─ App.tsx
 │  │  ├─ Image
 │  │  │  ├─ .localized
+│  │  │  ├─ background.png
+│  │  │  ├─ driver_icon.jpg
 │  │  │  ├─ full_page_zellige_background_image.png
-│  │  │  ├─ screen0.png
-│  │  │  ├─ screen1.png
-│  │  │  ├─ screen2.png
-│  │  │  ├─ screen3.png
-│  │  │  ├─ screen5.png
-│  │  │  └─ screen6.png
+│  │  │  ├─ pasenger_icon.jpg
+│  │  │  └─ zellige_icons
+│  │  │     ├─ dashboard.png
+│  │  │     ├─ home.png
+│  │  │     ├─ marker.png
+│  │  │     ├─ message.png
+│  │  │     ├─ profile.png
+│  │  │     ├─ publish.png
+│  │  │     ├─ search.png
+│  │  │     ├─ trips.png
+│  │  │     ├─ user.png
+│  │  │     └─ vehicles.png
 │  │  ├─ components
 │  │  │  ├─ common
+│  │  │  │  ├─ BlurBox.tsx
 │  │  │  │  ├─ Button.tsx
 │  │  │  │  ├─ Container.tsx
 │  │  │  │  ├─ ErrorBoundary.tsx
+│  │  │  │  ├─ Input.tsx
+│  │  │  │  ├─ LocationSearchInput.tsx
+│  │  │  │  ├─ MapView.native.tsx
+│  │  │  │  ├─ MapView.tsx
+│  │  │  │  ├─ RatingModal.tsx
 │  │  │  │  ├─ States.tsx
 │  │  │  │  └─ Typography.tsx
+│  │  │  ├─ shared
+│  │  │  │  ├─ VerificationBanner.tsx
+│  │  │  │  └─ VerificationModal.tsx
 │  │  │  └─ trips
 │  │  │     └─ TripCard.tsx
 │  │  ├─ constants
 │  │  │  ├─ config.ts
-│  │  │  └─ theme.ts
+│  │  │  ├─ fonts.ts
+│  │  │  ├─ theme.ts
+│  │  │  └─ wilayas.ts
+│  │  ├─ data
+│  │  │  └─ algerianCities.ts
 │  │  ├─ hooks
-│  │  │  └─ usePushNotifications.ts
+│  │  │  ├─ useBookingNotifications.ts
+│  │  │  ├─ useDriverSession.ts
+│  │  │  ├─ useGeocoder.ts
+│  │  │  ├─ useHaptics.ts
+│  │  │  ├─ usePassengerRide.ts
+│  │  │  ├─ usePushNotifications.ts
+│  │  │  ├─ useRideMatching.ts
+│  │  │  ├─ useSocket.ts
+│  │  │  ├─ useVerification.ts
+│  │  │  ├─ useWaypoints.ts
+│  │  │  └─ useWebSocket.ts
 │  │  ├─ navigation
 │  │  │  ├─ AppNavigator.tsx
 │  │  │  ├─ AuthStack.tsx
 │  │  │  ├─ DriverTabs.tsx
-│  │  │  └─ PassengerTabs.tsx
+│  │  │  ├─ PassengerTabs.tsx
+│  │  │  └─ VerificationStack.tsx
 │  │  ├─ screens
 │  │  │  ├─ ChatDetailScreen.tsx
-│  │  │  ├─ OnboardingScreen.tsx
 │  │  │  ├─ SplashScreen.tsx
 │  │  │  ├─ UnauthorizedScreen.tsx
 │  │  │  ├─ auth
-│  │  │  │  ├─ LoginScreen.tsx
-│  │  │  │  └─ RegisterScreen.tsx
+│  │  │  │  ├─ AuthFlowScreen.tsx
+│  │  │  │  └─ steps
+│  │  │  │     ├─ OnboardingStep.tsx
+│  │  │  │     ├─ OtpStep.tsx
+│  │  │  │     ├─ PhoneStep.tsx
+│  │  │  │     ├─ ProfileStep.tsx
+│  │  │  │     ├─ RoleStep.tsx
+│  │  │  │     ├─ SuccessStep.tsx
+│  │  │  │     └─ types.ts
 │  │  │  ├─ driver
 │  │  │  │  ├─ AddVehicleScreen.tsx
 │  │  │  │  ├─ DriverDashboardScreen.tsx
@@ -577,55 +782,66 @@ rohwinbghit
 │  │  │  │  ├─ DriverTripsScreen.tsx
 │  │  │  │  ├─ DriverVehiclesScreen.tsx
 │  │  │  │  ├─ DriverWalletScreen.tsx
+│  │  │  │  ├─ EarningsScreen.tsx
+│  │  │  │  ├─ EditVehicleScreen.tsx
 │  │  │  │  ├─ MessagesScreen.tsx
 │  │  │  │  ├─ ProfileScreen.tsx
 │  │  │  │  ├─ PublishTripScreen.tsx
 │  │  │  │  ├─ TechnicalVerificationScreen.tsx
-│  │  │  │  └─ TripManageScreen.tsx
-│  │  │  └─ passenger
-│  │  │     ├─ BookingScreen.tsx
-│  │  │     ├─ HomeScreen.tsx
-│  │  │     ├─ MessagesScreen.tsx
-│  │  │     ├─ ProfileScreen.tsx
-│  │  │     ├─ SearchResultsScreen.tsx
-│  │  │     ├─ SearchScreen.tsx
-│  │  │     ├─ TicketScreen.tsx
-│  │  │     ├─ TripDetailsScreen.tsx
-│  │  │     └─ TripsScreen.tsx
+│  │  │  │  ├─ TripManageScreen.tsx
+│  │  │  │  └─ TripRequestsScreen.tsx
+│  │  │  ├─ passenger
+│  │  │  │  ├─ BookingScreen.tsx
+│  │  │  │  ├─ CreateTripRequestScreen.tsx
+│  │  │  │  ├─ HomeScreen.tsx
+│  │  │  │  ├─ MessagesScreen.tsx
+│  │  │  │  ├─ PassengerHomeScreen.tsx
+│  │  │  │  ├─ ProfileScreen.tsx
+│  │  │  │  ├─ SearchResultsScreen.tsx
+│  │  │  │  ├─ SearchScreen.tsx
+│  │  │  │  ├─ TicketScreen.tsx
+│  │  │  │  ├─ TripDetailsScreen.tsx
+│  │  │  │  ├─ TripsScreen.tsx
+│  │  │  │  └─ VoyageSearchScreen.tsx
+│  │  │  └─ verification
+│  │  │     ├─ FaceCaptureScreen.tsx
+│  │  │     ├─ IDCardCaptureScreen.tsx
+│  │  │     ├─ VerificationIntroScreen.tsx
+│  │  │     ├─ VerificationPendingScreen.tsx
+│  │  │     └─ VerificationRejectedScreen.tsx
 │  │  ├─ services
 │  │  │  ├─ api.ts
 │  │  │  ├─ auth.service.ts
 │  │  │  ├─ bookings.service.ts
 │  │  │  ├─ driver.service.ts
+│  │  │  ├─ fare.service.ts
 │  │  │  ├─ http.ts
+│  │  │  ├─ mapbox.ts
 │  │  │  ├─ public.service.ts
 │  │  │  ├─ trips.service.ts
 │  │  │  └─ user.service.ts
 │  │  ├─ store
-│  │  │  └─ authStore.ts
-│  │  └─ types
-│  │     └─ index.ts
+│  │  │  ├─ authStore.ts
+│  │  │  ├─ rideStore.ts
+│  │  │  └─ userStore.ts
+│  │  ├─ types
+│  │  │  └─ index.ts
+│  │  └─ utils
+│  │     └─ date.ts
 │  ├─ tsconfig.json
 │  └─ web
 │     └─ index.html
 └─ frontend-web
-   ├─ design_completion_report.md
-   ├─ design_migration_report.md
    ├─ index.html
    ├─ package-lock.json
    ├─ package.json
    ├─ postcss.config.js
-   ├─ public
    ├─ src
    │  ├─ App.tsx
    │  ├─ Image
    │  │  ├─ .localized
    │  │  ├─ full_page_zellige_background_image.png
-   │  │  ├─ maqam_echahid_zellige_pattern.png
-   │  │  ├─ screen0.png
-   │  │  ├─ screen1.png
-   │  │  ├─ screen5.png
-   │  │  └─ screen6.png
+   │  │  └─ maqam_echahid_zellige_pattern.png
    │  ├─ components
    │  │  ├─ admin
    │  │  │  └─ AdminComponents.tsx
@@ -651,9 +867,13 @@ rohwinbghit
    │  │  │  ├─ AdminLayout.tsx
    │  │  │  ├─ DriverLayout.tsx
    │  │  │  └─ PassengerLayout.tsx
-   │  │  └─ trips
-   │  │     ├─ TripCard.tsx
-   │  │     └─ TripMap.tsx
+   │  │  ├─ trips
+   │  │  │  ├─ TripCard.tsx
+   │  │  │  └─ TripMap.tsx
+   │  │  └─ ui
+   │  │     ├─ Button.tsx
+   │  │     ├─ Input.tsx
+   │  │     └─ tokens.ts
    │  ├─ constants
    │  │  ├─ designTokens.ts
    │  │  ├─ wilayaCoords.ts
@@ -714,7 +934,6 @@ rohwinbghit
    │  │  └─ dateUtil.ts
    │  └─ vite-env.d.ts
    ├─ tailwind.config.js
-   ├─ test-osrm.js
    ├─ tsconfig.json
    ├─ tsconfig.node.json
    └─ vite.config.ts

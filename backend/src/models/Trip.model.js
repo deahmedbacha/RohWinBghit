@@ -55,6 +55,52 @@ class TripModel {
   }
 
   /**
+   * Create a new trip within an existing transaction
+   * @param {Object} tripData - Trip data
+   * @param {Object} trx - Knex transaction
+   * @returns {Promise<Object>} Created trip
+   */
+  async createWithinTransaction(tripData, trx) {
+    const [trip] = await trx(this.tableName)
+      .insert({
+        driver_id: tripData.driverId,
+        vehicle_id: tripData.vehicleId,
+        from_wilaya_id: tripData.fromWilayaId,
+        from_city: tripData.fromCity,
+        from_address: tripData.fromAddress,
+        from_latitude: tripData.fromLatitude,
+        from_longitude: tripData.fromLongitude,
+        to_wilaya_id: tripData.toWilayaId,
+        to_city: tripData.toCity,
+        to_address: tripData.toAddress,
+        to_latitude: tripData.toLatitude,
+        to_longitude: tripData.toLongitude,
+        departure_date: tripData.departureDate,
+        departure_time: `${tripData.departureDate} ${tripData.departureTime}:00`,
+        estimated_arrival: tripData.estimatedArrival,
+        distance_km: tripData.distanceKm,
+        duration_minutes: tripData.durationMinutes,
+        available_seats: tripData.availableSeats,
+        total_seats: tripData.availableSeats, // Initial capacity equals available seats
+        price_per_seat: tripData.pricePerSeat,
+        total_price: tripData.totalPrice,
+        pricing_strategy: tripData.pricingStrategy || 'standard',
+        luggage_allowed: tripData.luggageAllowed !== undefined ? tripData.luggageAllowed : true,
+        max_luggage_size: tripData.maxLuggageSize || 'medium',
+        smoking_allowed: tripData.smokingAllowed || false,
+        pets_allowed: tripData.petsAllowed || false,
+        instant_booking: tripData.instantBooking || false,
+        description: tripData.description,
+        status: 'active', // matched migration default
+        created_at: new Date(),
+        updated_at: new Date()
+      })
+      .returning('*');
+
+    return this.format(trip);
+  }
+
+  /**
    * Find trip by ID
    * @param {string} id - Trip ID
    * @returns {Promise<Object|null>} Trip object
@@ -111,6 +157,24 @@ class TripModel {
         color: trip.vehicle_color,
         year: trip.vehicle_year
       };
+    }
+
+    // Attach Waypoints
+    const waypoints = await this.knex('trip_waypoints')
+      .where('trip_id', id)
+      .orderBy('stop_order', 'asc');
+
+    if (waypoints && waypoints.length > 0) {
+      formatted.waypoints = waypoints.map(wp => ({
+        id: wp.id,
+        cityName: wp.city_name,
+        wilayaCode: wp.wilaya_code,
+        stopOrder: wp.stop_order,
+        estimatedArrival: wp.estimated_arrival,
+        stopDurationMinutes: wp.stop_duration_minutes,
+        availableSeatsFromHere: wp.available_seats_from_here,
+        priceFromHere: wp.price_from_here
+      }));
     }
 
     return formatted;
@@ -197,7 +261,36 @@ class TripModel {
       .offset(offset)
       .orderBy(sortBy, sortOrder);
 
-    return trips.map(t => this.format(t));
+    const tripIds = trips.map(t => t.id);
+    let waypointsMap = {};
+
+    if (tripIds.length > 0) {
+      const waypoints = await this.knex('trip_waypoints')
+        .whereIn('trip_id', tripIds)
+        .orderBy('stop_order', 'asc');
+
+      waypoints.forEach(wp => {
+        if (!waypointsMap[wp.trip_id]) waypointsMap[wp.trip_id] = [];
+        waypointsMap[wp.trip_id].push({
+          id: wp.id,
+          cityName: wp.city_name,
+          wilayaCode: wp.wilaya_code,
+          stopOrder: wp.stop_order,
+          estimatedArrival: wp.estimated_arrival,
+          stopDurationMinutes: wp.stop_duration_minutes,
+          availableSeatsFromHere: wp.available_seats_from_here,
+          priceFromHere: wp.price_from_here
+        });
+      });
+    }
+
+    return trips.map(t => {
+      const formatted = this.format(t);
+      if (waypointsMap[t.id]) {
+        formatted.waypoints = waypointsMap[t.id];
+      }
+      return formatted;
+    });
   }
 
   /**
@@ -380,6 +473,9 @@ class TripModel {
       departure: {
         date: trip.departure_date,
         time: trip.departure_time
+      },
+      arrival: {
+        time: trip.estimated_arrival
       },
       estimatedArrival: trip.estimated_arrival,
       distance: {

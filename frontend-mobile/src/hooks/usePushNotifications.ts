@@ -60,8 +60,11 @@ export const usePushNotifications = (): PushNotificationState => {
                 token = await Notifications.getExpoPushTokenAsync({
                     projectId: projectId || undefined,
                 });
-            } catch (e) {
-                console.warn('Error fetching push token:', e);
+            } catch (e: any) {
+                // Silence common development warnings about Firebase initialization
+                if (!e.message?.includes('FirebaseApp is not initialized')) {
+                  console.warn('Error fetching push token:', e);
+                }
             }
         } else {
             console.warn('Physical device required for push notifications');

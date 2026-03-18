@@ -155,6 +155,19 @@ class JWTUtil {
   static async isBlacklisted(token) {
     return await tokenBlacklist.has(token);
   }
+
+  /**
+   * Generate a temporary token for registration (after OTP verification)
+   * @param {Object} payload { phone, role }
+   * @returns {string} token
+   */
+  static generateRegistrationToken(payload) {
+    return jwt.sign(
+      { ...payload, registration: true },
+      JWT_SECRET,
+      { expiresIn: '30m' }
+    );
+  }
 }
 
 module.exports = JWTUtil;
