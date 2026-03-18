@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+import { resolveMediaUrl } from '../../utils/media';
+import ThemeToggle from '../common/ThemeToggle';
 
 const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
     const { user, logout } = useAuthStore();
@@ -19,7 +21,6 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
     const getActiveTab = (): string => {
         const path = location.pathname;
         if (path.includes('/search') || path.includes('/trips')) return 'search';
-        if (path.includes('/past-trips')) return 'past-trips';
         if (path.includes('/booking')) return 'bookings';
         if (path.includes('/bookings')) return 'bookings';
         if (path.includes('/payments')) return 'payments';
@@ -33,7 +34,6 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
     const menuItems = [
         { id: 'search', path: '/passenger/search', icon: 'search', label: 'Trouver un trajet' },
         { id: 'bookings', path: '/passenger/bookings', icon: 'confirmation_number', label: 'Mes Réservations' },
-        { id: 'past-trips', path: '/passenger/past-trips', icon: 'history', label: 'Trajets Passés' },
         { id: 'payments', path: '/passenger/payments', icon: 'account_balance_wallet', label: 'Paiements' },
         { id: 'messages', path: '/passenger/messages', icon: 'forum', label: 'Messages' },
         { id: 'profile', path: '/passenger/profile', icon: 'person', label: 'Mon Profil' },
@@ -45,10 +45,10 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
     };
 
     return (
-        <div className="min-h-screen flex font-sans text-slate-800 relative bg-slate-50/50">
+        <div className="min-h-screen flex font-sans text-slate-800 dark:text-slate-100 relative bg-slate-50/50 dark:bg-slate-950">
             {/* Sidebar — collapses to icon rail on all pages */}
             <aside
-                className={`bg-white/95 backdrop-blur-xl border-r border-slate-100 h-full z-[60] flex flex-col shadow-2xl transition-all duration-300 ease-in-out fixed left-0 top-0
+                className={`bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-r border-slate-100 dark:border-slate-800 h-full z-[60] flex flex-col shadow-2xl transition-all duration-300 ease-in-out fixed left-0 top-0
                     ${isCollapsed ? 'w-[72px]' : 'w-[240px]'}
                     ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
                 onMouseEnter={() => setSidebarHovered(true)}
@@ -70,7 +70,7 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                             <span className="material-symbols-outlined text-xl">commute</span>
                         </div>
                         {!isCollapsed && (
-                            <span className="font-extrabold text-lg tracking-tight text-slate-900 whitespace-nowrap">
+                            <span className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                                 Roh<span className="text-brand-green">Win</span>Bghit
                             </span>
                         )}
@@ -94,8 +94,8 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                                     className={`w-full flex items-center gap-3 rounded-xl text-[13px] font-bold transition-all group relative
                                         ${isCollapsed ? 'justify-center p-3.5' : 'px-4 py-3'}
                                         ${isActive
-                                            ? 'bg-brand-green/10 text-brand-green'
-                                            : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                                            ? 'bg-brand-green/10 text-brand-green dark:bg-brand-green/20'
+                                            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50'
                                         }`}
                                 >
                                     <span className={`material-symbols-outlined text-[20px] flex-shrink-0 ${isActive ? 'text-brand-green' : 'text-slate-400 group-hover:text-brand-green/60 transition-colors'}`}>
@@ -109,10 +109,24 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
 
                     {/* Bottom — only show on expanded */}
                     {!isCollapsed && (
-                        <div className="pt-6 border-t border-slate-100 mt-auto">
+                        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 mt-auto space-y-2">
+                            {/* User mini card */}
+                            <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                                <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-brand-green/30 shrink-0">
+                                    <img
+                                        alt="avatar"
+                                        className="w-full h-full object-cover"
+                                        src={resolveMediaUrl(user?.avatarUrl) || `https://ui-avatars.com/api/?name=${user?.firstName || 'U'}&background=16a34a&color=fff&bold=true`}
+                                    />
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-[12px] font-bold text-slate-800 dark:text-white truncate leading-tight">{displayName}</p>
+                                    <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium uppercase tracking-wider">Passager</p>
+                                </div>
+                            </div>
                             <button
                                 onClick={handleLogout}
-                                className="w-full flex items-center gap-3 px-4 py-3 text-[13px] text-slate-400 font-bold hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
+                                className="w-full flex items-center gap-3 px-4 py-2.5 text-[13px] text-slate-400 font-bold hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-xl transition-all"
                             >
                                 <span className="material-symbols-outlined text-[20px]">logout</span>
                                 <span>Déconnexion</span>
@@ -135,7 +149,7 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                 ${isPinned ? 'lg:ml-[240px]' : 'lg:ml-[72px]'}`}
             >
                 {/* Compact Header */}
-                <header className="h-16 bg-white/90 backdrop-blur-md border-b border-slate-100 sticky top-0 z-50 px-5 lg:px-8 flex items-center justify-between">
+                <header className="h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-100 dark:border-slate-800 sticky top-0 z-50 px-5 lg:px-8 flex items-center justify-between">
                     {/* Mobile Menu Trigger & Logo */}
                     <div className="lg:hidden flex items-center gap-4">
                         <button
@@ -148,22 +162,23 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-green to-brand-dark flex items-center justify-center text-white shadow-sm">
                                 <span className="material-symbols-outlined text-lg">commute</span>
                             </div>
-                            <span className="font-extrabold text-lg tracking-tight text-slate-900">Roh<span className="text-brand-green">Win</span>Bghit</span>
+                            <span className="font-extrabold text-lg tracking-tight text-slate-900 dark:text-white">Roh<span className="text-brand-green">Win</span>Bghit</span>
                         </div>
                     </div>
 
                     {/* Desktop — breadcrumb-style location */}
                     <div className="hidden lg:flex items-center gap-2 text-sm">
                         <span className="text-slate-400 font-medium">Passager</span>
-                        <span className="text-slate-300">/</span>
-                        <span className="text-slate-700 font-semibold capitalize">
+                        <span className="text-slate-300 dark:text-slate-600">/</span>
+                        <span className="text-slate-700 dark:text-slate-200 font-semibold capitalize">
                             {menuItems.find(m => m.id === activeTab)?.label || 'Rechercher'}
                         </span>
                     </div>
 
                     {/* Right Actions */}
                     <div className="flex items-center gap-3">
-                        <button className="p-2 text-slate-400 hover:text-brand-green hover:bg-green-50 rounded-xl transition-all relative">
+                        <ThemeToggle />
+                        <button className="p-2 text-slate-400 hover:text-brand-green hover:bg-green-50 dark:hover:bg-brand-green/10 rounded-xl transition-all relative">
                             <span className="material-symbols-outlined text-[22px]">notifications</span>
                             <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
                         </button>
@@ -171,7 +186,7 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                             <span className="material-symbols-outlined text-[22px]">mail</span>
                         </button>
 
-                        <div className="h-6 w-px bg-slate-100"></div>
+                        <div className="h-6 w-px bg-slate-100 dark:bg-slate-800"></div>
 
                         <div className="relative">
                             <button
@@ -179,13 +194,13 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                                 className="flex items-center gap-2.5 hover:opacity-80 transition-opacity"
                             >
                                 <div className="text-right hidden sm:block">
-                                    <p className="text-sm font-semibold text-slate-800 leading-none">{displayName}</p>
+                                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 leading-none">{displayName}</p>
                                 </div>
                                 <div className="w-9 h-9 rounded-full p-0.5 bg-gradient-to-br from-brand-green to-brand-dark shadow-sm ring-2 ring-white">
                                     <img
                                         alt="Profile"
                                         className="w-full h-full rounded-full object-cover border-2 border-white"
-                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName || 'U'}&background=random`}
+                                        src={resolveMediaUrl(user?.avatarUrl) || `https://ui-avatars.com/api/?name=${user?.firstName || 'U'}&background=16a34a&color=fff&bold=true`}
                                     />
                                 </div>
                             </button>

@@ -1,6 +1,5 @@
-import { Routes, Route, useLocation, Navigate, Outlet } from 'react-router-dom'
-import React, { Suspense, lazy } from 'react'
-import { AnimatePresence } from 'framer-motion'
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import React, { Suspense, lazy, useEffect } from 'react'
 import ProtectedRoute from './components/common/ProtectedRoute'
 import LoadingSpinner from './components/common/LoadingSpinner'
 import AdminLayout from './components/layout/AdminLayout'
@@ -21,7 +20,6 @@ const TripDetails = lazy(() => import('./pages/trips/Details'))
 // ─── Passenger Pages ────────────────────────────────────────
 const SearchTrips = lazy(() => import('./pages/passenger/SearchTrips'))
 const MyBookings = lazy(() => import('./pages/passenger/MyBookings'))
-const PastTrips = lazy(() => import('./pages/passenger/PastTrips'))
 const Payments = lazy(() => import('./pages/passenger/Payments'))
 const Profile = lazy(() => import('./pages/passenger/Profile'))
 const BookingCheckout = lazy(() => import('./pages/booking/Checkout'))
@@ -52,17 +50,85 @@ const BookingsManagement = lazy(() => import('./pages/admin/BookingsManagement')
 const PaymentsManagement = lazy(() => import('./pages/admin/PaymentsManagement'))
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'))
 
-function App() {
+// ─── Redirect helpers ────────────────────────────────────────
+// These are separate components so they call useLocation/useNavigate locally,
+// preventing the top-level App from re-rendering on every navigation.
 
-  const { user, isAuthenticated } = useAuthStore()
+function RootRedirect() {
+  const { isAuthenticated, user } = useAuthStore()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    if (user?.role === 'admin') navigate('/admin/dashboard', { replace: true })
+    else if (user?.role === 'driver') navigate('/driver/dashboard', { replace: true })
+    else navigate('/passenger', { replace: true })
+  }, [isAuthenticated, user?.role, navigate])
+
+  // While unauthenticated, show the home page
+  if (!isAuthenticated) return <Home />
+  // While redirecting, show nothing (navigate fires in the next tick)
+  return null
+}
+
+function AuthRedirect({ initialView }: { initialView: 'login' | 'register' }) {
+  const { isAuthenticated } = useAuthStore()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (isAuthenticated) navigate('/', { replace: true })
+  }, [isAuthenticated, navigate])
+
+  if (isAuthenticated) return null
+  return <Auth initialView={initialView} />
+}
+
+function TripResultsRedirect() {
+  const { isAuthenticated } = useAuthStore()
   const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (isAuthenticated) navigate(`/passenger/trips/results${location.search}`, { replace: true })
+  }, [isAuthenticated, location.search, navigate])
+
+  if (isAuthenticated) return null
+  return <TripResults />
+}
+
+function TripDetailsRedirect() {
+  const location = useLocation()
+  const { isAuthenticated } = useAuthStore()
+  const navigate = useNavigate()
+  const id = location.pathname.split('/').pop()
+
+  useEffect(() => {
+    if (isAuthenticated) navigate(`/passenger/trips/${id}`, { replace: true })
+  }, [isAuthenticated, id, navigate])
+
+  if (isAuthenticated) return null
+  return <TripDetails />
+}
+
+function BookingRedirect() {
+  const location = useLocation()
+  const { isAuthenticated } = useAuthStore()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (isAuthenticated) navigate(`/passenger${location.pathname}${location.search}`, { replace: true })
+    else navigate('/login', { replace: true })
+  }, [isAuthenticated, location.pathname, location.search, navigate])
+
+  return null
+}
+
+// ─── App ─────────────────────────────────────────────────────
+function App() {
   const [isHydrated, setIsHydrated] = React.useState(false)
 
   React.useEffect(() => {
-    const checkHydration = () => {
-      setIsHydrated(true)
-    }
-    checkHydration()
+    setIsHydrated(true)
   }, [])
 
   if (!isHydrated) {
@@ -71,43 +137,28 @@ function App() {
 
   return (
     <Suspense fallback={<LoadingSpinner fullScreen />}>
-      <AnimatePresence mode="wait">
         <Routes>
-          {/* ─── Root Redirect ─────────────────────────────── */}
-          <Route path="/" element={
-            isAuthenticated
-              ? user?.role === 'admin'
-                ? <Navigate to="/admin/dashboard" replace />
-                : user?.role === 'driver'
-                  ? <Navigate to="/driver/dashboard" replace />
-                  : <Navigate to="/passenger" replace />
-              : <Home />
-          } />
+          {/* ─── Root ──────────────────────────────────────── */}
+          <Route path="/" element={<RootRedirect />} />
 
           {/* Legacy redirects */}
-          <Route path="my-bookings" element={<Navigate to="/passenger/bookings" replace />} />
-          <Route path="profile" element={<Navigate to="/passenger/profile" replace />} />
-          <Route path="booking/*" element={
-            isAuthenticated ? <Navigate to={`/passenger${location.pathname}${location.search}`} replace /> : <Navigate to="/login" replace />
-          } />
+          <Route path="my-bookings" element={<BookingRedirect />} />
+          <Route path="profile" element={<BookingRedirect />} />
+          <Route path="booking/*" element={<BookingRedirect />} />
 
-          {/* ─── Auth (Standalone) ─────────────────────────── */}
-          <Route path="login" element={isAuthenticated ? <Navigate to="/" replace /> : <Auth initialView="login" />} />
-          <Route path="register" element={isAuthenticated ? <Navigate to="/" replace /> : <Auth initialView="register" />} />
+          {/* ─── Auth ──────────────────────────────────────── */}
+          <Route path="login" element={<AuthRedirect initialView="login" />} />
+          <Route path="register" element={<AuthRedirect initialView="register" />} />
           <Route path="forgot-password" element={<ForgotPassword />} />
           <Route path="reset-password" element={<ResetPassword />} />
 
           {/* ─── Public Trip Routes ────────────────────────── */}
           <Route path="trips/search" element={<TripSearch />} />
           <Route path="trips/search/map" element={<MapSearch />} />
-          <Route path="trips/results" element={
-            isAuthenticated ? <Navigate to={`/passenger/trips/results${location.search}`} replace /> : <TripResults />
-          } />
-          <Route path="trips/:id" element={
-            isAuthenticated ? <Navigate to={`/passenger/trips/${location.pathname.split('/').pop()}`} replace /> : <TripDetails />
-          } />
+          <Route path="trips/results" element={<TripResultsRedirect />} />
+          <Route path="trips/:id" element={<TripDetailsRedirect />} />
 
-          {/* ─── Passenger (Flat Routing) ──────────────────── */}
+          {/* ─── Passenger ─────────────────────────────────── */}
           <Route element={<ProtectedRoute allowedRoles={['passenger', 'driver', 'admin']} />}>
             <Route path="passenger" element={<PassengerLayout />}>
               <Route index element={<MyBookings />} />
@@ -117,12 +168,12 @@ function App() {
               <Route path="booking/checkout" element={<BookingCheckout />} />
               <Route path="booking/confirmation" element={<BookingConfirmation />} />
               <Route path="bookings" element={<MyBookings />} />
-              <Route path="past-trips" element={<PastTrips />} />
+              <Route path="past-trips" element={<Navigate to="/passenger/bookings" replace />} />
               <Route path="payments" element={<Payments />} />
               <Route path="profile" element={<Profile />} />
               <Route path="messages" element={<Chat noLayout={true} />} />
               <Route path="messages/:userId" element={<Chat noLayout={true} />} />
-              <Route path="*" element={<Navigate to="/passenger" replace />} />
+              <Route path="*" element={<BookingRedirect />} />
             </Route>
           </Route>
 
@@ -144,7 +195,6 @@ function App() {
             </Route>
           </Route>
 
-
           {/* ─── Admin ─────────────────────────────────────── */}
           <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
             <Route path="admin" element={<AdminLayout />}>
@@ -163,7 +213,6 @@ function App() {
           {/* ─── 404 ───────────────────────────────────────── */}
           <Route path="*" element={<NotFound />} />
         </Routes>
-      </AnimatePresence>
     </Suspense>
   )
 }

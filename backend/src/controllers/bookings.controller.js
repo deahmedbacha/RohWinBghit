@@ -116,16 +116,44 @@ class BookingsController {
                         updated_at: new Date()
                     });
 
-                // 8. Create Reservation
+                // Calculate total price
+                const total_price = trip.price_per_seat * num_seats;
+
+                // Determine booking/payment status based on payment method
+                let bookingStatus = 'pending';
+                let paymentStatus = 'unpaid';
+
+                // If paying with wallet, deduct balance atomically
+                if (safeData.payment_method === 'wallet') {
+                    const user = await trx('users')
+                        .where({ id: req.user.userId })
+                        .forUpdate()
+                        .first();
+
+                    const currentBalance = parseFloat(user.wallet_balance || 0);
+                    if (currentBalance < total_price) {
+                        throw new Error('INSUFFICIENT_BALANCE');
+                    }
+
+                    await trx('users')
+                        .where({ id: req.user.userId })
+                        .decrement('wallet_balance', total_price);
+
+                    // Wallet payments are instant — mark as confirmed and paid
+                    bookingStatus = 'confirmed';
+                    paymentStatus = 'paid';
+                }
+
+                // Insert booking with all fields
                 const [booking] = await trx('bookings')
                     .insert({
                         trip_id,
                         passenger_id: req.user.userId,
                         num_seats,
-                        total_price: bookingPrice,
-                        boarding_waypoint_id,
-                        status: 'pending',
-                        payment_status: 'unpaid',
+                        total_price,
+                        boarding_waypoint_id: safeData.boarding_waypoint_id || null,
+                        status: bookingStatus,
+                        payment_status: paymentStatus,
                         payment_method: safeData.payment_method || 'cash',
                         created_at: new Date(),
                         updated_at: new Date(),
@@ -165,12 +193,15 @@ class BookingsController {
             if (error.message === 'NOT_ENOUGH_SEATS_AT_WAYPOINT') return ResponseUtil.badRequest(res, 'Pas assez de places disponibles depuis cet arrêt');
             if (error.message === 'TRIP_NOT_FOUND') return ResponseUtil.notFound(res, 'Trajet introuvable');
             if (error.message === 'TRIP_NOT_AVAILABLE') return ResponseUtil.badRequest(res, 'Ce trajet est déjà complet ou n\'est plus disponible');
+            if (error.message === 'TRIP_NOT_ACTIVE') return ResponseUtil.badRequest(res, 'Trip is no longer active');
+            if (error.message === 'TRIP_DEPARTED') return ResponseUtil.badRequest(res, 'Trip has already departed');
             if (error.message === 'TRIP_EXPIRED') return ResponseUtil.badRequest(res, 'Ce trajet a déjà démarré ou est expiré');
             if (error.message === 'INVALID_SEAT_COUNT') return ResponseUtil.badRequest(res, 'Nombre de places invalide');
             if (error.message === 'EXCEEDS_TOTAL_CAPACITY') return ResponseUtil.badRequest(res, 'La demande dépasse la capacité totale du véhicule');
             if (error.message === 'ALREADY_RESERVED') return ResponseUtil.badRequest(res, 'Vous avez déjà une réservation active pour ce trajet');
             if (error.message === 'NOT_ENOUGH_SEATS') return ResponseUtil.badRequest(res, 'Pas assez de places disponibles pour votre demande');
             if (error.message === 'SELF_BOOKING') return ResponseUtil.badRequest(res, 'Vous ne pouvez pas réserver votre propre trajet');
+            if (error.message === 'INSUFFICIENT_BALANCE') return ResponseUtil.badRequest(res, 'Solde insuffisant pour effectuer cette réservation');
 
             ResponseUtil.error(res, 'Une erreur est survenue lors de la réservation : ' + error.message);
         }

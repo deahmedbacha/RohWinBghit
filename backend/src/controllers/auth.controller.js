@@ -191,25 +191,21 @@ class AuthController {
      */
     sendOtp = async (req, res) => {
         try {
-            console.log(`[DEBUG] sendOtp Body:`, req.body);
-            const phone = req.body.phone?.toString().trim();
-            if (!phone) {
-                return ResponseUtil.badRequest(res, 'Phone is required');
-            }
+            const { phone, firstName, lastName, role } = req.body;
 
-            // 1. Generate OTP (Fixed for development/testing)
-            const otpCode = '123456';
+            // 1. Generate OTP (Fixed to 000000 for development/testing)
+            const otpCode = '000000'; // crypto.randomInt(0, 1000000).toString().padStart(6, '0');
             const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
             const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 60 minutes
 
-            const role = req.body.role || 'passenger';
+            const effectiveRole = role || 'passenger';
 
             // 2. Store in otp_verifications (Decoupled from User creation)
             await this.db('otp_verifications').where({ phone }).del(); // Clear previous
             await this.db('otp_verifications').insert({
                 phone,
                 otp_hash: otpHash,
-                role,
+                role: effectiveRole,
                 expires_at: expiresAt
             });
             console.log(`[DEBUG] OTP stored in DB for ${phone} (Hash: ${otpHash})`);

@@ -114,6 +114,12 @@ export const authApi = {
   logout: () => api.post('/auth/logout'),
 
   me: () => api.get('/auth/me'),
+
+  sendOtp: (data: { phone: string; firstName?: string; lastName?: string; role?: string }) =>
+    api.post('/auth/send-otp', data),
+
+  verifyOtp: (data: { phone: string; code: string }) =>
+    api.post('/auth/verify-otp', data),
 }
 
 export const tripsApi = {
@@ -187,6 +193,9 @@ export const paymentsApi = {
 
   refund: (bookingId: string, reason: string) =>
     api.post(`/payments/refund/${bookingId}`, { reason }),
+
+  redeemGiftCard: (code: string) =>
+    api.post('/payments/redeem-giftcard', { code }),
 }
 
 export const reviewsApi = {
@@ -244,6 +253,11 @@ export const userApi = {
 
   uploadVerificationDocs: (formData: FormData) =>
     api.post('/users/upload-docs', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+
+  uploadPassengerDocs: (formData: FormData) =>
+    api.post('/users/upload-passenger-docs', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
 }

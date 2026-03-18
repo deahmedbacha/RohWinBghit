@@ -1,21 +1,5 @@
 /**
- * Migration: Full Initial Schema — RohWinBghit
- *
- * Différences vs l'ancienne migration :
- *  ✅ users.email         → nullable (inscription par téléphone uniquement)
- *  ✅ users.phone         → unique + notNullable (identifiant principal)
- *  ✅ users.password      → nullable (flux OTP sans mot de passe)
- *  ✅ Colonnes OTP        → otp_hash + otp_expires_at
- *  ✅ Colonnes reset pwd  → reset_token_hash + reset_token_expires_at
- *  ✅ Colonnes vérif docs → identity_card, license, verification_status
- *  ✅ Colonnes chauffeur  → wilaya_code, city, has_car, has_license_two_years
- *  ✅ trips.status        → ajout 'in_progress' (utilisé par le scheduler)
- *  ✅ vehicles            → ajout photo_url
- *  ✅ reviews             → table manquante ajoutée
- *  ✅ chats + messages    → tables manquantes ajoutées
- *  ✅ routes              → table manquante ajoutée
- *  ✅ Indexes             → sur toutes les FK et colonnes de recherche fréquente
- *  ✅ Contrainte unique   → (passenger_id, trip_id) sur bookings
+ * Initial Schema Migration
  */
 
 exports.up = async function (knex) {
@@ -253,15 +237,15 @@ exports.up = async function (knex) {
     await knex.raw('CREATE INDEX idx_chats_booking   ON chats(booking_id)');
 };
 
-// ── DOWN : suppression dans l'ordre inverse des FK ──────────────────────────
 exports.down = async function (knex) {
-    await knex.schema.dropTableIfExists('messages');
-    await knex.schema.dropTableIfExists('chats');
-    await knex.schema.dropTableIfExists('reviews');
-    await knex.schema.dropTableIfExists('bookings');
-    await knex.schema.dropTableIfExists('trips');
-    await knex.schema.dropTableIfExists('routes');
-    await knex.schema.dropTableIfExists('vehicles');
-    await knex.schema.dropTableIfExists('users');
-    await knex.schema.dropTableIfExists('wilayas');
+    await knex.schema
+        .dropTableIfExists('messages')
+        .dropTableIfExists('chats')
+        .dropTableIfExists('reviews')
+        .dropTableIfExists('bookings')
+        .dropTableIfExists('trips')
+        .dropTableIfExists('routes')
+        .dropTableIfExists('vehicles')
+        .dropTableIfExists('users')
+        .dropTableIfExists('wilayas');
 };

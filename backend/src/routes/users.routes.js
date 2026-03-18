@@ -10,7 +10,7 @@ module.exports = (controller, { upload }) => {
     const router = Router();
 
     router.put('/profile', authenticate, validate(updateProfileSchema), controller.updateProfile);
-    router.post('/avatar', authenticate, controller.uploadAvatar);
+    router.post('/avatar', authenticate, upload.single('avatar'), controller.uploadAvatar);
     router.put('/password', authenticate, validate(changePasswordSchema), controller.changePassword);
     router.get('/notifications', authenticate, controller.getNotifications);
     router.post('/notifications/:id/read', authenticate, controller.markNotificationRead);
@@ -21,6 +21,11 @@ module.exports = (controller, { upload }) => {
         { name: 'license_front', maxCount: 1 },
         { name: 'license_back', maxCount: 1 },
     ]), controller.uploadDocs);
+    router.post('/upload-passenger-docs', authenticate, upload.fields([
+        { name: 'identity_doc', maxCount: 1 },
+        { name: 'medical_cert', maxCount: 1 },
+        { name: 'portrait_photo', maxCount: 1 },
+    ]), controller.uploadPassengerDocs);
 
     return router;
 };

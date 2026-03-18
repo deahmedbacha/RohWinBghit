@@ -17,6 +17,12 @@ const notFoundHandler = (req, res) => {
 // eslint-disable-next-line no-unused-vars
 const globalErrorHandler = (err, req, res, next) => {
     console.error('Unhandled error:', err);
+
+    // Handle Multer-specific errors (file upload)
+    if (err.name === 'MulterError' || (err.message && err.message.includes('File type not allowed'))) {
+        return ResponseUtil.badRequest(res, err.message || 'File upload error');
+    }
+
     ResponseUtil.error(
         res,
         process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message,

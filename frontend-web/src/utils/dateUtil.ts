@@ -1,10 +1,16 @@
-import { format, addDays, isSameDay, isTomorrow, parseISO } from 'date-fns'
+import { format, addDays, isSameDay, isTomorrow } from 'date-fns'
 import { fr } from 'date-fns/locale'
 
 class DateUtil {
+  static toDate(date: Date | string): Date {
+    if (!date) return new Date()
+    if (date instanceof Date) return date
+    const d = new Date(date)
+    return isNaN(d.getTime()) ? new Date() : d
+  }
+
   static format(date: Date | string, formatStr: string = 'dd/MM/yyyy'): string {
-    const d = typeof date === 'string' ? parseISO(date) : date
-    return format(d, formatStr, { locale: fr })
+    return format(this.toDate(date), formatStr, { locale: fr })
   }
 
   static formatDateTime(date: Date | string): string {
@@ -16,7 +22,7 @@ class DateUtil {
   }
 
   static fromNow(date: Date | string): string {
-    const d = typeof date === 'string' ? parseISO(date) : date
+    const d = this.toDate(date)
     const now = new Date()
     const diffInMinutes = Math.floor((now.getTime() - d.getTime()) / (1000 * 60))
     
@@ -36,18 +42,15 @@ class DateUtil {
   }
 
   static isToday(date: Date | string): boolean {
-    const d = typeof date === 'string' ? parseISO(date) : date
-    return isSameDay(d, new Date())
+    return isSameDay(this.toDate(date), new Date())
   }
 
   static isTomorrow(date: Date | string): boolean {
-    const d = typeof date === 'string' ? parseISO(date) : date
-    return isTomorrow(d)
+    return isTomorrow(this.toDate(date))
   }
 
   static addDays(date: Date | string, days: number): Date {
-    const d = typeof date === 'string' ? parseISO(date) : date
-    return addDays(d, days)
+    return addDays(this.toDate(date), days)
   }
 
   static getAvailableTripDates(): Array<{ value: string; label: string; dayName: string; date: string }> {

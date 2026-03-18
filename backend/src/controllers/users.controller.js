@@ -56,10 +56,20 @@ class UsersController {
 
     uploadAvatar = async (req, res) => {
         try {
-            // TODO: implement real avatar upload with multer + sharp
-            ResponseUtil.success(res, { avatarUrl: '/uploads/default-avatar.png' }, 'Avatar uploaded');
+            if (!req.file) {
+                return ResponseUtil.badRequest(res, 'No file uploaded');
+            }
+
+            const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+
+            const user = await this.userModel.update(req.user.userId, {
+                avatar_url: avatarUrl,
+            });
+
+            ResponseUtil.success(res, { user }, 'Avatar uploaded successfully');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to upload avatar');
+            console.error('Upload avatar error:', error);
+            ResponseUtil.error(res, 'Failed to upload avatar: ' + error.message);
         }
     };
 
@@ -130,6 +140,34 @@ class UsersController {
             ResponseUtil.success(res, urls, 'Documents uploaded successfully');
         } catch (error) {
             console.error('Upload docs error:', error);
+            ResponseUtil.error(res, 'Failed to upload documents: ' + error.message);
+        }
+    };
+
+    uploadPassengerDocs = async (req, res) => {
+        try {
+            const files = req.files || {};
+            const updates = {};
+
+            if (files['identity_doc'] && files['identity_doc'][0])
+                updates.identity_doc_url = `/uploads/verifications/${files['identity_doc'][0].filename}`;
+            if (files['medical_cert'] && files['medical_cert'][0])
+                updates.medical_cert_url = `/uploads/verifications/${files['medical_cert'][0].filename}`;
+            if (files['portrait_photo'] && files['portrait_photo'][0])
+                updates.portrait_photo_url = `/uploads/verifications/${files['portrait_photo'][0].filename}`;
+
+            if (Object.keys(updates).length === 0) {
+                return ResponseUtil.badRequest(res, 'No files uploaded. Make sure the file is PNG, JPG, or PDF (max 10 MB).');
+            }
+
+            // Set status to pending so admin can review
+            updates.verification_status = 'pending';
+            updates.updated_at = new Date();
+
+            const user = await this.userModel.update(req.user.userId, updates);
+            ResponseUtil.success(res, { user }, 'Documents submitted for verification');
+        } catch (error) {
+            console.error('Upload passenger docs error:', error);
             ResponseUtil.error(res, 'Failed to upload documents: ' + error.message);
         }
     };

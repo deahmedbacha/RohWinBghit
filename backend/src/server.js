@@ -110,8 +110,10 @@ const chatModel = new ChatModel(db);
 // Middleware
 // =============================================
 
-// Security headers
-app.use(helmet());
+// Security headers — allow cross-origin resource loading for static files (images)
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
 
 // CORS
 const corsOptions = {
@@ -163,8 +165,11 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
-// Static files
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Static files — served with cross-origin policy so frontend (port 3000) can load images from backend (port 5001)
+app.use('/uploads', (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+}, express.static(path.join(__dirname, '../uploads')));
 
 // =============================================
 // Multer Configuration
@@ -172,12 +177,15 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         let dir = 'uploads/general/';
+        if (file.fieldname === 'avatar') dir = 'uploads/avatars/';
         if (file.fieldname.includes('vehicle')) dir = 'uploads/vehicles/';
         if (
             file.fieldname.includes('identity') ||
             file.fieldname.includes('license') ||
             file.fieldname.includes('cin') ||
-            file.fieldname.includes('liveness')
+            file.fieldname.includes('liveness') ||
+            file.fieldname.includes('medical') ||
+            file.fieldname.includes('portrait')
         ) dir = 'uploads/verifications/';
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         cb(null, dir);
@@ -194,10 +202,11 @@ const upload = multer({
     fileFilter: (req, file, cb) => {
         const imageTypes = /jpeg|jpg|png|webp/;
         const videoTypes = /mp4|mov|mpeg|quicktime/;
+        const pdfOk = file.mimetype === 'application/pdf' || /\.pdf$/i.test(path.extname(file.originalname));
         const imageOk = imageTypes.test(file.mimetype) && imageTypes.test(path.extname(file.originalname).toLowerCase());
         const videoOk = (videoTypes.test(file.mimetype) || file.mimetype === 'video/mp4') && videoTypes.test(path.extname(file.originalname).toLowerCase());
-        if (imageOk || videoOk) return cb(null, true);
-        cb(new Error('Only images (jpeg/png/webp) and videos (mp4/mov) are allowed!'));
+        if (imageOk || videoOk || pdfOk) return cb(null, true);
+        cb(new Error(`File type not allowed: ${file.mimetype} / ${path.extname(file.originalname)}`));
     },
 });
 
@@ -215,7 +224,7 @@ const chatsController = new ChatsController(deps);
 const usersController = new UsersController(deps);
 const driverController = new DriverController(deps);
 const adminController = new AdminController(deps);
-const paymentsController = new PaymentsController();
+const paymentsController = new PaymentsController(deps);
 const wilayasController = new WilayasController(deps);
 const earningsController = new EarningsController(deps);
 const ratingsController = new RatingsController(deps);
