@@ -69,134 +69,130 @@ export interface BaseColors {
 }
 
 export const lightColors: BaseColors = {
-  // Primary - Emerald Green Signature
-  primary: '#46C96B',
-  primaryDark: '#2FB85A',
-  primaryDarker: '#239A47',
-  primaryLight: '#D0F2DA',
-  primaryLighter: '#E8FAED',
-  primaryDim: 'rgba(70, 201, 107, 0.12)',
-  primaryBorder: 'rgba(70, 201, 107, 0.25)',
-  primaryGlow: 'rgba(70, 201, 107, 0.40)',
+  // ── Primary — DS v3.0 brand green ─────────────────────────
+  primary: '#2E8B4A',        // --p
+  primaryDark: '#1B6B3A',   // --p-d
+  primaryDarker: '#145430',
+  primaryLight: '#D0F2DA',   // --p-l
+  primaryLighter: '#F0FBF4', // --p-xl
+  primaryDim: 'rgba(46,139,74,0.10)',
+  primaryBorder: 'rgba(46,139,74,0.20)',
+  primaryGlow: 'rgba(46,139,74,0.35)',
 
-  // Neutrals
+  // ── Neutrals (n50→n900) ───────────────────────────────────
   white: '#FFFFFF',
-  offWhite: '#FAFAFA',
-  lightGray: '#F5F5F5',
-  inputBg: '#F2F2F2',
-  border: '#E8E8E8',
-  borderLight: '#F0F0F0',
-  grey: '#8E8E8E',
-  greyLight: '#C8C8C8',
-  greyDark: '#666666',
-  dark: '#232323',
-  darkMid: '#4A4A4A',
+  offWhite: '#FAFAFA',       // --n50
+  lightGray: '#F4F4F5',      // --n100
+  inputBg: '#F4F4F5',
+  border: '#E4E4E7',         // --n200
+  borderLight: '#F4F4F5',
+  grey: '#A1A1AA',           // --n400
+  greyLight: '#D1D1D6',      // --n300
+  greyDark: '#52525B',       // --n600
+  dark: '#18181B',           // --n900
+  darkMid: '#3F3F46',        // --n700
 
-  // Semantic
-  success: '#46C96B',
+  // ── Semantic ──────────────────────────────────────────────
+  success: '#2E8B4A',
   successLight: '#D0F2DA',
-  successBg: '#E8FAED',
-  danger: '#E74C3C',
-  dangerLight: 'rgba(231, 76, 60, 0.10)',
-  dangerBg: '#FDEAEA',
-  warning: '#F59E0B',
-  warningLight: 'rgba(245, 158, 11, 0.10)',
+  successBg: '#F0FBF4',
+  danger: '#DC2626',         // --danger
+  dangerLight: 'rgba(220,38,38,0.10)',
+  dangerBg: '#FEE2E2',
+  warning: '#D97706',        // --warn
+  warningLight: 'rgba(217,119,6,0.10)',
   warningBg: '#FEF3C7',
-  info: '#3B82F6',
-  infoLight: 'rgba(59, 130, 246, 0.10)',
+  info: '#1D6FA4',           // --info
+  infoLight: 'rgba(29,111,164,0.10)',
   infoBg: '#DBEAFE',
 
-  // Backgrounds
-  background: '#F8FAF9',
+  // ── Surfaces ──────────────────────────────────────────────
+  background: '#F1F2F4',
   surface: '#FFFFFF',
   card: '#FFFFFF',
   elevated: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
 
-  // Text
-  textPrimary: '#1E293B',
-  textSecondary: '#64748B',
-  textTertiary: '#6B6B6B',
-  textMuted: '#8E8E8E',
-  textLight: '#ABABAB',
+  // ── Text ──────────────────────────────────────────────────
+  textPrimary: '#18181B',    // --n900
+  textSecondary: '#71717A',  // --n500
+  textTertiary: '#52525B',   // --n600
+  textMuted: '#A1A1AA',      // --n400
+  textLight: '#D1D1D6',      // --n300
   textWhite: '#FFFFFF',
-  textDisabled: '#C8C8C8',
+  textDisabled: '#D1D1D6',
 
-  // Extended
-  slate: '#64748B',
-  slateLight: '#94A3B8',
-  slateSoft: '#F1F5F9',
-  sand: '#F0FAF3',
+  // ── Extended ──────────────────────────────────────────────
+  slate: '#71717A',
+  slateLight: '#A1A1AA',
+  slateSoft: '#F4F4F5',
+  sand: '#F0FBF4',
   sandDark: '#D0F2DA',
-  cream: '#F9FFF9',
-
-  // Overlay
-  overlay: 'rgba(0, 0, 0, 0.4)',
-  overlayLight: 'rgba(0, 0, 0, 0.2)',
-
-  // Fallbacks for older references
+  cream: '#F0FBF4',
+  overlay: 'rgba(0,0,0,0.4)',
+  overlayLight: 'rgba(0,0,0,0.2)',
   backgroundCard: '#FFFFFF',
   backgroundLight: '#FFFFFF',
 };
 
 export const darkColors: BaseColors = {
-  // Primary
-  primary: '#46C96B',
-  primaryDark: '#3DAF5D',
-  primaryDarker: '#328F4D',
+  // ── Primary ───────────────────────────────────────────────
+  primary: '#2E8B4A',
+  primaryDark: '#1B6B3A',
+  primaryDarker: '#145430',
   primaryLight: '#1A3A2A',
   primaryLighter: '#132A1F',
-  primaryDim: 'rgba(70, 201, 107, 0.08)',
-  primaryBorder: 'rgba(70, 201, 107, 0.15)',
-  primaryGlow: 'rgba(70, 201, 107, 0.25)',
+  primaryDim: 'rgba(46,139,74,0.08)',
+  primaryBorder: 'rgba(46,139,74,0.15)',
+  primaryGlow: 'rgba(46,139,74,0.25)',
 
-  // Neutrals
+  // ── Neutrals (inverted) ───────────────────────────────────
   white: '#FFFFFF',
-  offWhite: '#1E293B',
-  lightGray: '#1E293B',
-  inputBg: '#1E293B',
-  border: '#334155',
-  borderLight: '#1E293B',
-  grey: '#94A3B8',
-  greyLight: '#475569',
-  greyDark: '#CBD5E1',
-  dark: '#F8FAF9',
-  darkMid: '#E2E8F0',
+  offWhite: '#1E1E1E',
+  lightGray: '#27272A',
+  inputBg: '#27272A',
+  border: '#3F3F46',
+  borderLight: '#27272A',
+  grey: '#A1A1AA',
+  greyLight: '#52525B',
+  greyDark: '#E4E4E7',
+  dark: '#F4F4F5',
+  darkMid: '#E4E4E7',
 
-  // Semantic
-  success: '#46C96B',
+  // ── Semantic ──────────────────────────────────────────────
+  success: '#2E8B4A',
   successLight: '#1A3A2A',
   successBg: '#132A1F',
-  danger: '#EF4444',
-  dangerLight: 'rgba(239, 68, 68, 0.10)',
+  danger: '#DC2626',
+  dangerLight: 'rgba(220,38,38,0.10)',
   dangerBg: '#450A0A',
-  warning: '#F59E0B',
-  warningLight: 'rgba(245, 158, 11, 0.10)',
+  warning: '#D97706',
+  warningLight: 'rgba(217,119,6,0.10)',
   warningBg: '#451A03',
-  info: '#3B82F6',
-  infoLight: 'rgba(59, 130, 246, 0.10)',
+  info: '#1D6FA4',
+  infoLight: 'rgba(29,111,164,0.10)',
   infoBg: '#172554',
 
-  // Backgrounds
-  background: '#0F172A',
-  surface: '#1E293B',
-  card: '#1E293B',
-  elevated: '#263548',
-  surfaceElevated: '#263548',
+  // ── Surfaces ──────────────────────────────────────────────
+  background: '#18181B',
+  surface: '#27272A',
+  card: '#27272A',
+  elevated: '#3F3F46',
+  surfaceElevated: '#3F3F46',
 
-  // Text
-  textPrimary: '#F1F5F9',
-  textSecondary: '#94A3B8',
-  textTertiary: '#CBD5E1',
-  textMuted: '#64748B',
-  textLight: '#475569',
+  // ── Text ──────────────────────────────────────────────────
+  textPrimary: '#F4F4F5',
+  textSecondary: '#A1A1AA',
+  textTertiary: '#E4E4E7',
+  textMuted: '#71717A',
+  textLight: '#52525B',
   textWhite: '#FFFFFF',
-  textDisabled: '#334155',
+  textDisabled: '#3F3F46',
 
-  // Extended
-  slate: '#94A3B8',
-  slateLight: '#CBD5E1',
-  slateSoft: '#1E293B',
+  // ── Extended ──────────────────────────────────────────────
+  slate: '#A1A1AA',
+  slateLight: '#E4E4E7',
+  slateSoft: '#27272A',
   sand: '#1A3A2A',
   sandDark: '#132A1F',
   cream: '#0F172A',
@@ -244,19 +240,32 @@ export const sizes = {
 // ============================================
 
 export const gradients = {
-  primary: ['#46C96B', '#32A855'] as const,
-  primaryHover: ['#32A855', '#239A47'] as const,
-  primaryLight: ['#E8FAED', '#D0F2DA'] as const,
-  primarySoft: ['#D0F2DA', '#F0FAF3'] as const,
-  card: ['#FFFFFF', '#FAFEFA'] as const,
-  dark: ['#232323', '#1A1A1A'] as const,
+  primary: ['#2E8B4A', '#1B6B3A'] as const,   // DS --p, --p-d
+  primaryHover: ['#1B6B3A', '#145430'] as const,
+  primaryLight: ['#F0FBF4', '#D0F2DA'] as const,
+  primarySoft: ['#D0F2DA', '#F0FBF4'] as const,
+  card: ['#FFFFFF', '#FAFAFA'] as const,
+  dark: ['#18181B', '#27272A'] as const,
 } as const;
 
 // ============================================
-// 📏 SPACING (8pt Grid)
+// 📏 SPACING (4px Grid - DS v3.0)
 // ============================================
 
 export const spacing = {
+  // DS v3.0 Tokens
+  sp1: 4,
+  sp2: 8,
+  sp3: 12,
+  sp4: 16,
+  sp5: 20,
+  sp6: 24,
+  sp7: 28,
+  sp8: 32,
+  sp9: 40,
+  sp10: 48,
+  
+  // Legacy mappings retaining DS grid values
   xxs: 2,
   xs: 4,
   sm: 8,
@@ -268,75 +277,140 @@ export const spacing = {
   xxxxl: 40,
   huge: 48,
   screenBase: 20,
+
+  // Layout Tokens
+  screenH: 20,
+  screenV: 28,
+  cardPad: 22,
+  sectionGap: 36,
 } as const;
 
 // ============================================
-// ⭕ BORDER RADIUS
+// ⭕ BORDER RADIUS (DS v3.0)
 // ============================================
 
 export const radius = {
+  // Base DS values
   none: 0,
   xs: 4,
-  sm: 6,
-  md: 8,
-  lg: 12,
-  xl: 16,
-  xxl: 20,
-  xxxl: 24,
-  full: 9999,
+  sm: 8,    // DS --r-sm
+  md: 12,   // DS --r-md
+  lg: 16,   // DS --r-lg
+  xl: 24,   // DS --r-xl
+  xxl: 32,  // DS --r-2xl
+  xxxl: 32,
+  full: 9999, // DS --r-full
+
+  // Component Tokens
+  btn: { sm: 10, md: 12, lg: 14 },
+  card: 18,
+  input: 13,
+  chip: 9999,
+  badge: 9999,
+  avatar: 9999,
+  modal: 24,
+  sheet: 24,
 } as const;
 
 // ============================================
-// 🌑 SHADOWS - Premium Green-tinted
+// 🌑 SHADOWS - DS v3.0 React Native Equivalent
 // ============================================
+
+const sh = (elevation: number, opacity: number, offsetY: number, radius: number) =>
+  Platform.select({
+    ios: { shadowColor: '#000', shadowOffset: { width: 0, height: offsetY }, shadowOpacity: opacity, shadowRadius: radius },
+    android: { elevation },
+  }) ?? {};
+
+const brandSh = (elevation: number, opacity: number, offsetY: number, radius: number) =>
+  Platform.select({
+    ios: { shadowColor: '#2E8B4A', shadowOffset: { width: 0, height: offsetY }, shadowOpacity: opacity, shadowRadius: radius },
+    android: { elevation },
+  }) ?? {};
 
 export const shadows = {
   none: {},
-  xs: { boxShadow: '0 1px 2px rgba(70, 201, 107, 0.04)' },
-  sm: { boxShadow: '0 2px 8px rgba(70, 201, 107, 0.08)' },
-  md: { boxShadow: '0 4px 12px rgba(70, 201, 107, 0.10), 0 2px 4px rgba(70, 201, 107, 0.06)' },
-  lg: { boxShadow: '0 8px 24px rgba(70, 201, 107, 0.12), 0 4px 8px rgba(70, 201, 107, 0.08)' },
-  xl: { boxShadow: '0 12px 32px rgba(70, 201, 107, 0.15), 0 6px 12px rgba(70, 201, 107, 0.10)' },
-  xxl: { boxShadow: '0 16px 48px rgba(70, 201, 107, 0.18), 0 8px 16px rgba(70, 201, 107, 0.12)' },
-  primary: { boxShadow: '0 8px 24px rgba(70, 201, 107, 0.35), 0 4px 8px rgba(70, 201, 107, 0.20)' },
-  primaryStrong: { boxShadow: '0 12px 32px rgba(70, 201, 107, 0.45), 0 6px 16px rgba(70, 201, 107, 0.25)' },
-  floating: { boxShadow: '0 8px 30px rgba(70, 201, 107, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04)' },
-  card: { boxShadow: '0 2px 8px rgba(70, 201, 107, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04)' },
-  cardHover: { boxShadow: '0 12px 40px rgba(70, 201, 107, 0.15), 0 4px 12px rgba(0, 0, 0, 0.05)' },
-  inner: { boxShadow: 'inset 0 2px 4px rgba(70, 201, 107, 0.06)' },
-  focus: { boxShadow: '0 0 0 3px rgba(70, 201, 107, 0.15)' },
-  focusRing: { boxShadow: '0 0 0 2px rgba(70, 201, 107, 0.3)' },
+  // Mapping current shadow keys to DS exact equivalents
+  xs: sh(1, 0.04, 1, 3),      // subtle
+  sm: sh(4, 0.07, 4, 16),     // medium
+  md: sh(12, 0.10, 12, 40),   // strong
+  lg: sh(12, 0.10, 12, 40),
+  xl: sh(12, 0.10, 12, 40),
+  xxl: sh(12, 0.10, 12, 40),
+  
+  // DS Shadows explicitly named
+  subtle: sh(1, 0.04, 1, 3),
+  medium: sh(4, 0.07, 4, 16),
+  strong: sh(12, 0.10, 12, 40),
+
+  primary: brandSh(6, 0.25, 4, 14),
+  primaryStrong: brandSh(10, 0.30, 8, 20),
+  brand: brandSh(6, 0.25, 4, 14),
+  brandStrong: brandSh(10, 0.30, 8, 20),
+
+  floating: sh(12, 0.10, 12, 40),
+  card: sh(2, 0.05, 1, 4),
+  cardHover: sh(4, 0.07, 4, 16),
+  
+  premium: Platform.select({
+    ios: { shadowColor: '#7C3AED', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 12 },
+    android: { elevation: 6 },
+  }) ?? {},
+  
+  inner: { boxShadow: 'inset 0 2px 4px rgba(46, 139, 74, 0.06)' },
+  focus: { boxShadow: '0 0 0 3px rgba(46, 139, 74, 0.15)' },
+  focusRing: { boxShadow: '0 0 0 2px rgba(46, 139, 74, 0.3)' },
 } as const;
 
 // ============================================
-// 🔤 TYPOGRAPHY
+// 🔤 TYPOGRAPHY (DS v3.0)
 // ============================================
 
+export const fontFamilies = {
+  primary: 'PlusJakartaSans',
+  arabic: 'NotoSansArabic',
+  mono: 'JetBrainsMono',
+} as const;
+
+export const fontWeights = {
+  light: '300',
+  regular: '400',
+  medium: '500',
+  semiBold: '600',
+  bold: '700',
+  extraBold: '800',
+} as const;
+
 export const typography = {
+  // DS v3.0 Tokens
   display: { fontSize: 40, fontWeight: 800 as const, lineHeight: 48, letterSpacing: -0.8 },
   h1: { fontSize: 32, fontWeight: 800 as const, lineHeight: 40, letterSpacing: -0.6 },
-  h2: { fontSize: 24, fontWeight: 700 as const, lineHeight: 32, letterSpacing: -0.4 },
-  h3: { fontSize: 20, fontWeight: 700 as const, lineHeight: 28, letterSpacing: -0.3 },
-  h4: { fontSize: 18, fontWeight: 600 as const, lineHeight: 26, letterSpacing: -0.2 },
-  h5: { fontSize: 16, fontWeight: 600 as const, lineHeight: 24, letterSpacing: -0.1 },
-  body: { fontSize: 15, fontWeight: 400 as const, lineHeight: 24 },
-  bodyMedium: { fontSize: 15, fontWeight: 500 as const, lineHeight: 24 },
-  bodyBold: { fontSize: 15, fontWeight: 600 as const, lineHeight: 24 },
-  bodyLarge: { fontSize: 17, fontWeight: 400 as const, lineHeight: 28 },
-  bodyLargeBold: { fontSize: 17, fontWeight: 600 as const, lineHeight: 28 },
-  label: { fontSize: 14, fontWeight: 500 as const, lineHeight: 20 },
-  labelBold: { fontSize: 14, fontWeight: 600 as const, lineHeight: 20 },
-  caption: { fontSize: 13, fontWeight: 400 as const, lineHeight: 18 },
+  h2: { fontSize: 26, fontWeight: 800 as const, lineHeight: 33, letterSpacing: -0.4 },
+  h3: { fontSize: 22, fontWeight: 700 as const, lineHeight: 29, letterSpacing: -0.3 },
+  h4: { fontSize: 18, fontWeight: 700 as const, lineHeight: 25, letterSpacing: -0.2 },
+  h5: { fontSize: 16, fontWeight: 600 as const, lineHeight: 22, letterSpacing: -0.1 },
+  bodyLg: { fontSize: 15, fontWeight: 400 as const, lineHeight: 24 },
+  body: { fontSize: 14, fontWeight: 400 as const, lineHeight: 22 },
+  bodyMd: { fontSize: 14, fontWeight: 500 as const, lineHeight: 22 },
+  bodyBold: { fontSize: 14, fontWeight: 700 as const, lineHeight: 22 },
+  label: { fontSize: 13, fontWeight: 600 as const, lineHeight: 20 },
+  caption: { fontSize: 12, fontWeight: 500 as const, lineHeight: 18 },
+  micro: { fontSize: 10, fontWeight: 700 as const, lineHeight: 14, letterSpacing: 0.5 },
+  price: { fontSize: 18, fontWeight: 800 as const, lineHeight: 24, letterSpacing: -0.3 },
+  time: { fontSize: 28, fontWeight: 800 as const, lineHeight: 34, letterSpacing: -0.5 },
+
+  // Legacy mappings for backwards compatibility
+  bodyMedium: { fontSize: 14, fontWeight: 500 as const, lineHeight: 22 },
+  bodyLarge: { fontSize: 15, fontWeight: 400 as const, lineHeight: 24 },
+  bodyLargeBold: { fontSize: 15, fontWeight: 600 as const, lineHeight: 24 },
+  labelBold: { fontSize: 13, fontWeight: 600 as const, lineHeight: 20 },
   captionMedium: { fontSize: 13, fontWeight: 500 as const, lineHeight: 18 },
   captionBold: { fontSize: 13, fontWeight: 600 as const, lineHeight: 18 },
-  micro: { fontSize: 11, fontWeight: 500 as const, lineHeight: 16 },
   microBold: { fontSize: 11, fontWeight: 600 as const, lineHeight: 16 },
-  time: { fontSize: 28, fontWeight: 700 as const, lineHeight: 34, letterSpacing: -0.5 },
-  price: { fontSize: 24, fontWeight: 800 as const, lineHeight: 30, letterSpacing: -0.3 },
-  // Fallbacks for older references
-  hero: { fontSize: 32, fontWeight: '800' as const, lineHeight: 40, letterSpacing: -0.5 },
-  sectionTitle: { fontSize: 24, fontWeight: '700' as const, lineHeight: 32, letterSpacing: -0.3 },
-  cardTitle: { fontSize: 18, fontWeight: '600' as const, lineHeight: 26 },
+  
+  hero: { fontSize: 32, fontWeight: 800 as const, lineHeight: 40, letterSpacing: -0.5 },
+  sectionTitle: { fontSize: 24, fontWeight: 700 as const, lineHeight: 32, letterSpacing: -0.3 },
+  cardTitle: { fontSize: 18, fontWeight: 600 as const, lineHeight: 26 },
 } as const;
 
 // ============================================

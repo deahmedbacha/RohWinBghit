@@ -565,7 +565,7 @@ export default function TripManageScreen({ route, navigation }: any) {
                                     <View style={styles.passengerRow}>
                                         <View style={styles.avatarWrapper}>
                                             <Image
-                                                source={{ uri: passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${firstName}&background=46C96B&color=fff` }}
+                                                source={{ uri: passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${firstName}&background=2E8B4A&color=fff` }}
                                                 style={styles.passengerAvatar}
                                             />
                                             <View style={styles.pendingBadge}><Clock size={8} color="#FFF" /></View>
@@ -629,7 +629,7 @@ export default function TripManageScreen({ route, navigation }: any) {
                                             <View style={styles.passengerRow}>
                                                 <View style={styles.avatarContainer}>
                                                     <Image
-                                                        source={{ uri: passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${firstName}&background=46C96B&color=fff` }}
+                                                        source={{ uri: passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${firstName}&background=2E8B4A&color=fff` }}
                                                         style={styles.passengerAvatar}
                                                     />
                                                     <View style={styles.confirmedBadge}><CheckCircle2 size={10} color={colors.textWhite} /></View>

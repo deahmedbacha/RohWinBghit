@@ -23,22 +23,22 @@ import RatingModal from '../../components/common/RatingModal'
 import LocationSearchInput from '../../components/common/LocationSearchInput'
 import http from '../../services/http'
 
-// ── Palette ────────────────────────────────────────────────────────────────
+// ── Palette ─ DS v3.0 tokens ───────────────────────────────────────────────
 
 const C = {
-    bg: '#F2F2F2',
+    bg: '#F1F2F4',            // DS background
     card: '#FFFFFF',
-    border: 'rgba(0,0,0,0.05)',
-    primary: '#46C96B',
-    green: '#46C96B',
-    red: '#E74C3C',
-    orange: '#F59E0B',
-    blue: '#3B82F6',
-    text: '#232323',
-    sub: '#8E8E8E',
-    dim: '#C8C8C8',
-    surge: '#46C96B',
-    mapBg: '#F2F2F2',
+    border: 'rgba(0,0,0,0.04)',
+    primary: '#2E8B4A',       // --p
+    green: '#2E8B4A',         // --p
+    red: '#DC2626',           // --danger
+    orange: '#D97706',        // --warn
+    blue: '#1D6FA4',          // --info
+    text: '#18181B',          // --n900
+    sub: '#71717A',           // --n500
+    dim: '#D1D1D6',           // --n300
+    surge: '#D97706',         // amber for surge
+    mapBg: '#F1F2F4',
 }
 
 const ALGIERS = [3.0865, 36.7372]  // [lng, lat]

@@ -197,7 +197,7 @@ const HomeScreen = () => {
               </TouchableOpacity>
               <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
                 <Image
-                  source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=46C96B&color=fff` }}
+                  source={{ uri: user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=2E8B4A&color=fff` }}
                   style={[styles.avatarImg, { borderColor: colors.primaryLight }]}
                 />
               </TouchableOpacity>

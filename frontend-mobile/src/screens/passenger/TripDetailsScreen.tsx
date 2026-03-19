@@ -56,13 +56,13 @@ import { WILAYAS } from '../../constants/wilayas';
 const { width, height } = Dimensions.get('window');
 
 const D = {
-    primary: AppColors.primary, // Vert Émeraude Signature du thème
-    bg: '#F1F5F4',
-    dark: '#1E293B',
-    emerald: '#10B981',
-    amber: '#F59E0B',
-    slate: '#64748B',
-    slateLight: '#94A3B8',
+    primary: '#2E8B4A', // DS v3.0 signature emerald
+    bg: '#F1F2F4',      // DS v3.0 backgroud
+    dark: '#18181B',    // --n900
+    emerald: '#2E8B4A', // --p
+    amber: '#D97706',   // --warn
+    slate: '#71717A',   // --n500
+    slateLight: '#A1A1AA', // --n400
 };
 
 const TripDetailsScreen = () => {
@@ -474,7 +474,7 @@ const TripDetailsScreen = () => {
                     <View style={styles.driverSection}>
                         <View style={styles.driverProfileRow}>
                             <Image
-                                source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.fullName}&background=46C96B&color=fff` }}
+                                source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.fullName}&background=2E8B4A&color=fff` }}
                                 style={[styles.driverAvatar, { backgroundColor: colors.background }]}
                             />
 

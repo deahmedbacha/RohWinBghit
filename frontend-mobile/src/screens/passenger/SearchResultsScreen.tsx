@@ -36,18 +36,19 @@ import { WILAYAS } from '../../constants/wilayas';
 
 const { width } = Dimensions.get('window');
 
+// DS v3.0 palette — aligned with design-system.html tokens
 const C = {
-    bg: '#F8FAF9',
+    bg: '#F1F2F4',
     white: '#FFFFFF',
-    primary: '#46C96B',
-    secondary: '#D0F2DA',
-    slate: '#8E8E8E',
-    slateLight: '#8E8E8E',
-    dark: '#232323',
-    navy: '#232323',
-    border: '#D0F2DA',
+    primary: '#2E8B4A',        // --p
+    secondary: '#D0F2DA',      // --p-l
+    slate: '#71717A',          // --n500
+    slateLight: '#A1A1AA',     // --n400
+    dark: '#18181B',           // --n900
+    navy: '#18181B',
+    border: '#E4E4E7',         // --n200
     inputBg: '#FFFFFF',
-    teal: '#46C96B',
+    teal: '#2E8B4A',           // --p
 };
 
 
