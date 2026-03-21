@@ -15,13 +15,13 @@ import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import { spacing, radius, shadows } from '../../constants/theme'
+import { spacing, radius, shadows, colors as DSColors } from '../../constants/theme'
 import { useTheme } from '../../context/ThemeContext'
 import { useDriverSession } from '../../hooks/useDriverSession'
 import { useRideStore } from '../../store/rideStore'
 import { useAuthStore } from '../../store/authStore'
+import { Card, Button, Typography, Avatar, ListItem, Section, Badge } from '../../components/index'
 import BlurBox from '../../components/common/BlurBox'
-import { Typography } from '../../components/common/Typography'
 import http from '../../services/http'
 
 const ALGIERS: [number, number] = [3.0865, 36.7372]
@@ -71,7 +71,7 @@ function OfferCountdown({ expiresAt }: { expiresAt: number }) {
 }
 
 function OfferCard() {
-    const { colors, isDark } = useTheme()
+    const { colors } = useTheme()
     const { incomingOffer, acceptOffer, declineOffer } = useDriverSession()
     const [loading, setLoading] = useState(false)
 
@@ -85,17 +85,18 @@ function OfferCard() {
     const handleDecline = () => declineOffer(rideId)
 
     return (
-        <View style={[oc.card, { backgroundColor: colors.surface, borderColor: colors.primary, ...shadows.md }]}>
-            <Typography variant="h3" style={{ marginBottom: 12 }}>Nouvelle course 🔔</Typography>
+        <Card variant="elevated" style={[oc.card, { borderColor: colors.primary }]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <Typography variant="h3">Nouvelle course 🔔</Typography>
+                {isSurge && (
+                    <Badge label={`×${surgeMultiplier.toFixed(1)} surge`} variant="warning" />
+                )}
+            </View>
+            
             <OfferCountdown expiresAt={expiresAt} />
 
             <View style={oc.fareRow}>
                 <Typography variant="hero" color={colors.primary}>{fmtDA(fareDa)}</Typography>
-                {isSurge && (
-                    <View style={[oc.surgeBadge, { backgroundColor: colors.warning }]}>
-                        <Typography variant="micro" color="#fff" style={{ fontWeight: '800' }}>×{surgeMultiplier.toFixed(1)} surge</Typography>
-                    </View>
-                )}
             </View>
 
             <View style={oc.routeWrap}>
@@ -110,27 +111,24 @@ function OfferCard() {
                 </View>
             </View>
 
-            <Typography variant="caption" color={colors.textSecondary} style={{ marginBottom: 16 }}>
-                📍 À {fmtDist(distanceToPickupM)} · {passenger.firstName} ⭐{passenger.rating?.toFixed(1) ?? '5.0'}
-            </Typography>
+            <ListItem
+                left={<Avatar name={passenger.firstName} size="sm" />}
+                title={passenger.firstName}
+                subtitle={`📍 À ${fmtDist(distanceToPickupM)} · ⭐ ${passenger.rating?.toFixed(1) ?? '5.0'}`}
+                borderBottom={false}
+                style={{ paddingHorizontal: 0, marginBottom: 16 }}
+            />
 
             <View style={oc.btnRow}>
-                <TouchableOpacity style={[oc.declineBtn, { borderColor: colors.border }]} onPress={handleDecline} disabled={loading}>
-                    <Typography variant="bodyBold" color={colors.textSecondary}>Refuser</Typography>
-                </TouchableOpacity>
-                <TouchableOpacity style={[oc.acceptBtn, { backgroundColor: colors.primary }]} onPress={handleAccept} disabled={loading}>
-                    {loading
-                        ? <ActivityIndicator color="#fff" />
-                        : <Typography variant="bodyBold" color="#fff">Accepter</Typography>
-                    }
-                </TouchableOpacity>
+                <Button label="Refuser" onPress={handleDecline} variant="outline" disabled={loading} style={{ flex: 1 }} />
+                <Button label="Accepter" onPress={handleAccept} variant="primary" loading={loading} style={{ flex: 2 }} />
             </View>
-        </View>
+        </Card>
     )
 }
 
 function ActiveTripCard() {
-    const { colors, isDark } = useTheme()
+    const { colors } = useTheme()
     const { activeRideId, passenger, activeRideStatus, notifyArrived, startTrip, completeTrip } = useDriverSession()
     const [loading, setLoading] = useState(false)
 
@@ -149,40 +147,38 @@ function ActiveTripCard() {
     }
 
     const cfg = {
-        enroute: { label: 'En route vers le passager', btn: "J'arrive", color: colors.info, action: handleArrived },
-        arrived: { label: 'Vous êtes arrivé(e) !', btn: 'Démarrer la course', color: colors.warning, action: handleStart },
-        inprogress: { label: 'Course en cours...', btn: 'Terminer la course', color: colors.success, action: handleComplete },
-    }[step]
+        enroute: { label: 'En route vers le passager', btn: "J'arrive", color: colors.info, action: handleArrived, variant: 'info' },
+        arrived: { label: 'Vous êtes arrivé(e) !', btn: 'Démarrer la course', color: colors.warning, action: handleStart, variant: 'warning' },
+        inprogress: { label: 'Course en cours...', btn: 'Terminer la course', color: colors.success, action: handleComplete, variant: 'success' },
+    }[step] as any
 
     return (
-        <View style={[at.card, { backgroundColor: colors.surface, borderColor: cfg.color, ...shadows.md }]}>
+        <Card variant="elevated" style={[at.card, { borderColor: cfg.color }]}>
             <View style={at.header}>
-                <View style={[at.dot, { backgroundColor: cfg.color }]} />
-                <Typography variant="bodyBold" style={{ flex: 1 }}>{cfg.label}</Typography>
+                <Badge label={cfg.label} variant={cfg.variant} />
             </View>
 
-            {passenger && (
-                <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: 16 }}>
-                    👤 {passenger.firstName} {passenger.lastName} · ⭐ {passenger.rating?.toFixed(1) ?? '5.0'}
-                </Typography>
-            )}
+            <ListItem
+                left={<Avatar name={passenger?.firstName} size="sm" />}
+                title={`${passenger?.firstName} ${passenger?.lastName}`}
+                subtitle={`⭐ ${passenger?.rating?.toFixed(1) ?? '5.0'}`}
+                borderBottom={false}
+                style={{ paddingHorizontal: 0, marginBottom: 16 }}
+            />
 
-            <TouchableOpacity
-                style={[at.btn, { backgroundColor: cfg.color }]}
+            <Button
+                label={cfg.btn}
                 onPress={cfg.action}
-                disabled={loading}
-            >
-                {loading
-                    ? <ActivityIndicator color="#fff" />
-                    : <Typography variant="bodyBold" color="#fff">{cfg.btn}</Typography>
-                }
-            </TouchableOpacity>
-        </View>
+                loading={loading}
+                variant="primary"
+                style={{ backgroundColor: cfg.color }}
+            />
+        </Card>
     )
 }
 
 function EarningsWidget() {
-    const { colors, isDark } = useTheme()
+    const { colors } = useTheme()
     const [data, setData] = useState<{ netDa: number; rideCount: number } | null>(null)
     const [loading, setLoading] = useState(true)
 
@@ -197,7 +193,7 @@ function EarningsWidget() {
     }, [])
 
     return (
-        <BlurBox intensity={80} tint={isDark ? "dark" : "light"} style={[ew.card, { borderColor: colors.border, ...shadows.md, overflow: 'hidden' }]}>
+        <Card variant="elevated" style={ew.card}>
             <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>
                 GAINS AUJOURDH'HUI
             </Typography>
@@ -213,7 +209,7 @@ function EarningsWidget() {
                     </Typography>
                 </>
             )}
-        </BlurBox>
+        </Card>
     )
 }
 
@@ -423,24 +419,24 @@ const DriverDashboardScreen = () => {
                     {isOnActiveRide && <ActiveTripCard />}
 
                     {!hasOffer && !isOnActiveRide && (
-                        <BlurBox intensity={60} tint={isDark ? "dark" : "light"} style={[s.idleCard, { backgroundColor: isDark ? colors.surface + 'B3' : 'rgba(255, 255, 255, 0.85)', borderColor: colors.border }]}>
+                        <Card variant="elevated" style={s.idleCard}>
                             <Typography variant="h2" style={{ marginBottom: 8, fontWeight: '900' }}>
                                 {isOnline ? 'Prêt à rouler ? 🚗' : 'Déconnecté'}
                             </Typography>
                             <Typography variant="body" color={colors.textSecondary} style={{ textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
                                 {isOnline ? 'Restez sur cette page pour recevoir des courses.' : 'Passez en ligne pour commencer à gagner.'}
                             </Typography>
-                            <TouchableOpacity
-                                style={[s.requestBtn, { backgroundColor: colors.primary }]}
+                            <Button
+                                label="Voir les demandes passagers"
+                                leftIcon={<Megaphone size={18} color="#fff" />}
+                                variant="primary"
                                 onPress={() => {
                                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
                                     navigation.navigate('TripRequests')
                                 }}
-                            >
-                                <Megaphone size={18} color="#fff" />
-                                <Typography variant="bodyBold" color="#fff" style={{ marginLeft: 12 }}>Voir les demandes passagers</Typography>
-                            </TouchableOpacity>
-                        </BlurBox>
+                                style={{ width: '100%', height: 56 }}
+                            />
+                        </Card>
                     )}
                 </View>
             </View>
@@ -501,18 +497,9 @@ const getStyles = (colors: any, isDark: boolean, insets: any) => StyleSheet.crea
     topWidgets: { marginTop: 16, alignItems: 'flex-start' },
     bottomPanel: { marginBottom: 12 },
     idleCard: {
-        padding: 32, borderRadius: 40, overflow: 'hidden',
-        borderWidth: 1,
+        padding: 32, borderRadius: 40,
         alignItems: 'center',
     },
-    requestBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 28,
-        paddingVertical: 16,
-        borderRadius: 18,
-    },
-    requestBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
     marker: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
 })
 

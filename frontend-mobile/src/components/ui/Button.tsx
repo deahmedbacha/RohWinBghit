@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useRef } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import {
   TouchableOpacity,
   Text,
@@ -12,10 +12,8 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from 'react-native-reanimated';
-import { colors }  from '../../theme/colors';
-import { radius }  from '../../theme/radius';
-import { shadows } from '../../theme/shadows';
-import { fontFamilies, fontWeights } from '../../theme/typography';
+import { radius, spacing, shadows, fontFamilies, fontWeights } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -57,7 +55,8 @@ const Button = memo(({
   leftIcon,
   rightIcon,
 }: ButtonProps) => {
-
+  const { colors, isDark } = useTheme();
+  
   const sizeConf  = SIZE_CONFIG[size];
   const isDisabled = disabled || loading;
 
@@ -68,13 +67,65 @@ const Button = memo(({
 
   const onPressIn = useCallback(() => {
     if (!isDisabled) scaleVal.value = withSpring(0.97, { stiffness: 400, damping: 25 });
-  }, [isDisabled, scaleVal]);
+  }, [isDisabled]);
 
   const onPressOut = useCallback(() => {
     scaleVal.value = withSpring(1, { stiffness: 400, damping: 25 });
-  }, [scaleVal]);
+  }, []);
 
-  const variantStyle = VARIANT_STYLES[isDisabled ? 'disabled' : variant];
+  const getVariantStyles = useMemo(() => {
+    const activeVariant = isDisabled ? 'disabled' : variant;
+    
+    switch (activeVariant) {
+      case 'primary':
+        return {
+          container: { backgroundColor: colors.primary, ...shadows.brand },
+          text: { color: "#FFFFFF" },
+        };
+      case 'secondary':
+        return {
+          container: {
+            backgroundColor: isDark ? colors.surfaceElevated : colors.primaryLighter || colors.primary + '10',
+            borderWidth: 1.5,
+            borderColor: colors.primaryLight,
+          },
+          text: { color: colors.primary },
+        };
+      case 'outline':
+        return {
+          container: {
+            backgroundColor: 'transparent',
+            borderWidth: 1.5,
+            borderColor: colors.primary,
+          },
+          text: { color: colors.primary },
+        };
+      case 'danger':
+        return {
+          container: { backgroundColor: colors.danger, ...shadows.medium },
+          text: { color: "#FFFFFF" },
+        };
+      case 'ghost':
+        return {
+          container: {
+            backgroundColor: isDark ? colors.surfaceElevated : colors.background,
+            borderWidth: 1,
+            borderColor: colors.border,
+          },
+          text: { color: colors.textSecondary },
+        };
+      case 'disabled':
+        return {
+          container: { backgroundColor: isDark ? colors.surfaceElevated : colors.borderLight || colors.border },
+          text: { color: colors.textMuted },
+        };
+      default:
+        return {
+          container: { backgroundColor: colors.primary },
+          text: { color: "#FFFFFF" },
+        };
+    }
+  }, [variant, isDisabled, colors, isDark]);
 
   return (
     <Animated.View style={[animStyle, fullWidth && styles.fullWidth, style]}>
@@ -86,7 +137,7 @@ const Button = memo(({
         disabled={isDisabled}
         style={[
           styles.btn,
-          variantStyle.container,
+          getVariantStyles.container,
           {
             height: sizeConf.height,
             paddingHorizontal: sizeConf.paddingH,
@@ -98,12 +149,12 @@ const Button = memo(({
         {loading ? (
           <ActivityIndicator
             size="small"
-            color={variant === 'outline' || variant === 'ghost' ? colors.primary : colors.white}
+            color={variant === 'outline' || variant === 'ghost' ? colors.primary : "#FFFFFF"}
           />
         ) : (
           <>
             {leftIcon}
-            <Text style={[styles.label, variantStyle.text, { fontSize: sizeConf.fontSize }]}>
+            <Text style={[styles.label, getVariantStyles.text, { fontSize: sizeConf.fontSize }]}>
               {label}
             </Text>
             {rightIcon}
@@ -115,56 +166,6 @@ const Button = memo(({
 });
 
 Button.displayName = 'Button';
-
-// ─────────────────────────────────────────────────────────────
-// Variant styles — from design-system.html .btn-* classes
-// ─────────────────────────────────────────────────────────────
-const VARIANT_STYLES = {
-  primary: {
-    container: {
-      backgroundColor: colors.primary,
-      ...shadows.brand,
-    },
-    text: { color: colors.white },
-  },
-  secondary: {
-    container: {
-      backgroundColor: colors.primaryPale,
-      borderWidth: 1.5,
-      borderColor: colors.primaryLight,
-    },
-    text: { color: colors.primaryDark },
-  },
-  outline: {
-    container: {
-      backgroundColor: 'transparent',
-      borderWidth: 1.5,
-      borderColor: colors.primary,
-    },
-    text: { color: colors.primary },
-  },
-  danger: {
-    container: {
-      backgroundColor: colors.danger,
-      ...shadows.medium,
-    },
-    text: { color: colors.white },
-  },
-  ghost: {
-    container: {
-      backgroundColor: colors.n100,
-      borderWidth: 1,
-      borderColor: colors.n200,
-    },
-    text: { color: colors.n700 },
-  },
-  disabled: {
-    container: {
-      backgroundColor: colors.n100,
-    },
-    text: { color: colors.n400 },
-  },
-};
 
 // ─────────────────────────────────────────────────────────────
 // Styles

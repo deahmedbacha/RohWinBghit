@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
     View,
     StyleSheet,
@@ -7,55 +7,31 @@ import {
     Image,
     Alert,
     Platform,
-    Dimensions,
-    ActivityIndicator
+    StatusBar,
 } from 'react-native';
 import {
     ChevronLeft,
-    Upload,
     CreditCard,
     FileText,
     CheckCircle2,
     Info,
-    Camera,
-    LogOut
+    Camera
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../../store/authStore';
 import * as ImagePicker from 'expo-image-picker';
-import { Container } from '../../components/common/Container';
-import { Typography } from '../../components/common/Typography';
-import { Button } from '../../components/common/Button';
-import { colors as AppColors, spacing, radius, shadows, gradients } from '../../constants/theme';
-import { BlurView } from 'expo-blur';
-import BlurBox from '../../components/common/BlurBox';
+import { Typography, Button, Card } from '../../components/index';
+import { spacing, shadows } from '../../constants/theme';
 import { Image as ExpoImage } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
-
-const { width } = Dimensions.get('window');
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const DriverDocumentsScreen = () => {
     const navigation = useNavigation<any>();
-    const { colors, isDark } = useTheme();
-    const logout = useAuthStore(s => s.logout);
+    const insets = useSafeAreaInsets();
+    const { colors: C, isDark } = useTheme();
     const [loading, setLoading] = useState(false);
-
-    const D = useMemo(() => ({
-        bg: colors.background,
-        card: colors.surface,
-        border: colors.border,
-        text: colors.textPrimary,
-        muted: colors.textSecondary,
-        primary: colors.primary,
-        white: '#FFFFFF',
-        shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.05)',
-        itemBg: colors.surfaceElevated,
-        success: colors.success,
-    }), [colors, isDark]);
-
-    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
     const [docs, setDocs] = useState<Record<string, string | null>>({
         idFront: null,
@@ -108,48 +84,57 @@ const DriverDocumentsScreen = () => {
 
         return (
             <View style={styles.docItem}>
-                <Typography variant="micro" color={D.muted} style={styles.docTitle}>{title.toUpperCase()}</Typography>
+                <Typography variant="label" style={[styles.docTitle, { color: C.textSecondary }]}>
+                    {title.toUpperCase()}
+                </Typography>
                 <TouchableOpacity
-                    activeOpacity={0.8}
-                    style={[styles.pickerBox, isSelected && styles.pickerBoxActive]}
+                    activeOpacity={0.85}
                     onPress={() => pickImage(key)}
                 >
-                    {isSelected ? (
-                        <View style={styles.previewContainer}>
-                            <Image source={{ uri: docs[key] as string }} style={styles.previewImage} />
-                            <View style={styles.selectedOverlay}>
-                                <BlurBox intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
-                                <CheckCircle2 size={24} color={D.white} />
+                    <Card 
+                        style={[
+                            styles.pickerBox, 
+                            { 
+                                borderColor: isSelected ? C.primary : C.border,
+                                borderStyle: isSelected ? 'solid' : 'dashed',
+                                backgroundColor: isSelected ? C.primary + '05' : C.surface,
+                                borderWidth: 1.5,
+                            }
+                        ]}
+                    >
+                        {isSelected ? (
+                            <View style={styles.previewContainer}>
+                                <Image source={{ uri: docs[key] as string }} style={styles.previewImage} />
+                                <View style={styles.selectedOverlay}>
+                                    <View style={[styles.checkBadge, { backgroundColor: C.success }]}>
+                                        <CheckCircle2 size={20} color="#FFF" />
+                                    </View>
+                                </View>
                             </View>
-                        </View>
-                    ) : (
-                        <View style={styles.pickerContent}>
-                            <View style={styles.iconCircle}>
-                                <Icon size={24} color={D.primary} />
+                        ) : (
+                            <View style={styles.pickerContent}>
+                                <View style={[styles.iconCircle, { backgroundColor: C.primary + '15' }]}>
+                                    <Icon size={24} color={C.primary} />
+                                </View>
+                                <Typography variant="micro" style={{ color: C.textSecondary, fontWeight: '800', marginTop: 12 }}>
+                                    AJOUTER
+                                </Typography>
                             </View>
-                            <Typography variant="micro" color={D.muted} style={{ fontWeight: '800', marginTop: 10 }}>AJOUTER</Typography>
-                        </View>
-                    )}
+                        )}
+                    </Card>
                 </TouchableOpacity>
             </View>
         );
     };
 
     return (
-        <View style={styles.container}>
-            {/* Zellige Background */}
-            <ExpoImage
-                source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: 0.05 }]}
-                contentFit="cover"
-            />
+        <View style={[styles.container, { backgroundColor: C.background }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
 
-            {/* Premium Header */}
-            <View style={styles.headerWrapper}>
-                <BlurBox intensity={90} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+            <View style={[styles.headerWrapper, { paddingTop: insets.top + 10, borderBottomColor: C.border }]}>
                 <View style={styles.header}>
                     <TouchableOpacity
-                        style={[styles.backBtn, { backgroundColor: isDark ? colors.surfaceElevated : '#FFF' }]}
+                        style={[styles.backBtn, { backgroundColor: C.surface }]}
                         onPress={() => {
                             Alert.alert(
                                 'Quitter',
@@ -161,25 +146,29 @@ const DriverDocumentsScreen = () => {
                             );
                         }}
                     >
-                        <ChevronLeft size={24} color={D.primary} />
+                        <ChevronLeft size={24} color={C.primary} />
                     </TouchableOpacity>
-                    <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Documents</Typography>
-                    <View style={{ width: 40 }} />
+                    <Typography variant="h3" style={{ color: C.textPrimary }}>Documents</Typography>
+                    <View style={{ width: 44 }} />
                 </View>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-                <BlurBox intensity={20} tint={isDark ? "dark" : "light"} style={[styles.infoBox, { borderColor: D.primary + '30', borderWidth: 1 }]}>
-                    <Info size={20} color={D.primary} />
-                    <Typography variant="caption" color={D.muted} style={{ marginLeft: 12, flex: 1 }}>
-                        Vos documents sont stockés en toute sécurité et ne seront utilisés que pour la vérification de votre identité.
-                    </Typography>
-                </BlurBox>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}>
+                <Card style={styles.infoBox}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.primary + '15', alignItems: 'center', justifyContent: 'center' }}>
+                            <Info size={18} color={C.primary} />
+                        </View>
+                        <Typography variant="caption" style={{ color: C.textSecondary, marginLeft: 12, flex: 1, lineHeight: 18 }}>
+                            Vos documents sont stockés en toute sécurité et ne seront utilisés que pour la vérification de votre identité.
+                        </Typography>
+                    </View>
+                </Card>
 
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <CreditCard size={20} color={D.text} />
-                        <Typography variant="bodyBold" style={{ marginLeft: 10 }}>Carte d'Identité Nationale</Typography>
+                        <CreditCard size={20} color={C.textPrimary} />
+                        <Typography variant="h4" style={{ marginLeft: 12, color: C.textPrimary }}>Carte d'Identité Nationale</Typography>
                     </View>
                     <View style={styles.row}>
                         {renderDocPicker('Recto', 'idFront', Camera)}
@@ -189,8 +178,8 @@ const DriverDocumentsScreen = () => {
 
                 <View style={styles.section}>
                     <View style={styles.sectionHeader}>
-                        <FileText size={20} color={D.text} />
-                        <Typography variant="bodyBold" style={{ marginLeft: 10 }}>Permis de Conduire</Typography>
+                        <FileText size={20} color={C.textPrimary} />
+                        <Typography variant="h4" style={{ marginLeft: 12, color: C.textPrimary }}>Permis de Conduire</Typography>
                     </View>
                     <View style={styles.row}>
                         {renderDocPicker('Recto', 'licenseFront', Camera)}
@@ -200,16 +189,16 @@ const DriverDocumentsScreen = () => {
 
                 <View style={styles.footer}>
                     <Button
-                        title="Soumettre pour vérification"
+                        label="Soumettre pour vérification"
                         onPress={handleSubmit}
                         loading={loading}
-                        style={{ width: '100%' }}
+                        fullWidth
+                        size="lg"
                     />
                     <Typography
                         variant="micro"
-                        color={D.muted}
                         align="center"
-                        style={{ marginTop: 20, paddingHorizontal: 20 }}
+                        style={{ color: C.textMuted, marginTop: 20, paddingHorizontal: 20, lineHeight: 16 }}
                     >
                         Le processus de vérification peut prendre jusqu'à 24 heures. Vous recevrez une notification une fois validé.
                     </Typography>
@@ -219,17 +208,14 @@ const DriverDocumentsScreen = () => {
     );
 };
 
-const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
+const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: D.bg,
     },
     headerWrapper: {
-        paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: D.border,
     },
     header: {
         flexDirection: 'row',
@@ -239,9 +225,9 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         paddingBottom: spacing.lg,
     },
     backBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
+        width: 44,
+        height: 44,
+        borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
@@ -250,12 +236,10 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         padding: spacing.xl,
     },
     infoBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
         padding: 16,
         borderRadius: 20,
         marginBottom: 30,
-        overflow: 'hidden',
+        ...shadows.sm,
     },
     section: {
         marginBottom: 35,
@@ -274,27 +258,17 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         flex: 1,
     },
     docTitle: {
-        fontWeight: '800',
-        letterSpacing: 1,
+        letterSpacing: 0.5,
         marginBottom: 8,
         marginLeft: 4,
     },
     pickerBox: {
         height: 120,
         borderRadius: 20,
-        backgroundColor: D.card,
-        borderWidth: 2,
-        borderColor: D.border,
-        borderStyle: 'dashed',
         justifyContent: 'center',
         alignItems: 'center',
         overflow: 'hidden',
         ...shadows.sm,
-    },
-    pickerBoxActive: {
-        borderStyle: 'solid',
-        borderColor: D.primary,
-        borderWidth: 2,
     },
     pickerContent: {
         alignItems: 'center',
@@ -303,7 +277,6 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         width: 48,
         height: 48,
         borderRadius: 24,
-        backgroundColor: D.primary + '15',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -319,6 +292,15 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         ...StyleSheet.absoluteFillObject,
         justifyContent: 'center',
         alignItems: 'center',
+        backgroundColor: 'rgba(0,0,0,0.2)',
+    },
+    checkBadge: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.md,
     },
     footer: {
         marginTop: 10,

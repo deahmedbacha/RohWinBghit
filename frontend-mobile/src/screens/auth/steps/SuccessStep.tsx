@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, TouchableOpacity } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withDelay } from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withSpring, withDelay, cancelAnimation } from 'react-native-reanimated';
 import { colors, shadows, radius, typography, spacing, animation as animations } from '../../../constants/theme';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { Role } from './types';
@@ -32,6 +32,16 @@ const SuccessStep: React.FC<SuccessStepProps> = ({ firstName, selectedRole, onCo
 
         buttonsOpacity.value = withDelay(300, withSpring(1, animations.springs.gentle));
         buttonsTranslateY.value = withDelay(300, withSpring(0, animations.springs.gentle));
+
+        return () => {
+            cancelAnimation(iconScale);
+            cancelAnimation(iconOpacity);
+            cancelAnimation(titleOpacity);
+            cancelAnimation(titleTranslateY);
+            cancelAnimation(buttonsOpacity);
+            cancelAnimation(buttonsTranslateY);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const iconStyle = useAnimatedStyle(() => ({

@@ -9,7 +9,6 @@ import {
     Platform,
     Animated,
     StatusBar,
-    Modal,
 } from 'react-native';
 import { formatDateDDMonth } from '../../utils/date';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,7 +43,7 @@ import { Typography } from '../../components/common/Typography';
 import { useTheme } from '../../context/ThemeContext';
 
 
-import { Button } from '../../components/common/Button';
+import { Card, Modal, Button, Avatar, Badge, Section, ListItem } from '../../components/index';
 import { LoadingState, ErrorState } from '../../components/common/States';
 import { tripsApi, reviewsApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
@@ -55,15 +54,7 @@ import { WILAYAS } from '../../constants/wilayas';
 
 const { width, height } = Dimensions.get('window');
 
-const D = {
-    primary: '#2E8B4A', // DS v3.0 signature emerald
-    bg: '#F1F2F4',      // DS v3.0 backgroud
-    dark: '#18181B',    // --n900
-    emerald: '#2E8B4A', // --p
-    amber: '#D97706',   // --warn
-    slate: '#71717A',   // --n500
-    slateLight: '#A1A1AA', // --n400
-};
+
 
 const TripDetailsScreen = () => {
     const { colors, isDark } = useTheme();
@@ -237,10 +228,10 @@ const TripDetailsScreen = () => {
                         {trip.to?.longitude && trip.to?.latitude && (
                             <Mapbox.PointAnnotation id="arrival" coordinate={[trip.to.longitude, trip.to.latitude]}>
                                 <View style={styles.mapMarkerContainer}>
-                                    <View style={[styles.markerLabelDest, { backgroundColor: isDark ? colors.surface : colors.textPrimary }]}>
-                                        <Typography variant="micro" style={{ fontWeight: '800', color: isDark ? colors.textPrimary : 'white' }}>{trip.to?.city}</Typography>
+                                    <View style={[styles.markerLabelDest, { backgroundColor: colors.textPrimary }]}>
+                                        <Typography variant="micro" style={{ fontWeight: '800', color: 'white' }}>{trip.to?.city}</Typography>
                                     </View>
-                                    <View style={[styles.destTip, { borderTopColor: isDark ? colors.surface : colors.textPrimary }]} />
+                                    <View style={[styles.destTip, { borderTopColor: colors.textPrimary }]} />
                                 </View>
                             </Mapbox.PointAnnotation>
                         )}
@@ -251,10 +242,10 @@ const TripDetailsScreen = () => {
                             wp.longitude && wp.latitude ? (
                                 <Mapbox.PointAnnotation key={`wp-${wp.id}`} id={`wp-${wp.id}`} coordinate={[wp.longitude, wp.latitude]}>
                                     <View style={styles.mapMarkerContainer}>
-                                        <View style={[styles.markerLabel, { borderColor: D.amber, borderWidth: 1 }]} >
-                                            <Typography variant="micro" style={{ fontWeight: '800', color: D.amber }}>{wp.cityName}</Typography>
+                                        <View style={[styles.markerLabel, { borderColor: colors.warning, borderWidth: 1 }]} >
+                                            <Typography variant="micro" style={{ fontWeight: '800', color: colors.warning }}>{wp.cityName}</Typography>
                                         </View>
-                                        <View style={[styles.markerDot, { borderColor: D.amber }]} />
+                                        <View style={[styles.markerDot, { borderColor: colors.warning }]} />
                                     </View>
                                 </Mapbox.PointAnnotation>
                             ) : null
@@ -290,7 +281,6 @@ const TripDetailsScreen = () => {
                 <View style={[styles.contentCard, { backgroundColor: colors.surface, shadowColor: isDark ? '#000' : colors.textPrimary }]}>
                     {/* Price Header */}
                     <View style={styles.priceHeader}>
-
                         <View style={styles.badgeRow}>
                             {trip.status === 'cancelled' ? (
                                 <View style={[styles.cheapestBadge, { backgroundColor: '#FEE2E2', borderColor: '#FECACA' }]}>
@@ -321,7 +311,7 @@ const TripDetailsScreen = () => {
                                 </Typography>
                             </View>
 
-                            <Typography variant="h2" style={{ color: D.dark, fontWeight: '900' }}>
+                            <Typography variant="h2" style={{ color: colors.textPrimary, fontWeight: '900' }}>
                                 {trip.departure?.time ? format(new Date(trip.departure.time), 'HH:mm') : '13:40'}
                             </Typography>
                             {(() => {
@@ -341,7 +331,6 @@ const TripDetailsScreen = () => {
                                         )}
                                     </View>
                                 );
-
                             })()}
                         </View>
 
@@ -356,8 +345,8 @@ const TripDetailsScreen = () => {
 
 
                         <View style={[styles.timeBlock, { alignItems: 'flex-end', flex: 1 }]}>
-                            <Typography variant="micro" style={{ color: D.slate, marginBottom: 4 }}>Arrivée estimée</Typography>
-                            <Typography variant="h2" style={{ color: D.dark, fontWeight: '900' }}>
+                            <Typography variant="micro" color={colors.textSecondary} style={{ marginBottom: 4 }}>Arrivée estimée</Typography>
+                            <Typography variant="h2" style={{ color: colors.textPrimary, fontWeight: '900' }}>
                                 {trip.arrival?.time ? format(new Date(trip.arrival.time), 'HH:mm') : '20:40'}
                             </Typography>
                             {(() => {
@@ -435,10 +424,10 @@ const TripDetailsScreen = () => {
                                 <View style={[styles.timelineIcon, { backgroundColor: colors.surface, borderColor: colors.warning, borderWidth: 2 }]}>
                                     <ArrowLeftRight size={20} color={colors.warning} />
                                 </View>
-                                <View style={[styles.midCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                                <Card variant="outlined" style={{ flex: 1, padding: spacing.md, borderRadius: radius.lg }}>
                                     <Typography variant="bodyBold" style={{ color: colors.textPrimary }}>{wp.cityName}</Typography>
                                     <Typography variant="micro" color={colors.textSecondary}>Arrêt régulier</Typography>
-                                </View>
+                                </Card>
                             </View>
 
                         ))}
@@ -471,68 +460,43 @@ const TripDetailsScreen = () => {
                     </View>
 
                     {/* Driver Section */}
-                    <View style={styles.driverSection}>
-                        <View style={styles.driverProfileRow}>
-                            <Image
-                                source={{ uri: trip.driver?.avatarUrl || `https://ui-avatars.com/api/?name=${trip.driver?.fullName}&background=2E8B4A&color=fff` }}
-                                style={[styles.driverAvatar, { backgroundColor: colors.background }]}
-                            />
-
-                            <View style={styles.driverMeta}>
-                                <Typography variant="bodyBold" style={{ color: colors.textPrimary }}>{trip.driver?.fullName}</Typography>
-                                <View style={styles.ratingBox}>
-                                    <Star size={12} fill={colors.warning} color={colors.warning} />
-                                    <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '700' }}>4.9 (156 avis)</Typography>
-                                </View>
-                            </View>
-
-                            <TouchableOpacity style={styles.profileLink} onPress={() => navigation.navigate('DriverProfile', { driverId: trip.driverId })}>
-                                <Typography variant="captionBold" color={colors.primary}>Voir le profil</Typography>
-                            </TouchableOpacity>
-
-                        </View>
-
-
-
-                    </View>
+                    <Section title="Le conducteur" style={{ paddingTop: 24, paddingHorizontal: 0 }}>
+                        <ListItem
+                            left={<Avatar uri={trip.driver?.avatarUrl} name={trip.driver?.fullName} size="lg" showRing />}
+                            title={trip.driver?.fullName || "Conducteur inconnu"}
+                            subtitle="⭐️ 4.9 (156 avis)"
+                            showChevron
+                            borderBottom={false}
+                            onPress={() => navigation.navigate('DriverProfile', { driverId: trip.driverId })}
+                            style={{ paddingHorizontal: 0 }}
+                        />
+                    </Section>
                 </View>
             </Animated.ScrollView>
 
             {/* SEATS MODAL */}
-            <Modal visible={seatsModalVisible} transparent animationType="fade">
-                <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
-                    <BlurView intensity={20} style={StyleSheet.absoluteFill} tint="dark" />
-                    <View style={[styles.seatsModal, { backgroundColor: colors.surface }]}>
-                        <View style={styles.seatsHeader}>
-                            <Typography variant="cardTitle" color={colors.textPrimary} style={{ fontWeight: '800' }}>Modifier les places</Typography>
-                            <TouchableOpacity onPress={() => setSeatsModalVisible(false)}>
-                                <X size={24} color={colors.textSecondary} />
-                            </TouchableOpacity>
-                        </View>
-                        <View style={styles.seatsCounter}>
-                            <TouchableOpacity
-                                style={[styles.counterBtn, { backgroundColor: colors.background, borderColor: colors.border }, seats <= 1 && styles.counterBtnDisabled]}
-                                onPress={() => setSeats(Math.max(1, seats - 1))}
-                                disabled={seats <= 1}
-                            >
-                                <Minus size={24} color={seats <= 1 ? colors.border : colors.primary} />
-                            </TouchableOpacity>
-                            <View style={styles.seatsDisplay}>
-                                <Typography variant="hero" style={{ fontSize: 48, fontWeight: '900', color: colors.primary }}>{seats}</Typography>
-                                <Typography variant="caption" style={{ fontWeight: '700', color: colors.textSecondary }}>passager(s)</Typography>
-                            </View>
-                            <TouchableOpacity
-                                style={[styles.counterBtn, { backgroundColor: colors.background, borderColor: colors.border }, seats >= getAvailableSeats(trip) && styles.counterBtnDisabled]}
-                                onPress={() => setSeats(Math.min(getAvailableSeats(trip), seats + 1))}
-                                disabled={seats >= getAvailableSeats(trip)}
-                            >
-                                <Plus size={24} color={seats >= getAvailableSeats(trip) ? colors.border : colors.primary} />
-                            </TouchableOpacity>
-                        </View>
-                        <Button title="Valider" onPress={() => setSeatsModalVisible(false)} variant="primary" style={{ marginTop: 20 }} />
+            <Modal visible={seatsModalVisible} variant="dialog" title="Modifier les places" onClose={() => setSeatsModalVisible(false)}>
+                <View style={styles.seatsCounter}>
+                    <TouchableOpacity
+                        style={[styles.counterBtn, { backgroundColor: colors.background, borderColor: colors.border }, seats <= 1 && styles.counterBtnDisabled]}
+                        onPress={() => setSeats(Math.max(1, seats - 1))}
+                        disabled={seats <= 1}
+                    >
+                        <Minus size={24} color={seats <= 1 ? colors.border : colors.primary} />
+                    </TouchableOpacity>
+                    <View style={styles.seatsDisplay}>
+                        <Typography variant="hero" style={{ fontSize: 48, fontWeight: '900', color: colors.primary }}>{seats}</Typography>
+                        <Typography variant="caption" style={{ fontWeight: '700', color: colors.textSecondary }}>passager(s)</Typography>
                     </View>
+                    <TouchableOpacity
+                        style={[styles.counterBtn, { backgroundColor: colors.background, borderColor: colors.border }, seats >= getAvailableSeats(trip) && styles.counterBtnDisabled]}
+                        onPress={() => setSeats(Math.min(getAvailableSeats(trip), seats + 1))}
+                        disabled={seats >= getAvailableSeats(trip)}
+                    >
+                        <Plus size={24} color={seats >= getAvailableSeats(trip) ? colors.border : colors.primary} />
+                    </TouchableOpacity>
                 </View>
-
+                <Button label="Valider" onPress={() => setSeatsModalVisible(false)} variant="primary" style={{ marginTop: 24, height: 56 }} size="lg" />
             </Modal>
 
             {/* FIXED BOTTOM CTA */}
@@ -543,18 +507,14 @@ const TripDetailsScreen = () => {
                         {(trip.pricing?.perSeat * seats) || 0} DA
                     </Typography>
                 </View>
-                <TouchableOpacity
-                    style={[
-                        styles.reserveBtnFixed,
-                        { backgroundColor: colors.primary },
-                        (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled') && { backgroundColor: colors.border, shadowOpacity: 0 }
-                    ]}
-                    onPress={handleBooking}
+                <Button
+                    label="Réserver"
+                    variant="primary"
                     disabled={getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled'}
-                >
-                    <Typography variant="bodyBold" color="white">Réserver</Typography>
-                    <ArrowRight size={18} color="white" />
-                </TouchableOpacity>
+                    onPress={handleBooking}
+                    rightIcon={<ArrowRight size={18} color="white" />}
+                    style={{ flex: 1, marginLeft: 16 }}
+                />
             </View>
 
         </View>
@@ -609,12 +569,7 @@ const styles = StyleSheet.create({
     itineraryText: { flex: 1, paddingTop: 6 },
     midCard: { flex: 1, padding: 16, borderRadius: 20, borderWidth: 1 },
 
-    driverSection: { borderTopWidth: 1, paddingTop: 24 },
-    driverProfileRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 24 },
-    driverAvatar: { width: 48, height: 48, borderRadius: 24 },
-    driverMeta: { flex: 1, marginLeft: 12 },
-    ratingBox: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-    profileLink: { paddingHorizontal: 8 },
+
     reserveBtn: {
         height: 64,
         borderRadius: 20,

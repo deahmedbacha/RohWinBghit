@@ -1,16 +1,14 @@
-import React, { useState, useCallback, useEffect } from 'react';
-import { View, StyleSheet, StatusBar, SafeAreaView, BackHandler, Alert } from 'react-native';
-import Animated, {
-    useSharedValue,
-    useAnimatedStyle,
-    withTiming,
-    Easing,
-    runOnJS,
-} from 'react-native-reanimated';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { View, StyleSheet, StatusBar, SafeAreaView, BackHandler, Alert, TouchableOpacity } from 'react-native';
+import { Animated, Easing } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 
 // Theme & Types
-import { colors, animation as animations } from '../../constants/theme';
+import { spacing, radius, shadows, animation as animations } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
+import { Typography } from '../../components/index';
+import { useHaptics } from '../../hooks/useHaptics';
 import { Step, Role, ProfileData } from './steps/types';
 
 // API & Store
@@ -23,10 +21,10 @@ import RoleStep from './steps/RoleStep';
 import PhoneStep from './steps/PhoneStep';
 import OtpStep from './steps/OtpStep';
 import ProfileStep from './steps/ProfileStep';
-import { navigationRef } from '../../App';
 
 const AuthFlowScreen: React.FC = () => {
     const navigation = useNavigation<any>();
+    const { colors, isDark } = useTheme();
     const login = useAuthStore((s) => s.login);
     const updateUser = useAuthStore((s) => s.updateUser);
     const user = useAuthStore((s) => s.user);
@@ -55,6 +53,47 @@ const AuthFlowScreen: React.FC = () => {
         hasLicenseTwoYears: false,
     });
 
+    // ============================================
+    // ANIMATIONS DE TRANSITION
+    // ============================================
+    const contentOpacity = useRef(new Animated.Value(1)).current;
+    const contentTranslateY = useRef(new Animated.Value(0)).current;
+    const progress = useRef(new Animated.Value(0)).current;
+
+    const transitionTo = useCallback((nextStep: Step) => {
+        Animated.parallel([
+            Animated.timing(contentOpacity, {
+                toValue: 0,
+                duration: 150,
+                easing: Easing.in(Easing.cubic),
+                useNativeDriver: true,
+            }),
+            Animated.timing(contentTranslateY, {
+                toValue: -30,
+                duration: 150,
+                easing: Easing.in(Easing.cubic),
+                useNativeDriver: true,
+            }),
+        ]).start(() => {
+            setStep(nextStep);
+            contentTranslateY.setValue(30);
+            Animated.parallel([
+                Animated.timing(contentOpacity, {
+                    toValue: 1,
+                    duration: 250,
+                    easing: Easing.out(Easing.cubic),
+                    useNativeDriver: true,
+                }),
+                Animated.timing(contentTranslateY, {
+                    toValue: 0,
+                    duration: 250,
+                    easing: Easing.out(Easing.cubic),
+                    useNativeDriver: true,
+                }),
+            ]).start();
+        });
+    }, []);
+
     // Handle Android Back Button
     useEffect(() => {
         const backAction = () => {
@@ -65,37 +104,8 @@ const AuthFlowScreen: React.FC = () => {
         };
         const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
         return () => backHandler.remove();
-    }, [step]);
+    }, [step, transitionTo]);
 
-    // ============================================
-    // ANIMATIONS DE TRANSITION
-    // ============================================
-    const contentOpacity = useSharedValue(1);
-    const contentTranslateY = useSharedValue(0);
-
-    const transitionTo = useCallback((nextStep: Step) => {
-        contentOpacity.value = withTiming(0, {
-            duration: 150,
-            easing: Easing.in(Easing.cubic),
-        });
-        contentTranslateY.value = withTiming(-30, {
-            duration: 150,
-            easing: Easing.in(Easing.cubic),
-        }, (finished) => {
-            if (finished) {
-                runOnJS(setStep)(nextStep);
-                contentTranslateY.value = 30;
-                contentOpacity.value = withTiming(1, {
-                    duration: 250,
-                    easing: Easing.out(Easing.cubic),
-                });
-                contentTranslateY.value = withTiming(0, {
-                    duration: 250,
-                    easing: Easing.out(Easing.cubic),
-                });
-            }
-        });
-    }, []);
 
     // ============================================
     // HANDLERS LOGIQUE (API)
@@ -197,11 +207,11 @@ const AuthFlowScreen: React.FC = () => {
         }
     };
 
-    const animatedContentStyle = useAnimatedStyle(() => ({
-        opacity: contentOpacity.value,
-        transform: [{ translateY: contentTranslateY.value }],
+    const animatedContentStyle = {
+        opacity: contentOpacity,
+        transform: [{ translateY: contentTranslateY }],
         flex: 1,
-    }));
+    };
 
     const getProgressPercentage = (currentStep: Step): number => {
         const steps: Step[] = ['onboarding', 'role', 'phone', 'otp', 'profile'];
@@ -211,14 +221,55 @@ const AuthFlowScreen: React.FC = () => {
         return (currentIndex / (steps.length - 1)) * 100;
     };
 
+    useEffect(() => {
+        const steps: Step[] = ['onboarding', 'role', 'phone', 'otp', 'profile'];
+        const currentIndex = steps.indexOf(step);
+        const totalSteps = steps.length - 1;
+        const targetValue = currentIndex > 0 ? (currentIndex - 1) / (totalSteps - 1) : 0;
+        Animated.timing(progress, {
+            toValue: targetValue,
+            duration: 300,
+            useNativeDriver: false, // width ne supporte pas nativeDriver
+        }).start();
+    }, [step]);
+
+    const progressStyle = {
+        width: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: ['0%', '100%'],
+        }),
+    };
+
+    const stepIndex = ['onboarding', 'role', 'phone', 'otp', 'profile'].indexOf(step);
+
+    const handleBack = useCallback(() => {
+        if (step === 'phone') transitionTo('role');
+        else if (step === 'otp') transitionTo('phone');
+    }, [step, transitionTo]);
+
     return (
-        <SafeAreaView style={styles.container}>
-            <StatusBar barStyle="dark-content" backgroundColor={colors.background} translucent={false} />
+        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+            <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.background} translucent={false} />
 
             {step !== 'onboarding' && (
-                <View style={styles.progressContainer}>
-                    <View style={styles.progressTrack}>
-                        <View style={[styles.progressFill, { width: `${getProgressPercentage(step)}%` }]} />
+                <View style={[styles.header, { borderBottomColor: colors.border }]}>
+                    <View style={styles.topRow}>
+                        {stepIndex > 1 && ( // Show back button from 'phone' step onwards (phone step is index 2, role is 1)
+                            <TouchableOpacity
+                                onPress={handleBack}
+                                style={[styles.backButton, { backgroundColor: colors.surface, ...shadows.sm }]}
+                            >
+                                <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+                            </TouchableOpacity>
+                        )}
+                        <View style={styles.progressWrapper}>
+                            <View style={[styles.progressBarBg, { backgroundColor: colors.primaryLight }]}>
+                                <Animated.View style={[styles.progressBarFill, progressStyle, { backgroundColor: colors.primary }]} />
+                            </View>
+                            <Typography variant="microBold" style={[styles.stepText, { color: colors.primary }]}>
+                                ÉTAPE {stepIndex} SUR 4
+                            </Typography>
+                        </View>
                     </View>
                 </View>
             )}
@@ -231,26 +282,14 @@ const AuthFlowScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    progressContainer: {
-        paddingHorizontal: 24,
-        paddingTop: 16,
-        paddingBottom: 8,
-    },
-    progressTrack: {
-        height: 4,
-        backgroundColor: colors.primaryLighter,
-        borderRadius: 2,
-        overflow: 'hidden',
-    },
-    progressFill: {
-        height: '100%',
-        backgroundColor: colors.primary,
-        borderRadius: 2,
-    },
+    container: { flex: 1 },
+    header: { paddingTop: spacing.huge, paddingHorizontal: spacing.xxl, paddingBottom: spacing.lg, borderBottomWidth: 1 },
+    topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+    backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    progressWrapper: { flex: 1, gap: 4 },
+    progressBarBg: { height: 6, borderRadius: 3, overflow: 'hidden' },
+    progressBarFill: { height: '100%', borderRadius: 3 },
+    stepText: { fontSize: 10, letterSpacing: 1 },
 });
 
 export default AuthFlowScreen;

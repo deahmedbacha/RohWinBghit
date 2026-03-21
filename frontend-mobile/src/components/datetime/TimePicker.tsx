@@ -5,10 +5,10 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
-import { colors }  from '../../theme/colors';
-import { radius }  from '../../theme/radius';
-import { spacing } from '../../theme/spacing';
-import { fontFamilies, fontWeights } from '../../theme/typography';
+import { colors, radius, spacing, fontFamilies, fontWeights, typography }  from '../../constants/theme';
+import { Typography } from '../common/Typography';
+import { useTheme } from '../../context/ThemeContext';
+import { ChevronUp, ChevronDown } from 'lucide-react-native';
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -35,6 +35,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 // TimePicker — mirrors the .tp-* layout from design-system.html
 // ─────────────────────────────────────────────────────────────
 const TimePicker = memo(({ value, onChange, presets }: TimePickerProps) => {
+  const { colors: D, isDark } = useTheme();
 
   const incHours = useCallback(() => {
     const h = (value.hours % 12) + 1;
@@ -70,41 +71,57 @@ const TimePicker = memo(({ value, onChange, presets }: TimePickerProps) => {
       <View style={styles.spinner}>
         {/* Hours */}
         <View style={styles.column}>
-          <TouchableOpacity style={styles.arrow} onPress={incHours}>
-            <Text style={styles.arrowText}>▲</Text>
+          <TouchableOpacity style={[styles.arrow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]} onPress={incHours}>
+            <ChevronUp size={18} color={D.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.digit}>{pad(value.hours)}</Text>
-          <TouchableOpacity style={styles.arrow} onPress={decHours}>
-            <Text style={styles.arrowText}>▼</Text>
+          <Typography variant="h1" color={D.textPrimary}>{pad(value.hours)}</Typography>
+          <TouchableOpacity style={[styles.arrow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]} onPress={decHours}>
+            <ChevronDown size={18} color={D.textPrimary} />
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.colon}>:</Text>
+        <Typography variant="h2" color={D.textLight} style={{ marginBottom: 12 }}>:</Typography>
 
         {/* Minutes */}
         <View style={styles.column}>
-          <TouchableOpacity style={styles.arrow} onPress={incMinutes}>
-            <Text style={styles.arrowText}>▲</Text>
+          <TouchableOpacity style={[styles.arrow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]} onPress={incMinutes}>
+            <ChevronUp size={18} color={D.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.digit}>{pad(value.minutes)}</Text>
-          <TouchableOpacity style={styles.arrow} onPress={decMinutes}>
-            <Text style={styles.arrowText}>▼</Text>
+          <Typography variant="h1" color={D.textPrimary}>{pad(value.minutes)}</Typography>
+          <TouchableOpacity style={[styles.arrow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]} onPress={decMinutes}>
+            <ChevronDown size={18} color={D.textPrimary} />
           </TouchableOpacity>
         </View>
 
         {/* AM / PM */}
         <View style={styles.periodContainer}>
           <TouchableOpacity
-            style={[styles.periodBtn, value.period === 'AM' && styles.periodActive]}
+            style={[
+                styles.periodBtn, 
+                value.period === 'AM' && { backgroundColor: D.primary, borderColor: D.primary }
+            ]}
             onPress={() => setPeriod('AM')}
           >
-            <Text style={[styles.periodText, value.period === 'AM' && styles.periodTextActive]}>AM</Text>
+            <Typography 
+                variant="captionBold" 
+                color={value.period === 'AM' ? '#FFFFFF' : D.textSecondary}
+            >
+                AM
+            </Typography>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.periodBtn, value.period === 'PM' && styles.periodActive]}
+            style={[
+                styles.periodBtn, 
+                value.period === 'PM' && { backgroundColor: D.primary, borderColor: D.primary }
+            ]}
             onPress={() => setPeriod('PM')}
           >
-            <Text style={[styles.periodText, value.period === 'PM' && styles.periodTextActive]}>PM</Text>
+            <Typography 
+                variant="captionBold" 
+                color={value.period === 'PM' ? '#FFFFFF' : D.textSecondary}
+            >
+                PM
+            </Typography>
           </TouchableOpacity>
         </View>
       </View>
@@ -115,13 +132,20 @@ const TimePicker = memo(({ value, onChange, presets }: TimePickerProps) => {
           {presets.map((p, i) => (
             <TouchableOpacity
               key={i}
-              style={[styles.preset, p.hot && styles.presetHot]}
+              style={[
+                  styles.preset, 
+                  p.hot && { borderColor: D.primary, backgroundColor: D.primary + '10' }
+              ]}
               onPress={() => applyPreset(p.hours, p.minutes, p.period)}
               activeOpacity={0.75}
             >
-              <Text style={[styles.presetText, p.hot && styles.presetTextHot]}>
+              <Typography 
+                variant="micro" 
+                color={p.hot ? D.primary : D.textSecondary}
+                style={{ fontWeight: fontWeights.bold as any }}
+              >
                 {p.label}
-              </Text>
+              </Typography>
             </TouchableOpacity>
           ))}
         </View>
@@ -137,74 +161,37 @@ TimePicker.displayName = 'TimePicker';
 // ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: colors.white,
-    borderRadius: radius.xl,
-    padding: spacing.sp4,
-    gap: spacing.sp3,
+    padding: spacing.sp2,
+    gap: spacing.sp4,
   },
   spinner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sp2,
+    gap: spacing.sp4,
   },
   column: {
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sp2,
   },
   arrow: {
-    width: 40,
-    height: 32,
-    borderRadius: radius.md,
-    backgroundColor: colors.n100,
+    width: 44,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  arrowText: {
-    fontSize: 12,
-    color: colors.n600,
-  },
-  digit: {
-    fontSize: 42,
-    fontWeight: fontWeights.extraBold,
-    color: colors.n900,
-    fontFamily: fontFamilies.primary,
-    letterSpacing: -1,
-    minWidth: 64,
-    textAlign: 'center',
-  },
-  colon: {
-    fontSize: 36,
-    fontWeight: fontWeights.bold,
-    color: colors.n300,
-    marginBottom: 8,
-    fontFamily: fontFamilies.primary,
-  },
   periodContainer: {
-    gap: 6,
-    marginLeft: spacing.sm,
+    gap: 8,
+    marginLeft: spacing.sp2,
   },
   periodBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.n200,
-    backgroundColor: colors.white,
-  },
-  periodActive: {
-    backgroundColor: colors.primaryPale,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: colors.primaryLight,
-  },
-  periodText: {
-    fontSize: 12,
-    fontWeight: fontWeights.bold,
-    color: colors.n500,
-    fontFamily: fontFamilies.primary,
-  },
-  periodTextActive: {
-    color: colors.primaryDark,
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(0,0,0,0.03)',
   },
   presets: {
     flexDirection: 'row',
@@ -216,21 +203,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: colors.n200,
-    backgroundColor: colors.white,
-  },
-  presetHot: {
-    borderColor: colors.primaryLight,
-    backgroundColor: colors.primaryPale,
-  },
-  presetText: {
-    fontSize: 11,
-    fontWeight: fontWeights.bold,
-    color: colors.n700,
-    fontFamily: fontFamilies.primary,
-  },
-  presetTextHot: {
-    color: colors.primaryDark,
+    borderColor: 'rgba(0,0,0,0.1)',
   },
 });
 

@@ -6,10 +6,10 @@ import {
   StyleSheet,
   ScrollView,
 } from 'react-native';
-import { colors }  from '../../theme/colors';
-import { radius }  from '../../theme/radius';
-import { spacing } from '../../theme/spacing';
-import { fontFamilies, fontWeights } from '../../theme/typography';
+import { colors, radius, spacing, fontFamilies, fontWeights, typography }  from '../../constants/theme';
+import { Typography } from '../common/Typography';
+import { useTheme } from '../../context/ThemeContext';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 
 // ─────────────────────────────────────────────────────────────
 // Constants
@@ -55,6 +55,7 @@ const CalendarPicker = memo(({
   minDate,
   onChange,
 }: CalendarPickerProps) => {
+  const { colors: D, isDark } = useTheme();
   const today    = new Date();
   const min      = minDate ?? today;
 
@@ -90,23 +91,22 @@ const CalendarPicker = memo(({
 
   return (
     <View style={styles.calendar}>
-      {/* Header */}
       <View style={styles.calHeader}>
-        <TouchableOpacity onPress={prevMonth} style={styles.navArrow}>
-          <Text style={styles.navArrowText}>‹</Text>
+        <TouchableOpacity onPress={prevMonth} style={[styles.navArrow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]}>
+          <ChevronLeft size={18} color={D.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.calTitle}>
+        <Typography variant="bodyBold" color={D.textPrimary}>
           {MONTHS[viewMonth]} {viewYear}
-        </Text>
-        <TouchableOpacity onPress={nextMonth} style={styles.navArrow}>
-          <Text style={styles.navArrowText}>›</Text>
+        </Typography>
+        <TouchableOpacity onPress={nextMonth} style={[styles.navArrow, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)' }]}>
+          <ChevronRight size={18} color={D.textPrimary} />
         </TouchableOpacity>
       </View>
 
       {/* Week days header */}
       <View style={styles.weekRow}>
         {DAYS_FR.map((d, i) => (
-          <Text key={i} style={styles.weekDay}>{d}</Text>
+          <Typography key={i} variant="micro" color={D.textMuted} style={styles.weekDay}>{d}</Typography>
         ))}
       </View>
 
@@ -126,22 +126,23 @@ const CalendarPicker = memo(({
               style={[
                 styles.dayCell,
                 styles.dayBtn,
-                isSelected && styles.daySel,
+                isSelected && { backgroundColor: D.primary },
                 isPast && styles.dayPast,
-                isToday && !isSelected && styles.dayToday,
+                isToday && !isSelected && { borderWidth: 1.5, borderColor: D.primary },
               ]}
               onPress={isPast ? undefined : () => onDay(day)}
               disabled={isPast}
               activeOpacity={0.75}
             >
-              <Text style={[
-                styles.dayNum,
-                isPast    && styles.dayNumPast,
-                isSelected && styles.dayNumSel,
-                isToday && !isSelected && styles.dayNumToday,
-              ]}>
+              <Typography 
+                variant="bodyBold" 
+                color={isSelected ? '#FFFFFF' : (isToday ? D.primary : (isPast ? D.textMuted : D.textPrimary))}
+                style={[
+                    isPast && { fontWeight: fontWeights.regular as any }
+                ]}
+              >
                 {day}
-              </Text>
+              </Typography>
             </TouchableOpacity>
           );
         })}
@@ -157,7 +158,6 @@ CalendarPicker.displayName = 'CalendarPicker';
 // ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   calendar: {
-    backgroundColor: colors.white,
     borderRadius: radius.xl,
     padding: spacing.sp4,
   },
@@ -165,39 +165,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.sp3,
+    marginBottom: spacing.sp4,
   },
   navArrow: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.full,
-    backgroundColor: colors.n100,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navArrowText: {
-    fontSize: 20,
-    color: colors.n700,
-    lineHeight: 24,
-  },
-  calTitle: {
-    fontSize: 14,
-    fontWeight: fontWeights.bold,
-    color: colors.n800,
-    fontFamily: fontFamilies.primary,
-  },
   weekRow: {
     flexDirection: 'row',
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sp2,
   },
   weekDay: {
     flex: 1,
     textAlign: 'center',
-    fontSize: 10,
-    fontWeight: fontWeights.bold,
-    color: colors.n400,
-    fontFamily: fontFamilies.primary,
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
   grid: {
     flexDirection: 'row',
@@ -211,34 +195,10 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   dayBtn: {
-    borderRadius: radius.full,
+    borderRadius: 12,
   },
   dayPast: {
-    opacity: 0.35,
-  },
-  dayToday: {
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-  },
-  daySel: {
-    backgroundColor: colors.primary,
-  },
-  dayNum: {
-    fontSize: 13,
-    fontWeight: fontWeights.bold,
-    color: colors.n900,
-    fontFamily: fontFamilies.primary,
-  },
-  dayNumPast: {
-    color: colors.n400,
-    fontWeight: fontWeights.regular,
-  },
-  dayNumSel: {
-    color: colors.white,
-    fontWeight: fontWeights.extraBold,
-  },
-  dayNumToday: {
-    color: colors.primary,
+    opacity: 0.2,
   },
 });
 

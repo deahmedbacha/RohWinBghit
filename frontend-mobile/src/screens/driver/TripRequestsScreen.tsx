@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import {
     View,
     StyleSheet,
-    TouchableOpacity,
     FlatList,
     RefreshControl,
     Platform,
+    TouchableOpacity,
+    StatusBar,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
@@ -13,44 +14,34 @@ import {
     Users,
     Calendar,
     MapPin,
-    Navigation,
-    ArrowRight,
     Search,
     MessageCircle,
-    PlusCircle
+    Star,
+    ChevronRight
 } from 'lucide-react-native';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { Image } from 'expo-image';
 
-import { colors, spacing, radius, shadows } from '../../constants/theme';
-import { Typography } from '../../components/common/Typography';
-import { Container } from '../../components/common/Container';
-import { LoadingState, EmptyState } from '../../components/common/States';
+import { 
+    Typography, 
+    Card, 
+    Button, 
+    Avatar, 
+    LoadingState, 
+    EmptyState, 
+    Badge 
+} from '../../components/index';
+import { spacing, shadows } from '../../constants/theme';
 import { tripsApi } from '../../services/api';
-import BlurBox from '../../components/common/BlurBox';
-
 import { useTheme } from '../../context/ThemeContext';
-import { useMemo } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const TripRequestsScreen = () => {
-    const { colors, isDark } = useTheme();
+    const { colors: C, isDark } = useTheme();
+    const insets = useSafeAreaInsets();
     const navigation = useNavigation<any>();
     const [refreshing, setRefreshing] = useState(false);
-
-    const D = useMemo(() => ({
-        bg: colors.background,
-        card: colors.surface,
-        border: colors.border,
-        text: colors.textPrimary,
-        muted: colors.textSecondary,
-        primary: colors.primary,
-        itemBg: colors.surfaceElevated,
-        shadow: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.05)',
-        searchBg: isDark ? colors.surfaceElevated : '#FFF',
-    }), [colors, isDark]);
-
-    const styles = useMemo(() => getStyles(D, isDark), [D, isDark]);
 
     const { data: requests, isLoading, refetch } = useQuery({
         queryKey: ['trip-requests'],
@@ -66,58 +57,71 @@ const TripRequestsScreen = () => {
         setRefreshing(false);
     };
 
-    const RequestCard = ({ item }: { item: any }) => {
+    const renderRequest = ({ item }: { item: any }) => {
+        const passengerName = `${item.passenger?.firstName} ${item.passenger?.lastName}`;
+        
         return (
-            <View style={styles.card}>
+            <Card style={styles.requestCard}>
                 <View style={styles.cardHeader}>
                     <View style={styles.passengerInfo}>
-                        <Image
-                            source={{ uri: item.passenger?.avatarUrl || `https://ui-avatars.com/api/?name=${item.passenger?.firstName}+${item.passenger?.lastName}&background=random` }}
-                            style={styles.avatar}
+                        <Avatar
+                            uri={item.passenger?.avatarUrl}
+                            name={passengerName}
+                            size="md"
                         />
-                        <View>
-                            <Typography variant="bodyBold" color={D.text}>{item.passenger?.firstName} {item.passenger?.lastName}</Typography>
+                        <View style={{ marginLeft: spacing.md }}>
+                            <Typography variant="bodyBold" style={{ color: C.textPrimary }}>{passengerName}</Typography>
                             <View style={styles.ratingRow}>
-                                <Typography variant="micro" color={colors.warning}>★ {item.passenger?.rating?.toFixed(1) || '5.0'}</Typography>
+                                <Star size={12} color={C.warning} fill={C.warning} />
+                                <Typography variant="micro" style={{ color: C.warning, marginLeft: 4 }}>
+                                    {item.passenger?.rating?.toFixed(1) || '5.0'}
+                                </Typography>
                             </View>
                         </View>
                     </View>
-                    <View style={styles.dateBadge}>
-                        <Calendar size={12} color={D.primary} />
-                        <Typography variant="micro" color={D.primary} style={{ marginLeft: 4 }}>
-                            {format(new Date(item.date), 'dd MMM yyyy', { locale: fr })}
+                    <Badge 
+                        label={format(new Date(item.date), 'dd MMM yyyy', { locale: fr })} 
+                        variant="primary" 
+                    />
+                </View>
+
+                <View style={[styles.routeContainer, { backgroundColor: C.surfaceElevated }]}>
+                    <View style={styles.routePoint}>
+                        <View style={[styles.dot, { backgroundColor: C.primary }]} />
+                        <Typography variant="body" style={{ color: C.textPrimary, marginLeft: spacing.sm, flex: 1 }}>
+                            Wilaya {item.fromWilayaCode}
+                        </Typography>
+                    </View>
+                    <View style={styles.routeConnector}>
+                        <View style={[styles.line, { backgroundColor: C.border }]} />
+                    </View>
+                    <View style={styles.routePoint}>
+                        <MapPin size={16} color={C.danger} />
+                        <Typography variant="body" style={{ color: C.textPrimary, marginLeft: spacing.sm, flex: 1 }}>
+                            Wilaya {item.toWilayaCode}
                         </Typography>
                     </View>
                 </View>
 
-                <View style={styles.routeContainer}>
-                    <View style={styles.routePoint}>
-                        <MapPin size={16} color={D.primary} />
-                        <Typography variant="bodyMedium" color={D.text} style={{ marginLeft: 6 }}>Wilaya {item.fromWilayaCode}</Typography>
-                    </View>
-                    <View style={styles.routeLine} />
-                    <View style={styles.routePoint}>
-                        <Navigation size={16} color={D.primary} />
-                        <Typography variant="bodyMedium" color={D.text} style={{ marginLeft: 6 }}>Wilaya {item.toWilayaCode}</Typography>
-                    </View>
-                </View>
-
-                <View style={styles.cardFooter}>
+                <View style={[styles.cardFooter, { borderTopColor: C.border }]}>
                     <View style={styles.statBox}>
-                        <Users size={16} color={D.muted} />
-                        <Typography variant="caption" color={D.muted} style={{ marginLeft: 6 }}>{item.seats} place(s) demandée(s)</Typography>
+                        <Users size={16} color={C.textSecondary} />
+                        <Typography variant="caption" style={{ color: C.textSecondary, marginLeft: 6 }}>
+                            {item.seats} place(s)
+                        </Typography>
                     </View>
 
                     <View style={styles.actions}>
                         <TouchableOpacity
-                            style={styles.chatBtn}
-                            onPress={() => navigation.navigate('ChatDetail', { targetUserId: item.passenger.id })}
+                            style={[styles.chatBtn, { backgroundColor: C.surface }]}
+                            onPress={() => navigation.navigate('ChatDetail', { otherUser: item.passenger })}
                         >
-                            <MessageCircle size={18} color={D.primary} />
+                            <MessageCircle size={20} color={C.primary} />
                         </TouchableOpacity>
 
-                        <TouchableOpacity
-                            style={styles.proposeBtn}
+                        <Button
+                            label="Proposer"
+                            size="sm"
                             onPress={() => navigation.navigate('PublishTrip', {
                                 preFill: {
                                     from_wilaya_id: item.fromWilayaCode,
@@ -125,145 +129,134 @@ const TripRequestsScreen = () => {
                                     date: item.date
                                 }
                             })}
-                        >
-                            <Typography variant="captionBold" color="#FFF">Proposer</Typography>
-                        </TouchableOpacity>
+                            rightIcon={<ChevronRight size={16} color="#FFF" />}
+                        />
                     </View>
                 </View>
-            </View>
+            </Card>
         );
     };
 
     return (
-        <View style={styles.container}>
-            <View style={styles.headerWrapper}>
-                <BlurBox intensity={90} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+        <View style={[styles.container, { backgroundColor: C.background }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
+
+            <View style={[styles.headerWrapper, { paddingTop: insets.top + 10, borderBottomColor: C.border }]}>
                 <View style={styles.header}>
-                    <Typography variant="sectionTitle" style={{ fontWeight: '800' }}>Demandes Passagers</Typography>
-                    <TouchableOpacity style={styles.searchBtn}>
-                        <Search size={22} color={D.text} />
+                    <Typography variant="h3" style={{ color: C.textPrimary }}>Demandes</Typography>
+                    <TouchableOpacity style={[styles.searchBtn, { backgroundColor: C.surface }]}>
+                        <Search size={22} color={C.primary} />
                     </TouchableOpacity>
                 </View>
             </View>
 
-            <Container padding={0} style={{ flex: 1, backgroundColor: 'transparent' }}>
+            <View style={styles.listSection}>
                 {isLoading ? (
                     <LoadingState />
                 ) : (
                     <FlatList
                         data={requests}
                         keyExtractor={(item) => item.id.toString()}
-                        renderItem={({ item }) => <RequestCard item={item} />}
-                        contentContainerStyle={styles.list}
+                        renderItem={renderRequest}
+                        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 40 }]}
+                        showsVerticalScrollIndicator={false}
                         refreshControl={
-                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={D.primary} />
+                            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.primary} />
                         }
                         ListEmptyComponent={
                             <EmptyState
                                 title="Aucune demande"
                                 subtitle="Il n'y a pas de demandes de passagers pour le moment."
+                                icon={<Users size={64} color={C.border} />}
                             />
                         }
                     />
                 )}
-            </Container>
+            </View>
         </View>
     );
 };
 
-const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
+const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: D.bg,
     },
     headerWrapper: {
-        paddingTop: Platform.OS === 'ios' ? 60 : 40,
-        paddingBottom: spacing.md,
         zIndex: 10,
+        overflow: 'hidden',
         borderBottomWidth: 1,
-        borderBottomColor: D.border,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.lg,
     },
     searchBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: radius.md,
-        backgroundColor: D.searchBg,
+        width: 44,
+        height: 44,
+        borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
     },
-    list: {
-        padding: spacing.lg,
-        paddingBottom: 100,
+    listSection: {
+        flex: 1,
     },
-    card: {
-        backgroundColor: D.card,
-        borderRadius: radius.xl,
+    list: {
+        padding: spacing.xl,
+    },
+    requestCard: {
         padding: spacing.lg,
         marginBottom: spacing.lg,
-        ...shadows.md,
-        borderWidth: 1,
-        borderColor: D.border,
+        borderRadius: 24,
+        ...shadows.sm,
     },
     cardHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: spacing.md,
+        marginBottom: spacing.lg,
     },
     passengerInfo: {
         flexDirection: 'row',
         alignItems: 'center',
-    },
-    avatar: {
-        width: 45,
-        height: 45,
-        borderRadius: 22.5,
-        marginRight: spacing.md,
-        backgroundColor: D.itemBg,
     },
     ratingRow: {
         flexDirection: 'row',
         alignItems: 'center',
         marginTop: 2,
     },
-    dateBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: D.primary + '15',
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: radius.md,
-    },
     routeContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
+        borderRadius: 16,
+        padding: spacing.md,
         marginBottom: spacing.lg,
-        paddingVertical: spacing.sm,
     },
     routePoint: {
         flexDirection: 'row',
         alignItems: 'center',
-        flex: 1,
     },
-    routeLine: {
-        width: 30,
-        height: 1,
-        backgroundColor: D.border,
-        marginHorizontal: spacing.sm,
+    dot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        marginLeft: 4,
+    },
+    routeConnector: {
+        height: 20,
+        marginLeft: 7.5,
+        justifyContent: 'center',
+    },
+    line: {
+        width: 1.5,
+        height: '100%',
     },
     cardFooter: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
         borderTopWidth: 1,
-        borderTopColor: D.border,
         paddingTop: spacing.md,
     },
     statBox: {
@@ -276,21 +269,13 @@ const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
         gap: spacing.sm,
     },
     chatBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: D.primary + '10',
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    proposeBtn: {
-        backgroundColor: D.primary,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: 8,
-        borderRadius: radius.full,
         ...shadows.sm,
-    }
+    },
 });
-
 
 export default TripRequestsScreen;

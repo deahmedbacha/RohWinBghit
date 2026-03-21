@@ -1,22 +1,13 @@
-import React, { memo, useCallback } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
-import { colors }  from '../../theme/colors';
-import { radius }  from '../../theme/radius';
-import { fontFamilies, fontWeights } from '../../theme/typography';
+import React, { memo } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, radius, spacing, shadows, typography, fontFamilies, fontWeights } from '../../constants/theme';
 
-// ─────────────────────────────────────────────────────────────
-// Types
-// ─────────────────────────────────────────────────────────────
 export interface NavTab {
   key: string;
   label: string;
   icon: React.ReactNode;
-  badge?: number; // notification count
+  badge?: number;
 }
 
 export interface BottomNavProps {
@@ -25,12 +16,11 @@ export interface BottomNavProps {
   onTabPress: (key: string) => void;
 }
 
-// ─────────────────────────────────────────────────────────────
-// BottomNav — mirrors .nav-bar + .nav-tab from design-system.html
-// ─────────────────────────────────────────────────────────────
 const BottomNav = memo(({ tabs, activeKey, onTabPress }: BottomNavProps) => {
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.navBar}>
+    <View style={[styles.navBar, { paddingBottom: insets.bottom || spacing.sp2 }]}>
       {tabs.map((tab) => {
         const isActive = tab.key === activeKey;
         return (
@@ -40,10 +30,8 @@ const BottomNav = memo(({ tabs, activeKey, onTabPress }: BottomNavProps) => {
             onPress={() => onTabPress(tab.key)}
             activeOpacity={0.75}
           >
-            {/* Icon container */}
             <View style={[styles.iconWrap, isActive && styles.iconWrapActive]}>
               {tab.icon}
-              {/* Badge */}
               {tab.badge != null && tab.badge > 0 && (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>
@@ -64,24 +52,21 @@ const BottomNav = memo(({ tabs, activeKey, onTabPress }: BottomNavProps) => {
 
 BottomNav.displayName = 'BottomNav';
 
-// ─────────────────────────────────────────────────────────────
-// Styles
-// ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   navBar: {
     flexDirection: 'row',
     backgroundColor: colors.white,
+    paddingTop: spacing.sp2,
+    paddingHorizontal: spacing.sp1,
     borderTopWidth: 1,
-    borderTopColor: colors.n200,
-    paddingBottom: 8,
-    paddingTop: 6,
-    paddingHorizontal: 4,
+    borderTopColor: colors.borderLight,
+    ...(shadows.sm as any),
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: spacing.sp1,
   },
   iconWrap: {
     width: 44,
@@ -92,7 +77,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   iconWrapActive: {
-    backgroundColor: colors.primaryPale,
+    backgroundColor: colors.primaryDim,
   },
   badge: {
     position: 'absolute',
@@ -115,9 +100,9 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.primary,
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: typography.micro.fontSize,
     fontWeight: fontWeights.medium,
-    color: colors.n400,
+    color: colors.textMuted,
     fontFamily: fontFamilies.primary,
     marginTop: 2,
   },

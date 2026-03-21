@@ -303,7 +303,7 @@ export const radius = {
 
   // Component Tokens
   btn: { sm: 10, md: 12, lg: 14 },
-  card: 18,
+  card: 16,
   input: 13,
   chip: 9999,
   badge: 9999,

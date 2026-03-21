@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import { Typography } from './Typography';
-import { Button } from './Button';
+import Button from '../ui/Button';
 import { spacing, radius } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { AlertCircle, Inbox, Loader2, SearchX, WifiOff } from 'lucide-react-native';
@@ -21,7 +21,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({ message }) => {
                 <View style={[styles.loadingRing, { borderColor: colors.primary + '20' }]} />
             </View>
             {message && (
-                <Typography variant="bodyMedium" color={colors.textSecondary} style={styles.mt}>
+                <Typography variant="bodyMd" color={colors.textSecondary} style={styles.mt}>
                     {message}
                 </Typography>
             )}
@@ -49,7 +49,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     return (
         <View style={styles.container}>
             <LinearGradient
-                colors={isDark ? ['#1E293B', '#0F172A'] : [colors.backgroundLight, colors.textWhite]}
+                colors={isDark ? ['#2D3748', '#1A202C'] : [colors.background || '#F1F2F4', colors.white]}
                 style={[styles.iconCircleLarge, { borderColor: colors.border + '60' }]}
             >
                 {icon || <SearchX size={48} color={colors.textMuted} strokeWidth={1.5} />}
@@ -59,7 +59,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             </Typography>
             {subtitle && (
                 <Typography
-                    variant="bodyMedium"
+                    variant="bodyMd"
                     color={colors.textSecondary}
                     align="center"
                     style={styles.subtitle}
@@ -69,11 +69,10 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             )}
             {actionLabel && onAction && (
                 <Button
-                    title={actionLabel}
+                    label={actionLabel}
                     onPress={onAction}
                     variant="primary"
                     style={styles.button}
-                    haptic
                 />
             )}
         </View>
@@ -98,16 +97,15 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
             <View style={[styles.iconCircleLarge, { backgroundColor: colors.danger + '10', borderColor: colors.danger + '20' }]}>
                 {icon || <WifiOff size={48} color={colors.danger} strokeWidth={1.5} />}
             </View>
-            <Typography variant="bodyMedium" align="center" style={[styles.errorText, { color: colors.textSecondary }]}>
+            <Typography variant="bodyMd" align="center" style={[styles.errorText, { color: colors.textSecondary }]}>
                 {message}
             </Typography>
             {onRetry && (
                 <Button
-                    title="Réessayer maintenant"
+                    label="Réessayer maintenant"
                     onPress={onRetry}
                     variant="outline"
                     style={styles.button}
-                    haptic
                 />
             )}
         </View>
@@ -127,7 +125,7 @@ export const SkeletonLoader: React.FC<{
         Animated.loop(
             Animated.sequence([
                 Animated.timing(fadeAnim, {
-                    toValue: 0.7,
+                    toValue: 0.6,
                     duration: 800,
                     useNativeDriver: true,
                 }),
@@ -140,7 +138,7 @@ export const SkeletonLoader: React.FC<{
         ).start();
     }, []);
 
-    const { colors } = useTheme();
+    const { colors, isDark } = useTheme();
     return (
         <Animated.View
             style={[
@@ -148,7 +146,7 @@ export const SkeletonLoader: React.FC<{
                     width,
                     height,
                     borderRadius,
-                    backgroundColor: colors.border,
+                    backgroundColor: isDark ? colors.surfaceElevated : colors.borderLight || colors.border,
                     opacity: fadeAnim,
                 },
                 style,
@@ -160,7 +158,7 @@ export const SkeletonLoader: React.FC<{
 
 const styles = StyleSheet.create({
     container: {
-        padding: spacing.xxxl,
+        padding: spacing.xxxl || 32,
         justifyContent: 'center',
         alignItems: 'center',
         flex: 1,
@@ -185,7 +183,7 @@ const styles = StyleSheet.create({
         borderRadius: 60,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: spacing.xxl,
+        marginBottom: spacing.xxl || 24,
         borderWidth: 1,
     },
 
@@ -195,14 +193,14 @@ const styles = StyleSheet.create({
         letterSpacing: -0.5,
     },
     subtitle: {
-        marginTop: spacing.md,
-        marginBottom: spacing.xxxl,
-        paddingHorizontal: spacing.xl,
+        marginTop: spacing.md || 12,
+        marginBottom: spacing.xxxl || 32,
+        paddingHorizontal: spacing.xl || 20,
         lineHeight: 22,
     },
     errorText: {
-        marginTop: spacing.md,
-        marginBottom: spacing.xxl,
+        marginTop: spacing.md || 12,
+        marginBottom: spacing.xxl || 24,
     },
 
     button: {
@@ -210,7 +208,7 @@ const styles = StyleSheet.create({
         height: 54,
     },
     mt: {
-        marginTop: spacing.xl,
+        marginTop: spacing.xl || 20,
         fontWeight: '600',
     },
 });

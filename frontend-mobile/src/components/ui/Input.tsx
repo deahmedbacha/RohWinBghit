@@ -1,4 +1,4 @@
-import React, { memo, useState, useCallback } from 'react';
+import React, { memo, useState, forwardRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,62 +8,62 @@ import {
   KeyboardTypeOptions,
   StyleProp,
   ViewStyle,
+  TextInputProps,
 } from 'react-native';
-import { colors }  from '../../theme/colors';
-import { radius }  from '../../theme/radius';
-import { spacing } from '../../theme/spacing';
-import { fontFamilies, fontWeights } from '../../theme/typography';
+import { radius, spacing, fontFamilies, fontWeights } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
 
 // ─────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────
 export type InputState = 'default' | 'focused' | 'error' | 'success' | 'disabled';
 
-export interface InputProps {
+export interface InputProps extends TextInputProps {
   label?: string;
   required?: boolean;
-  placeholder?: string;
-  value: string;
-  onChangeText: (text: string) => void;
   hint?: string;
   state?: InputState;
-  keyboardType?: KeyboardTypeOptions;
-  secureTextEntry?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
-  multiline?: boolean;
-  style?: StyleProp<ViewStyle>;
 }
 
 // ─────────────────────────────────────────────────────────────
 // Input
 // ─────────────────────────────────────────────────────────────
-const Input = memo(({
+const Input = memo(forwardRef<TextInput, InputProps>(({
   label,
   required,
-  placeholder,
-  value,
-  onChangeText,
   hint,
   state = 'default',
-  keyboardType,
-  secureTextEntry,
   leftIcon,
   rightIcon,
-  multiline,
   style,
-}: InputProps) => {
+  ...props
+}, ref) => {
+  const { colors, isDark } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
+
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
   // Determine visual state (external state takes priority)
   const visualState: InputState = state !== 'default'
     ? state
     : isFocused ? 'focused' : 'default';
 
-  const containerStyle = INPUT_STATE_STYLES[visualState];
+  const containerStyle = {
+    borderColor: visualState === 'focused' ? colors.primary 
+      : visualState === 'error' ? colors.danger 
+      : visualState === 'success' ? colors.primary 
+      : colors.border,
+    backgroundColor: visualState === 'disabled' ? (isDark ? colors.surfaceElevated : colors.background)
+      : isFocused ? colors.surface 
+      : (isDark ? colors.surfaceElevated : colors.background),
+    opacity: visualState === 'disabled' ? 0.6 : 1,
+  };
+
   const hintColor = visualState === 'error' ? colors.danger
     : visualState === 'success' ? colors.primary
-    : colors.n500;
+    : colors.textSecondary;
 
   return (
     <View style={[styles.wrapper, style]}>
@@ -76,17 +76,13 @@ const Input = memo(({
       <View style={[styles.field, containerStyle]}>
         {leftIcon && <View style={styles.icon}>{leftIcon}</View>}
         <TextInput
+          ref={ref}
           style={styles.input}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={colors.n400}
-          keyboardType={keyboardType}
-          secureTextEntry={secureTextEntry}
+          placeholderTextColor={colors.textMuted}
           editable={state !== 'disabled'}
-          multiline={multiline}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          {...props}
         />
         {rightIcon && <View style={styles.icon}>{rightIcon}</View>}
       </View>
@@ -95,48 +91,21 @@ const Input = memo(({
       )}
     </View>
   );
-});
+}));
 
 Input.displayName = 'Input';
 
 // ─────────────────────────────────────────────────────────────
-// State-specific styles — from .inp-f.foc / .err / .ok / .dis
-// ─────────────────────────────────────────────────────────────
-const INPUT_STATE_STYLES: Record<InputState, object> = {
-  default: {
-    borderColor: colors.n200,
-    backgroundColor: colors.n50,
-  },
-  focused: {
-    borderColor: colors.primary,
-    backgroundColor: colors.white,
-  },
-  error: {
-    borderColor: colors.danger,
-    backgroundColor: colors.white,
-  },
-  success: {
-    borderColor: colors.primary,
-    backgroundColor: colors.white,
-  },
-  disabled: {
-    borderColor: colors.n200,
-    backgroundColor: colors.n100,
-    opacity: 0.45,
-  },
-};
-
-// ─────────────────────────────────────────────────────────────
 // Styles
 // ─────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
+const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   wrapper: {
     gap: 5,
   },
   label: {
     fontSize: 12,
     fontWeight: fontWeights.semiBold,
-    color: colors.n700,
+    color: colors.textPrimary,
     fontFamily: fontFamilies.primary,
   },
   required: {
@@ -146,18 +115,18 @@ const styles = StyleSheet.create({
     height: 50,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.sp2,
     paddingHorizontal: 14,
     borderWidth: 1.5,
     borderRadius: radius.input,
   },
   input: {
     flex: 1,
-    fontSize: 13,
-    color: colors.n900,
+    fontSize: 14,
+    color: colors.textPrimary,
     fontFamily: fontFamilies.primary,
     fontWeight: fontWeights.regular,
-    paddingVertical: 0, // fixes height on Android
+    paddingVertical: 0,
   },
   icon: {
     alignItems: 'center',
