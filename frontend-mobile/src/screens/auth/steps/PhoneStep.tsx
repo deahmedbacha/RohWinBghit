@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable, ActivityIndicator } from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
-import { colors, shadows, radius, typography, spacing, animation as animations } from '../../../constants/theme';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import { View, StyleSheet, Animated, Easing } from 'react-native';
+import { spacing, radius, shadows, animation as animations } from '../../../constants/theme';
+import { useTheme } from '../../../context/ThemeContext';
+import { Typography, Input, Button } from '../../../components/index';
 import { useHaptics } from '../../../hooks/useHaptics';
 import { Role } from './types';
 
@@ -16,53 +17,71 @@ interface PhoneStepProps {
 const ALGERIAN_PHONE_REGEX = /^[567]\d{8}$/;
 
 const PhoneStep: React.FC<PhoneStepProps> = ({ phone, setPhone, selectedRole, onNext, isLoading }) => {
+    const { colors } = useTheme();
     const { triggerMedium, triggerSuccess, triggerLight } = useHaptics();
     const [isValid, setIsValid] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const titleOpacity = useSharedValue(0);
-    const titleTranslateY = useSharedValue(20);
-    const inputOpacity = useSharedValue(0);
-    const inputTranslateY = useSharedValue(30);
-    const buttonOpacity = useSharedValue(0);
-    const phoneIconScale = useSharedValue(0.8);
-    const phoneIconOpacity = useSharedValue(0.5);
+    const styles = useMemo(() => getStyles(colors, spacing, radius), [colors]);
+
+    // Animated values (React Native's built-in — pas de frozen object)
+    const titleOpacity = useRef(new Animated.Value(0)).current;
+    const titleTranslateY = useRef(new Animated.Value(20)).current;
+    const inputOpacity = useRef(new Animated.Value(0)).current;
+    const inputTranslateY = useRef(new Animated.Value(30)).current;
+    const buttonOpacity = useRef(new Animated.Value(0)).current;
+    const phoneIconScale = useRef(new Animated.Value(0.8)).current;
+    const phoneIconOpacity = useRef(new Animated.Value(0.5)).current;
+    const orbScale = useRef(new Animated.Value(1)).current;
 
     useEffect(() => {
         const valid = phone.length === 9 && ALGERIAN_PHONE_REGEX.test(phone);
         setIsValid(valid);
 
         if (phone.length > 0) {
-            phoneIconScale.value = withSpring(valid ? 1 : 0.8, animations.springs.gentle);
-            phoneIconOpacity.value = withTiming(valid ? 1 : 0.5, { duration: 150 });
+            Animated.parallel([
+                Animated.spring(phoneIconScale, {
+                    toValue: valid ? 1 : 0.8,
+                    useNativeDriver: true,
+                    tension: 40,
+                    friction: 7,
+                }),
+                Animated.timing(phoneIconOpacity, {
+                    toValue: valid ? 1 : 0.5,
+                    duration: 150,
+                    useNativeDriver: true,
+                }),
+            ]).start();
         }
     }, [phone]);
 
     useEffect(() => {
-        titleOpacity.value = withSpring(1, animations.springs.gentle);
-        titleTranslateY.value = withSpring(0, animations.springs.gentle);
+        // Séquence d'animation d'entrée
+        Animated.spring(titleOpacity, { toValue: 1, useNativeDriver: true, tension: 40, friction: 7 }).start();
+        Animated.spring(titleTranslateY, { toValue: 0, useNativeDriver: true, tension: 40, friction: 7 }).start();
 
-        setTimeout(() => {
-            inputOpacity.value = withSpring(1, animations.springs.gentle);
-            inputTranslateY.value = withSpring(0, animations.springs.gentle);
+        const t1 = setTimeout(() => {
+            Animated.spring(inputOpacity, { toValue: 1, useNativeDriver: true, tension: 40, friction: 7 }).start();
+            Animated.spring(inputTranslateY, { toValue: 0, useNativeDriver: true, tension: 40, friction: 7 }).start();
         }, 150);
 
-        setTimeout(() => {
-            buttonOpacity.value = withSpring(1, animations.springs.gentle);
+        const t2 = setTimeout(() => {
+            Animated.spring(buttonOpacity, { toValue: 1, useNativeDriver: true, tension: 40, friction: 7 }).start();
         }, 300);
+
+        // Orbe de fond
+        Animated.timing(orbScale, {
+            toValue: 1.1,
+            duration: 5000,
+            useNativeDriver: true,
+            easing: Easing.inOut(Easing.quad),
+        }).start();
+
+        return () => {
+            clearTimeout(t1);
+            clearTimeout(t2);
+        };
     }, []);
-
-    const titleStyle = useAnimatedStyle(() => ({ opacity: titleOpacity.value, transform: [{ translateY: titleTranslateY.value }] }));
-    const inputStyle = useAnimatedStyle(() => ({ opacity: inputOpacity.value, transform: [{ translateY: inputTranslateY.value }] }));
-    const buttonStyle = useAnimatedStyle(() => ({ opacity: buttonOpacity.value }));
-    const phoneIconStyle = useAnimatedStyle(() => ({ transform: [{ scale: phoneIconScale.value }], opacity: phoneIconOpacity.value }));
-    const orbScale = useSharedValue(1);
-
-    useEffect(() => {
-        orbScale.value = withTiming(1.1, { duration: 5000 }, (isFinished) => { /* infinite pulse could be added here if needed recursively */ });
-    }, [])
-
-    const orbStyle = useAnimatedStyle(() => ({ transform: [{ scale: orbScale.value }] }))
 
     const handlePhoneChange = useCallback((text: string) => {
         const digitsOnly = text.replace(/\D/g, '');
@@ -96,129 +115,103 @@ const PhoneStep: React.FC<PhoneStepProps> = ({ phone, setPhone, selectedRole, on
     };
 
     return (
-        <Animated.View style={[styles.container, { overflow: 'hidden' }]}>
-            {/* Background Orb (Simulated with scaling/opacity) */}
-            <Animated.View style={[styles.backgroundOrb, orbStyle]} pointerEvents="none" />
+        <Animated.View style={[styles.container, { backgroundColor: colors.background, overflow: 'hidden' }]}>
+            <Animated.View
+                style={[styles.backgroundOrb, { backgroundColor: colors.primary + '15', transform: [{ scale: orbScale }] }]}
+                pointerEvents="none"
+            />
 
-            {/* Header */}
-            <Animated.View style={[titleStyle, styles.headerContainer]}>
-                <View style={styles.badgeContainer}>
-                    <Text style={{ fontSize: 12 }}>📞</Text>
-                    <Text style={[typography.caption, styles.badgeText]}>Vérification requise</Text>
+            <Animated.View style={[styles.headerContainer, { opacity: titleOpacity, transform: [{ translateY: titleTranslateY }] }]}>
+                <View style={[styles.badgeContainer, { backgroundColor: colors.primary + '15' }]}>
+                    <Typography style={{ fontSize: 12 }}>📞</Typography>
+                    <Typography variant="caption" style={[styles.badgeText, { color: colors.primary }]}>Vérification requise</Typography>
                 </View>
-                <Text style={[typography.h1, styles.title, { fontSize: 36, letterSpacing: -0.5 }]}>Mon numéro</Text>
-                <Text style={[typography.body, styles.subtitle]}>Nous vous enverrons un code de vérification</Text>
+                <Typography variant="h1" style={[styles.title, { color: colors.textPrimary, fontSize: 36, letterSpacing: -0.5 }]}>Mon numéro</Typography>
+                <Typography variant="body" style={[styles.subtitle, { color: colors.textSecondary }]}>Nous vous enverrons un code de vérification</Typography>
             </Animated.View>
 
-            {/* Card Content */}
-            <Animated.View style={[styles.card, inputStyle]}>
-                {/* Decorative corner */}
-                <View style={styles.cardCornerDecoration} pointerEvents="none" />
+            <Animated.View style={[styles.card, { backgroundColor: colors.surface, ...shadows.md, opacity: inputOpacity, transform: [{ translateY: inputTranslateY }] }]}>
+                <View style={[styles.cardCornerDecoration, { backgroundColor: colors.primary + '10' }]} pointerEvents="none" />
 
-                <View style={styles.progressContainer}>
-                    {[...Array(9)].map((_, i) => (
-                        <View key={i} style={[styles.progressDot, { width: i < phone.length ? 20 : 8, backgroundColor: i < phone.length ? colors.primary : colors.primaryLighter }]} />
-                    ))}
-                </View>
-
-                <View style={styles.inputContainer}>
-                    <View style={styles.prefixContainer}>
-                        <Text style={styles.flag}>🇩🇿</Text>
-                        <Text style={[typography.bodyMedium, styles.prefixText]}>+213</Text>
-                    </View>
-
-                    <View style={[styles.inputWrapper, { borderColor: isValid ? colors.primary : (phone.length > 0 && !isValid ? colors.danger : colors.primaryLighter), borderWidth: 2 }]}>
-                        <TextInput
-                            style={styles.input}
-                            value={formatPhoneDisplay(phone)}
-                            onChangeText={handlePhoneChange}
-                            placeholder="5XX XX XX XX"
-                            placeholderTextColor={colors.textSecondary}
-                            keyboardType="numeric"
-                            maxLength={12}
-                            editable={!isLoading}
-                            selectionColor={colors.primary}
-                        />
-                        <Animated.View style={[styles.phoneIcon, phoneIconStyle]}>
-                            {isValid ? (
-                                <View style={styles.validCheck}><Text style={{ color: 'white', fontSize: 12, fontWeight: 'bold' }}>✓</Text></View>
-                            ) : phone.length > 0 ? (
-                                <Text style={{ fontSize: 18 }}>📞</Text>
-                            ) : (
-                                <Text style={{ fontSize: 18, opacity: 0.5 }}>📞</Text>
-                            )}
-                        </Animated.View>
-                    </View>
-                </View>
-
-                {phone.length > 0 && !isValid && (
-                    <Text style={styles.errorText}>⚠️ Le numéro doit commencer par 5, 6 ou 7 et contenir 9 chiffres</Text>
-                )}
+                <Input
+                    label="Numéro de téléphone"
+                    value={formatPhoneDisplay(phone)}
+                    onChangeText={handlePhoneChange}
+                    placeholder="5XX XX XX XX"
+                    keyboardType="numeric"
+                    state={phone.length > 0 && !isValid ? 'error' : 'default'}
+                    hint={phone.length > 0 && !isValid ? "Le numéro doit commencer par 5, 6 ou 7" : undefined}
+                    leftIcon={
+                        <View style={styles.prefixWrapper}>
+                            <Typography style={styles.flag}>🇩🇿</Typography>
+                            <Typography variant="bodyMedium" style={{ fontWeight: '700', color: colors.textPrimary }}>+213</Typography>
+                        </View>
+                    }
+                    rightIcon={
+                        isValid ? (
+                            <View style={[styles.validCheck, { backgroundColor: colors.success }]}>
+                                <Typography style={{ color: colors.white, fontSize: 12, fontWeight: 'bold' }}>✓</Typography>
+                            </View>
+                        ) : undefined
+                    }
+                    style={{ backgroundColor: colors.background }}
+                />
             </Animated.View>
 
-            {error && <Text style={[styles.errorText, { textAlign: 'center', marginTop: spacing.md }]}>{error}</Text>}
+            {error && <Typography style={[styles.errorText, { color: colors.danger, textAlign: 'center', marginTop: spacing.md }]}>{error}</Typography>}
 
-            <Animated.View style={[styles.buttonContainer, buttonStyle, { marginTop: spacing.xl }]}>
-                <Pressable
+            <Animated.View style={[styles.buttonContainer, { opacity: buttonOpacity, marginTop: spacing.xl }]}>
+                <Button
+                    label="Recevoir le code"
                     onPress={handleSubmit}
-                    disabled={!isValid || isLoading}
-                    style={({ pressed }) => [
-                        styles.button,
-                        (!isValid || isLoading) && styles.buttonDisabled,
-                        pressed && isValid && !isLoading && styles.buttonPressed,
-                    ]}
-                >
-                    {isLoading ? <ActivityIndicator color={colors.white} size="small" /> : (
-                        <Text style={[typography.bodyMedium, styles.buttonText]}>Recevoir le code →</Text>
-                    )}
-                </Pressable>
+                    loading={isLoading}
+                    disabled={!isValid}
+                    variant="primary"
+                    fullWidth
+                    style={{ height: 60, borderRadius: radius.full }}
+                />
             </Animated.View>
 
             <View style={{ flex: 1 }} />
 
-            <Animated.View style={[{ alignItems: 'center', marginBottom: spacing.md }, buttonStyle]}>
-                <View style={styles.securityBadge}>
-                    <Text style={{ fontSize: 14 }}>🛡</Text>
-                    <Text style={[typography.caption, { color: colors.textSecondary }]}>Vos données sont protégées et chiffrées</Text>
+            <Animated.View style={[{ alignItems: 'center', marginBottom: spacing.md }, { opacity: buttonOpacity }]}>
+                <View style={[styles.securityBadge, { backgroundColor: colors.borderLight }]}>
+                    <Typography style={{ fontSize: 14 }}>🛡</Typography>
+                    <Typography variant="caption" style={{ color: colors.textSecondary }}>Vos données sont protégées et chiffrées</Typography>
                 </View>
             </Animated.View>
 
-            <Animated.Text style={[typography.caption, styles.legalNote, buttonStyle]}>
-                En continuant, vous acceptez nos <Text style={styles.legalLink}>Conditions d'utilisation</Text> et notre <Text style={styles.legalLink}>Politique de confidentialité</Text>
-            </Animated.Text>
+            <Animated.View style={[styles.legalNoteContainer, { opacity: buttonOpacity }]}>
+                <Typography variant="caption" style={[styles.legalNote, { color: colors.textSecondary }]}>
+                    En continuant, vous acceptez nos{' '}
+                    <Typography style={[styles.legalLink, { color: colors.primary }]}>Conditions d'utilisation</Typography>
+                    {' '}et notre{' '}
+                    <Typography style={[styles.legalLink, { color: colors.primary }]}>Politique de confidentialité</Typography>
+                </Typography>
+            </Animated.View>
         </Animated.View>
     );
 };
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background, paddingHorizontal: spacing.xxl, paddingTop: spacing.huge },
-    backgroundOrb: { position: 'absolute', top: '10%', left: '-20%', width: 300, height: 300, borderRadius: 150, backgroundColor: colors.primary, opacity: 0.1, transform: [{ scale: 1.5 }] },
+const getStyles = (colors: any, spacing: any, radius: any) => StyleSheet.create({
+    container: { flex: 1, paddingHorizontal: spacing.xxl, paddingTop: spacing.huge },
+    backgroundOrb: { position: 'absolute', top: '10%', left: '-20%', width: 300, height: 300, borderRadius: 150 },
     headerContainer: { alignItems: 'center', marginBottom: spacing.xl, zIndex: 10 },
-    badgeContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primaryLighter, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.full, gap: spacing.xs, marginBottom: spacing.md },
-    badgeText: { color: colors.primary, fontWeight: '600' },
-    title: { color: colors.textPrimary, marginBottom: spacing.xs },
-    subtitle: { color: colors.textSecondary, marginBottom: spacing.xxs },
-    card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.xl, ...shadows.md, overflow: 'hidden', position: 'relative' },
-    cardCornerDecoration: { position: 'absolute', top: -30, right: -30, width: 80, height: 80, borderRadius: 40, backgroundColor: colors.primaryLighter, opacity: 0.5 },
-    progressContainer: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs, marginBottom: spacing.xl },
-    progressDot: { height: 4, borderRadius: 2 },
-    inputContainer: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
-    prefixContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primaryLighter, borderRadius: radius.md, paddingHorizontal: spacing.sm, height: 60, gap: spacing.xs },
+    badgeContainer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.full, gap: spacing.xs, marginBottom: spacing.md },
+    badgeText: { fontWeight: '600' },
+    title: { marginBottom: spacing.xs },
+    subtitle: { marginBottom: spacing.xxs },
+    card: { borderRadius: radius.xl, padding: spacing.xl, overflow: 'hidden', position: 'relative' },
+    cardCornerDecoration: { position: 'absolute', top: -30, right: -30, width: 80, height: 80, borderRadius: 40 },
+    prefixWrapper: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingRight: spacing.sm, borderRightWidth: 1, borderRightColor: colors.borderLight, marginRight: spacing.sm },
     flag: { fontSize: 18 },
-    prefixText: { color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
-    inputWrapper: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderRadius: radius.md, height: 60, paddingHorizontal: spacing.md },
-    input: { flex: 1, fontSize: 20, fontWeight: '600', color: colors.textPrimary, letterSpacing: 0.5 },
-    phoneIcon: { marginLeft: spacing.xs },
-    validCheck: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-    errorText: { color: colors.danger, fontSize: 12, marginTop: spacing.xs, fontWeight: '500' },
+    validCheck: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    errorText: { fontSize: 12, marginTop: spacing.xs, fontWeight: '500' },
     buttonContainer: { marginBottom: spacing.lg },
-    button: { height: 60, borderRadius: radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadows.md },
-    buttonDisabled: { backgroundColor: colors.textSecondary, elevation: 0, opacity: 0.6 },
-    buttonPressed: { transform: [{ scale: 0.97 }], opacity: 0.9, backgroundColor: colors.primaryDark },
-    buttonText: { color: colors.white, fontSize: 18, fontWeight: 'bold' },
-    securityBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primaryLighter, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.full, gap: spacing.sm },
-    legalNote: { color: colors.textSecondary, textAlign: 'center', lineHeight: 18, paddingBottom: spacing.xl },
-    legalLink: { color: colors.primary, fontWeight: '600' },
+    securityBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radius.full, gap: spacing.sm },
+    legalNoteContainer: { paddingBottom: spacing.xl },
+    legalNote: { textAlign: 'center', lineHeight: 18 },
+    legalLink: { fontWeight: '600' },
 });
 
 export default PhoneStep;

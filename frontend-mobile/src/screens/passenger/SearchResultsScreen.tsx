@@ -23,11 +23,11 @@ import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { colors as AppColors, spacing, radius, shadows } from '../../constants/theme';
+import { colors as AppColors, spacing, radius, shadows, typography, fontFamilies, fontWeights } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography } from '../../components/common/Typography';
 import { Container } from '../../components/common/Container';
-import { TripCard } from '../../components/trips/TripCard';
+import { Card, Button, TripCardV2 } from '../../components/index';
 import { ErrorState } from '../../components/common/States';
 import { tripsApi } from '../../services/api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,19 +36,7 @@ import { WILAYAS } from '../../constants/wilayas';
 
 const { width } = Dimensions.get('window');
 
-const C = {
-    bg: '#F8FAF9',
-    white: '#FFFFFF',
-    primary: '#46C96B',
-    secondary: '#D0F2DA',
-    slate: '#8E8E8E',
-    slateLight: '#8E8E8E',
-    dark: '#232323',
-    navy: '#232323',
-    border: '#D0F2DA',
-    inputBg: '#FFFFFF',
-    teal: '#46C96B',
-};
+
 
 
 // --- SKELETON LOADER ---
@@ -85,8 +73,7 @@ const SkeletonCard = ({ isDark, colors }: { isDark: boolean, colors: any }) => {
 const TripRequestCard = ({ params, onPublish, colors, isDark }: { params: any, onPublish: () => void, colors: any, isDark: boolean }) => {
 
     return (
-        <View style={[styles.requestCardContainer, { borderColor: colors.primary + '20' }]}>
-
+        <Card variant="elevated" style={{ marginTop: spacing.xl, borderRadius: radius.xxl, overflow: 'hidden' }}>
             {/* Arrière-plan Zellige subtil */}
             <Image
                 source={require('../../Image/full_page_zellige_background_image.png')}
@@ -94,31 +81,23 @@ const TripRequestCard = ({ params, onPublish, colors, isDark }: { params: any, o
                 contentFit="cover"
             />
 
-            <LinearGradient
-                colors={isDark ? ['rgba(30, 41, 59, 0.95)', 'rgba(15, 23, 42, 0.85)'] : ['rgba(255,255,255,0.95)', 'rgba(255,255,255,0.85)']}
-                style={styles.requestGradient}
-            >
-
-                <View style={[styles.requestIconContainer, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30' }]}>
-                    <View style={[styles.pulseCircle, { borderColor: colors.primary }]} />
+            <View style={{ padding: spacing.xl, alignItems: 'center' }}>
+                <View style={{ width: 80, height: 80, backgroundColor: colors.primary + '15', borderRadius: 40, justifyContent: 'center', alignItems: 'center', marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.primary + '30' }}>
                     <Megaphone size={32} color={colors.primary} style={{ transform: [{ rotate: '-15deg' }] }} />
                 </View>
 
-
-                <Typography variant="sectionTitle" style={styles.requestTitle}>
+                <Typography variant="sectionTitle" style={{ textAlign: 'center', marginBottom: spacing.xs, fontWeight: '800' }}>
                     Ouvrez la route !
                 </Typography>
 
-                <Typography variant="bodyMedium" color={colors.textSecondary} style={styles.requestSubtitle}>
+                <Typography variant="bodyMedium" color={colors.textSecondary} style={{ textAlign: 'center', marginBottom: spacing.lg, lineHeight: 22 }}>
                     Aucun conducteur ne propose ce trajet pour le moment. Publiez une demande et nous alerterons la communauté.
                 </Typography>
 
-                <View style={[styles.routeSummary, { backgroundColor: colors.background, borderColor: colors.border }]}>
-
+                <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.sm, marginBottom: spacing.xl, borderWidth: 1, backgroundColor: colors.background, borderColor: colors.border }}>
                     {(() => {
                         const fromWilaya = WILAYAS.find(w => parseInt(w.code) === params.from?.code);
                         const toWilaya = WILAYAS.find(w => parseInt(w.code) === params.to?.code);
-                        
                         const fromTitle = fromWilaya ? fromWilaya.name : (params.from?.name || "Départ");
                         const toTitle = toWilaya ? toWilaya.name : (params.to?.name || "Arrivée");
                         
@@ -136,32 +115,22 @@ const TripRequestCard = ({ params, onPublish, colors, isDark }: { params: any, o
                     })()}
                 </View>
 
-                <TouchableOpacity
-                    style={styles.publishButton}
+                <Button
+                    label="Publier une demande"
                     onPress={onPublish}
-                    activeOpacity={0.8}
-                >
-                    <LinearGradient
-                        colors={[colors.primary, '#32A855']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.publishButtonGradient}
-                    >
+                    leftIcon={<Plus size={20} color="white" />}
+                    style={{ width: '100%' }}
+                    size="lg"
+                />
 
-                        <Plus size={20} color="#FFF" />
-                        <Typography variant="bodyMedium" style={styles.publishBtnText}>Publier une demande</Typography>
-                    </LinearGradient>
-                </TouchableOpacity>
-
-                <View style={[styles.trustBadge, { opacity: 0.8 }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.md, opacity: 0.7 }}>
                     <BellRing size={12} color={colors.textSecondary} />
-                    <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '600' }}>
+                    <Typography variant="micro" color={colors.textSecondary}>
                         Gratuit • Notification instantanée
                     </Typography>
                 </View>
-
-            </LinearGradient>
-        </View>
+            </View>
+        </Card>
     );
 };
 
@@ -227,7 +196,7 @@ const SearchResultsScreen = () => {
 
                         );
                     })()}
-                    <Typography variant="micro" style={{ color: colors.textSecondary, fontWeight: '600' }}>
+                    <Typography variant="micro" style={{ color: colors.textSecondary, fontWeight: fontWeights.semiBold }}>
                         {params.date ? format(new Date(params.date), 'd MMMM yyyy', { locale: fr }) : "Aujourd'hui"}
                     </Typography>
 
@@ -238,29 +207,32 @@ const SearchResultsScreen = () => {
             <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterScroll}
-                style={styles.filterBar}
+                contentContainerStyle={{ paddingHorizontal: spacing.sp6, gap: 10, paddingBottom: 15 }}
+                style={{ marginTop: 10 }}
             >
-                <View style={[styles.filterChipActive, { backgroundColor: colors.primary }]}>
-                    <Typography variant="micro" style={{ fontWeight: '800', color: '#FFF' }}>
-                        Recommandé <Typography variant="micro" style={{ fontWeight: '500', color: 'rgba(255,255,255,0.8)' }}>{trips?.length || 0} trajets</Typography>
-                    </Typography>
-                </View>
-
-                <View style={[styles.filterChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '600' }}>
-                        Moins cher <Typography variant="micro" style={{ fontWeight: '700', color: colors.primary }}>
-                            {Math.min(...(trips || []).map((t: any) => t.pricing?.perSeat || 1000), 1200)} DA
+                <TouchableOpacity activeOpacity={0.8}>
+                    <View style={{ paddingHorizontal: spacing.sp4, paddingVertical: 10, borderRadius: radius.full, backgroundColor: colors.primary, ...shadows.md }}>
+                        <Typography variant="micro" style={{ fontWeight: '800', color: '#FFF' }}>
+                            Recommandé <Typography variant="micro" style={{ color: 'rgba(255,255,255,0.8)' }}>{trips?.length || 0} trajets</Typography>
                         </Typography>
-                    </Typography>
-                </View>
+                    </View>
+                </TouchableOpacity>
 
-                <View style={[styles.filterChip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '600' }}>
-                        Rapide <Typography variant="micro" style={{ fontWeight: '700', color: colors.primary }}>4h 20m</Typography>
-                    </Typography>
-                </View>
+                <TouchableOpacity activeOpacity={0.8}>
+                    <View style={{ paddingHorizontal: spacing.sp4, paddingVertical: 10, borderRadius: radius.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+                        <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+                            Moins cher <Typography variant="micro" style={{ fontWeight: '800', color: colors.primary }}>{Math.min(...(trips || []).map((t: any) => t.pricing?.perSeat || 1000), 1200)} DA</Typography>
+                        </Typography>
+                    </View>
+                </TouchableOpacity>
 
+                <TouchableOpacity activeOpacity={0.8}>
+                    <View style={{ paddingHorizontal: spacing.sp4, paddingVertical: 10, borderRadius: radius.full, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
+                        <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+                            Rapide <Typography variant="micro" style={{ fontWeight: '800', color: colors.primary }}>4h 20m</Typography>
+                        </Typography>
+                    </View>
+                </TouchableOpacity>
             </ScrollView>
         </View>
     );
@@ -299,13 +271,11 @@ const SearchResultsScreen = () => {
                         contentContainerStyle={styles.list}
                         showsVerticalScrollIndicator={false}
                         renderItem={({ item }) => (
-                            <TripCard
+                            <TripCardV2
                                 trip={item}
                                 onPress={() => navigation.navigate('TripDetails', { tripId: item.id })}
                                 searchFromCity={params.from?.name}
-                                // on peut aussi forcer des styles ici si besoin
                             />
-
                         )}
                         // C'est ICI que la magie opère : remplacement de l'EmptyState générique
                         ListEmptyComponent={
@@ -326,177 +296,20 @@ const SearchResultsScreen = () => {
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    headerContainer: {
-        paddingTop: 10,
-        zIndex: 100,
-    },
-
-    headerTop: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 24,
-        paddingBottom: spacing.sm,
-    },
-    headerInfo: {
-        flex: 1,
-        alignItems: 'center',
-        paddingHorizontal: spacing.sm,
-    },
-    backBtn: {
-        width: 44,
-        height: 44,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderRadius: radius.xl,
-        backgroundColor: '#F1F5F9',
-    },
-    filterBar: {
-        marginTop: 10,
-        paddingBottom: 15,
-    },
-    filterScroll: {
-        paddingHorizontal: 24,
-        gap: 10,
-    },
-    filterChip: {
-        borderWidth: 1,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: radius.full,
-    },
-
-    filterChipActive: {
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: radius.full,
-        ...shadows.md,
-    },
-
-    content: {
-        flex: 1,
-        backgroundColor: 'transparent',
-    },
-    sortBar: { paddingTop: spacing.lg, paddingBottom: spacing.sm },
-    sortScroll: { paddingHorizontal: spacing.xl, gap: spacing.sm },
-    sortTab: {
-        paddingHorizontal: spacing.xl,
-        paddingVertical: spacing.sm,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderRadius: radius.full,
-        borderWidth: 1,
-        minHeight: 36,
-    },
-    activeSortTab: {
-        ...shadows.lg,
-    },
-
+    container: { flex: 1 },
+    headerContainer: { paddingTop: 10, zIndex: 100 },
+    headerTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sp6, paddingBottom: spacing.sm },
+    headerInfo: { flex: 1, alignItems: 'center', paddingHorizontal: spacing.sm },
+    backBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: radius.xl },
+    content: { flex: 1, backgroundColor: 'transparent' },
     list: { padding: spacing.xl, paddingBottom: spacing.huge },
-
-    // --- STYLES TRIP REQUEST CARD ---
-    requestCardContainer: {
-        marginTop: spacing.xl,
-        borderRadius: radius.xxl,
-        overflow: 'hidden',
-        ...shadows.lg,
-        minHeight: 300,
-    },
-
-    requestGradient: {
-        padding: spacing.xl,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    requestIconContainer: {
-        width: 80,
-        height: 80,
-        backgroundColor: C.secondary,
-        borderRadius: 40,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: spacing.lg,
-        borderWidth: 1,
-        borderColor: C.border,
-    },
-    pulseCircle: {
-        ...StyleSheet.absoluteFillObject,
-        borderRadius: 40,
-        borderWidth: 1,
-        opacity: 0.2,
-        transform: [{ scale: 1.2 }],
-    },
-
-    requestTitle: {
-        textAlign: 'center',
-        marginBottom: spacing.xs,
-        fontWeight: '900',
-        fontSize: 24,
-        letterSpacing: -0.5,
-    },
-
-    requestSubtitle: {
-        textAlign: 'center',
-        marginBottom: spacing.lg,
-        paddingHorizontal: spacing.sm,
-        lineHeight: 22,
-        fontWeight: '600',
-    },
-    routeSummary: {
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.xs,
-        borderRadius: radius.sm,
-        marginBottom: spacing.xl,
-        borderWidth: 1,
-    },
-
-    publishButton: {
-        width: '100%',
-        height: 54,
-        borderRadius: radius.xl,
-        ...shadows.md,
-        marginBottom: spacing.lg,
-    },
-    publishButtonGradient: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: spacing.sm,
-        borderRadius: radius.xl,
-    },
-    publishBtnText: {
-        color: '#FFF',
-        fontWeight: '800',
-        fontSize: 16,
-    },
-    trustBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-    },
-
-
-    // --- STYLES SKELETON ---
-    skeletonCard: {
-        height: 140,
-        backgroundColor: 'transparent', // Will be set by SkeletonCard component based on theme
-        borderRadius: radius.xl,
-        padding: spacing.xl,
-        marginBottom: spacing.lg,
-        ...shadows.sm,
-        borderWidth: 1,
-        borderColor: 'transparent', // Will be set by SkeletonCard component based on theme
-    },
+    skeletonCard: { height: 140, borderRadius: radius.xl, padding: spacing.xl, marginBottom: spacing.lg, borderWidth: 1 },
     skeletonHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.lg },
     skeletonAvatar: { width: 40, height: 40, borderRadius: 20 },
     skeletonTextSmall: { width: 80, height: 10, marginLeft: spacing.md, borderRadius: radius.sm },
     skeletonLine: { height: 10, marginBottom: spacing.md, borderRadius: radius.sm, width: '100%' },
     skeletonFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
     skeletonTextLong: { width: 140, height: 10, borderRadius: radius.sm },
-
 });
 
 export default SearchResultsScreen;

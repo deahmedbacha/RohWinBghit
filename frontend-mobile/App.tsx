@@ -1,4 +1,4 @@
-import 'react-native-gesture-handler'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useEffect, useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -12,6 +12,7 @@ import AppNavigator from './src/navigation/AppNavigator'
 import { useAuthStore } from './src/store/authStore'
 import { usePushNotifications } from './src/hooks/usePushNotifications'
 import { ErrorBoundary } from './src/components/common/ErrorBoundary'
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
 import * as Sentry from '@sentry/react-native'
 import { ThemeProvider, useTheme } from './src/context/ThemeContext'
 
@@ -109,12 +110,16 @@ function AppContent() {
   };
 
   return (
-    <PaperProvider theme={paperTheme}>
-      <NavigationContainer linking={{ enabled: false } as any}>
-        <AppNavigator />
-        <StatusBar style={isDark ? "light" : "dark"} translucent backgroundColor="transparent" />
-      </NavigationContainer>
-    </PaperProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <BottomSheetModalProvider>
+        <PaperProvider theme={paperTheme}>
+          <NavigationContainer linking={{ enabled: false } as any}>
+            <AppNavigator />
+            <StatusBar style={isDark ? "light" : "dark"} translucent backgroundColor="transparent" />
+          </NavigationContainer>
+        </PaperProvider>
+      </BottomSheetModalProvider>
+    </GestureHandlerRootView>
   );
 }
 

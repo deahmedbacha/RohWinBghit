@@ -9,9 +9,7 @@ import {
   Animated,
   Platform,
   Keyboard,
-  ScrollView,
   SafeAreaView,
-  Modal,
   Text,
   Alert
 } from 'react-native';
@@ -30,14 +28,12 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { BlurView } from 'expo-blur';
 import BlurBox from '../../components/common/BlurBox';
-import * as Haptics from 'expo-haptics';
+import *as Haptics from 'expo-haptics';
 
-// Tes imports existants...
-import { colors as defaultColors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
-import { Typography } from '../../components/common/Typography';
-import { Button } from '../../components/common/Button';
+// DS imports
+import { Card, Button, Input, Avatar, Typography, ListItem, Modal } from '../../components/index';
+import { spacing, radius, shadows } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
-
 import { wilayasApi } from '../../services/api';
 import http from '../../services/http';
 import { WILAYAS } from '../../constants/wilayas';
@@ -52,6 +48,102 @@ const COLLAPSED_HEIGHT = Platform.OS === 'ios' ? 400 : 400;
 const EXPANDED_HEIGHT = height * 0.85;
 
 const ALGIERS: [number, number] = [3.0865, 36.7372];
+
+const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
+  container: { flex: 1, backgroundColor: D.bg },
+  floatingBackBtn: {
+    position: 'absolute', top: 50, left: 20,
+    width: 44, height: 44, borderRadius: 22, overflow: 'hidden',
+    justifyContent: 'center', alignItems: 'center', zIndex: 10,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', ...shadows.md
+  },
+  marker: { alignItems: 'center', justifyContent: 'center' },
+  bottomPanel: {
+    position: 'absolute', bottom: 120, left: 16, right: 16,
+    borderRadius: 40,
+    backgroundColor: 'transparent',
+    ...shadows.xl,
+    borderWidth: 1.5, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.8)',
+    zIndex: 99,
+  },
+  backgroundLayer: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 40,
+    overflow: 'hidden',
+  },
+  panelHandle: {
+    width: 36, height: 4, borderRadius: 2, backgroundColor: D.border,
+    alignSelf: 'center', marginTop: 12
+  },
+  panelContent: { flex: 1, padding: 22, paddingTop: 20, paddingBottom: 30 },
+  inputsWrapper: {
+    borderRadius: 24,
+    padding: 8,
+    borderWidth: 1,
+  },
+  inputsInner: { gap: 0 },
+  fieldRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12 },
+  fieldIconContainer: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center' },
+  fieldDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
+  fieldDotInner: { width: 6, height: 6, borderRadius: 3 },
+  fieldTextContent: { flex: 1, marginLeft: 12 },
+  fieldLabel: { fontWeight: '900', opacity: 0.5, letterSpacing: 1, marginBottom: 2 },
+  fieldInput: { fontSize: 17, fontWeight: '700', padding: 0 },
+  fieldValue: { fontSize: 17, fontWeight: '700' },
+  fieldSeparatorLayer: { height: 1, marginHorizontal: 40, position: 'relative', marginVertical: 4 },
+  separatorLine: { height: 1, width: '100%', opacity: 0.4 },
+  swapRoundBtn: {
+    position: 'absolute', right: -28, top: -20,
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: D.primary,
+    justifyContent: 'center', alignItems: 'center',
+    shadowColor: D.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6,
+    elevation: 4
+  },
+  resultItem: {
+    flexDirection: 'row', alignItems: 'center', paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  resultIcon: {
+    width: 40, height: 40, borderRadius: 12,
+    justifyContent: 'center', alignItems: 'center', marginRight: 14
+  },
+  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sp4 },
+  collapsedContent: { flex: 1, marginTop: 16 },
+  optionsGrid: { flexDirection: 'row', gap: 12 },
+  glassChip: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 14, borderRadius: 16,
+    borderWidth: 1,
+  },
+  chipText: { marginLeft: 10, fontWeight: '800', fontSize: 15 },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.sp2,
+  },
+  popupCard: {
+    width: '100%',
+    padding: 30,
+    borderRadius: 32,
+    alignItems: 'center',
+    ...shadows.xl,
+  },
+  counterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 10
+  },
+  roundBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.5,
+  }
+});
 
 const SearchScreen = () => {
   const navigation = useNavigation<any>();
@@ -433,7 +525,7 @@ const SearchScreen = () => {
               <Mapbox.LineLayer
                 id="routeFill"
                 style={{
-                  lineColor: D.primary,
+                  lineColor: colors.primary,
                   lineWidth: 5,
                   lineJoin: 'round',
                   lineCap: 'round',
@@ -456,8 +548,8 @@ const SearchScreen = () => {
           )}
         </Mapbox.MapView>
       ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: D.bg, justifyContent: 'center', alignItems: 'center' }]}>
-          <Typography variant="bodyMedium" style={{ marginTop: 16, color: D.text }}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
+          <Typography variant="bodyMedium" style={{ marginTop: 16, color: colors.textSecondary }}>
             {isWeb ? "Carte indisponible sur Web" : "Carte non disponible"}
           </Typography>
         </View>
@@ -471,144 +563,130 @@ const SearchScreen = () => {
 
       {/* 2. LE PANNEAU FLOTTANT */}
       <Animated.View style={[styles.bottomPanel, { height: panelHeight }]}>
-        <View style={[styles.backgroundLayer, { backgroundColor: D.surface }]}>
-          <Image
-            source={require('../../Image/full_page_zellige_background_image.png')}
-            style={{ ...StyleSheet.absoluteFillObject, opacity: D.zelligeOpacity }}
-            contentFit="cover"
-          />
-        </View>
+        <Card variant="elevated" style={StyleSheet.absoluteFill}>
+          <View style={styles.panelHandle} />
 
-        <View style={styles.panelHandle} />
-
-        <View style={styles.panelContent}>
-          {/* Inputs Groupés */}
-          <View style={[styles.inputsWrapper, { backgroundColor: D.inputBg, borderColor: D.border }]}>
-            <View style={styles.inputsInner}>
-              <TouchableOpacity style={styles.fieldRow} activeOpacity={0.7} onPress={() => handleFieldFocus('from')}>
-                <View style={styles.fieldIconContainer}>
-                  <View style={[styles.fieldDot, { borderColor: D.primary }]}>
-                    <View style={[styles.fieldDotInner, { backgroundColor: D.primary }]} />
+          <View style={styles.panelContent}>
+            {/* Inputs Groupés */}
+            <View style={[styles.inputsWrapper, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+              <View style={styles.inputsInner}>
+                <TouchableOpacity style={styles.fieldRow} activeOpacity={0.7} onPress={() => handleFieldFocus('from')}>
+                  <View style={styles.fieldIconContainer}>
+                    <View style={[styles.fieldDot, { borderColor: colors.primary }]}>
+                      <View style={[styles.fieldDotInner, { backgroundColor: colors.primary }]} />
+                    </View>
                   </View>
-                </View>
-                <View style={styles.fieldTextContent}>
-                  <Typography variant="micro" color={D.primary} style={styles.fieldLabel}>POINT DE DÉPART</Typography>
-                  {activeField === 'from' ? (
-                    <TextInput
-                      style={[styles.fieldInput, { color: D.text }]}
-                      placeholder="D'où partez-vous ?"
-                      value={searchQuery}
-                      onChangeText={setSearchQuery}
-                      autoFocus
-                      placeholderTextColor={D.muted}
-                    />
-                  ) : (
-                    <Typography variant="bodyMedium" style={[styles.fieldValue, { color: from ? D.text : D.muted }]}>
-                      {from ? from.name : "D'où partez-vous ?"}
-                    </Typography>
-                  )}
-                </View>
-              </TouchableOpacity>
+                  <View style={styles.fieldTextContent}>
+                    <Typography variant="micro" color={colors.primary} style={styles.fieldLabel}>POINT DE DÉPART</Typography>
+                    {activeField === 'from' ? (
+                      <TextInput
+                        style={[styles.fieldInput, { color: colors.textPrimary }]}
+                        placeholder="D'où partez-vous ?"
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                        autoFocus
+                        placeholderTextColor={colors.textSecondary}
+                      />
+                    ) : (
+                      <Typography variant="bodyMedium" style={[styles.fieldValue, { color: from ? colors.textPrimary : colors.textSecondary }]}>
+                        {from ? from.name : "D'où partez-vous ?"}
+                      </Typography>
+                    )}
+                  </View>
+                </TouchableOpacity>
 
-              <View style={styles.fieldSeparatorLayer}>
-                <View style={[styles.separatorLine, { backgroundColor: D.border }]} />
-                <TouchableOpacity
-                  style={styles.swapRoundBtn}
-                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); const temp = from; setFrom(to); setTo(temp); }}
-                >
-                  <ArrowUpDown size={18} color="#FFF" strokeWidth={2.5} />
+                <View style={styles.fieldSeparatorLayer}>
+                  <View style={[styles.separatorLine, { backgroundColor: colors.border }]} />
+                  <TouchableOpacity
+                    style={styles.swapRoundBtn}
+                    onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); const temp = from; setFrom(to); setTo(temp); }}
+                  >
+                    <ArrowUpDown size={18} color="#FFF" strokeWidth={2.5} />
+                  </TouchableOpacity>
+                </View>
+
+                <TouchableOpacity style={styles.fieldRow} activeOpacity={0.7} onPress={() => handleFieldFocus('to')}>
+                  <View style={styles.fieldIconContainer}>
+                    <MapPin size={22} color={colors.primary} fill={colors.primary + '20'} />
+                  </View>
+                  <View style={styles.fieldTextContent}>
+                    <Typography variant="micro" color={colors.primary} style={styles.fieldLabel}>DESTINATION</Typography>
+                    {activeField === 'to' ? (
+                      <TextInput
+                        style={[styles.fieldInput, { color: colors.textPrimary }]}
+                        placeholder="Où allez-vous ?"
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                        autoFocus
+                        placeholderTextColor={colors.textSecondary}
+                      />
+                    ) : (
+                      <Typography variant="bodyMedium" style={[styles.fieldValue, { color: to ? colors.textPrimary : colors.textSecondary }]}>
+                        {to ? to.name : "Où allez-vous ?"}
+                      </Typography>
+                    )}
+                  </View>
                 </TouchableOpacity>
               </View>
-
-              <TouchableOpacity style={styles.fieldRow} activeOpacity={0.7} onPress={() => handleFieldFocus('to')}>
-                <View style={styles.fieldIconContainer}>
-                  <MapPin size={22} color={D.primary} fill={D.primary + '20'} />
-                </View>
-                <View style={styles.fieldTextContent}>
-                  <Typography variant="micro" color={D.primary} style={styles.fieldLabel}>DESTINATION</Typography>
-                  {activeField === 'to' ? (
-                    <TextInput
-                      style={[styles.fieldInput, { color: D.text }]}
-                      placeholder="Où allez-vous ?"
-                      value={searchQuery}
-                      onChangeText={setSearchQuery}
-                      autoFocus
-                      placeholderTextColor={D.muted}
-                    />
-                  ) : (
-                    <Typography variant="bodyMedium" style={[styles.fieldValue, { color: to ? D.text : D.muted }]}>
-                      {to ? to.name : "Où allez-vous ?"}
-                    </Typography>
-                  )}
-                </View>
-              </TouchableOpacity>
             </View>
-          </View>
 
-          {/* CONTENU DYNAMIQUE */}
-          {mode === 'collapsed' ? (
-            <View style={styles.collapsedContent}>
-              <View style={styles.optionsGrid}>
-                <TouchableOpacity style={[styles.glassChip, { backgroundColor: D.inputBg, borderColor: D.border }]} onPress={() => setShowDatePicker(true)}>
-                  <Calendar size={20} color={D.primary} />
-                  <Typography variant="bodyMedium" style={[styles.chipText, { color: D.text }]}>{format(date, 'd MMM', { locale: fr })}</Typography>
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.glassChip, { backgroundColor: D.inputBg, borderColor: D.border }]} onPress={() => setSeatsModalVisible(true)}>
-                  <Users size={20} color={D.primary} />
-                  <Typography variant="bodyMedium" style={[styles.chipText, { color: D.text }]}>{seats} pers.</Typography>
-                </TouchableOpacity>
-              </View>
-              <Button
-                title="Rechercher"
-                onPress={handleSearch}
-                disabled={!from || !to}
-                leftIcon={<Search size={22} color="#FFF" strokeWidth={2.5} />}
-                size="lg"
-                style={{ marginTop: 20 }}
-              />
-            </View>
-          ) : (
-            <View style={{ flex: 1, marginTop: spacing.md }}>
-              <View style={styles.listHeader}>
-                <Typography variant="captionBold" color={D.muted}>RÉSULTATS</Typography>
-                <TouchableOpacity onPress={handleCloseSearch} style={{ padding: 4 }}>
-                  <Typography variant="captionBold" color={D.primary}>FERMER</Typography>
-                </TouchableOpacity>
-              </View>
-              {isLoadingWilayas || isFetchingPlaces ? (
-                <View style={{ marginTop: 50, alignItems: 'center' }}><Typography variant="bodyMedium" color={D.muted}>Chargement...</Typography></View>
-              ) : (
-                <FlatList
-                  data={filteredWilayas}
-                  keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
-                  keyboardShouldPersistTaps="always"
-                  showsVerticalScrollIndicator={false}
-                  style={{ flex: 1 }}
-                  contentContainerStyle={{ paddingBottom: 20 }}
-                  ListEmptyComponent={<View style={{ alignItems: 'center', marginTop: 30 }}><Typography variant="body" color={D.muted}>Aucun lieu trouvé</Typography></View>}
-                  renderItem={({ item }) => (
-                    <TouchableOpacity style={[styles.resultItem, { borderBottomColor: D.border }]} onPress={() => selectWilaya(item)}>
-                      <View style={[styles.resultIcon, { backgroundColor: item._isCurrentLocation ? D.primary + '15' : D.inputBg }]}>
-                        {item._isCurrentLocation ? (
-                          <Navigation size={18} color={D.primary} fill={D.primary} />
-                        ) : (
-                          <MapPin size={18} color={D.muted} />
-                        )}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Typography variant="bodyMedium" style={{ fontWeight: '600', color: item._isCurrentLocation ? D.primary : D.text }}>
-                          {item.name || item.name_fr}
-                        </Typography>
-                        <Typography variant="micro" color={D.muted}>{item.subtitle || `Wilaya ${item.code}`}</Typography>
-                      </View>
-                      <ChevronRight size={16} color={D.border} />
-                    </TouchableOpacity>
-                  )}
+            {/* CONTENU DYNAMIQUE */}
+            {mode === 'collapsed' ? (
+              <View style={styles.collapsedContent}>
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <TouchableOpacity style={[styles.glassChip, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]} onPress={() => setShowDatePicker(true)}>
+                    <Calendar size={20} color={colors.primary} />
+                    <Typography variant="bodyBold" style={{ marginLeft: 8 }}>{format(date, 'd MMM', { locale: fr })}</Typography>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[styles.glassChip, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]} onPress={() => setSeatsModalVisible(true)}>
+                    <Users size={20} color={colors.primary} />
+                    <Typography variant="bodyBold" style={{ marginLeft: 8 }}>{seats} pers.</Typography>
+                  </TouchableOpacity>
+                </View>
+
+                <Button
+                  label="Rechercher"
+                  onPress={handleSearch}
+                  disabled={!from || !to}
+                  leftIcon={<Search size={22} color="#FFF" strokeWidth={2.5} />}
+                  size="lg"
+                  fullWidth
+                  style={{ marginTop: 24 }}
                 />
-              )}
-            </View>
-          )}
-        </View>
+              </View>
+            ) : (
+              <View style={{ flex: 1, marginTop: spacing.md }}>
+                <View style={styles.listHeader}>
+                  <Typography variant="captionBold" color={colors.textSecondary}>RÉSULTATS</Typography>
+                  <TouchableOpacity onPress={handleCloseSearch} style={{ padding: 4 }}>
+                    <Typography variant="captionBold" color={colors.primary}>FERMER</Typography>
+                  </TouchableOpacity>
+                </View>
+                {isLoadingWilayas || isFetchingPlaces ? (
+                  <View style={{ marginTop: 50, alignItems: 'center' }}><Typography variant="bodyMedium" color={colors.textSecondary}>Chargement...</Typography></View>
+                ) : (
+                  <FlatList
+                    data={filteredWilayas}
+                    keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
+                    keyboardShouldPersistTaps="always"
+                    showsVerticalScrollIndicator={false}
+                    style={{ flex: 1 }}
+                    contentContainerStyle={{ paddingBottom: 20 }}
+                    ListEmptyComponent={<View style={{ alignItems: 'center', marginTop: 30 }}><Typography variant="body" color={colors.textSecondary}>Aucun lieu trouvé</Typography></View>}
+                    renderItem={({ item }) => (
+                      <ListItem
+                        title={item.name || item.name_fr}
+                        subtitle={item.subtitle || `Wilaya ${item.code}`}
+                        left={item._isCurrentLocation ? <Navigation size={20} color={colors.primary} /> : <MapPin size={20} color={colors.textSecondary} />}
+                        onPress={() => selectWilaya(item)}
+                      />
+                    )}
+                  />
+                )}
+              </View>
+            )}
+          </View>
+        </Card>
       </Animated.View>
 
       {/* MODALS */}
@@ -616,122 +694,25 @@ const SearchScreen = () => {
         <DateTimePicker value={date} mode="date" display="default" onChange={onDateChange} minimumDate={new Date()} />
       )}
 
-      <Modal visible={seatsModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.popupCard, { backgroundColor: D.surface }]}>
-            <Typography variant="sectionTitle" style={{ marginBottom: 20, color: D.text }}>Passagers</Typography>
-            <View style={styles.counterRow}>
-              <TouchableOpacity onPress={() => setSeats(Math.max(1, seats - 1))} style={[styles.roundBtn, { backgroundColor: D.inputBg, borderColor: D.border }]}>
-                <Minus size={20} color={D.text} />
-              </TouchableOpacity>
-              <Typography variant="hero" color={D.primary} style={{ marginHorizontal: 30 }}>{seats}</Typography>
-              <TouchableOpacity onPress={() => setSeats(Math.min(8, seats + 1))} style={[styles.roundBtn, { backgroundColor: D.inputBg, borderColor: D.border }]}>
-                <Plus size={20} color={D.text} />
-              </TouchableOpacity>
-            </View>
-            <Button title="Valider" onPress={() => setSeatsModalVisible(false)} style={{ marginTop: 30, width: '100%' }} />
-          </View>
+      <Modal
+        visible={seatsModalVisible}
+        onClose={() => setSeatsModalVisible(false)}
+        variant="dialog"
+        title="Passagers"
+      >
+        <View style={styles.counterRow}>
+          <TouchableOpacity onPress={() => setSeats(Math.max(1, seats - 1))} style={[styles.roundBtn, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <Minus size={20} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Typography variant="h1" color={colors.primary} style={{ marginHorizontal: 30 }}>{seats}</Typography>
+          <TouchableOpacity onPress={() => setSeats(Math.min(8, seats + 1))} style={[styles.roundBtn, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <Plus size={20} color={colors.textPrimary} />
+          </TouchableOpacity>
         </View>
+        <Button label="Valider" onPress={() => setSeatsModalVisible(false)} fullWidth style={{ marginTop: 30 }} />
       </Modal>
     </View>
   );
 };
-
-const getStyles = (D: any, isDark: boolean) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: D.bg },
-  floatingBackBtn: {
-    position: 'absolute', top: 50, left: 20,
-    width: 44, height: 44, borderRadius: 22, overflow: 'hidden',
-    justifyContent: 'center', alignItems: 'center', zIndex: 10,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', ...shadows.md
-  },
-  marker: { alignItems: 'center', justifyContent: 'center' },
-  bottomPanel: {
-    position: 'absolute', bottom: 120, left: 16, right: 16,
-    borderRadius: 40,
-    backgroundColor: 'transparent',
-    ...shadows.xl,
-    borderWidth: 1.5, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.8)',
-    zIndex: 99,
-  },
-  backgroundLayer: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 40,
-    overflow: 'hidden',
-  },
-  panelHandle: {
-    width: 36, height: 4, borderRadius: 2, backgroundColor: D.border,
-    alignSelf: 'center', marginTop: 12
-  },
-  panelContent: { flex: 1, padding: 22, paddingTop: 20, paddingBottom: 30 },
-  inputsWrapper: {
-    borderRadius: 24,
-    padding: 8,
-    borderWidth: 1,
-  },
-  inputsInner: { gap: 0 },
-  fieldRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12 },
-  fieldIconContainer: { width: 32, height: 32, justifyContent: 'center', alignItems: 'center' },
-  fieldDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, justifyContent: 'center', alignItems: 'center' },
-  fieldDotInner: { width: 6, height: 6, borderRadius: 3 },
-  fieldTextContent: { flex: 1, marginLeft: 12 },
-  fieldLabel: { fontWeight: '900', opacity: 0.5, letterSpacing: 1, marginBottom: 2 },
-  fieldInput: { fontSize: 17, fontWeight: '700', padding: 0 },
-  fieldValue: { fontSize: 17, fontWeight: '700' },
-  fieldSeparatorLayer: { height: 1, marginHorizontal: 40, position: 'relative', marginVertical: 4 },
-  separatorLine: { height: 1, width: '100%', opacity: 0.4 },
-  swapRoundBtn: {
-    position: 'absolute', right: -28, top: -20,
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: D.primary,
-    justifyContent: 'center', alignItems: 'center',
-    shadowColor: D.primary, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 6,
-    elevation: 4
-  },
-  resultItem: {
-    flexDirection: 'row', alignItems: 'center', paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  resultIcon: {
-    width: 40, height: 40, borderRadius: 12,
-    justifyContent: 'center', alignItems: 'center', marginRight: 14
-  },
-  listHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
-  collapsedContent: { flex: 1, marginTop: 16 },
-  optionsGrid: { flexDirection: 'row', gap: 12 },
-  glassChip: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 14, borderRadius: 16,
-    borderWidth: 1,
-  },
-  chipText: { marginLeft: 10, fontWeight: '800', fontSize: 15 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.xl,
-  },
-  popupCard: {
-    width: '100%',
-    padding: 30,
-    borderRadius: 32,
-    alignItems: 'center',
-    ...shadows.xl,
-  },
-  counterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginVertical: 10
-  },
-  roundBtn: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1.5,
-  }
-});
 
 export default SearchScreen;

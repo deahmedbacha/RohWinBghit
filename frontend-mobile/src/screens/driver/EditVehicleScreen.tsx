@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
     View,
     StyleSheet,
     TouchableOpacity,
     ScrollView,
-    TextInput,
     Alert,
     Platform,
-    Dimensions
+    StatusBar,
 } from 'react-native';
 import {
     Car,
@@ -16,40 +15,32 @@ import {
     Users,
     Tag,
     AlertCircle,
-    ChevronLeft
+    ChevronLeft,
+    Trash2,
+    Save
 } from 'lucide-react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Typography } from '../../components/common/Typography';
-import { Button } from '../../components/common/Button';
-import { colors, spacing, radius, shadows } from '../../constants/theme';
+import { 
+    Typography, 
+    Input, 
+    Button, 
+    Card,
+} from '../../components/index';
+import { spacing, shadows } from '../../constants/theme';
 import { vehiclesApi } from '../../services/api';
-import BlurBox from '../../components/common/BlurBox';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../context/ThemeContext';
-import { useMemo } from 'react';
-
-const { width } = Dimensions.get('window');
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const EditVehicleScreen = () => {
-    const { colors, isDark } = useTheme();
-    const navigation = useNavigation();
+    const { colors: C, isDark } = useTheme();
+    const insets = useSafeAreaInsets();
+    const navigation = useNavigation<any>();
     const route = useRoute<any>();
     const queryClient = useQueryClient();
     const { vehicle } = route.params || {};
-
-    const D = useMemo(() => ({
-        bg: colors.background,
-        card: colors.surface,
-        border: colors.border,
-        text: colors.textPrimary,
-        muted: colors.textSecondary,
-        primary: colors.primary,
-        glass: isDark ? 'rgba(30, 41, 59, 0.7)' : 'rgba(255, 255, 255, 0.9)',
-        inputBg: isDark ? colors.surfaceElevated : '#FFF',
-        info: colors.info || colors.primary,
-    }), [colors, isDark]);
 
     const [form, setForm] = useState({
         make: vehicle?.make || '',
@@ -90,77 +81,90 @@ const EditVehicleScreen = () => {
         updateMutation.mutate(data);
     };
 
-    const renderInput = (
-        label: string,
-        value: string,
-        onChangeText: (t: string) => void,
-        placeholder: string,
-        icon: any,
-        required = false,
-        keyboardType: any = 'default'
-    ) => {
-        const Icon = icon;
-        return (
-            <View style={styles.inputGroup}>
-                <Typography variant="micro" color={D.muted} style={styles.label}>
-                    {label.toUpperCase()} {required && <Typography color={D.primary}>*</Typography>}
-                </Typography>
-                <View style={[styles.inputWrapper, { backgroundColor: D.inputBg, borderColor: D.border }]}>
-                    <View style={[styles.iconBox, { borderRightColor: D.border }]}>
-                        <Icon size={18} color={D.primary} />
-                    </View>
-                    <TextInput
-                        style={[styles.input, { color: D.text }]}
-                        value={value}
-                        onChangeText={onChangeText}
-                        placeholder={placeholder}
-                        placeholderTextColor={D.muted}
-                        keyboardType={keyboardType}
-                    />
-                </View>
-            </View>
+    const deleteMutation = useMutation({
+        mutationFn: () => vehiclesApi.delete(vehicle.id),
+        onSuccess: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] });
+            navigation.goBack();
+        },
+        onError: (error: any) => {
+            console.error('Delete vehicle error:', error);
+            Alert.alert('Erreur', 'Impossible de supprimer le véhicule.');
+        }
+    });
+
+    const handleDelete = () => {
+        Alert.alert(
+            'Supprimer le véhicule',
+            'Êtes-vous sûr de vouloir supprimer ce véhicule ? Cette action est irréversible.',
+            [
+                { text: 'Annuler', style: 'cancel' },
+                { 
+                    text: 'Supprimer', 
+                    onPress: () => deleteMutation.mutate(),
+                    style: 'destructive'
+                }
+            ]
         );
     };
 
     return (
-        <View style={[styles.container, { backgroundColor: D.bg }]}>
-            <Image
-                source={require('../../Image/full_page_zellige_background_image.png')}
-                style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.03 : 0.05 }]}
-                contentFit="cover"
-            />
+        <View style={[styles.container, { backgroundColor: C.background }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
 
-            <View style={[styles.headerWrapper, { borderBottomColor: D.border }]}>
-                <BlurBox intensity={90} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
+            <View style={[styles.headerWrapper, { paddingTop: insets.top + 10, borderBottomColor: C.border }]}>
                 <View style={styles.header}>
-                    <TouchableOpacity style={[styles.backBtn, { backgroundColor: D.inputBg }]} onPress={() => navigation.goBack()}>
-                        <ChevronLeft size={24} color={D.primary} />
+                    <TouchableOpacity style={[styles.backBtn, { backgroundColor: C.surface }]} onPress={() => navigation.goBack()}>
+                        <ChevronLeft size={24} color={C.primary} />
                     </TouchableOpacity>
-                    <Typography variant="sectionTitle" style={{ fontWeight: '900', color: D.text }}>Modifier Véhicule</Typography>
-                    <View style={{ width: 40 }} />
+                    <Typography variant="h3" style={{ color: C.textPrimary }}>Modifier Véhicule</Typography>
+                    <TouchableOpacity style={[styles.deleteBtn, { backgroundColor: C.danger + '15' }]} onPress={handleDelete}>
+                        <Trash2 size={22} color={C.danger} />
+                    </TouchableOpacity>
                 </View>
             </View>
 
             <ScrollView
                 showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scroll}
+                contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}
                 keyboardShouldPersistTaps="handled"
             >
-                <View style={[styles.infoBox, { backgroundColor: D.primary + '15' }]}>
-                    <AlertCircle size={20} color={D.primary} />
-                    <Typography variant="caption" color={D.muted} style={{ marginLeft: 10, flex: 1 }}>
-                        Modifiez les informations de votre véhicule. Si le véhicule est déjà vérifié, la modification est bloquée.
-                    </Typography>
-                </View>
+                <Card style={styles.infoBox}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <AlertCircle size={20} color={C.primary} />
+                        <Typography variant="caption" style={{ color: C.textSecondary, marginLeft: 10, flex: 1, lineHeight: 18 }}>
+                            Modifiez les informations de votre véhicule. Si le véhicule est déjà vérifié, la modification peut être limitée.
+                        </Typography>
+                    </View>
+                </Card>
 
                 <View style={styles.formContainer}>
-                    {renderInput('Marque', form.make, (t) => setForm({ ...form, make: t }), 'Ex: Toyota', Tag, true)}
-                    {renderInput('Modèle', form.model, (t) => setForm({ ...form, model: t }), 'Ex: Corolla', Car, true)}
-                    {renderInput('Couleur', form.color, (t) => setForm({ ...form, color: t }), 'Ex: Blanc', Palette)}
+                    <Input
+                        label="Marque"
+                        value={form.make}
+                        onChangeText={(t) => setForm({ ...form, make: t })}
+                        placeholder="Ex: Toyota"
+                        leftIcon={<Tag size={18} color={C.primary} />}
+                    />
+                    <Input
+                        label="Modèle"
+                        value={form.model}
+                        onChangeText={(t) => setForm({ ...form, model: t })}
+                        placeholder="Ex: Corolla"
+                        leftIcon={<Car size={18} color={C.primary} />}
+                    />
+                    <Input
+                        label="Couleur"
+                        value={form.color}
+                        onChangeText={(t) => setForm({ ...form, color: t })}
+                        placeholder="Ex: Blanc"
+                        leftIcon={<Palette size={18} color={C.primary} />}
+                    />
 
                     <View style={styles.inputGroup}>
-                        <Typography variant="micro" color={D.muted} style={styles.label}>
-                            ÉTAT DU VÉHICULE <Typography color={D.primary}>*</Typography>
+                        <Typography variant="label" style={[styles.label, { color: C.textSecondary }]}>
+                            ÉTAT DU VÉHICULE
                         </Typography>
                         <View style={styles.conditionRow}>
                             {[
@@ -168,62 +172,76 @@ const EditVehicleScreen = () => {
                                 { id: 'bon', label: 'Bon' },
                                 { id: 'moyen', label: 'Moyen' },
                                 { id: 'mauvais', label: 'Mauvais' }
-                            ].map((item) => (
-                                <TouchableOpacity
-                                    key={item.id}
-                                    onPress={() => {
-                                        setForm({ ...form, condition: item.id });
-                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    }}
-                                    style={[
-                                        styles.conditionBtn,
-                                        { backgroundColor: D.inputBg, borderColor: D.border },
-                                        form.condition === item.id && styles.conditionBtnActive
-                                    ]}
-                                >
-                                    <Typography
-                                        variant="micro"
-                                        color={form.condition === item.id ? colors.white : D.text}
-                                        style={{ fontWeight: '700' }}
+                            ].map((item) => {
+                                const active = form.condition === item.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={item.id}
+                                        onPress={() => {
+                                            setForm({ ...form, condition: item.id });
+                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                        }}
+                                        style={[
+                                            styles.conditionBtn,
+                                            { 
+                                                backgroundColor: active ? C.primary : C.surface,
+                                                borderColor: active ? C.primary : C.border,
+                                                borderWidth: 1.5,
+                                            }
+                                        ]}
                                     >
-                                        {item.label}
-                                    </Typography>
-                                </TouchableOpacity>
-                            ))}
+                                        <Typography
+                                            variant="micro"
+                                            style={{ color: active ? "#FFF" : C.textPrimary, fontWeight: '700' }}
+                                        >
+                                            {item.label}
+                                        </Typography>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
                     </View>
 
-                    {renderInput('Plaque', form.licensePlate, (t) => setForm({ ...form, licensePlate: t }), 'Ex: 123456-116-31', Hash, true)}
+                    <Input
+                        label="Plaque"
+                        value={form.licensePlate}
+                        onChangeText={(t) => setForm({ ...form, licensePlate: t })}
+                        placeholder="Ex: 123456-116-31"
+                        leftIcon={<Hash size={18} color={C.primary} />}
+                    />
 
                     {(vehicle?.licensePlateRaw && (vehicle.licensePlateRaw !== vehicle.licensePlate || /^[0-9a-f]{10,}$/i.test(form.licensePlate))) && (
-                        <View style={[styles.debugBox, { backgroundColor: D.info + '10', borderColor: D.info + '30' }]}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                                <AlertCircle size={14} color={D.info} style={{ marginRight: 6 }} />
-                                <Typography variant="micro" color={D.info} style={{ fontWeight: '800' }}>
-                                    ÉTAT DE LA PLAQUE : SÉCURISÉE (HEX)
+                        <Card style={[styles.debugBox, { borderStyle: 'dashed', borderColor: C.info, borderWidth: 1 }]}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                                <AlertCircle size={16} color={C.info} style={{ marginRight: 8 }} />
+                                <Typography variant="micro" style={{ color: C.info, fontWeight: '800' }}>
+                                    ÉTAT DE LA PLAQUE : SÉCURISÉE
                                 </Typography>
                             </View>
-                            <Typography variant="micro" color={D.muted} style={{ marginBottom: 4 }}>
-                                Valeur actuelle dans la base :
+                            <Typography variant="micro" style={{ color: C.textSecondary, fontStyle: 'italic', lineHeight: 18 }}>
+                                💡 Ce code est la version cryptée. Pour corriger l'affichage, effacez ce code et tapez votre vraie plaque.
                             </Typography>
-                            <Typography variant="micro" color={D.primary} style={{ fontWeight: '600', letterSpacing: 1 }}>
-                                {vehicle.licensePlateRaw}
-                            </Typography>
-                            <Typography variant="micro" color={D.muted} style={{ marginTop: 8, fontStyle: 'italic', lineHeight: 16 }}>
-                                💡 Ce code est la version cryptée. Pour corriger l'affichage, effacez ce code et tapez votre vraie plaque (ex: 12345-123-31).
-                            </Typography>
-                        </View>
+                        </Card>
                     )}
 
-                    {renderInput('Places', form.seats, (t) => setForm({ ...form, seats: t.replace(/[^0-9]/g, '') }), '4', Users, true, 'numeric')}
+                    <Input
+                        label="Places"
+                        value={form.seats}
+                        onChangeText={(t) => setForm({ ...form, seats: t.replace(/[^0-9]/g, '') })}
+                        placeholder="4"
+                        leftIcon={<Users size={18} color={C.primary} />}
+                        keyboardType="numeric"
+                    />
                 </View>
 
                 <View style={styles.footer}>
                     <Button
-                        title="Enregistrer les modifications"
+                        label="Enregistrer les modifications"
                         onPress={handleSubmit}
                         loading={updateMutation.isPending}
-                        style={{ width: '100%' }}
+                        fullWidth
+                        size="lg"
+                        leftIcon={<Save size={20} color="#FFF" />}
                     />
                 </View>
             </ScrollView>
@@ -236,7 +254,6 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     headerWrapper: {
-        paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
         overflow: 'hidden',
         borderBottomWidth: 1,
@@ -249,67 +266,49 @@ const styles = StyleSheet.create({
         paddingBottom: spacing.lg,
     },
     backBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
+        width: 44,
+        height: 44,
+        borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
         ...shadows.sm,
+    },
+    deleteBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     scroll: {
         padding: spacing.xl,
     },
     infoBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 15,
-        borderRadius: 16,
-        marginBottom: 25,
-    },
-    formContainer: {
-        gap: 20,
-    },
-    inputGroup: {
-        marginBottom: 5,
-    },
-    label: {
-        fontWeight: '800',
-        letterSpacing: 1,
-        marginBottom: 10,
-        marginLeft: 4,
-    },
-    inputWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderRadius: 16,
-        borderWidth: 1,
+        padding: spacing.lg,
+        borderRadius: 20,
+        marginBottom: spacing.xl,
         ...shadows.sm,
     },
-    iconBox: {
-        width: 50,
-        height: 50,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderRightWidth: 1,
+    formContainer: {
+        gap: spacing.lg,
     },
-    input: {
-        flex: 1,
-        height: 50,
-        paddingHorizontal: 15,
-        fontSize: 15,
-        fontWeight: '600',
+    inputGroup: {
+        marginBottom: spacing.sm,
+    },
+    label: {
+        letterSpacing: 0.5,
+        marginBottom: 8,
+        marginLeft: 4,
     },
     debugBox: {
-        padding: 12,
-        borderRadius: 12,
-        marginTop: -10,
-        marginBottom: 10,
-        borderWidth: 1,
-        borderStyle: 'dashed',
+        padding: spacing.lg,
+        borderRadius: 20,
+        marginTop: -spacing.sm,
+        marginBottom: spacing.sm,
+        ...shadows.sm,
     },
     footer: {
-        marginTop: 40,
-        marginBottom: 50,
+        marginTop: spacing.xxl,
     },
     conditionRow: {
         flexDirection: 'row',
@@ -318,14 +317,9 @@ const styles = StyleSheet.create({
     },
     conditionBtn: {
         paddingVertical: 10,
-        paddingHorizontal: 14,
+        paddingHorizontal: 16,
         borderRadius: 12,
-        borderWidth: 1.5,
         ...shadows.sm,
-    },
-    conditionBtnActive: {
-        backgroundColor: colors.primary,
-        borderColor: colors.primary,
     },
 });
 

@@ -21,7 +21,11 @@ export const useWaypoints = ({ initialPrice, initialWaypoints = [], onWaypointsC
     }, [initialPrice]);
 
     const recalculatePrices = useCallback((currentWaypoints: WaypointInput[], totalTripPrice: number) => {
-        if (currentWaypoints.length === 0) return;
+        if (currentWaypoints.length === 0) {
+            setWaypoints([]);
+            if (onWaypointsChange) onWaypointsChange([]);
+            return;
+        }
 
         setIsRecalculating(true);
 
@@ -59,6 +63,8 @@ export const useWaypoints = ({ initialPrice, initialWaypoints = [], onWaypointsC
             stopOrder: waypoints.length + 1,
             stopDurationMinutes: 15,
             priceFromHere: 0, // Will be recalculated
+            latitude: cityData.latitude,
+            longitude: cityData.longitude,
         };
 
         const newWaypoints = [...waypoints, newWaypoint];

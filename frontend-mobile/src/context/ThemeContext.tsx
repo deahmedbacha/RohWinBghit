@@ -66,7 +66,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     await setThemeMode(newMode);
   };
 
-  const colors = isDark ? darkColors : lightColors;
+  const colors = React.useMemo(() => (
+    isDark ? { ...darkColors } : { ...lightColors }
+  ), [isDark]);
 
   return (
     <ThemeContext.Provider value={{ colors, isDark, themeMode, setThemeMode, toggleTheme }}>

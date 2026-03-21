@@ -409,6 +409,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 </p>
 
 
+
 ```
 rohwinbghit
 ├─ .easignore
@@ -421,6 +422,7 @@ rohwinbghit
 ├─ README.md
 ├─ backend
 │  ├─ ai-service
+│  │  ├─ .pyre_configuration
 │  │  ├─ Dockerfile
 │  │  ├─ main.py
 │  │  ├─ models
@@ -433,9 +435,11 @@ rohwinbghit
 │  │  │     │  └─ w600k_r50.onnx
 │  │  │     └─ buffalo_l.zip
 │  │  ├─ requirements.txt
-│  │  └─ services
-│  │     ├─ face_analyzer.py
-│  │     └─ liveness_detector.py
+│  │  ├─ services
+│  │  │  ├─ antispoof.py
+│  │  │  ├─ face_analyzer.py
+│  │  │  └─ liveness_detector.py
+│  │  └─ test_ai_endpoint.py
 │  ├─ check_db.js
 │  ├─ docker-compose.yml
 │  ├─ knexfile.js
@@ -459,12 +463,17 @@ rohwinbghit
 │  │  ├─ 20260228002000_create_ratings_table.js
 │  │  ├─ 20260301000000_create_trip_requests.js
 │  │  ├─ 20260307223500_add_trip_waypoints.js
-│  │  └─ 20260308010915_add_identity_verification.js
+│  │  ├─ 20260308010915_add_identity_verification.js
+│  │  ├─ 20260314120000_add_otp_and_reset_token_to_users.js
+│  │  ├─ 20260314134141_add_wallet_and_gift_cards.js
+│  │  ├─ 20260316040000_add_passenger_docs_to_users.js
+│  │  └─ 20260317164900_add_verification_v2_columns.js
 │  ├─ package-lock.json
 │  ├─ package.json
 │  ├─ seeds
 │  │  ├─ 01_wilayas.js
-│  │  └─ 02_test_data.js
+│  │  ├─ 02_test_data.js
+│  │  └─ seed_gift_cards.js
 │  ├─ src
 │  │  ├─ config
 │  │  │  ├─ database.js
@@ -557,34 +566,16 @@ rohwinbghit
 │  ├─ test_search.js
 │  └─ uploads
 │     ├─ general
-│     │  ├─ back-1773101179598-606663659.jpg
-│     │  ├─ back-1773101276216-102344651.jpg
-│     │  ├─ back-1773102432340-267043392.jpg
-│     │  ├─ back-1773102495342-12893897.jpg
-│     │  ├─ back-1773237950839-714740561.jpg
-│     │  ├─ back-1773238914258-278920292.jpg
-│     │  ├─ back-1773239433467-565565716.jpg
-│     │  ├─ back-1773244321920-124577795.jpg
-│     │  ├─ back-1773244338943-297935662.jpg
-│     │  ├─ back-1773244443974-732777885.jpg
-│     │  ├─ back-1773244570927-162003778.jpg
-│     │  ├─ back-1773244580996-579633961.jpg
-│     │  ├─ front-1773101179029-387092306.jpg
-│     │  ├─ front-1773101275920-122436491.jpg
-│     │  ├─ front-1773102432192-825542564.jpg
-│     │  ├─ front-1773102495217-217562974.jpg
-│     │  ├─ front-1773237950624-692672134.jpg
-│     │  ├─ front-1773238914187-910667563.jpg
-│     │  ├─ front-1773239433411-566343002.jpg
-│     │  ├─ front-1773244321867-694606162.jpg
-│     │  ├─ front-1773244338894-259967373.jpg
-│     │  ├─ front-1773244443917-409743768.jpg
-│     │  ├─ front-1773244570866-40152437.jpg
-│     │  ├─ front-1773244580138-83297891.jpg
-│     │  └─ selfie-1773237983448-679080117.jpg
-│     └─ vehicles
-│        ├─ vehicle-1770826050420-319347981.jpeg
-│        └─ vehicle-1770844731441-69507039.jpeg
+│     ├─ vehicles
+│     │  ├─ vehicle-1770826050420-319347981.jpeg
+│     │  └─ vehicle-1770844731441-69507039.jpeg
+│     └─ verifications
+│        ├─ cin_recto-1773768982923-431993802.jpg
+│        ├─ cin_recto-1773773435085-585177797.jpg
+│        ├─ cin_verso-1773768983284-611564606.jpg
+│        ├─ cin_verso-1773773435832-560807245.jpg
+│        ├─ liveness_video-1773768983697-144521933.mp4
+│        └─ liveness_video-1773773436466-293156423.mp4
 ├─ frontend-mobile
 │  ├─ .easignore
 │  ├─ .npmrc
@@ -597,6 +588,7 @@ rohwinbghit
 │  │  │  │  │  ├─ md5-checksums.bin
 │  │  │  │  │  └─ sha1-checksums.bin
 │  │  │  │  ├─ executionHistory
+│  │  │  │  │  ├─ executionHistory.bin
 │  │  │  │  │  └─ executionHistory.lock
 │  │  │  │  ├─ expanded
 │  │  │  │  ├─ fileChanges
@@ -609,12 +601,272 @@ rohwinbghit
 │  │  │  │  └─ vcsMetadata
 │  │  │  ├─ buildOutputCleanup
 │  │  │  │  ├─ buildOutputCleanup.lock
-│  │  │  │  └─ cache.properties
+│  │  │  │  ├─ cache.properties
+│  │  │  │  └─ outputFiles.bin
 │  │  │  ├─ noVersion
 │  │  │  │  └─ buildLogic.lock
 │  │  │  └─ vcs-1
 │  │  │     └─ gc.properties
 │  │  ├─ app
+│  │  │  ├─ .cxx
+│  │  │  │  ├─ Debug
+│  │  │  │  │  └─ 732v7111
+│  │  │  │  │     ├─ arm64-v8a
+│  │  │  │  │     │  ├─ .cmake
+│  │  │  │  │     │  │  └─ api
+│  │  │  │  │     │  │     └─ v1
+│  │  │  │  │     │  │        ├─ query
+│  │  │  │  │     │  │        │  └─ client-agp
+│  │  │  │  │     │  │        │     ├─ cache-v2
+│  │  │  │  │     │  │        │     ├─ cmakeFiles-v1
+│  │  │  │  │     │  │        │     └─ codemodel-v2
+│  │  │  │  │     │  │        └─ reply
+│  │  │  │  │     │  │           ├─ cache-v2-4cb895d074763f77b337.json
+│  │  │  │  │     │  │           ├─ cmakeFiles-v1-a8c30213e02e488b2f02.json
+│  │  │  │  │     │  │           ├─ codemodel-v2-35d3c23298ee23f213f6.json
+│  │  │  │  │     │  │           ├─ directory-.-Debug-f5ebdc15457944623624.json
+│  │  │  │  │     │  │           ├─ directory-RNDateTimePickerCGen_autolinked_build-Debug-a32e53912b2d8ce183c6.json
+│  │  │  │  │     │  │           ├─ directory-RNSentrySpec_autolinked_build-Debug-69d866a841b055707f45.json
+│  │  │  │  │     │  │           ├─ directory-RNVectorIconsSpec_autolinked_build-Debug-51f5462cb0a862992fda.json
+│  │  │  │  │     │  │           ├─ directory-lottiereactnative_autolinked_build-Debug-52ce84b9df68da34f37e.json
+│  │  │  │  │     │  │           ├─ directory-rnasyncstorage_autolinked_build-Debug-c5c34f155914c576c873.json
+│  │  │  │  │     │  │           ├─ directory-rngesturehandler_codegen_autolinked_build-Debug-fa7414091176092d7142.json
+│  │  │  │  │     │  │           ├─ directory-rnmapbox_maps_specs_autolinked_build-Debug-f7661e7c563ae932324c.json
+│  │  │  │  │     │  │           ├─ directory-rnreanimated_autolinked_build-Debug-4889dd3fbbc04204566e.json
+│  │  │  │  │     │  │           ├─ directory-rnscreens_autolinked_build-Debug-2eec5e02c9b2a39a1bb4.json
+│  │  │  │  │     │  │           ├─ directory-rnsvg_autolinked_build-Debug-158221b2ec72774187d7.json
+│  │  │  │  │     │  │           ├─ directory-rnworklets_autolinked_build-Debug-c1f76b10889e27aa0c20.json
+│  │  │  │  │     │  │           ├─ directory-safeareacontext_autolinked_build-Debug-4898b8768985f3303fa2.json
+│  │  │  │  │     │  │           ├─ index-2026-03-17T21-09-04-0769.json
+│  │  │  │  │     │  │           ├─ target-appmodules-Debug-c0b59b6ef6ca8c5f3c03.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_RNDateTimePickerCGen-Debug-a0e89b538b295e32365f.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_RNSentrySpec-Debug-a8e2ced8017421730214.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_RNVectorIconsSpec-Debug-99769c3a14048ad75f73.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_lottiereactnative-Debug-ae21cfb45fe56ebf1c2d.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnasyncstorage-Debug-6c22b9ee836703320689.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rngesturehandler_codegen-Debug-c4def032d681d283ca18.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnmapbox_maps_specs-Debug-4eece3c3c29e0394f11c.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnreanimated-Debug-1f9eafe459d395007131.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnscreens-Debug-b8e4f587b2cda0e24102.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnsvg-Debug-4b078e93d91cc46ac485.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnworklets-Debug-79a613edaa74ee33121f.json
+│  │  │  │  │     │  │           └─ target-react_codegen_safeareacontext-Debug-45272131cacccd93a801.json
+│  │  │  │  │     │  ├─ .ninja_deps
+│  │  │  │  │     │  ├─ .ninja_log
+│  │  │  │  │     │  ├─ CMakeCache.txt
+│  │  │  │  │     │  ├─ CMakeFiles
+│  │  │  │  │     │  │  ├─ 3.22.1-g37088a8
+│  │  │  │  │     │  │  │  ├─ CMakeCCompiler.cmake
+│  │  │  │  │     │  │  │  ├─ CMakeCXXCompiler.cmake
+│  │  │  │  │     │  │  │  ├─ CMakeDetermineCompilerABI_C.bin
+│  │  │  │  │     │  │  │  ├─ CMakeDetermineCompilerABI_CXX.bin
+│  │  │  │  │     │  │  │  ├─ CMakeSystem.cmake
+│  │  │  │  │     │  │  │  ├─ CompilerIdC
+│  │  │  │  │     │  │  │  │  ├─ CMakeCCompilerId.c
+│  │  │  │  │     │  │  │  │  ├─ CMakeCCompilerId.o
+│  │  │  │  │     │  │  │  │  └─ tmp
+│  │  │  │  │     │  │  │  └─ CompilerIdCXX
+│  │  │  │  │     │  │  │     ├─ CMakeCXXCompilerId.cpp
+│  │  │  │  │     │  │  │     ├─ CMakeCXXCompilerId.o
+│  │  │  │  │     │  │  │     └─ tmp
+│  │  │  │  │     │  │  ├─ CMakeTmp
+│  │  │  │  │     │  │  ├─ TargetDirectories.txt
+│  │  │  │  │     │  │  ├─ VerifyGlobs.cmake
+│  │  │  │  │     │  │  ├─ _CMakeLTOTest-CXX
+│  │  │  │  │     │  │  │  ├─ bin
+│  │  │  │  │     │  │  │  │  ├─ .ninja_deps
+│  │  │  │  │     │  │  │  │  ├─ .ninja_log
+│  │  │  │  │     │  │  │  │  ├─ CMakeCache.txt
+│  │  │  │  │     │  │  │  │  ├─ CMakeFiles
+│  │  │  │  │     │  │  │  │  │  ├─ TargetDirectories.txt
+│  │  │  │  │     │  │  │  │  │  ├─ boo.dir
+│  │  │  │  │     │  │  │  │  │  │  └─ main.cpp.o
+│  │  │  │  │     │  │  │  │  │  ├─ cmake.check_cache
+│  │  │  │  │     │  │  │  │  │  ├─ foo.dir
+│  │  │  │  │     │  │  │  │  │  │  └─ foo.cpp.o
+│  │  │  │  │     │  │  │  │  │  └─ rules.ninja
+│  │  │  │  │     │  │  │  │  ├─ build.ninja
+│  │  │  │  │     │  │  │  │  ├─ cmake_install.cmake
+│  │  │  │  │     │  │  │  │  └─ libfoo.a
+│  │  │  │  │     │  │  │  └─ src
+│  │  │  │  │     │  │  │     ├─ CMakeLists.txt
+│  │  │  │  │     │  │  │     ├─ foo.cpp
+│  │  │  │  │     │  │  │     └─ main.cpp
+│  │  │  │  │     │  │  ├─ appmodules.dir
+│  │  │  │  │     │  │  │  ├─ OnLoad.cpp.o
+│  │  │  │  │     │  │  │  └─ Users
+│  │  │  │  │     │  │  │     └─ mohamed
+│  │  │  │  │     │  │  │        └─ rohwinbghit
+│  │  │  │  │     │  │  │           └─ frontend-mobile
+│  │  │  │  │     │  │  │              └─ android
+│  │  │  │  │     │  │  │                 └─ app
+│  │  │  │  │     │  │  ├─ cmake.check_cache
+│  │  │  │  │     │  │  ├─ cmake.verify_globs
+│  │  │  │  │     │  │  └─ rules.ninja
+│  │  │  │  │     │  ├─ additional_project_files.txt
+│  │  │  │  │     │  ├─ android_gradle_build.json
+│  │  │  │  │     │  ├─ android_gradle_build_mini.json
+│  │  │  │  │     │  ├─ build.ninja
+│  │  │  │  │     │  ├─ build_file_index.txt
+│  │  │  │  │     │  ├─ cmake_install.cmake
+│  │  │  │  │     │  ├─ compile_commands.json
+│  │  │  │  │     │  ├─ compile_commands.json.bin
+│  │  │  │  │     │  ├─ configure_fingerprint.bin
+│  │  │  │  │     │  ├─ metadata_generation_command.txt
+│  │  │  │  │     │  ├─ prefab_config.json
+│  │  │  │  │     │  └─ symbol_folder_index.txt
+│  │  │  │  │     ├─ armeabi-v7a
+│  │  │  │  │     │  ├─ .cmake
+│  │  │  │  │     │  │  └─ api
+│  │  │  │  │     │  │     └─ v1
+│  │  │  │  │     │  │        ├─ query
+│  │  │  │  │     │  │        │  └─ client-agp
+│  │  │  │  │     │  │        │     ├─ cache-v2
+│  │  │  │  │     │  │        │     ├─ cmakeFiles-v1
+│  │  │  │  │     │  │        │     └─ codemodel-v2
+│  │  │  │  │     │  │        └─ reply
+│  │  │  │  │     │  │           ├─ cache-v2-19b2eae39ee9303a7e34.json
+│  │  │  │  │     │  │           ├─ cmakeFiles-v1-c247f36826b151809a2d.json
+│  │  │  │  │     │  │           ├─ codemodel-v2-d027f12f7005a5b1d46d.json
+│  │  │  │  │     │  │           ├─ directory-.-Debug-f5ebdc15457944623624.json
+│  │  │  │  │     │  │           ├─ directory-RNDateTimePickerCGen_autolinked_build-Debug-a32e53912b2d8ce183c6.json
+│  │  │  │  │     │  │           ├─ directory-RNSentrySpec_autolinked_build-Debug-69d866a841b055707f45.json
+│  │  │  │  │     │  │           ├─ directory-RNVectorIconsSpec_autolinked_build-Debug-51f5462cb0a862992fda.json
+│  │  │  │  │     │  │           ├─ directory-lottiereactnative_autolinked_build-Debug-52ce84b9df68da34f37e.json
+│  │  │  │  │     │  │           ├─ directory-rnasyncstorage_autolinked_build-Debug-c5c34f155914c576c873.json
+│  │  │  │  │     │  │           ├─ directory-rngesturehandler_codegen_autolinked_build-Debug-fa7414091176092d7142.json
+│  │  │  │  │     │  │           ├─ directory-rnmapbox_maps_specs_autolinked_build-Debug-f7661e7c563ae932324c.json
+│  │  │  │  │     │  │           ├─ directory-rnreanimated_autolinked_build-Debug-4889dd3fbbc04204566e.json
+│  │  │  │  │     │  │           ├─ directory-rnscreens_autolinked_build-Debug-2eec5e02c9b2a39a1bb4.json
+│  │  │  │  │     │  │           ├─ directory-rnsvg_autolinked_build-Debug-158221b2ec72774187d7.json
+│  │  │  │  │     │  │           ├─ directory-rnworklets_autolinked_build-Debug-c1f76b10889e27aa0c20.json
+│  │  │  │  │     │  │           ├─ directory-safeareacontext_autolinked_build-Debug-4898b8768985f3303fa2.json
+│  │  │  │  │     │  │           ├─ index-2026-03-17T21-09-07-0870.json
+│  │  │  │  │     │  │           ├─ target-appmodules-Debug-1a583c5c7c6247cbd493.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_RNDateTimePickerCGen-Debug-a6e5d5dd78832ba7b69a.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_RNSentrySpec-Debug-f3ca6bdcdc5f1287c287.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_RNVectorIconsSpec-Debug-f5641feee480efdf110e.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_lottiereactnative-Debug-5b0409157d7e21414b6d.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnasyncstorage-Debug-2a0fba45952a6f2d35f4.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rngesturehandler_codegen-Debug-ffb089b6bcde4b03095d.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnmapbox_maps_specs-Debug-56af018e3b9d894f366e.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnreanimated-Debug-332e2a9817e20a857616.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnscreens-Debug-1ea229e1591f083142a4.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnsvg-Debug-5d219ce40be0ebc10a81.json
+│  │  │  │  │     │  │           ├─ target-react_codegen_rnworklets-Debug-1229f62360adca06df4a.json
+│  │  │  │  │     │  │           └─ target-react_codegen_safeareacontext-Debug-c254472dad94fda082a2.json
+│  │  │  │  │     │  ├─ .ninja_deps
+│  │  │  │  │     │  ├─ .ninja_log
+│  │  │  │  │     │  ├─ CMakeCache.txt
+│  │  │  │  │     │  ├─ CMakeFiles
+│  │  │  │  │     │  │  ├─ 3.22.1-g37088a8
+│  │  │  │  │     │  │  │  ├─ CMakeCCompiler.cmake
+│  │  │  │  │     │  │  │  ├─ CMakeCXXCompiler.cmake
+│  │  │  │  │     │  │  │  ├─ CMakeDetermineCompilerABI_C.bin
+│  │  │  │  │     │  │  │  ├─ CMakeDetermineCompilerABI_CXX.bin
+│  │  │  │  │     │  │  │  ├─ CMakeSystem.cmake
+│  │  │  │  │     │  │  │  ├─ CompilerIdC
+│  │  │  │  │     │  │  │  │  ├─ CMakeCCompilerId.c
+│  │  │  │  │     │  │  │  │  ├─ CMakeCCompilerId.o
+│  │  │  │  │     │  │  │  │  └─ tmp
+│  │  │  │  │     │  │  │  └─ CompilerIdCXX
+│  │  │  │  │     │  │  │     ├─ CMakeCXXCompilerId.cpp
+│  │  │  │  │     │  │  │     ├─ CMakeCXXCompilerId.o
+│  │  │  │  │     │  │  │     └─ tmp
+│  │  │  │  │     │  │  ├─ CMakeTmp
+│  │  │  │  │     │  │  ├─ TargetDirectories.txt
+│  │  │  │  │     │  │  ├─ VerifyGlobs.cmake
+│  │  │  │  │     │  │  ├─ _CMakeLTOTest-CXX
+│  │  │  │  │     │  │  │  ├─ bin
+│  │  │  │  │     │  │  │  │  ├─ .ninja_deps
+│  │  │  │  │     │  │  │  │  ├─ .ninja_log
+│  │  │  │  │     │  │  │  │  ├─ CMakeCache.txt
+│  │  │  │  │     │  │  │  │  ├─ CMakeFiles
+│  │  │  │  │     │  │  │  │  │  ├─ TargetDirectories.txt
+│  │  │  │  │     │  │  │  │  │  ├─ boo.dir
+│  │  │  │  │     │  │  │  │  │  │  └─ main.cpp.o
+│  │  │  │  │     │  │  │  │  │  ├─ cmake.check_cache
+│  │  │  │  │     │  │  │  │  │  ├─ foo.dir
+│  │  │  │  │     │  │  │  │  │  │  └─ foo.cpp.o
+│  │  │  │  │     │  │  │  │  │  └─ rules.ninja
+│  │  │  │  │     │  │  │  │  ├─ build.ninja
+│  │  │  │  │     │  │  │  │  ├─ cmake_install.cmake
+│  │  │  │  │     │  │  │  │  └─ libfoo.a
+│  │  │  │  │     │  │  │  └─ src
+│  │  │  │  │     │  │  │     ├─ CMakeLists.txt
+│  │  │  │  │     │  │  │     ├─ foo.cpp
+│  │  │  │  │     │  │  │     └─ main.cpp
+│  │  │  │  │     │  │  ├─ appmodules.dir
+│  │  │  │  │     │  │  │  ├─ OnLoad.cpp.o
+│  │  │  │  │     │  │  │  └─ Users
+│  │  │  │  │     │  │  │     └─ mohamed
+│  │  │  │  │     │  │  │        └─ rohwinbghit
+│  │  │  │  │     │  │  │           └─ frontend-mobile
+│  │  │  │  │     │  │  │              └─ android
+│  │  │  │  │     │  │  │                 └─ app
+│  │  │  │  │     │  │  ├─ cmake.check_cache
+│  │  │  │  │     │  │  ├─ cmake.verify_globs
+│  │  │  │  │     │  │  └─ rules.ninja
+│  │  │  │  │     │  ├─ additional_project_files.txt
+│  │  │  │  │     │  ├─ android_gradle_build.json
+│  │  │  │  │     │  ├─ android_gradle_build_mini.json
+│  │  │  │  │     │  ├─ build.ninja
+│  │  │  │  │     │  ├─ build_file_index.txt
+│  │  │  │  │     │  ├─ cmake_install.cmake
+│  │  │  │  │     │  ├─ compile_commands.json
+│  │  │  │  │     │  ├─ compile_commands.json.bin
+│  │  │  │  │     │  ├─ configure_fingerprint.bin
+│  │  │  │  │     │  ├─ metadata_generation_command.txt
+│  │  │  │  │     │  ├─ prefab_config.json
+│  │  │  │  │     │  └─ symbol_folder_index.txt
+│  │  │  │  │     ├─ hash_key.txt
+│  │  │  │  │     └─ prefab
+│  │  │  │  │        ├─ arm64-v8a
+│  │  │  │  │        │  └─ prefab
+│  │  │  │  │        │     └─ lib
+│  │  │  │  │        │        └─ aarch64-linux-android
+│  │  │  │  │        │           └─ cmake
+│  │  │  │  │        │              ├─ ReactAndroid
+│  │  │  │  │        │              │  ├─ ReactAndroidConfig.cmake
+│  │  │  │  │        │              │  └─ ReactAndroidConfigVersion.cmake
+│  │  │  │  │        │              ├─ fbjni
+│  │  │  │  │        │              │  ├─ fbjniConfig.cmake
+│  │  │  │  │        │              │  └─ fbjniConfigVersion.cmake
+│  │  │  │  │        │              ├─ hermes-engine
+│  │  │  │  │        │              │  ├─ hermes-engineConfig.cmake
+│  │  │  │  │        │              │  └─ hermes-engineConfigVersion.cmake
+│  │  │  │  │        │              ├─ react-native-reanimated
+│  │  │  │  │        │              │  ├─ react-native-reanimatedConfig.cmake
+│  │  │  │  │        │              │  └─ react-native-reanimatedConfigVersion.cmake
+│  │  │  │  │        │              └─ react-native-worklets
+│  │  │  │  │        │                 ├─ react-native-workletsConfig.cmake
+│  │  │  │  │        │                 └─ react-native-workletsConfigVersion.cmake
+│  │  │  │  │        └─ armeabi-v7a
+│  │  │  │  │           └─ prefab
+│  │  │  │  │              └─ lib
+│  │  │  │  │                 └─ arm-linux-androideabi
+│  │  │  │  │                    └─ cmake
+│  │  │  │  │                       ├─ ReactAndroid
+│  │  │  │  │                       │  ├─ ReactAndroidConfig.cmake
+│  │  │  │  │                       │  └─ ReactAndroidConfigVersion.cmake
+│  │  │  │  │                       ├─ fbjni
+│  │  │  │  │                       │  ├─ fbjniConfig.cmake
+│  │  │  │  │                       │  └─ fbjniConfigVersion.cmake
+│  │  │  │  │                       ├─ hermes-engine
+│  │  │  │  │                       │  ├─ hermes-engineConfig.cmake
+│  │  │  │  │                       │  └─ hermes-engineConfigVersion.cmake
+│  │  │  │  │                       ├─ react-native-reanimated
+│  │  │  │  │                       │  ├─ react-native-reanimatedConfig.cmake
+│  │  │  │  │                       │  └─ react-native-reanimatedConfigVersion.cmake
+│  │  │  │  │                       └─ react-native-worklets
+│  │  │  │  │                          ├─ react-native-workletsConfig.cmake
+│  │  │  │  │                          └─ react-native-workletsConfigVersion.cmake
+│  │  │  │  └─ tools
+│  │  │  │     └─ debug
+│  │  │  │        ├─ arm64-v8a
+│  │  │  │        │  └─ compile_commands.json
+│  │  │  │        └─ armeabi-v7a
+│  │  │  │           └─ compile_commands.json
 │  │  │  ├─ build.gradle
 │  │  │  ├─ debug.keystore
 │  │  │  ├─ proguard-rules.pro
@@ -682,23 +934,58 @@ rohwinbghit
 │  │  ├─ gradle.properties
 │  │  ├─ gradlew
 │  │  ├─ gradlew.bat
-│  │  ├─ local.properties
 │  │  ├─ sentry.properties
 │  │  └─ settings.gradle
 │  ├─ app.json
 │  ├─ assets
-│  │  ├─ adaptive-icon.jpg
 │  │  ├─ adaptive-icon.png
+│  │  ├─ app_icon_premium.png
+│  │  ├─ brand
+│  │  │  └─ app_icon.png
 │  │  ├─ favicon.png
-│  │  ├─ icon.jpg
 │  │  ├─ icon.png
-│  │  ├─ splash-icon.jpg
 │  │  └─ splash-icon.png
 │  ├─ babel.config.js
+│  ├─ design-system.html
 │  ├─ eas.json
+│  ├─ ios
+│  │  ├─ Podfile
+│  │  ├─ Podfile.properties.json
+│  │  ├─ RohWinBghit
+│  │  │  ├─ AppDelegate.swift
+│  │  │  ├─ Images.xcassets
+│  │  │  │  ├─ AppIcon.appiconset
+│  │  │  │  │  ├─ App-Icon-1024x1024@1x.png
+│  │  │  │  │  └─ Contents.json
+│  │  │  │  ├─ Contents.json
+│  │  │  │  ├─ SplashScreenBackground.colorset
+│  │  │  │  │  └─ Contents.json
+│  │  │  │  └─ SplashScreenLegacy.imageset
+│  │  │  │     ├─ Contents.json
+│  │  │  │     ├─ image.png
+│  │  │  │     ├─ image@2x.png
+│  │  │  │     └─ image@3x.png
+│  │  │  ├─ Info.plist
+│  │  │  ├─ RohWinBghit-Bridging-Header.h
+│  │  │  ├─ RohWinBghit.entitlements
+│  │  │  ├─ SplashScreen.storyboard
+│  │  │  └─ Supporting
+│  │  │     └─ Expo.plist
+│  │  ├─ RohWinBghit.xcodeproj
+│  │  │  ├─ project.pbxproj
+│  │  │  ├─ project.xcworkspace
+│  │  │  │  ├─ contents.xcworkspacedata
+│  │  │  │  └─ xcshareddata
+│  │  │  │     └─ IDEWorkspaceChecks.plist
+│  │  │  └─ xcshareddata
+│  │  │     └─ xcschemes
+│  │  │        └─ RohWinBghit.xcscheme
+│  │  └─ sentry.properties
 │  ├─ metro.config.js
 │  ├─ package-lock.json
 │  ├─ package.json
+│  ├─ plugins
+│  │  └─ withMapboxGradle.js
 │  ├─ src
 │  │  ├─ App.tsx
 │  │  ├─ Image
@@ -719,6 +1006,9 @@ rohwinbghit
 │  │  │     ├─ user.png
 │  │  │     └─ vehicles.png
 │  │  ├─ components
+│  │  │  ├─ LivenessRecorder.tsx
+│  │  │  ├─ cards
+│  │  │  │  └─ TripCardV2.tsx
 │  │  │  ├─ common
 │  │  │  │  ├─ BlurBox.tsx
 │  │  │  │  ├─ Button.tsx
@@ -731,16 +1021,29 @@ rohwinbghit
 │  │  │  │  ├─ RatingModal.tsx
 │  │  │  │  ├─ States.tsx
 │  │  │  │  └─ Typography.tsx
+│  │  │  ├─ datetime
+│  │  │  │  ├─ CalendarPicker.tsx
+│  │  │  │  └─ TimePicker.tsx
+│  │  │  ├─ index.ts
+│  │  │  ├─ navigation
+│  │  │  │  └─ BottomNav.tsx
 │  │  │  ├─ shared
 │  │  │  │  ├─ VerificationBanner.tsx
 │  │  │  │  └─ VerificationModal.tsx
-│  │  │  └─ trips
-│  │  │     └─ TripCard.tsx
+│  │  │  ├─ trips
+│  │  │  │  └─ TripCard.tsx
+│  │  │  └─ ui
+│  │  │     ├─ Button.tsx
+│  │  │     ├─ Card.tsx
+│  │  │     ├─ Input.tsx
+│  │  │     └─ Modal.tsx
 │  │  ├─ constants
 │  │  │  ├─ config.ts
 │  │  │  ├─ fonts.ts
 │  │  │  ├─ theme.ts
 │  │  │  └─ wilayas.ts
+│  │  ├─ context
+│  │  │  └─ ThemeContext.tsx
 │  │  ├─ data
 │  │  │  └─ algerianCities.ts
 │  │  ├─ hooks
@@ -753,12 +1056,15 @@ rohwinbghit
 │  │  │  ├─ useRideMatching.ts
 │  │  │  ├─ useSocket.ts
 │  │  │  ├─ useVerification.ts
+│  │  │  ├─ useVerificationV2.ts
 │  │  │  ├─ useWaypoints.ts
 │  │  │  └─ useWebSocket.ts
 │  │  ├─ navigation
 │  │  │  ├─ AppNavigator.tsx
 │  │  │  ├─ AuthStack.tsx
+│  │  │  ├─ DriverStack.tsx
 │  │  │  ├─ DriverTabs.tsx
+│  │  │  ├─ PassengerStack.tsx
 │  │  │  ├─ PassengerTabs.tsx
 │  │  │  └─ VerificationStack.tsx
 │  │  ├─ screens
@@ -801,11 +1107,13 @@ rohwinbghit
 │  │  │  │  ├─ SearchScreen.tsx
 │  │  │  │  ├─ TicketScreen.tsx
 │  │  │  │  ├─ TripDetailsScreen.tsx
-│  │  │  │  ├─ TripsScreen.tsx
-│  │  │  │  └─ VoyageSearchScreen.tsx
+│  │  │  │  └─ TripsScreen.tsx
 │  │  │  └─ verification
 │  │  │     ├─ FaceCaptureScreen.tsx
+│  │  │     ├─ FaceCaptureScreen.tsx.bak
 │  │  │     ├─ IDCardCaptureScreen.tsx
+│  │  │     ├─ IDCardCaptureScreen.tsx.bak
+│  │  │     ├─ LivenessCaptureScreen.tsx
 │  │  │     ├─ VerificationIntroScreen.tsx
 │  │  │     ├─ VerificationPendingScreen.tsx
 │  │  │     └─ VerificationRejectedScreen.tsx
@@ -824,118 +1132,131 @@ rohwinbghit
 │  │  │  ├─ authStore.ts
 │  │  │  ├─ rideStore.ts
 │  │  │  └─ userStore.ts
+│  │  ├─ theme
+│  │  │  ├─ colors.ts
+│  │  │  ├─ index.ts
+│  │  │  ├─ radius.ts
+│  │  │  ├─ shadows.ts
+│  │  │  ├─ spacing.ts
+│  │  │  └─ typography.ts
 │  │  ├─ types
 │  │  │  └─ index.ts
 │  │  └─ utils
-│  │     └─ date.ts
+│  │     ├─ date.ts
+│  │     └─ extractWilaya.ts
 │  ├─ tsconfig.json
 │  └─ web
 │     └─ index.html
-└─ frontend-web
-   ├─ index.html
-   ├─ package-lock.json
-   ├─ package.json
-   ├─ postcss.config.js
-   ├─ src
-   │  ├─ App.tsx
-   │  ├─ Image
-   │  │  ├─ .localized
-   │  │  ├─ full_page_zellige_background_image.png
-   │  │  └─ maqam_echahid_zellige_pattern.png
-   │  ├─ components
-   │  │  ├─ admin
-   │  │  │  └─ AdminComponents.tsx
-   │  │  ├─ chat
-   │  │  │  └─ ChatInterface.tsx
-   │  │  ├─ common
-   │  │  │  ├─ Avatar.tsx
-   │  │  │  ├─ Badge.tsx
-   │  │  │  ├─ Button.tsx
-   │  │  │  ├─ Card.tsx
-   │  │  │  ├─ ConfirmModal.tsx
-   │  │  │  ├─ EmptyState.tsx
-   │  │  │  ├─ ErrorState.tsx
-   │  │  │  ├─ FiltersSidebar.tsx
-   │  │  │  ├─ Input.tsx
-   │  │  │  ├─ LoadingSpinner.tsx
-   │  │  │  ├─ ProtectedRoute.tsx
-   │  │  │  ├─ ReviewModal.tsx
-   │  │  │  ├─ SearchForm.tsx
-   │  │  │  ├─ Skeleton.tsx
-   │  │  │  └─ TrustBadges.tsx
-   │  │  ├─ layout
-   │  │  │  ├─ AdminLayout.tsx
-   │  │  │  ├─ DriverLayout.tsx
-   │  │  │  └─ PassengerLayout.tsx
-   │  │  ├─ trips
-   │  │  │  ├─ TripCard.tsx
-   │  │  │  └─ TripMap.tsx
-   │  │  └─ ui
-   │  │     ├─ Button.tsx
-   │  │     ├─ Input.tsx
-   │  │     └─ tokens.ts
-   │  ├─ constants
-   │  │  ├─ designTokens.ts
-   │  │  ├─ wilayaCoords.ts
-   │  │  └─ wilayas.ts
-   │  ├─ index.css
-   │  ├─ main.tsx
-   │  ├─ pages
-   │  │  ├─ Home.tsx
-   │  │  ├─ MapSearch.tsx
-   │  │  ├─ NotFound.tsx
-   │  │  ├─ admin
-   │  │  │  ├─ AdminSettings.tsx
-   │  │  │  ├─ BookingsManagement.tsx
-   │  │  │  ├─ Dashboard.tsx
-   │  │  │  ├─ DriversManagement.tsx
-   │  │  │  ├─ PaymentsManagement.tsx
-   │  │  │  ├─ TripsMonitoring.tsx
-   │  │  │  ├─ UsersManagement.tsx
-   │  │  │  └─ VehiclesVerification.tsx
-   │  │  ├─ auth
-   │  │  │  ├─ Auth.tsx
-   │  │  │  ├─ ForgotPassword.tsx
-   │  │  │  └─ ResetPassword.tsx
-   │  │  ├─ booking
-   │  │  │  ├─ Checkout.tsx
-   │  │  │  └─ Confirmation.tsx
-   │  │  ├─ chat
-   │  │  │  ├─ Chat.tsx
-   │  │  │  └─ Inbox.tsx
-   │  │  ├─ driver
-   │  │  │  ├─ DriverDashboard.tsx
-   │  │  │  ├─ History.tsx
-   │  │  │  ├─ MyTrips.tsx
-   │  │  │  ├─ MyVehicles.tsx
-   │  │  │  ├─ PublishTrip.tsx
-   │  │  │  ├─ Settings.tsx
-   │  │  │  ├─ TripManagement.tsx
-   │  │  │  ├─ Verification.tsx
-   │  │  │  └─ Wallet.tsx
-   │  │  ├─ passenger
-   │  │  │  ├─ MyBookings.tsx
-   │  │  │  ├─ PastTrips.tsx
-   │  │  │  ├─ Payments.tsx
-   │  │  │  ├─ Profile.tsx
-   │  │  │  └─ SearchTrips.tsx
-   │  │  └─ trips
-   │  │     ├─ Details.tsx
-   │  │     ├─ Results.tsx
-   │  │     └─ Search.tsx
-   │  ├─ services
-   │  │  └─ api.ts
-   │  ├─ store
-   │  │  └─ authStore.ts
-   │  ├─ types
-   │  │  └─ index.ts
-   │  ├─ utils
-   │  │  ├─ cn.ts
-   │  │  └─ dateUtil.ts
-   │  └─ vite-env.d.ts
-   ├─ tailwind.config.js
-   ├─ tsconfig.json
-   ├─ tsconfig.node.json
-   └─ vite.config.ts
+├─ frontend-web
+│  ├─ apply-dark-mode.cjs
+│  ├─ index.html
+│  ├─ package-lock.json
+│  ├─ package.json
+│  ├─ postcss.config.js
+│  ├─ src
+│  │  ├─ App.tsx
+│  │  ├─ Image
+│  │  │  ├─ .localized
+│  │  │  ├─ full_page_zellige_background_image.png
+│  │  │  └─ maqam_echahid_zellige_pattern.png
+│  │  ├─ components
+│  │  │  ├─ admin
+│  │  │  │  └─ AdminComponents.tsx
+│  │  │  ├─ chat
+│  │  │  │  └─ ChatInterface.tsx
+│  │  │  ├─ common
+│  │  │  │  ├─ Avatar.tsx
+│  │  │  │  ├─ Badge.tsx
+│  │  │  │  ├─ Button.tsx
+│  │  │  │  ├─ Card.tsx
+│  │  │  │  ├─ ConfirmModal.tsx
+│  │  │  │  ├─ EmptyState.tsx
+│  │  │  │  ├─ ErrorState.tsx
+│  │  │  │  ├─ FiltersSidebar.tsx
+│  │  │  │  ├─ Input.tsx
+│  │  │  │  ├─ LoadingSpinner.tsx
+│  │  │  │  ├─ ProtectedRoute.tsx
+│  │  │  │  ├─ ReviewModal.tsx
+│  │  │  │  ├─ SearchForm.tsx
+│  │  │  │  ├─ Skeleton.tsx
+│  │  │  │  ├─ ThemeToggle.tsx
+│  │  │  │  └─ TrustBadges.tsx
+│  │  │  ├─ layout
+│  │  │  │  ├─ AdminLayout.tsx
+│  │  │  │  ├─ DriverLayout.tsx
+│  │  │  │  └─ PassengerLayout.tsx
+│  │  │  ├─ trips
+│  │  │  │  ├─ TripCard.tsx
+│  │  │  │  └─ TripMap.tsx
+│  │  │  └─ ui
+│  │  │     ├─ Button.tsx
+│  │  │     ├─ Input.tsx
+│  │  │     └─ tokens.ts
+│  │  ├─ constants
+│  │  │  ├─ designTokens.ts
+│  │  │  ├─ wilayaCoords.ts
+│  │  │  └─ wilayas.ts
+│  │  ├─ index.css
+│  │  ├─ main.tsx
+│  │  ├─ pages
+│  │  │  ├─ Home.tsx
+│  │  │  ├─ MapSearch.tsx
+│  │  │  ├─ NotFound.tsx
+│  │  │  ├─ admin
+│  │  │  │  ├─ AdminSettings.tsx
+│  │  │  │  ├─ BookingsManagement.tsx
+│  │  │  │  ├─ Dashboard.tsx
+│  │  │  │  ├─ DriversManagement.tsx
+│  │  │  │  ├─ PaymentsManagement.tsx
+│  │  │  │  ├─ TripsMonitoring.tsx
+│  │  │  │  ├─ UsersManagement.tsx
+│  │  │  │  └─ VehiclesVerification.tsx
+│  │  │  ├─ auth
+│  │  │  │  ├─ Auth.tsx
+│  │  │  │  ├─ ForgotPassword.tsx
+│  │  │  │  └─ ResetPassword.tsx
+│  │  │  ├─ booking
+│  │  │  │  ├─ Checkout.tsx
+│  │  │  │  └─ Confirmation.tsx
+│  │  │  ├─ chat
+│  │  │  │  ├─ Chat.tsx
+│  │  │  │  └─ Inbox.tsx
+│  │  │  ├─ driver
+│  │  │  │  ├─ DriverDashboard.tsx
+│  │  │  │  ├─ History.tsx
+│  │  │  │  ├─ MyTrips.tsx
+│  │  │  │  ├─ MyVehicles.tsx
+│  │  │  │  ├─ PublishTrip.tsx
+│  │  │  │  ├─ Settings.tsx
+│  │  │  │  ├─ TripManagement.tsx
+│  │  │  │  ├─ Verification.tsx
+│  │  │  │  └─ Wallet.tsx
+│  │  │  ├─ passenger
+│  │  │  │  ├─ MyBookings.tsx
+│  │  │  │  ├─ PastTrips.tsx
+│  │  │  │  ├─ Payments.tsx
+│  │  │  │  ├─ Profile.tsx
+│  │  │  │  └─ SearchTrips.tsx
+│  │  │  └─ trips
+│  │  │     ├─ Details.tsx
+│  │  │     ├─ Results.tsx
+│  │  │     └─ Search.tsx
+│  │  ├─ services
+│  │  │  └─ api.ts
+│  │  ├─ store
+│  │  │  ├─ authStore.ts
+│  │  │  └─ themeStore.ts
+│  │  ├─ types
+│  │  │  └─ index.ts
+│  │  ├─ utils
+│  │  │  ├─ cn.ts
+│  │  │  ├─ dateUtil.ts
+│  │  │  └─ media.ts
+│  │  └─ vite-env.d.ts
+│  ├─ tailwind.config.js
+│  ├─ tsconfig.json
+│  ├─ tsconfig.node.json
+│  └─ vite.config.ts
+└─ pyrightconfig.json
 
 ```

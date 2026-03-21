@@ -10,12 +10,12 @@ import * as Haptics from 'expo-haptics';
 import QRCode from 'react-native-qrcode-svg';
 import { useQuery } from '@tanstack/react-query';
 import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
-import { colors as AppColors, spacing, radius, shadows, typography } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 
-import { Container } from '../../components/common/Container';
-import { Typography } from '../../components/common/Typography';
-import { Button } from '../../components/common/Button';
+// DS imports
+import { Card, Button, Typography, Badge, Avatar } from '../../components/index';
+import { spacing, radius, shadows, fontFamilies } from '../../constants/theme';
+
 import { bookingsApi } from '../../services/api';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { useAuthStore } from '../../store/authStore';
@@ -67,12 +67,27 @@ const TicketScreen = () => {
       <View style={[styles.wrapper, { justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
-
     );
   }
 
   const { trip } = booking;
   const bookingCode = `BK-${bookingId?.slice(-6).toUpperCase() || '123456'}`;
+
+  const getStatusVariant = (status: string): any => {
+    switch (status) {
+      case 'cancelled': return 'danger';
+      case 'pending': return 'warning';
+      default: return 'success';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'cancelled': return 'ANNULÉ';
+      case 'pending': return 'EN ATTENTE';
+      default: return 'CONFIRMÉ';
+    }
+  };
 
   return (
     <View style={styles.wrapper}>
@@ -81,23 +96,19 @@ const TicketScreen = () => {
         style={StyleSheet.absoluteFill}
       />
 
-
       <Image
         source={require('../../Image/full_page_zellige_background_image.png')}
         style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.1 : 0.05 }]}
-
         contentFit="cover"
         cachePolicy="memory-disk"
       />
 
-      {/* Ambient Background Sparkles */}
       <View style={styles.ambientOverlay}>
         <Sparkles size={120} color={colors.primary + '10'} strokeWidth={0.5} style={styles.ambientIcon1} />
         <Sparkles size={80} color={colors.primaryLight + '10'} strokeWidth={0.5} style={styles.ambientIcon2} />
       </View>
 
       <View style={styles.mainContainer}>
-        {/* Custom Header */}
         <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 60 : 40 }]}>
           <TouchableOpacity
             onPress={() => {
@@ -107,63 +118,47 @@ const TicketScreen = () => {
             style={styles.headerBtn}
           >
             <X size={24} color="white" />
-
           </TouchableOpacity>
-          <Typography variant="bodyMedium" color="white" style={{ fontWeight: '800' }}>VOTRE BILLET</Typography>
+          <Typography variant="bodyBold" color="white">VOTRE BILLET</Typography>
 
           <TouchableOpacity onPress={handleShare} style={styles.headerBtn}>
             <Share2 size={22} color="white" />
           </TouchableOpacity>
-
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-          {/* The Ticket Object */}
-          <View style={[styles.ticketCard, { backgroundColor: colors.surface }]}>
-
+          <Card variant="elevated" style={styles.ticketCard}>
             {/* Upper Part */}
             <View style={styles.ticketUpper}>
               <View style={styles.brandRow}>
                 <View style={[styles.logoBox, { backgroundColor: colors.primary }]}>
                   <Car size={20} color="white" fill="white" />
                 </View>
-
-                <Typography variant="bodyMedium" color={colors.textPrimary} style={{ fontWeight: '900', marginLeft: 10 }}>RohWinBghit</Typography>
-                <View style={[
-                  styles.statusBadgePill,
-                  { backgroundColor: booking.status === 'cancelled' ? colors.danger + '15' : booking.status === 'pending' ? colors.warning + '15' : colors.primary + '15' }
-                ]}>
-                  <View style={[
-                    styles.pulseDot,
-                    { backgroundColor: booking.status === 'cancelled' ? colors.danger : booking.status === 'pending' ? colors.warning : colors.primary }
-                  ]} />
-
-                  <Typography
-                    variant="micro"
-                    color={booking.status === 'cancelled' ? colors.danger : booking.status === 'pending' ? colors.warning : colors.primary}
-
-                    style={{ fontWeight: '800', marginLeft: 6 }}
-                  >
-                    {booking.status === 'cancelled' ? 'ANNULÉ' : booking.status === 'pending' ? 'ATTENTE' : 'CONFIRMÉ'}
-                  </Typography>
-                </View>
+                <Typography variant="bodyBold" style={{ marginLeft: 10 }}>RohWinBghit</Typography>
+                
+                <Badge 
+                  label={getStatusLabel(booking.status)} 
+                  variant={getStatusVariant(booking.status)}
+                  style={{ marginLeft: 'auto' }}
+                />
               </View>
+
               <View style={styles.mainRouteRow}>
                 <View style={styles.cityBlock}>
-                  <View style={[styles.dateBadge, { backgroundColor: isDark ? colors.primary + '20' : '#F1F5F9' }]}>
-                    <Typography variant="micro" style={[styles.dateBadgeText, { color: isDark ? colors.primary : '#64748B' }]}>
+                  <View style={[styles.dateBadge, { backgroundColor: colors.surfaceElevated }]}>
+                    <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>
                       {formatDateDDMonth(trip?.departure?.time || trip?.departure_time)}
                     </Typography>
                   </View>
-                  <Typography variant="h2" style={[styles.prominentTime, { color: colors.textPrimary }]}>
+                  <Typography variant="h1" style={styles.prominentTime}>
                     {formatTimeHHmm(trip?.departure?.time || trip?.departure_time)}
                   </Typography>
-                  <Typography variant="sectionTitle" style={[styles.cityNameSub, { color: colors.textPrimary }]}>{trip?.from?.city || 'Alger'}</Typography>
-                  <Typography variant="micro" color={colors.textSecondary}>{trip?.from?.address || 'Départ'}</Typography>
+                  <Typography variant="h3" style={styles.cityNameSub}>{trip?.from?.city || 'Alger'}</Typography>
+                  <Typography variant="caption" color={colors.textSecondary}>{trip?.from?.address || 'Départ'}</Typography>
                 </View>
 
                 <View style={styles.routeConnectorLine}>
-                  <View style={[styles.durationTagSmall, { backgroundColor: isDark ? colors.primary + '20' : '#F1F5F9' }]}>
+                  <View style={[styles.durationTagSmall, { backgroundColor: colors.surfaceElevated }]}>
                     <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>
                       {(() => {
                         const mins = trip?.durationMinutes || trip?.distance?.durationMinutes || trip?.duration_minutes;
@@ -178,117 +173,104 @@ const TicketScreen = () => {
                 </View>
 
                 <View style={[styles.cityBlock, { alignItems: 'flex-end' }]}>
-                  <Typography variant="h3" style={[styles.arrivalInfoTime, { color: colors.textSecondary }]}>
+                  <Typography variant="h3" color={colors.textSecondary} style={styles.arrivalInfoTime}>
                     {formatTimeHHmm(trip?.arrival?.time || trip?.estimatedArrival)}
                   </Typography>
-                  <Typography variant="sectionTitle" style={[styles.cityNameSub, { color: colors.textPrimary }]}>{trip?.to?.city || 'Oran'}</Typography>
-                  <Typography variant="micro" color={colors.textSecondary} style={{ textAlign: 'right' }}>{trip?.to?.address || "Arrivée"}</Typography>
-
+                  <Typography variant="h3" style={styles.cityNameSub}>{trip?.to?.city || 'Oran'}</Typography>
+                  <Typography variant="caption" color={colors.textSecondary} style={{ textAlign: 'right' }}>{trip?.to?.address || "Arrivée"}</Typography>
                 </View>
               </View>
 
               <View style={styles.detailsGrid}>
-
                 <View style={styles.gridItem}>
                   <Typography variant="micro" color={colors.textSecondary}>DATE</Typography>
-
-                  <Typography variant="bodyMedium" style={styles.gridValue}>
+                  <Typography variant="bodyBold">
                     {formatDateDDMonth(trip?.departure?.date || trip?.departure_date)}
                   </Typography>
                 </View>
                 <View style={styles.gridItem}>
                   <Typography variant="micro" color={colors.textSecondary}>PLACE(S)</Typography>
-
-                  <Typography variant="bodyMedium" style={styles.gridValue}>{booking.numSeats || 1} Siège(s)</Typography>
+                  <Typography variant="bodyBold">{booking.numSeats || 1} Siège(s)</Typography>
                 </View>
                 <View style={styles.gridItem}>
                   <Typography variant="micro" color={colors.textSecondary}>CONDUCTEUR</Typography>
-
-                  <Typography variant="bodyMedium" style={styles.gridValue}>{trip?.driver?.firstName || 'Chauffeur'}</Typography>
+                  <Typography variant="bodyBold">{trip?.driver?.firstName || 'Chauffeur'}</Typography>
                 </View>
                 <View style={styles.gridItem}>
                   <Typography variant="micro" color={colors.textSecondary}>PRIX</Typography>
-
-                  <Typography variant="bodyMedium" color={colors.primary} style={{ fontWeight: '900' }}>{booking.totalPrice || 0} DZD</Typography>
+                  <Typography variant="bodyBold" color={colors.primary}>{booking.totalPrice || 0} DZD</Typography>
                 </View>
               </View>
             </View>
 
             <View style={styles.perforationContainer}>
-              <View style={[styles.holeLeft, { backgroundColor: isDark ? '#111827' : colors.primary }]} />
+              <View style={[styles.holeLeft, { backgroundColor: isDark ? colors.background : colors.primary }]} />
               <View style={[styles.dashedRibbon, { borderColor: colors.border }]} />
-              <View style={[styles.holeRight, { backgroundColor: isDark ? '#111827' : colors.primary }]} />
+              <View style={[styles.holeRight, { backgroundColor: isDark ? colors.background : colors.primary }]} />
             </View>
 
-
-
-            <View style={[styles.ticketLower, { backgroundColor: isDark ? colors.surfaceElevated : '#f8fafc' }]}>
-              <View style={[styles.qrShadowBox, { backgroundColor: isDark ? 'white' : 'white' }]}>
-
+            <View style={[styles.ticketLower, { backgroundColor: colors.surfaceElevated }]}>
+              <View style={styles.qrShadowBox}>
                 <QRCode
                   value={bookingId || 'TEST_CODE'}
                   size={150}
-                  backgroundColor="transparent"
-
+                  backgroundColor="white"
+                  color="black"
                 />
                 {booking.status === 'cancelled' && (
                   <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center' }]}>
-                    <View style={{ backgroundColor: 'rgba(239, 68, 68, 0.9)', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 10, transform: [{ rotate: '-15deg' }] }}>
-                      <Typography variant="bodyBold" color="#FFF">ANNULÉ</Typography>
+                    <View style={{ backgroundColor: colors.danger, paddingHorizontal: 15, paddingVertical: 8, borderRadius: 10, transform: [{ rotate: '-15deg' }] }}>
+                      <Typography variant="bodyBold" color="white">ANNULÉ</Typography>
                     </View>
                   </View>
                 )}
               </View>
-              <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 15 }}>
+              <Typography variant="caption" color={colors.textTertiary} style={{ marginTop: 15 }}>
                 Scanner ce code au moment du départ
               </Typography>
-              <View style={[styles.idBadge, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                <Typography variant="cardTitle" style={[styles.idText, { color: colors.textPrimary }]}>{bookingCode}</Typography>
-              </View>
-
+              <Card style={[styles.idBadge, { backgroundColor: colors.background }]}>
+                <Typography variant="h3" style={styles.idText}>{bookingCode}</Typography>
+              </Card>
             </View>
-          </View>
-
+          </Card>
           {/* Action Cards */}
           <View style={styles.actionsContainer}>
             <View style={styles.actionRow}>
               <TouchableOpacity
-                style={styles.glassActionCard}
+                style={[styles.glassActionCard, { backgroundColor: colors.surface + '20', borderColor: colors.border }]}
                 onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
               >
-                <View style={[styles.actionBadge, { backgroundColor: '#3b82f620' }]}>
-                  <Phone size={22} color="#60a5fa" />
+                <View style={[styles.actionBadge, { backgroundColor: colors.info + '20' }]}>
+                  <Phone size={22} color={colors.info} />
                 </View>
                 <Typography variant="micro" color="white" style={{ fontWeight: '700', marginTop: 8 }}>APPELER</Typography>
-
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.glassActionCard}
+                style={[styles.glassActionCard, { backgroundColor: colors.surface + '20', borderColor: colors.border }]}
                 onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
               >
-                <View style={[styles.actionBadge, { backgroundColor: '#10b98120' }]}>
-                  <MessageSquare size={22} color="#34d399" />
+                <View style={[styles.actionBadge, { backgroundColor: colors.success + '20' }]}>
+                  <MessageSquare size={22} color={colors.success} />
                 </View>
                 <Typography variant="micro" color="white" style={{ fontWeight: '700', marginTop: 8 }}>CHAT</Typography>
-
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.glassActionCard}
+                style={[styles.glassActionCard, { backgroundColor: colors.surface + '20', borderColor: colors.border }]}
                 onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
               >
                 <View style={[styles.actionBadge, { backgroundColor: colors.danger + '20' }]}>
                   <Info size={22} color={colors.danger} />
                 </View>
                 <Typography variant="micro" color="white" style={{ fontWeight: '700', marginTop: 8 }}>AIDE</Typography>
-
               </TouchableOpacity>
             </View>
 
             <Button
-              title="Retour à l'Accueil"
-              variant="glass"
+              label="Retour à l'Accueil"
+              variant="secondary"
+              fullWidth
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 navigation.navigate('Main');
@@ -297,8 +279,8 @@ const TicketScreen = () => {
             />
 
             <View style={styles.secureBottom}>
-              <ShieldCheck size={14} color="#34d399" />
-              <Typography variant="micro" color="#94a3b8" style={{ marginLeft: 6 }}>Réservation protégée par RohWinBghit Security</Typography>
+              <ShieldCheck size={14} color={colors.success} />
+              <Typography variant="micro" color="white" style={{ marginLeft: 6, opacity: 0.7 }}>Réservation protégée par RohWinBghit Security</Typography>
             </View>
           </View>
         </ScrollView>

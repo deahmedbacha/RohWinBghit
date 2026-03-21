@@ -27,16 +27,14 @@ import {
 } from 'lucide-react-native';
 import { vehiclesApi } from '../../services/api';
 import { useNavigation } from '@react-navigation/native';
-import { colors, spacing, radius, shadows, gradients } from '../../constants/theme';
-import { Typography } from '../../components/common/Typography';
-import { Button } from '../../components/common/Button';
-import { BlurView } from 'expo-blur';
-import BlurBox from '../../components/common/BlurBox';
-import { Image } from 'expo-image';
+import { spacing, radius, shadows, typography } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
+import { Typography, Card, Badge, Button, Avatar } from '../../components/index';
 import * as Haptics from 'expo-haptics';
+import { BlurView } from 'expo-blur';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { useTheme } from '../../context/ThemeContext';
 import { useMemo } from 'react';
 
 const { width } = Dimensions.get('window');
@@ -120,13 +118,12 @@ export default function DriverVehiclesScreen() {
             />
 
             {/* Premium Header */}
-            <View style={styles.headerWrapper}>
-                <BlurBox intensity={90} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+            <View style={[styles.headerWrapper, { borderBottomColor: colors.border }]}>
                 <View style={styles.header}>
                     <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-                        <ChevronLeft size={24} color={D.primary} />
+                        <ChevronLeft size={24} color={colors.primary} />
                     </TouchableOpacity>
-                    <Typography variant="sectionTitle" style={{ fontWeight: '900' }}>Mes Véhicules</Typography>
+                    <Typography variant="h3">Mes Véhicules</Typography>
                     <TouchableOpacity
                         style={styles.addBtn}
                         onPress={() => {
@@ -142,59 +139,59 @@ export default function DriverVehiclesScreen() {
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={D.primary} />}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
             >
                 {isLoading ? (
                     <View style={styles.center}>
-                        <ActivityIndicator size="large" color={D.primary} />
+                        <ActivityIndicator size="large" color={colors.primary} />
                     </View>
                 ) : vehicles.length > 0 ? (
                     vehicles.map((v: any) => {
                         const status = v.verificationStatus || (v.isVerified ? 'verified' : 'unverified');
                         const statusInfo = verificationInfos[status] || verificationInfos.unverified;
-                        const StatusIcon = statusInfo.icon;
 
                         return (
-                            <View
+                            <Card
                                 key={v.id}
+                                variant="outlined"
                                 style={styles.vehicleCard}
                             >
                                 <View style={styles.cardHeader}>
                                     <View style={styles.vehicleMainInfo}>
-                                        <View style={styles.vehicleIconCircle}>
-                                            <Car size={24} color={D.primary} />
+                                        <View style={[styles.vehicleIconCircle, { backgroundColor: colors.primaryLight }]}>
+                                            <Car size={24} color={colors.primary} />
                                         </View>
                                         <View style={{ marginLeft: 15 }}>
-                                            <Typography variant="bodyBold" color={D.text}>{v.make} {v.model}</Typography>
+                                            <Typography variant="bodyBold">{v.make} {v.model}</Typography>
                                             <Typography
                                                 variant="micro"
-                                                color={/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? colors.warning : D.muted}
+                                                color={/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? colors.warning : colors.textSecondary}
                                                 style={{ textTransform: 'uppercase', fontWeight: '800', letterSpacing: 0.5 }}
                                             >
                                                 {/^[0-9a-f]{10,}$/i.test(v.licensePlate) ? 'Plaque à configurer' : (v.licensePlate || 'NB-L-77')}
                                             </Typography>
                                         </View>
                                     </View>
-                                    <View style={[styles.statusBadge, { backgroundColor: statusInfo.color + '10', borderColor: statusInfo.color + '30' }]}>
-                                        <StatusIcon size={12} color={statusInfo.color} />
-                                        <Typography variant="micro" color={statusInfo.label.toUpperCase() === 'VÉRIFIÉ' ? colors.success : statusInfo.color} style={{ fontWeight: '900', marginLeft: 4 }}>{statusInfo.label.toUpperCase()}</Typography>
-                                    </View>
+                                    <Badge 
+                                        label={statusInfo.label.toUpperCase()} 
+                                        variant={status === 'verified' ? 'success' : status === 'pending' ? 'warning' : 'danger'} 
+                                    />
                                 </View>
 
                                 <View style={styles.detailGrid}>
                                     <View style={styles.detailItem}>
-                                        <ShieldCheck size={14} color={D.muted} />
-                                        <Typography variant="micro" color={D.muted} style={{ marginLeft: 6, textTransform: 'capitalize' }}>
+                                        <ShieldCheck size={14} color={colors.textSecondary} />
+                                        <Typography variant="micro" color={colors.textSecondary} style={{ marginLeft: 6, textTransform: 'capitalize' }}>
                                             {v.condition || 'Bon'}
                                         </Typography>
                                     </View>
                                     <View style={styles.detailItem}>
-                                        <Palette size={14} color={D.muted} />
-                                        <Typography variant="micro" color={D.muted} style={{ marginLeft: 6 }}>{v.color || 'Gris'}</Typography>
+                                        <Palette size={14} color={colors.textSecondary} />
+                                        <Typography variant="micro" color={colors.textSecondary} style={{ marginLeft: 6 }}>{v.color || 'Gris'}</Typography>
                                     </View>
                                     <View style={styles.detailItem}>
-                                        <Users size={14} color={D.muted} />
-                                        <Typography variant="micro" color={D.muted} style={{ marginLeft: 6 }}>{v.seats || '4'} places</Typography>
+                                        <Users size={14} color={colors.textSecondary} />
+                                        <Typography variant="micro" color={colors.textSecondary} style={{ marginLeft: 6 }}>{v.seats || '4'} places</Typography>
                                     </View>
                                 </View>
 
@@ -208,13 +205,13 @@ export default function DriverVehiclesScreen() {
                                             }}
                                         >
                                             <Edit3 size={16} color={colors.info} />
-                                            <Typography variant="captionBold" color={colors.info} style={{ marginLeft: 8 }}>Modifier</Typography>
+                                            <Typography variant="labelBold" color={colors.info} style={{ marginLeft: 8 }}>Modifier</Typography>
                                         </TouchableOpacity>
                                     )}
                                     {v.isVerified && (
                                         <View style={[styles.footerAction, { backgroundColor: 'transparent', opacity: 0.6 }]}>
                                             <ShieldCheck size={16} color={colors.success} />
-                                            <Typography variant="captionBold" color={D.muted} style={{ marginLeft: 8 }}>Véhicule Certifié</Typography>
+                                            <Typography variant="labelBold" color={colors.textSecondary} style={{ marginLeft: 8 }}>Véhicule Certifié</Typography>
                                         </View>
                                     )}
                                     <TouchableOpacity
@@ -224,21 +221,20 @@ export default function DriverVehiclesScreen() {
                                         <Trash2 size={16} color={colors.danger} />
                                     </TouchableOpacity>
                                 </View>
-                            </View>
+                            </Card>
                         );
                     })
                 ) : (
                     <View style={styles.emptyStateContainer}>
                         <View style={styles.emptyIllustration}>
-                            <BlurBox intensity={20} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-                            <Car size={64} color={D.border} />
+                            <Car size={64} color={colors.border} />
                         </View>
-                        <Typography variant="h3" style={{ fontWeight: '800', marginTop: 24, color: D.text }}>Aucun véhicule</Typography>
-                        <Typography variant="body" color={D.muted} align="center" style={{ marginTop: 8, paddingHorizontal: 40 }}>
+                        <Typography variant="h3" style={{ fontWeight: '800', marginTop: 24 }}>Aucun véhicule</Typography>
+                        <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginTop: 8, paddingHorizontal: 40 }}>
                             Ajoutez votre véhicule pour commencer à publier des trajets et gagner de l'argent.
                         </Typography>
                         <Button
-                            title="Ajouter mon véhicule"
+                            label="Ajouter mon véhicule"
                             onPress={() => navigation.navigate('AddVehicle')}
                             style={{ marginTop: 32, width: '100%' }}
                         />

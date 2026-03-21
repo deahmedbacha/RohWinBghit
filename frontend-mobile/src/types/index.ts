@@ -33,6 +33,8 @@ export interface Waypoint {
     stopDurationMinutes: number
     availableSeatsFromHere: number
     priceFromHere: number
+    latitude?: number
+    longitude?: number
 }
 
 export interface WaypointInput {
@@ -42,6 +44,8 @@ export interface WaypointInput {
     estimatedArrival?: string
     stopDurationMinutes?: number
     priceFromHere: number
+    latitude?: number
+    longitude?: number
 }
 
 // Trip types

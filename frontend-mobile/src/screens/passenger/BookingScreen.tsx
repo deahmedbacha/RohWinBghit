@@ -9,30 +9,14 @@ import {
     Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, CheckCircle2, CreditCard, Banknote, Smartphone, ArrowRight, MapPin, MessageSquare, Ticket, Lock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-    CheckCircle2,
-    CreditCard,
-    Banknote,
-    Smartphone,
-    ArrowRight,
-    MapPin,
-    MessageSquare,
-    Ticket,
-    ChevronRight,
-    Lock
-} from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { colors as AppColors, spacing, radius, typography, shadows, gradients } from '../../constants/theme';
+import { colors as AppColors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { useTheme } from '../../context/ThemeContext';
-
-import { Button } from '../../components/common/Button';
-import { Container } from '../../components/common/Container';
-import { BlurView } from 'expo-blur';
+import { Card, Button, ListItem } from '../../components/index';
 import BlurBox from '../../components/common/BlurBox';
 import { bookingsApi } from '../../services/api';
 
@@ -50,7 +34,7 @@ const BookingScreen = () => {
     const queryClient = useQueryClient();
 
     const slideAnim = useRef(new Animated.Value(0)).current;
-    const progressAnim = useRef(new Animated.Value(0.33)).current;
+    const progressAnim = useRef(new Animated.Value(step / 3)).current;
     const successScale = useRef(new Animated.Value(0)).current;
     const pulseAnim = useRef(new Animated.Value(0)).current;
 
@@ -118,34 +102,32 @@ const BookingScreen = () => {
     const renderSummary = () => (
         <View style={styles.stepPage}>
             <Typography variant="sectionTitle" style={styles.pageTitle}>Résumé de réservation</Typography>
-            <View style={styles.summaryCard}>
-                <View style={styles.summaryRow}>
-                    <MapPin size={20} color={colors.primary} />
-
-                    <View style={styles.summaryText}>
-                        <Typography variant="bodyMedium">{trip.from?.city} → {trip.to?.city}</Typography>
-                        <Typography variant="caption" color={colors.textSecondary}>Départ à {trip.departure?.time}</Typography>
-                    </View>
-                </View>
-                <View style={styles.summaryDivider} />
-                <View style={styles.summaryRow}>
-                    <View style={styles.summaryDetail}>
+            <Card variant="elevated" style={{ padding: spacing.xl, borderRadius: radius.xxxl }}>
+                <ListItem
+                    left={<View style={{ backgroundColor: colors.primary + '15', padding: 10, borderRadius: 12 }}><MapPin size={20} color={colors.primary} /></View>}
+                    title={`${trip.from?.city} → ${trip.to?.city}`}
+                    subtitle={`Départ à ${trip.departure?.time || trip.departure_time}`}
+                    borderBottom
+                />
+                
+                <View style={{ flexDirection: 'row', paddingTop: spacing.lg }}>
+                    <View style={{ flex: 1 }}>
                         <Typography variant="caption" color={colors.textSecondary}>Passager(s)</Typography>
-                        <Typography variant="bodyMedium">{seats} places</Typography>
+                        <Typography variant="bodyBold">{seats} places</Typography>
                     </View>
-                    <View style={styles.summaryDetail}>
+                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
                         <Typography variant="caption" color={colors.textSecondary}>Total</Typography>
-                        <Typography variant="bodyMedium" color={colors.primary}>{trip.pricing?.perSeat * seats} DZD</Typography>
+                        <Typography variant="h3" color={colors.primary} style={{ fontWeight: '800' }}>{trip.pricing?.perSeat * seats} DZD</Typography>
                     </View>
                 </View>
-            </View>
+            </Card>
             <Button
-                title="Continuer au paiement"
+                label="Continuer au paiement"
                 onPress={() => setStep(2)}
-                style={styles.nextBtn}
+                style={{ marginTop: spacing.xxl }}
+                size="lg"
                 rightIcon={<ArrowRight size={20} color="white" />}
             />
-
         </View>
     );
 
@@ -153,69 +135,93 @@ const BookingScreen = () => {
         <View style={styles.stepPage}>
             <Typography variant="sectionTitle" style={styles.pageTitle}>Moyen de paiement</Typography>
 
-            <TouchableOpacity
-                style={[styles.payCard, { backgroundColor: colors.surface, borderColor: 'transparent' }, paymentMethod === 'cash' && { borderColor: colors.primary, backgroundColor: isDark ? colors.surfaceElevated : '#F0FDF4' }]}
-                onPress={() => setPaymentMethod('cash')}
+            <TouchableOpacity 
+                activeOpacity={0.7} 
+                onPress={() => { setPaymentMethod('cash'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                style={{ marginBottom: spacing.md }}
             >
-
-                <View style={[styles.payIconBox, { backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC' }]}>
-                    <Banknote size={24} color={paymentMethod === 'cash' ? colors.primary : colors.textSecondary} />
-                </View>
-
-                <View style={styles.payInfo}>
-                    <Typography variant="bodyMedium">En espèces</Typography>
-                    <Typography variant="caption" color={colors.textSecondary}>Payer directement au chauffeur</Typography>
-                </View>
-                {paymentMethod === 'cash' && <CheckCircle2 size={24} color={colors.primary} />}
+                <Card
+                    variant={paymentMethod === 'cash' ? 'elevated' : 'outlined'}
+                    style={{ 
+                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg, 
+                        borderColor: paymentMethod === 'cash' ? colors.primary : colors.border,
+                        borderWidth: paymentMethod === 'cash' ? 2 : 1
+                    }}
+                >
+                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: paymentMethod === 'cash' ? colors.primary + '15' : colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' }}>
+                        <Banknote size={24} color={paymentMethod === 'cash' ? colors.primary : colors.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: spacing.lg }}>
+                        <Typography variant="bodyBold">En espèces</Typography>
+                        <Typography variant="caption" color={colors.textSecondary}>Payer directement au chauffeur</Typography>
+                    </View>
+                    {paymentMethod === 'cash' && <CheckCircle2 size={24} color={colors.primary} />}
+                </Card>
             </TouchableOpacity>
 
-            <TouchableOpacity
-                style={[styles.payCard, { backgroundColor: colors.surface, borderColor: 'transparent' }, paymentMethod === 'cib' && { borderColor: colors.primary, backgroundColor: isDark ? colors.surfaceElevated : '#F0FDF4' }]}
-                onPress={() => setPaymentMethod('cib')}
+            <TouchableOpacity 
+                activeOpacity={0.7} 
+                onPress={() => { setPaymentMethod('cib'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                style={{ marginBottom: spacing.md }}
             >
-
-                <View style={[styles.payIconBox, { backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC' }]}>
-                    <CreditCard size={24} color={paymentMethod === 'cib' ? colors.primary : colors.textSecondary} />
-                </View>
-
-                <View style={styles.payInfo}>
-                    <Typography variant="bodyMedium">Carte CIB</Typography>
-                    <Typography variant="caption" color={colors.textSecondary}>Paiement 100% sécurisé via SATIM</Typography>
-                </View>
-                {paymentMethod === 'cib' && <CheckCircle2 size={24} color={colors.primary} />}
+                <Card
+                    variant={paymentMethod === 'cib' ? 'elevated' : 'outlined'}
+                    style={{ 
+                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg, 
+                        borderColor: paymentMethod === 'cib' ? colors.primary : colors.border,
+                        borderWidth: paymentMethod === 'cib' ? 2 : 1
+                    }}
+                >
+                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: paymentMethod === 'cib' ? colors.primary + '15' : colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' }}>
+                        <CreditCard size={24} color={paymentMethod === 'cib' ? colors.primary : colors.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: spacing.lg }}>
+                        <Typography variant="bodyBold">Carte CIB</Typography>
+                        <Typography variant="caption" color={colors.textSecondary}>Paiement sécurisé via SATIM</Typography>
+                    </View>
+                    {paymentMethod === 'cib' && <CheckCircle2 size={24} color={colors.primary} />}
+                </Card>
             </TouchableOpacity>
 
-            <TouchableOpacity
-                style={[styles.payCard, { backgroundColor: colors.surface, borderColor: 'transparent' }, paymentMethod === 'edahabia' && { borderColor: colors.primary, backgroundColor: isDark ? colors.surfaceElevated : '#F0FDF4' }]}
+            <TouchableOpacity 
+                activeOpacity={0.7} 
                 onPress={() => { setPaymentMethod('edahabia'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                style={{ marginBottom: spacing.md }}
             >
-
-                <View style={[styles.payIconBox, { backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC' }]}>
-                    <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textSecondary} />
-                </View>
-
-                <View style={styles.payInfo}>
-                    <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>Carte Edahabia</Typography>
-                    <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob / ECCP</Typography>
-                </View>
-                {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
+                <Card
+                    variant={paymentMethod === 'edahabia' ? 'elevated' : 'outlined'}
+                    style={{ 
+                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg, 
+                        borderColor: paymentMethod === 'edahabia' ? colors.primary : colors.border,
+                        borderWidth: paymentMethod === 'edahabia' ? 2 : 1
+                    }}
+                >
+                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: paymentMethod === 'edahabia' ? colors.primary + '15' : colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' }}>
+                        <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textSecondary} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: spacing.lg }}>
+                        <Typography variant="bodyBold">Carte Edahabia</Typography>
+                        <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob / ECCP</Typography>
+                    </View>
+                    {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
+                </Card>
             </TouchableOpacity>
 
-            <View style={{ marginTop: spacing.xl, marginBottom: spacing.md, paddingHorizontal: spacing.md, backgroundColor: isDark ? colors.surfaceElevated : '#F8FAFC', padding: spacing.md, borderRadius: radius.md }}>
-
-                <Typography variant="caption" color={colors.textSecondary} align="center">
-                    🔒 Les paiements en ligne sont traités de manière sécurisée. Annulation gratuite et remboursement intégral jusqu'à 24h avant le départ.
+            <View style={{ marginTop: spacing.xl, padding: spacing.lg, backgroundColor: colors.surfaceElevated, borderRadius: radius.lg, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                <Lock size={16} color={colors.textSecondary} />
+                <Typography variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
+                    Les paiements en ligne sont chiffrés et sécurisés. Annulation gratuite jusqu'à 24h.
                 </Typography>
             </View>
 
-            <View style={styles.buttonRow}>
-                <Button title="Retour" onPress={() => setStep(1)} variant="outline" style={styles.flex1} />
-                <View style={{ width: 12 }} />
+            <View style={{ flexDirection: 'row', marginTop: spacing.xxl, gap: 12 }}>
+                <Button label="Retour" onPress={() => setStep(1)} variant="outline" style={{ flex: 1 }} />
                 <Button
-                    title="Confirmer"
+                    label="Confirmer"
                     onPress={handleConfirm}
                     loading={createBookingMutation.isPending}
-                    style={styles.flex2}
+                    style={{ flex: 2 }}
+                    size="lg"
                 />
             </View>
         </View>
@@ -250,39 +256,35 @@ const BookingScreen = () => {
                         <View style={[styles.successCircle, { backgroundColor: colors.success }]}>
                             <CheckCircle2 size={64} color="white" strokeWidth={3} />
                         </View>
-
                     </Animated.View>
                 </View>
 
                 <Typography variant="sectionTitle" style={styles.successTitle}>Réservation confirmée !</Typography>
-                <Typography variant="body" color={colors.textSecondary} align="center" style={styles.successDesc}>
+                <Typography variant="bodyMedium" color={colors.textSecondary} align="center" style={{ marginBottom: spacing.xxl, paddingHorizontal: spacing.xl }}>
                     Votre voyage est réservé. Préparez vos bagages et profitez de la route !
                 </Typography>
 
-                <View style={styles.refCard}>
-                    <Typography variant="caption" color={colors.textSecondary}>Référence de réservation</Typography>
-                    <Typography variant="cardTitle" color={colors.primary}>#RW-{bookingId?.slice(-6).toUpperCase() || '12345'}</Typography>
+                <Card variant="outlined" style={{ padding: spacing.lg, alignItems: 'center', width: '100%', marginBottom: spacing.xxl, borderRadius: radius.xl }}>
+                    <Typography variant="label" color={colors.textSecondary}>Référence de réservation</Typography>
+                    <Typography variant="h3" color={colors.primary} style={{ fontWeight: '900', marginTop: 4 }}>#RW-{bookingId?.slice(-6).toUpperCase() || '12345'}</Typography>
+                </Card>
 
-                </View>
-
-                <View style={styles.actionsContainer}>
+                <View style={{ width: '100%', gap: spacing.md }}>
                     <Button
-                        title="Contacter le chauffeur"
+                        label="Voir mon billet"
+                        onPress={() => navigation.navigate('Ticket', { bookingId })}
+                        leftIcon={<Ticket size={20} color="white" />}
+                        size="lg"
+                    />
+                    <Button
+                        label="Contacter le chauffeur"
                         onPress={() => navigation.navigate('ChatDetail', { otherUser: trip.driver })}
                         variant="outline"
                         leftIcon={<MessageSquare size={20} color={colors.primary} />}
-                        style={styles.actionBtn}
                     />
-                    <Button
-                        title="Voir mon billet"
-                        onPress={() => navigation.navigate('Ticket', { bookingId })}
-                        leftIcon={<Ticket size={20} color="white" />}
-                        style={styles.actionBtn}
-                    />
-
                 </View>
 
-                <TouchableOpacity style={styles.homeLink} onPress={() => navigation.navigate('Home')}>
+                <TouchableOpacity style={{ marginTop: spacing.xxl }} onPress={() => navigation.navigate('Home')}>
                     <Typography variant="bodyMedium" color={colors.textSecondary}>Retour à l'accueil</Typography>
                 </TouchableOpacity>
             </View>
@@ -302,7 +304,6 @@ const BookingScreen = () => {
             </View>
             <View style={[styles.progressContainer, { backgroundColor: colors.background }]}>
                 <View style={[styles.progressBarBg, { backgroundColor: isDark ? colors.surfaceElevated : '#F1F5F9' }]}>
-
                     <Animated.View
                         style={[
                             styles.progressBarFill,
@@ -321,13 +322,11 @@ const BookingScreen = () => {
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
-
             <Image
                 source={require('../../Image/full_page_zellige_background_image.png')}
                 style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.1 : 0.05 }]}
                 contentFit="cover"
             />
-
             {renderHeader()}
             <Animated.View
                 style={[
@@ -344,10 +343,7 @@ const BookingScreen = () => {
 };
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-
+    container: { flex: 1 },
     headerWrapper: {
         paddingTop: Platform.OS === 'ios' ? 50 : 30,
         zIndex: 10,
@@ -356,166 +352,27 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing.xl,
         paddingBottom: spacing.lg,
     },
-
-    progressContainer: {
-        paddingVertical: spacing.md,
-    },
-    progressBarBg: {
-        height: 4,
-        backgroundColor: '#F1F5F9',
-        borderRadius: 2,
-    },
-    progressBarFill: {
-        height: '100%',
-        backgroundColor: AppColors.primary,
-        borderRadius: 2,
-    },
-
-    stepIndicators: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginTop: -6,
-    },
-    stepDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: '#E2E8F0',
-        borderWidth: 2,
-    },
-
-    stepDotActive: {
-        backgroundColor: AppColors.primary,
-    },
-
-    pagesContainer: {
-        flexDirection: 'row',
-        width: width * 3,
-        flex: 1,
-    },
-    stepPage: {
-        width: width,
-        padding: spacing.xl,
-        flex: 1,
-    },
-    pageTitle: {
-        marginBottom: spacing.xl,
-    },
-    summaryCard: {
-        borderRadius: radius.xxxl,
-        padding: spacing.xl,
-        ...shadows.xl,
-        transform: [{ perspective: 1000 }, { rotateX: '2deg' }],
-        borderWidth: 1,
-    },
-
-    summaryRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    summaryText: {
-        marginLeft: spacing.lg,
-    },
-    summaryDivider: {
-        height: 1,
-        marginVertical: spacing.lg,
-    },
-
-    summaryDetail: {
-        flex: 1,
-    },
-    nextBtn: {
-        marginTop: spacing.xxl,
-    },
-    payCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderRadius: radius.xl,
-        padding: spacing.lg,
-        marginBottom: spacing.md,
-        borderWidth: 2,
-        ...shadows.sm,
-    },
-
-    payCardActive: {
-        borderColor: AppColors.primary,
-        backgroundColor: '#F0FDF4',
-    },
-    payIconBox: {
-        width: 48,
-        height: 48,
-        borderRadius: radius.md,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-
-    payInfo: {
-        flex: 1,
-        marginLeft: spacing.lg,
-    },
-    buttonRow: {
-        flexDirection: 'row',
-        marginTop: spacing.xl,
-    },
-    flex1: { flex: 1 },
-    flex2: { flex: 2 },
-    successContainer: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingBottom: 60,
-    },
+    headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
+    backBtn: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
+    progressContainer: { paddingVertical: spacing.md },
+    progressBarBg: { height: 4, borderRadius: 2, backgroundColor: '#F1F5F9', overflow: 'hidden' },
+    progressBarFill: { height: '100%', backgroundColor: AppColors.primary, borderRadius: 2 },
+    stepIndicators: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -6 },
+    stepDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#E2E8F0', borderWidth: 2 },
+    stepDotActive: { backgroundColor: AppColors.primary },
+    pagesContainer: { flexDirection: 'row', width: width * 3, flex: 1 },
+    stepPage: { width: width, padding: spacing.xl, flex: 1 },
+    pageTitle: { marginBottom: spacing.xl },
+    successContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 60, paddingHorizontal: spacing.xl },
     successCircle: {
         width: 100,
         height: 100,
         borderRadius: 50,
-        backgroundColor: AppColors.success,
         justifyContent: 'center',
-
         alignItems: 'center',
         ...shadows.primary,
     },
-    successTitle: {
-        marginBottom: spacing.md,
-        fontWeight: '800',
-    },
-    successDesc: {
-        marginBottom: spacing.xxxl,
-        paddingHorizontal: spacing.lg,
-    },
-    refCard: {
-        borderRadius: radius.xl,
-        padding: spacing.lg,
-        alignItems: 'center',
-        width: '100%',
-        marginBottom: spacing.xxxl,
-        borderWidth: 1,
-    },
-
-    actionsContainer: {
-        width: '100%',
-        gap: spacing.md,
-    },
-    actionBtn: {
-        width: '100%',
-    },
-    homeLink: {
-        marginTop: spacing.xxl,
-    },
-    headerTop: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: spacing.lg,
-    },
-    backBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-
+    successTitle: { marginBottom: spacing.md, fontWeight: '800' },
 });
 
 export default BookingScreen;

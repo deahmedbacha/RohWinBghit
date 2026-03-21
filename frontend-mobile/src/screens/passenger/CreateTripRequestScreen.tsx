@@ -1,382 +1,294 @@
-/**
- * CreateTripRequestScreen.tsx
- *
- * A passenger posts a "trip request" (demande de trajet) when no
- * driver offers exist for their route. Drivers are notified via
- * push/in-app. The request is stored via POST /api/trips/request.
- *
- * Pre-filled from SearchResultsScreen params:
- *   initialFrom, initialTo, initialDate, initialSeats
- */
-
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback } from 'react';
 import {
-    View, StyleSheet, ScrollView, TouchableOpacity,
-    Alert, ActivityIndicator, Platform,
-} from 'react-native'
-import { useNavigation, useRoute } from '@react-navigation/native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { LinearGradient } from 'expo-linear-gradient'
+    View,
+    StyleSheet,
+    ScrollView,
+    TouchableOpacity,
+    Alert,
+    Platform,
+    StatusBar,
+} from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-    ArrowLeft, MapPin, Navigation, Calendar,
-    Users, Megaphone, CheckCircle,
-} from 'lucide-react-native'
+    MapPin,
+    Navigation,
+    Calendar,
+    Users,
+    Megaphone,
+    CheckCircle,
+    ChevronLeft,
+} from 'lucide-react-native';
+import * as Haptics from 'expo-haptics';
 
-import { Typography } from '../../components/common/Typography'
-import http from '../../services/http'
-import { colors as defaultColors, spacing, radius, shadows } from '../../constants/theme'
-import { useTheme } from '../../context/ThemeContext'
-import { useMemo } from 'react'
-
-// ── Types ──────────────────────────────────────────────────────────────────
+import { 
+    Typography, 
+    Button, 
+    Card, 
+} from '../../components/index';
+import http from '../../services/http';
+import { spacing, shadows } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
 
 interface Wilaya {
-    code: number
-    name: string
-    name_ar?: string
-    latitude?: number
-    longitude?: number
+    code: number;
+    name: string;
+    name_ar?: string;
 }
 
 interface RouteParams {
-    initialFrom?: Wilaya
-    initialTo?: Wilaya
-    initialDate?: string
-    initialSeats?: number
+    initialFrom?: Wilaya;
+    initialTo?: Wilaya;
+    initialDate?: string;
+    initialSeats?: number;
 }
 
-// ── Main Screen ────────────────────────────────────────────────────────────
-
 const CreateTripRequestScreen = () => {
-    const navigation = useNavigation<any>()
-    const route = useRoute()
-    const insets = useSafeAreaInsets()
-    const params = (route.params as RouteParams) ?? {}
+    const nav = useNavigation<any>();
+    const route = useRoute();
+    const insets = useSafeAreaInsets();
+    const params = (route.params as RouteParams) ?? {};
 
-    const { colors, isDark } = useTheme()
+    const { colors: C, isDark } = useTheme();
 
-    const [loading, setLoading] = useState(false)
-    const [success, setSuccess] = useState(false)
+    const [loading, setLoading] = useState(false);
+    const [success, setSuccess] = useState(false);
 
-    const D = useMemo(() => ({
-        bg: colors.background,
-        card: colors.surface,
-        border: colors.border,
-        text: colors.textPrimary,
-        muted: colors.textSecondary,
-        primary: colors.primary,
-        glass: isDark ? 'rgba(30, 41, 59, 0.7)' : 'rgba(255, 255, 255, 0.9)',
-        noteBg: isDark ? colors.surfaceElevated : '#FFF8E7',
-        noteBorder: isDark ? colors.border : '#FFE082',
-    }), [colors, isDark]);
-
-    // Read-only fields pre-filled from search
-    const from = params.initialFrom
-    const to = params.initialTo
-    const date = params.initialDate ?? new Date().toISOString().split('T')[0]
-    const seats = params.initialSeats ?? 1
+    const from = params.initialFrom;
+    const to = params.initialTo;
+    const date = params.initialDate ?? new Date().toISOString().split('T')[0];
+    const seats = params.initialSeats ?? 1;
 
     const formattedDate = new Date(date).toLocaleDateString('fr-DZ', {
         weekday: 'long', day: 'numeric', month: 'long',
-    })
+    });
 
     const handleSubmit = useCallback(async () => {
         if (!from || !to) {
-            Alert.alert('Informations manquantes', 'Départ et destination sont requis.')
-            return
+            Alert.alert('Informations manquantes', 'Départ et destination sont requis.');
+            return;
         }
 
-        setLoading(true)
+        setLoading(true);
         try {
             await http.post('/trips/request', {
                 fromWilayaCode: from.code,
                 toWilayaCode: to.code,
                 date,
                 seats,
-            })
-            setSuccess(true)
+            });
+            setSuccess(true);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (err: any) {
-            const msg = err?.response?.data?.message ?? 'Une erreur est survenue. Réessayez.'
-            Alert.alert('Erreur', msg)
+            const msg = err?.response?.data?.message ?? 'Une erreur est survenue. Réessayez.';
+            Alert.alert('Erreur', msg);
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }, [from, to, date, seats])
+    }, [from, to, date, seats]);
 
-    // ── Success state ────────────────────────────────────────────────────
+    const RouteRow = ({ fromName, toName }: { fromName: string; toName: string }) => (
+        <View style={styles.routeRow}>
+            <View style={styles.routePoint}>
+                <MapPin size={16} color={C.primary} />
+                <Typography variant="bodyBold" numberOfLines={1} style={{ marginLeft: 6, flex: 1, color: C.textPrimary }}>{fromName}</Typography>
+            </View>
+            <View style={{ transform: [{ rotate: '180deg' }], marginHorizontal: spacing.xs }}>
+                <ChevronLeft size={16} color={C.textMuted} />
+            </View>
+            <View style={styles.routePoint}>
+                <Navigation size={16} color={C.primary} />
+                <Typography variant="bodyBold" numberOfLines={1} style={{ marginLeft: 6, flex: 1, color: C.textPrimary }}>{toName}</Typography>
+            </View>
+        </View>
+    );
+
+    const InfoRow = ({ icon, label, value }: { icon?: React.ReactNode; label: string; value: string }) => (
+        <View style={styles.infoRow}>
+            {icon && <View style={styles.infoIcon}>{icon}</View>}
+            <Typography variant="micro" style={[styles.infoLabel, { color: C.textSecondary }]}>{label}</Typography>
+            <Typography variant="bodyBold" style={{ color: C.textPrimary }}>{value}</Typography>
+        </View>
+    );
 
     if (success) {
         return (
-            <View style={[styles.successRoot, { paddingTop: insets.top + 24, backgroundColor: D.bg }]}>
-                <LinearGradient
-                    colors={[D.primary + '15', D.bg]}
-                    style={StyleSheet.absoluteFill}
-                />
+            <View style={[styles.successRoot, { paddingTop: insets.top + 40, backgroundColor: C.background }]}>
                 <View style={styles.successIcon}>
-                    <CheckCircle size={64} color={D.primary} />
+                    <CheckCircle size={80} color={C.success} strokeWidth={1.5} />
                 </View>
-                <Typography variant="sectionTitle" style={[styles.successTitle, { color: D.text }]}>
-                    Demande publiée !
-                </Typography>
-                <Typography variant="bodyMedium" color={D.muted} style={styles.successSub}>
+                <Typography variant="h2" style={{ color: C.textPrimary, marginBottom: spacing.sm }}>Demande publiée !</Typography>
+                <Typography variant="body" align="center" style={{ color: C.textSecondary, marginBottom: spacing.xl, paddingHorizontal: spacing.lg }}>
                     Les conducteurs disponibles pour ce trajet seront notifiés instantanément.
                 </Typography>
 
-                <View style={[styles.successCard, { backgroundColor: D.card, borderColor: D.border }]}>
-                    <RouteRow from={from?.name ?? '—'} to={to?.name ?? '—'} colors={colors} />
-                    <InfoRow label="Date" value={formattedDate} colors={colors} />
-                    <InfoRow label="Places" value={`${seats} passager${seats > 1 ? 's' : ''}`} colors={colors} />
-                </View>
+                <Card style={{ width: '100%', padding: spacing.lg, borderRadius: 24 }}>
+                    <RouteRow fromName={from?.name ?? '—'} toName={to?.name ?? '—'} />
+                    <View style={[styles.divider, { backgroundColor: C.border }]} />
+                    <InfoRow label="Date" value={formattedDate} />
+                    <InfoRow label="Places" value={`${seats} passager${seats > 1 ? 's' : ''}`} />
+                </Card>
 
-                <TouchableOpacity
-                    style={styles.doneBtn}
-                    onPress={() => navigation.navigate('Main')}
-                >
-                    <LinearGradient
-                        colors={[D.primary, '#A01B44']}
-                        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                        style={styles.doneBtnGradient}
-                    >
-                        <Typography variant="bodyMedium" style={styles.doneBtnText}>
-                            Retour à l'accueil
-                        </Typography>
-                    </LinearGradient>
-                </TouchableOpacity>
+                <View style={{ flex: 1 }} />
+                
+                <Button
+                    label="Retour à l'accueil"
+                    onPress={() => nav.navigate('Main')}
+                    fullWidth
+                    style={{ marginBottom: insets.bottom + 20 }}
+                />
             </View>
-        )
+        );
     }
 
-    // ── Form state ───────────────────────────────────────────────────────
-
     return (
-        <View style={[styles.root, { paddingTop: insets.top, backgroundColor: D.bg }]}>
-            {/* Header */}
-            <View style={[styles.header, { backgroundColor: D.bg, borderBottomColor: D.border }]}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <ArrowLeft size={22} color={D.text} />
+        <View style={[styles.container, { backgroundColor: C.background }]}>
+            <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
+
+            <View style={[styles.header, { paddingTop: insets.top + 10, borderBottomColor: C.border }]}>
+                <TouchableOpacity style={[styles.backBtn, { backgroundColor: C.surface }]} onPress={() => nav.goBack()}>
+                    <ChevronLeft size={24} color={C.primary} />
                 </TouchableOpacity>
-                <Typography variant="cardTitle" style={[styles.headerTitle, { color: D.text }]}>
-                    Publier une demande
-                </Typography>
-                <View style={{ width: 36 }} />
+                <Typography variant="h4" style={{ color: C.textPrimary }}>Publier une demande</Typography>
+                <View style={{ width: 44 }} />
             </View>
 
             <ScrollView
-                contentContainerStyle={styles.body}
+                contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 100 }]}
                 showsVerticalScrollIndicator={false}
             >
-                {/* Hero banner */}
-                <LinearGradient
-                    colors={[D.primary + '12', D.primary + '04']}
-                    style={[styles.heroBanner, { borderColor: D.primary + '20' }]}
-                >
-                    <View style={[styles.heroIcon, { backgroundColor: D.primary + '15' }]}>
-                        <Megaphone size={32} color={D.primary} style={{ transform: [{ rotate: '-10deg' }] }} />
+                <Card style={styles.heroBanner}>
+                    <View style={[styles.heroIcon, { backgroundColor: C.primaryLight + '20' }]}>
+                        <Megaphone size={28} color={C.primary} />
                     </View>
-                    <Typography variant="bodyMedium" style={[styles.heroText, { color: D.muted }]}>
-                        Aucun conducteur ne propose ce trajet pour le moment.{'\n'}
-                        Publiez une demande — la communauté sera alertée.
+                    <Typography variant="body" style={{ flex: 1, color: C.textSecondary, lineHeight: 20 }}>
+                        Aucun conducteur ne propose ce trajet pour le moment. Publiez une demande — la communauté sera alertée.
                     </Typography>
-                </LinearGradient>
+                </Card>
 
-                {/* Summary card */}
-                <View style={[styles.summaryCard, { backgroundColor: D.card, borderColor: D.border }]}>
-                    <Typography variant="micro" color={D.muted} style={styles.sectionLabel}>
+                <Card style={styles.summaryCard}>
+                    <Typography variant="label" style={{ color: C.textMuted, letterSpacing: 1, marginBottom: spacing.md }}>
                         VOTRE TRAJET
                     </Typography>
 
-                    <RouteRow from={from?.name ?? 'Non spécifié'} to={to?.name ?? 'Non spécifié'} colors={colors} />
+                    <RouteRow fromName={from?.name ?? 'Non spécifié'} toName={to?.name ?? 'Non spécifié'} />
 
-                    <View style={[styles.divider, { backgroundColor: D.border }]} />
+                    <View style={[styles.divider, { backgroundColor: C.border }]} />
 
                     <InfoRow
-                        icon={<Calendar size={16} color={D.primary} />}
+                        icon={<Calendar size={16} color={C.primary} />}
                         label="Date"
                         value={formattedDate}
-                        colors={colors}
-                    />
+                                            />
                     <InfoRow
-                        icon={<Users size={16} color={D.primary} />}
+                        icon={<Users size={16} color={C.primary} />}
                         label="Places"
                         value={`${seats} passager${seats > 1 ? 's' : ''}`}
-                        colors={colors}
-                    />
-                </View>
+                                            />
+                </Card>
 
-                {/* Info note */}
-                <View style={[styles.noteCard, { backgroundColor: D.noteBg, borderColor: D.noteBorder }]}>
-                    <Typography variant="micro" color={D.muted} style={{ lineHeight: 18 }}>
-                        🔔 <Typography variant="micro" style={{ fontWeight: '700', color: D.text }}>Gratuit & instantané.</Typography>{' '}
-                        Les conducteurs qui font régulièrement cette route recevront une notification.
-                        Vous serez contacté directement sur l'application.
+                <Card style={[styles.noteCard, { backgroundColor: C.primaryLight + '10', borderColor: C.primaryLight + '30' }]}>
+                    <Typography variant="micro" style={{ color: C.textSecondary, lineHeight: 18 }}>
+                        🔔 <Typography variant="micro" style={{ fontWeight: '700', color: C.textPrimary }}>Gratuit & instantané.</Typography>{' '}
+                        Les conducteurs qui font régulièrement cette route recevront une notification. Vous serez contacté directement sur l'application.
                     </Typography>
-                </View>
-
-                {/* Submit */}
-                <TouchableOpacity
-                    style={styles.submitBtn}
-                    onPress={handleSubmit}
-                    disabled={loading}
-                    activeOpacity={0.85}
-                >
-                    <LinearGradient
-                        colors={[D.primary, '#A01B44']}
-                        start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                        style={styles.submitGradient}
-                    >
-                        {loading
-                            ? <ActivityIndicator color="#fff" />
-                            : <>
-                                <Megaphone size={20} color="#fff" />
-                                <Typography variant="bodyMedium" style={styles.submitText}>
-                                    Publier ma demande
-                                </Typography>
-                            </>
-                        }
-                    </LinearGradient>
-                </TouchableOpacity>
+                </Card>
             </ScrollView>
+
+            <View style={[styles.footer, { bottom: insets.bottom + 20 }]}>
+                <Button
+                    label="Publier ma demande"
+                    onPress={handleSubmit}
+                    loading={loading}
+                    fullWidth
+                    leftIcon={<Megaphone size={20} color="#FFF" />}
+                    size="lg"
+                />
+            </View>
         </View>
-    )
-}
-
-// ── Small sub-components ───────────────────────────────────────────────────
-
-const RouteRow = ({ from, to, colors }: { from: string; to: string; colors: any }) => (
-    <View style={styles.routeRow}>
-        <View style={styles.routePoint}>
-            <MapPin size={16} color={colors.primary} />
-            <Typography variant="bodyMedium" style={[styles.routeCity, { color: colors.textPrimary }]} numberOfLines={1}>{from}</Typography>
-        </View>
-        <View style={[styles.routeLine, { backgroundColor: colors.primary + '40' }]} />
-        <View style={styles.routePoint}>
-            <Navigation size={16} color={colors.primary} />
-            <Typography variant="bodyMedium" style={[styles.routeCity, { color: colors.textPrimary }]} numberOfLines={1}>{to}</Typography>
-        </View>
-    </View>
-)
-
-const InfoRow = ({ icon, label, value, colors }: { icon?: React.ReactNode; label: string; value: string; colors: any }) => (
-    <View style={styles.infoRow}>
-        {icon && <View style={styles.infoIcon}>{icon}</View>}
-        <Typography variant="micro" color={colors.textSecondary} style={styles.infoLabel}>{label}</Typography>
-        <Typography variant="bodyMedium" style={[styles.infoValue, { color: colors.textPrimary }]}>{value}</Typography>
-    </View>
-)
-
-// ── Styles ─────────────────────────────────────────────────────────────────
+    );
+};
 
 const styles = StyleSheet.create({
-    root: {
+    container: {
         flex: 1,
     },
     header: {
         flexDirection: 'row',
-        alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: spacing.lg,
-        paddingVertical: spacing.md,
+        alignItems: 'center',
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.lg,
         borderBottomWidth: 1,
     },
     backBtn: {
-        width: 36, height: 36,
-        justifyContent: 'center', alignItems: 'center',
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.sm,
     },
-    headerTitle: {
-        fontSize: 17, fontWeight: '700',
-    },
-    body: {
-        padding: spacing.lg,
-        paddingBottom: 60,
+    scroll: {
+        padding: spacing.xl,
         gap: spacing.lg,
     },
-
-    // Hero
     heroBanner: {
-        borderRadius: radius.xl,
         padding: spacing.lg,
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
-        borderWidth: 1,
+        borderRadius: 20,
     },
     heroIcon: {
-        width: 52, height: 52,
-        borderRadius: radius.lg,
-        justifyContent: 'center', alignItems: 'center',
-        flexShrink: 0,
+        width: 52,
+        height: 52,
+        borderRadius: 16,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
-    heroText: {
-        flex: 1,
-        lineHeight: 20,
-        fontWeight: '500',
-    },
-
-    // Summary card
     summaryCard: {
-        borderRadius: radius.xl,
         padding: spacing.lg,
-        borderWidth: 1,
-        ...shadows.sm,
-    },
-    sectionLabel: {
-        letterSpacing: 1,
-        fontWeight: '700',
-        marginBottom: spacing.md,
+        borderRadius: 24,
     },
     routeRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: spacing.sm,
         gap: spacing.sm,
+        marginBottom: spacing.sm,
     },
     routePoint: {
-        flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1,
-    },
-    routeCity: {
-        fontWeight: '700', flex: 1,
-    },
-    routeLine: {
-        width: 24, height: 2,
+        flexDirection: 'row',
+        alignItems: 'center',
+        flex: 1,
     },
     divider: {
-        height: 1, marginVertical: spacing.md,
+        height: 1,
+        marginVertical: spacing.md,
+        opacity: 0.5,
     },
     infoRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 6,
-        gap: spacing.sm,
+        paddingVertical: 4,
     },
-    infoIcon: { width: 24, alignItems: 'center' },
-    infoLabel: { width: 64, fontWeight: '600' },
-    infoValue: { flex: 1, fontWeight: '700' },
-
-    // Note
+    infoIcon: {
+        width: 24,
+    },
+    infoLabel: {
+        width: 60,
+        fontWeight: '600',
+    },
     noteCard: {
-        borderRadius: radius.lg,
         padding: spacing.md,
+        borderRadius: 16,
         borderWidth: 1,
     },
-
-    // Submit
-    submitBtn: {
-        borderRadius: radius.xl,
-        overflow: 'hidden',
-        ...shadows.md,
+    footer: {
+        position: 'absolute',
+        left: 20,
+        right: 20,
     },
-    submitGradient: {
-        height: 54,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: spacing.sm,
-    },
-    submitText: {
-        color: '#fff', fontWeight: '800', fontSize: 16,
-    },
-
-    // Success
     successRoot: {
         flex: 1,
         alignItems: 'center',
@@ -384,41 +296,7 @@ const styles = StyleSheet.create({
     },
     successIcon: {
         marginBottom: spacing.xl,
-        marginTop: 32,
     },
-    successTitle: {
-        fontSize: 26,
-        fontWeight: '800',
-        textAlign: 'center',
-        marginBottom: spacing.sm,
-    },
-    successSub: {
-        textAlign: 'center',
-        lineHeight: 22,
-        marginBottom: spacing.xl,
-    },
-    successCard: {
-        width: '100%',
-        borderRadius: radius.xl,
-        padding: spacing.lg,
-        borderWidth: 1,
-        marginBottom: spacing.xl,
-        gap: spacing.xs,
-    },
-    doneBtn: {
-        width: '100%',
-        borderRadius: radius.xl,
-        overflow: 'hidden',
-        ...shadows.md,
-    },
-    doneBtnGradient: {
-        height: 54,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    doneBtnText: {
-        color: '#fff', fontWeight: '800', fontSize: 16,
-    },
-})
+});
 
-export default CreateTripRequestScreen
+export default CreateTripRequestScreen;

@@ -1,23 +1,29 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Dimensions } from 'react-native';
-import { Camera, CameraView, useCameraPermissions } from 'expo-camera';
+import { View, StyleSheet, TouchableOpacity, Dimensions, StatusBar } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { CheckCircle2, AlertCircle, Camera as CameraIcon } from 'lucide-react-native';
+import { CheckCircle2, AlertCircle, Camera as CameraIcon, ChevronLeft } from 'lucide-react-native';
 import Svg, { Defs, Rect, Mask, Ellipse } from 'react-native-svg';
-import { Button } from '../../components/common/Button';
+import { Typography, Button, Card } from '../../components/index';
+import { spacing, shadows } from '../../constants/theme';
 import { useVerification } from '../../hooks/useVerification';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { useTheme } from '../../context/ThemeContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 
 const { width, height } = Dimensions.get('window');
 const OVAL_WIDTH = 280;
 const OVAL_HEIGHT = 380;
 const OVAL_X = width / 2;
-const OVAL_Y = height * 0.45; // slightly above center
+const OVAL_Y = height * 0.42; // slightly above center
 
 type NavProp = NativeStackNavigationProp<any>;
 
 export const FaceCaptureScreen = () => {
+    const { colors: C, isDark } = useTheme();
+    const insets = useSafeAreaInsets();
     const navigation = useNavigation<NavProp>();
     const [permission, requestPermission] = useCameraPermissions();
     const cameraRef = useRef<CameraView>(null);
@@ -34,11 +40,10 @@ export const FaceCaptureScreen = () => {
     useEffect(() => {
         const timer = setTimeout(() => {
             setShowManualButton(true);
-        }, 15000); // Show manual button after 15s
+        }, 15000);
         return () => clearTimeout(timer);
     }, []);
 
-    // Animation values
     const progressWidth = useSharedValue(0);
 
     useEffect(() => {
@@ -53,8 +58,8 @@ export const FaceCaptureScreen = () => {
 
             try {
                 const photo = await cameraRef.current.takePictureAsync({
-                    quality: 0.3, // 0.3 speed/quality balance
-                    skipProcessing: false, // Must be false to ensure valid JPEG
+                    quality: 0.3,
+                    skipProcessing: false,
                     base64: false
                 });
 
@@ -63,18 +68,18 @@ export const FaceCaptureScreen = () => {
 
                     if (!result?.faceDetected) {
                          setOvalState('error');
-                         setErrorMessage('Veuillez garder le visage dans le cadre');
+                         setErrorMessage('Gardez le visage dans le cadre');
                      } else if (!result.isCentered) {
                          setOvalState('error');
-                         setErrorMessage('Veuillez centrer votre visage');
+                         setErrorMessage('Centrez votre visage');
                      } else if (!result.isCloseEnough) {
                          setOvalState('error');
-                         setErrorMessage('Veuillez vous approcher');
+                         setErrorMessage('Approchez-vous un peu');
                      } else {
                          setOvalState('success');
-                         setErrorMessage('Ne bougez plus');
+                         setErrorMessage('Parfait, ne bougez plus');
+                         if (currentStep % 3 === 0) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-                        // Auto advance
                         if (currentStep < totalSteps) {
                             setCurrentStep(prev => prev + 1);
                         } else if (currentStep === totalSteps) {
@@ -83,12 +88,11 @@ export const FaceCaptureScreen = () => {
                     }
                 }
             } catch (e) {
-                // silent fail for live tracking loop
             }
         };
 
         if (permission?.granted && !isProcessing && currentStep < totalSteps) {
-            interval = setInterval(checkLiveFrame, 1500); // Check every 1.5s
+            interval = setInterval(checkLiveFrame, 1200);
         }
 
         return () => clearInterval(interval);
@@ -97,14 +101,17 @@ export const FaceCaptureScreen = () => {
     const handleFinalCapture = async () => {
         if (!cameraRef.current || isProcessing) return;
         setIsProcessing(true);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
         try {
             const finalPhoto = await cameraRef.current.takePictureAsync({ quality: 0.8 });
             if (finalPhoto) {
                 await submitSelfie(finalPhoto.uri);
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 navigation.navigate('VerificationPending');
             }
         } catch (e: any) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             navigation.navigate('VerificationRejected', {
                 reason: e.response?.data?.message || 'Verification a échoué'
             });
@@ -117,28 +124,34 @@ export const FaceCaptureScreen = () => {
         width: `${progressWidth.value}%`
     }));
 
-    if (!permission) return <View style={styles.container} />;
+    if (!permission) return <View style={[styles.container, { backgroundColor: C.background }]} />;
 
     if (!permission.granted) {
         return (
-            <View style={styles.permissionContainer}>
-                <Text style={styles.permissionText}>Nous avons besoin d'accéder à votre caméra</Text>
-                <Button title="Autoriser" onPress={requestPermission} />
+            <View style={[styles.permissionContainer, { backgroundColor: C.background }]}>
+                <View style={[styles.iconBox, { backgroundColor: C.primary + '15' }]}>
+                    <CameraIcon size={40} color={C.primary} />
+                </View>
+                <Typography variant="h3" style={{ color: C.textPrimary, marginBottom: spacing.md, textAlign: 'center' }}>
+                    Permission caméra requise
+                </Typography>
+                <Button label="Autoriser l'accès" onPress={requestPermission} size="lg" />
             </View>
         );
     }
 
     const getOvalColor = () => {
         switch (ovalState) {
-            case 'error': return '#EF4444'; // Red
-            case 'success': return '#10B981'; // Emerald
+            case 'error': return C.danger;
+            case 'success': return C.success;
             default: return '#FFFFFF';
         }
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            {/* Header overlays camera */}
+        <View style={styles.container}>
+            <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+            
             <View style={styles.cameraContainer}>
                 <CameraView
                     ref={cameraRef}
@@ -146,7 +159,6 @@ export const FaceCaptureScreen = () => {
                     facing="front"
                 />
 
-                {/* SVG Cutout Mask */}
                 <Svg height="100%" width="100%" style={StyleSheet.absoluteFill}>
                     <Defs>
                         <Mask id="mask" x="0" y="0" height="100%" width="100%">
@@ -155,7 +167,6 @@ export const FaceCaptureScreen = () => {
                         </Mask>
                     </Defs>
                     <Rect height="100%" width="100%" fill="rgba(0,0,0,0.7)" mask="url(#mask)" />
-                    {/* Border Oval */}
                     <Ellipse
                         cx={OVAL_X} cy={OVAL_Y}
                         rx={OVAL_WIDTH / 2} ry={OVAL_HEIGHT / 2}
@@ -163,196 +174,108 @@ export const FaceCaptureScreen = () => {
                         strokeWidth="4"
                         fill="transparent"
                     />
-                    {/* Crosshair hints for eyes */}
-                    <Ellipse cx={OVAL_X - 45} cy={OVAL_Y - 20} rx={4} ry={4} fill="rgba(255,255,255,0.3)" />
-                    <Ellipse cx={OVAL_X + 45} cy={OVAL_Y - 20} rx={4} ry={4} fill="rgba(255,255,255,0.3)" />
                 </Svg>
 
-                {/* Top Status Card */}
-                <View style={styles.topStatusContainer}>
-                    <View style={[styles.statusCard, ovalState === 'error' && styles.statusCardError]}>
-                        <View style={styles.statusCardHeader}>
-                            {ovalState === 'error' ? (
-                                <AlertCircle color="#EF4444" size={20} />
-                            ) : (
-                                <CheckCircle2 color="#10B981" size={20} />
-                            )}
-                            <Text style={[styles.statusCardText, ovalState === 'error' && styles.statusCardTextError]}>
-                                {errorMessage || "Veuillez placer votre visage dans le cadre"}
-                            </Text>
-                        </View>
-
-                        {/* Progress Bar */}
-                        <View style={styles.progressTrack}>
-                            <Animated.View style={[styles.progressFill, animatedProgressStyle]} />
-                        </View>
-                         <Text style={styles.progressLabel}>Étape {currentStep} sur {totalSteps} — {Math.round((currentStep / totalSteps) * 100)}% complété</Text>
-                    </View>
+                <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+                        <ChevronLeft color="#FFF" size={28} />
+                    </TouchableOpacity>
+                    <Typography variant="h4" style={{ color: '#FFF' }}>Selfie de vérification</Typography>
+                    <View style={{ width: 44 }} />
                 </View>
 
-                {/* Bottom Instruction Card */}
-                <View style={styles.bottomCard}>
-                    {ovalState === 'error' ? (
-                        <>
-                             <View style={styles.errorInstructionRow}>
-                                 <CameraIcon color="#64748B" size={24} />
-                                 <Text style={styles.errorInstructionText}>Assurez-vous d'un bon éclairage et que votre visage est entièrement visible dans l'ovale.</Text>
-                             </View>
-                             <Button
-                                 title="Réessayer ↻"
-                                 onPress={() => {
-                                     setOvalState('pending');
-                                     setErrorMessage('Veuillez placer votre visage dans le cadre');
-                                     setCurrentStep(0);
-                                 }}
-                                variant="outline"
-                                loading={isProcessing}
-                                style={{ borderColor: '#EF4444' }}
-                                textStyle={{ color: '#EF4444' }}
-                            />
-                        </>
-                    ) : (
-                        <>
-                             <View style={styles.instructionRow}>
-                                 <CheckCircle2 color="#10B981" size={20} />
-                                 <Text style={styles.instructionText}>1. Centrez votre visage dans l'ovale ci-dessus.</Text>
-                             </View>
-                             <View style={styles.instructionRow}>
-                                 <CheckCircle2 color={currentStep > 2 ? "#10B981" : "#94A3B8"} size={20} />
-                                 <Text style={styles.instructionText}>2. Regardez fixement la caméra.</Text>
-                             </View>
-                             <View style={styles.instructionRow}>
-                                 <CheckCircle2 color={currentStep === totalSteps ? "#10B981" : "#94A3B8"} size={20} />
-                                 <Text style={styles.instructionText}>3. Restez immobile jusqu'à la fin ({currentStep}/{totalSteps}).</Text>
-                             </View>
-                            {isProcessing && (
-                                <Text style={styles.processingText}>Traitement de l'image en cours...</Text>
+                <View style={styles.statusSection}>
+                    <Card style={[styles.statusCard, ovalState === 'error' && { borderColor: C.danger, borderWidth: 1 }]}>
+                        <View style={styles.statusHeader}>
+                            {ovalState === 'error' ? (
+                                <AlertCircle color={C.danger} size={20} />
+                            ) : (
+                                <CheckCircle2 color={C.success} size={20} />
                             )}
-                            {showManualButton && !isProcessing && (
-                                <View style={{ marginTop: 10 }}>
-                                    <Text style={[styles.instructionText, { fontSize: 13, color: '#64748B', marginBottom: 10, textAlign: 'center' }]}>
-                                        Si la détection automatique échoue, vous pouvez prendre la photo manuellement.
-                                    </Text>
-                                     <Button
-                                         title="Capturer manuellement 📸"
-                                         onPress={handleFinalCapture}
-                                         variant="outline"
-                                         style={{ borderColor: '#0F172A' }}
-                                     />
-                                </View>
-                            )}
-                        </>
+                            <Typography variant="bodyBold" style={{ marginLeft: 8, color: ovalState === 'error' ? C.danger : C.textPrimary }}>
+                                {errorMessage || "Placez votre visage dans le cadre"}
+                            </Typography>
+                        </View>
+
+                        <View style={[styles.progressTrack, { backgroundColor: C.border }]}>
+                            <Animated.View style={[styles.progressFill, { backgroundColor: C.success }, animatedProgressStyle]} />
+                        </View>
+                        <Typography variant="micro" style={{ color: C.textSecondary, textAlign: 'center' }}>
+                            Progression : {Math.round((currentStep / totalSteps) * 100)}%
+                        </Typography>
+                    </Card>
+                </View>
+
+                <View style={[styles.instructionCard, { paddingBottom: insets.bottom + 20 }]}>
+                    <View style={styles.instructionsContainer}>
+                        <InstructionRow 
+                            icon={<CheckCircle2 color={C.success} size={18} />}
+                            text="Centrez votre visage dans l'ovale."
+                        />
+                        <InstructionRow 
+                            icon={<CheckCircle2 color={currentStep > 3 ? C.success : C.textMuted} size={18} />}
+                            text="Regardez fixement la caméra."
+                        />
+                        <InstructionRow 
+                            icon={<CheckCircle2 color={currentStep === totalSteps ? C.success : C.textMuted} size={18} />}
+                            text="Restez immobile (étape {currentStep}/{totalSteps})."
+                        />
+                    </View>
+
+                    {showManualButton && !isProcessing && (
+                        <Button
+                            label="Prendre la photo manuellement"
+                            variant="primary"
+                            onPress={handleFinalCapture}
+                            style={{ marginTop: 20 }}
+                        />
                     )}
                 </View>
-
             </View>
-        </SafeAreaView>
+        </View>
+    );
+};
+
+const InstructionRow = ({ icon, text }: { icon: any, text: string }) => {
+    const { colors: C } = useTheme();
+    return (
+        <View style={styles.instructionRow}>
+            <View style={styles.instructionIcon}>{icon}</View>
+            <Typography variant="body" style={{ color: C.textPrimary, flex: 1 }}>{text}</Typography>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#000' },
+    container: { flex: 1 },
     cameraContainer: { flex: 1, position: 'relative' },
-    permissionContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFF' },
-    permissionText: { fontSize: 16, marginBottom: 20 },
+    permissionContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xxl },
+    iconBox: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
 
-    topStatusContainer: {
-        position: 'absolute',
-        top: 60,
-        width: '100%',
-        paddingHorizontal: 24,
+    header: {
+        position: 'absolute', top: 0, left: 0, right: 0,
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: spacing.xl,
+    },
+    iconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+
+    statusSection: {
+        position: 'absolute', top: 120, left: spacing.xl, right: spacing.xl,
         alignItems: 'center',
     },
     statusCard: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        padding: 16,
-        width: '100%',
-        shadowColor: '#000',
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
+        width: '100%', padding: spacing.lg, borderRadius: 20, ...shadows.md,
     },
-    statusCardError: {
-        borderColor: '#EF4444',
-        borderWidth: 2,
-    },
-    statusCardHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        marginBottom: 12,
-    },
-    statusCardText: {
-        fontFamily: 'Inter-Bold',
-        fontSize: 18,
-        color: '#0F172A',
-    },
-    statusCardTextError: {
-        color: '#EF4444',
-    },
-    progressTrack: {
-        height: 8,
-        backgroundColor: '#E2E8F0',
-        borderRadius: 4,
-        overflow: 'hidden',
-        marginBottom: 8,
-    },
-    progressFill: {
-        height: '100%',
-        backgroundColor: '#10B981',
-        borderRadius: 4,
-    },
-    progressLabel: {
-        fontFamily: 'Inter-Medium',
-        fontSize: 12,
-        color: '#64748B',
-        textAlign: 'center',
-    },
+    statusHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 15 },
+    progressTrack: { height: 6, borderRadius: 3, overflow: 'hidden', marginBottom: 8 },
+    progressFill: { height: '100%', borderRadius: 3 },
 
-    bottomCard: {
-        position: 'absolute',
-        bottom: 0,
-        width: '100%',
-        backgroundColor: '#FFFFFF',
-        borderTopLeftRadius: 24,
-        borderTopRightRadius: 24,
-        padding: 24,
-        paddingBottom: 40,
+    instructionCard: {
+        position: 'absolute', bottom: 0, left: 0, right: 0,
+        backgroundColor: '#FFFFFF', borderTopLeftRadius: 30, borderTopRightRadius: 30,
+        padding: spacing.xl, ...shadows.lg,
     },
-    instructionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        marginBottom: 16,
-    },
-    instructionText: {
-        fontFamily: 'Inter-Medium',
-        fontSize: 16,
-        color: '#0F172A',
-        flex: 1,
-    },
-    errorInstructionRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 16,
-        marginBottom: 24,
-        backgroundColor: '#F8FAFC',
-        padding: 16,
-        borderRadius: 12,
-    },
-    errorInstructionText: {
-        fontFamily: 'Inter-Medium',
-        fontSize: 14,
-        color: '#475569',
-        flex: 1,
-        lineHeight: 20,
-    },
-    processingText: {
-        textAlign: 'center',
-        color: '#10B981',
-        fontFamily: 'Inter-SemiBold',
-        marginTop: 8,
-    }
+    instructionsContainer: { gap: 12 },
+    instructionRow: { flexDirection: 'row', alignItems: 'center' },
+    instructionIcon: { marginRight: 12 },
 });
