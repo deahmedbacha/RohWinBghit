@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
     View,
     StyleSheet,
@@ -65,7 +65,7 @@ const TripDetailsScreen = () => {
     const insets = useSafeAreaInsets();
     const isAuthenticated = useAuthStore(state => state.isAuthenticated);
     const { identityStatus, showVerificationModal } = useUserStore();
-    const { tripId } = (route.params as { tripId: string }) || {};
+    const { tripId, searchFromCity } = (route.params as { tripId: string, searchFromCity?: string }) || {};
 
     const [seats, setSeats] = useState(1);
     const scrollY = useRef(new Animated.Value(0)).current;
@@ -80,6 +80,14 @@ const TripDetailsScreen = () => {
         },
         enabled: !!tripId,
     });
+
+    const boardingWaypointId = useMemo(() => {
+        if (!trip || !searchFromCity) return null;
+        const match = trip.waypoints?.find((wp: any) =>
+            wp.cityName?.toLowerCase().trim() === searchFromCity.toLowerCase().trim()
+        );
+        return match ? match.id : null;
+    }, [trip, searchFromCity]);
 
     const [seatsModalVisible, setSeatsModalVisible] = useState(false);
 
@@ -143,7 +151,7 @@ const TripDetailsScreen = () => {
     const currentUser = useAuthStore(state => state.user);
 
     const handleBooking = () => {
-        console.log("[TripDetails] handleBooking triggered", { isAuthenticated, identityStatus, tripId });
+        console.log("[TripDetails] handleBooking triggered", { isAuthenticated, identityStatus, tripId, boardingWaypointId });
         
         if (!isAuthenticated) {
             console.log("[TripDetails] User not authenticated");
@@ -160,16 +168,8 @@ const TripDetailsScreen = () => {
             return;
         }
 
-        // Identity check bypassed for testing per user request
-        /*
-        if (identityStatus !== 'verified') {
-            showVerificationModal();
-            return;
-        }
-        */
-
-        console.log("[TripDetails] Navigating to Booking screen", { tripId, seats });
-        navigation.navigate('Booking', { tripId, seats, trip });
+        console.log("[TripDetails] Navigating to Booking screen", { tripId, seats, boardingWaypointId });
+        navigation.navigate('Booking', { tripId, seats, trip, boardingWaypointId });
     };
 
     const displayWaypoints = trip?.waypoints?.sort((a: any, b: any) => a.stopOrder - b.stopOrder) || [];
