@@ -22,12 +22,12 @@ const TERMINAL_STATUSES = ['completed', 'cancelled'];
 const toDa = (centimes) => Math.round(parseInt(centimes, 10)) / 100
 
 /** Call Mapbox Directions — returns {distanceM, durationS} */
-async function fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
+async function fetchMapboxRoute(coordinatesString) {
     const token = process.env.MAPBOX_TOKEN;
     if (!token) throw new Error('MAPBOX_TOKEN not configured');
 
     const url =
-        `${MAPBOX_URL}/${pickupLng},${pickupLat};${dropoffLng},${dropoffLat}` +
+        `${MAPBOX_URL}/${coordinatesString}` +
         `?access_token=${token}&overview=full&geometries=geojson`;
 
     const res = await fetch(url);
@@ -243,7 +243,7 @@ class RidesController {
      */
     async getEstimate(req, res) {
         try {
-            const { pickupLat, pickupLng, dropoffLat, dropoffLng, wilayaCode } = req.query;
+            const { pickupLat, pickupLng, dropoffLat, dropoffLng, wilayaCode, waypoints } = req.query;
 
             if (!pickupLat || !pickupLng || !dropoffLat || !dropoffLng)
                 return ResponseUtil.badRequest(res, 'pickupLat, pickupLng, dropoffLat, dropoffLng are required.');
@@ -252,11 +252,38 @@ class RidesController {
             if (coords.some(isNaN))
                 return ResponseUtil.badRequest(res, 'Coordinates must be valid numbers.');
 
+            let pts = [
+                `${parseFloat(pickupLng)},${parseFloat(pickupLat)}`
+            ];
+            
+            if (waypoints && Array.isArray(waypoints)) {
+                waypoints.forEach(wp => {
+                    const lat = parseFloat(wp.lat);
+                    const lng = parseFloat(wp.lng);
+                    if (!isNaN(lat) && !isNaN(lng)) {
+                        pts.push(`${lng},${lat}`);
+                    }
+                });
+            } else if (typeof waypoints === 'string') {
+                try {
+                    const parsed = JSON.parse(waypoints);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach(wp => {
+                            const lat = parseFloat(wp.lat);
+                            const lng = parseFloat(wp.lng);
+                            if (!isNaN(lat) && !isNaN(lng)) {
+                                pts.push(`${lng},${lat}`);
+                            }
+                        });
+                    }
+                } catch (e) {}
+            }
+            
+            pts.push(`${parseFloat(dropoffLng)},${parseFloat(dropoffLat)}`);
+            const coordinatesString = pts.join(';');
+
             const [route, surgeMultiplier] = await Promise.all([
-                fetchMapboxRoute(
-                    parseFloat(pickupLng), parseFloat(pickupLat),
-                    parseFloat(dropoffLng), parseFloat(dropoffLat)
-                ),
+                fetchMapboxRoute(coordinatesString),
                 fetchSurgeMultiplier(this.db, this.redis, wilayaCode ?? null),
             ]);
 

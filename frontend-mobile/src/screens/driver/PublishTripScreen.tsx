@@ -16,6 +16,7 @@ import {
     Keyboard,
     Text,
     LayoutAnimation,
+    BackHandler,
 } from 'react-native';
 import { BottomSheetFlatList, BottomSheetTextInput, BottomSheetBackdrop, BottomSheetView, BottomSheetModal } from '@gorhom/bottom-sheet';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -171,9 +172,22 @@ const PublishTripScreen = () => {
 
     // ✅ BottomSheet
     const bottomSheetRef = useRef<BottomSheetModal>(null);
-    const snapPoints = useMemo(() => ['70%', '98%'], []);
+    const snapPoints = useMemo(() => ['100%'], []);
     const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
     const [sheetContent, setSheetContent] = useState<'from' | 'to' | 'waypoint' | null>(null);
+    
+    useEffect(() => {
+        const backAction = () => {
+            if (isBottomSheetOpen) {
+                closeBottomSheet();
+                return true;
+            }
+            return false;
+        };
+        const backHandler = BackHandler.addEventListener('hardwareBackPress', backAction);
+        return () => backHandler.remove();
+    }, [isBottomSheetOpen]);
+
     const openBottomSheet = (type: 'from' | 'to' | 'waypoint', index: number | null = null) => {
         setSelectionType(type);
         setActiveWaypointIndex(index);
@@ -207,10 +221,12 @@ const PublishTripScreen = () => {
         queryFn: async () => { const res = await wilayasApi.getAll(); return res.data.data; },
     });
 
-    const { data: vehicles } = useQuery({
-        queryKey: ['my-vehicles'],
-        queryFn: async () => { const res = await vehiclesApi.getMyVehicles(); return res.data.data; },
+    const { data: vehiclesResponse } = useQuery({
+        queryKey: ['driver-vehicles'],
+        queryFn: async () => { const res = await vehiclesApi.getMyVehicles(); return res.data; },
     });
+    
+    const vehicles = vehiclesResponse?.data || [];
 
     useEffect(() => {
         if (!formData.vehicleId && vehicles && vehicles.length === 1) {
@@ -860,7 +876,9 @@ const PublishTripScreen = () => {
                 ref={bottomSheetRef}
                 index={0}
                 snapPoints={snapPoints}
+                topInset={insets.top}
                 enablePanDownToClose
+                animateOnMount={true}
                 backdropComponent={props => <BottomSheetBackdrop {...props} disappearsOnIndex={-1} appearsOnIndex={0} pressBehavior="close" />}
                 handleIndicatorStyle={{ backgroundColor: '#E0E0E0' }}
                 backgroundStyle={{
@@ -868,7 +886,7 @@ const PublishTripScreen = () => {
                     backgroundColor: '#FFFFFF',
                     overflow: 'hidden'
                 }}
-                keyboardBehavior="interactive"
+                keyboardBehavior="extend"
                 keyboardBlurBehavior="restore"
                 onDismiss={() => {
                     setIsBottomSheetOpen(false);
@@ -880,7 +898,7 @@ const PublishTripScreen = () => {
                     if (index === -1) setSheetContent(null);
                 }}
             >
-                <BottomSheetView style={{ flex: 1 }}>
+                <View style={{ flex: 1 }}>
                     {/* 1. ✅ HEADER (Définit sa place naturellement) */}
                     <View
                         style={{
@@ -916,8 +934,7 @@ const PublishTripScreen = () => {
                         keyExtractor={(item, index) => item.id || index.toString()}
                         style={{ flex: 1 }}
                         contentContainerStyle={{
-                            paddingBottom: 40,
-                            paddingTop: 8
+                            paddingBottom: insets.bottom + 40,
                         }}
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
@@ -950,7 +967,7 @@ const PublishTripScreen = () => {
                             </TouchableOpacity>
                         )}
                     />
-                </BottomSheetView>
+                </View>
             </BottomSheetModal>
 
             <Modal visible={showDatePicker} transparent animationType="slide">

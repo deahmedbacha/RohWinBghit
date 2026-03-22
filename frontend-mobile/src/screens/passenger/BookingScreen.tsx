@@ -27,7 +27,7 @@ const BookingScreen = () => {
     const route = useRoute();
     const navigation = useNavigation<any>();
 
-    const { trip, seats = 1 } = route.params as any || {};
+    const { trip, seats = 1, boardingWaypointId } = route.params as any || {};
     const [step, setStep] = useState(1);
     const [paymentMethod, setPaymentMethod] = useState('cash');
     const [bookingId, setBookingId] = useState<string | null>(null);
@@ -95,7 +95,8 @@ const BookingScreen = () => {
         createBookingMutation.mutate({
             trip_id: trip.id,
             num_seats: seats,
-            payment_method: paymentMethod
+            payment_method: paymentMethod,
+            boarding_waypoint_id: boardingWaypointId
         });
     };
 

@@ -273,7 +273,10 @@ const SearchResultsScreen = () => {
                         renderItem={({ item }) => (
                             <TripCardV2
                                 trip={item}
-                                onPress={() => navigation.navigate('TripDetails', { tripId: item.id })}
+                                onPress={() => navigation.navigate('TripDetails', {
+                                    tripId: item.id,
+                                    searchFromCity: params.from?.name
+                                })}
                                 searchFromCity={params.from?.name}
                             />
                         )}
