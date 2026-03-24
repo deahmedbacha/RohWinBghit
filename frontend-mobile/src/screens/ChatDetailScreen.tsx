@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { Audio } from 'expo-av';
+
+// Lazy load expo-av — prevents crash on Expo Go (no native module)
+let Audio: any = null;
+try { Audio = require('expo-av').Audio; } catch { /* not available */ }
 import {
     View,
     StyleSheet,
@@ -155,7 +158,7 @@ const ChatDetailScreen = () => {
     // ── Voice Recording ───────────────────────────────────────
     const [isRecording, setIsRecording] = useState(false);
     const [recordingDuration, setRecordingDuration] = useState(0);
-    const recordingRef = useRef<Audio.Recording | null>(null);
+    const recordingRef = useRef<any>(null);
     const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const recordingAnim = useRef(new Animated.Value(1)).current;
 
@@ -513,6 +516,7 @@ const ChatDetailScreen = () => {
     // ─────────────────────────────────────────────────────────
     const startRecording = useCallback(async () => {
         try {
+            if (!Audio) return; // expo-av not available (Expo Go)
             const { granted } = await Audio.requestPermissionsAsync();
             if (!granted) return;
 

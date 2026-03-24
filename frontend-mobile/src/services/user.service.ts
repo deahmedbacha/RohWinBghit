@@ -56,6 +56,8 @@ export const chatApi = {
 
     uploadMedia: (formData: FormData) =>
         http.post('/chats/upload', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
+            // Do NOT set Content-Type — the interceptor removes it for FormData
+            // so axios/fetch can auto-generate the multipart boundary
+            timeout: 60000, // 60s for file uploads
         }),
 }

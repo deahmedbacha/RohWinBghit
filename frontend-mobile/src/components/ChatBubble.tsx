@@ -11,9 +11,12 @@ import {
     Dimensions,
     Platform,
 } from 'react-native';
-import { CheckCheck, Check, Play, Pause, MapPin, ExternalLink, Download } from 'lucide-react-native';
+import { CheckCheck, Play, Pause, MapPin } from 'lucide-react-native';
 import dayjs from 'dayjs';
-import { Audio } from 'expo-av';
+
+// ── Lazy load expo-av to avoid crashing on Expo Go (no native module) ──
+let Audio: any = null;
+try { Audio = require('expo-av').Audio; } catch { /* expo-av not available */ }
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
@@ -67,7 +70,7 @@ const ImageBubble = ({ uri, isOwn }: { uri: string; isOwn: boolean }) => {
 // AUDIO BUBBLE
 // ─────────────────────────────────────────────────────────────
 const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number; isOwn: boolean }) => {
-    const [sound, setSound] = useState<Audio.Sound | null>(null);
+    const [sound, setSound] = useState<any>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [progress, setProgress] = useState(0);
     const [durationMs, setDurationMs] = useState((duration || 0) * 1000);
@@ -84,6 +87,7 @@ const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number;
 
     const toggle = useCallback(async () => {
         try {
+            if (!Audio) return; // expo-av not available (Expo Go)
             if (!sound) {
                 await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: false });
                 const { sound: s, status } = await Audio.Sound.createAsync(
