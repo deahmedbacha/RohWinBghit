@@ -1,4 +1,6 @@
 import http from './http'
+import { useAuthStore } from '../store/authStore'
+import { API_URL } from '../constants/config'
 
 export const userApi = {
     updateProfile: (data: any) => http.put('/users/profile', data),
@@ -54,10 +56,21 @@ export const chatApi = {
     initiate: (targetUserId: string, tripId: string) =>
         http.post('/chats/initiate', { targetUserId, tripId }),
 
-    uploadMedia: (formData: FormData) =>
-        http.post('/chats/upload', formData, {
-            // Do NOT set Content-Type — the interceptor removes it for FormData
-            // so axios/fetch can auto-generate the multipart boundary
-            timeout: 60000, // 60s for file uploads
-        }),
+    uploadMedia: async (formData: FormData) => {
+        // Axios has heavy bugs with React Native FormData boundary generation, causing "Network Error".
+        // Using native fetch is the 100% reliable way to upload files in Expo.
+        const token = useAuthStore.getState().accessToken;
+        
+        const res = await fetch(`${API_URL}/chats/upload`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+            // Do NOT put Content-Type here, let fetch set the boundary!
+        });
+
+        if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
+        return { data: await res.json() };
+    },
 }
