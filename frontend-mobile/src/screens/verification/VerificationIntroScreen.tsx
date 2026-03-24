@@ -79,8 +79,14 @@ export const VerificationIntroScreen = () => {
         try {
             await startVerification();
             navigation.navigate('IDCardCapture');
-        } catch (e) {
-            // Error is handled in the hook
+        } catch (e: any) {
+            if (e.message && (e.message.includes('already verified') || e.message.includes('déjà vérifié'))) {
+                handleSkip(); // Bypass the UI seamlessly
+            } else {
+                import('react-native').then(({ Alert }) => {
+                    Alert.alert("Erreur", e.message || "Impossible de démarrer la vérification");
+                });
+            }
         } finally {
             setIsLoading(false);
         }

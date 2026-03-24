@@ -28,18 +28,14 @@ class VerificationController {
                 return ResponseUtil.unauthorized(res, 'User identity not found in token');
             }
 
-            // ── Already verified? Block. ──
+            // ── Find pending/processing session to resume, or create new ──
             const existing = await this.db('identity_verifications')
                 .where({ user_id: userId })
-                .whereIn('status', ['pending', 'pending_review', 'verified'])
+                .whereIn('status', ['pending', 'pending_review', 'processing'])
                 .first();
 
-            if (existing && existing.status === 'verified') {
-                return ResponseUtil.error(res, 'Identity already verified', 400);
-            }
-
             let verificationId;
-            if (existing && (existing.status === 'pending' || existing.status === 'pending_review')) {
+            if (existing) {
                 verificationId = existing.id;
             } else {
                 const [newVerif] = await this.db('identity_verifications')
