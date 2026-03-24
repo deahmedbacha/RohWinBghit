@@ -410,67 +410,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 const zones = await HeatmapService.getHeatZones();
                 emit(userId, 'heatmap:zones', zones);
             }
-            // Real-Time Chat Relay + Persistence
-            else if (event === 'chat:send') {
-                const { chatId, receiverId, content, message, tempId, type, metadata } = payload;
-                const msgContent = content || message; // support both keys
-                const msgType = type || 'text';
-
-                if (chatId && receiverId && msgContent) {
-                    try {
-                        const ChatModel = require('../models/Chat.model');
-                        const chatModel = new ChatModel(db);
-                        const savedMsg = await chatModel.sendMessage(chatId, userId, msgContent, msgType, null, metadata);
-
-                        // 1. Relay the ACTUAL database-persisted message to the receiver
-                        emit(receiverId, 'chat:receive', { ...savedMsg, metadata });
-
-                        // 2. Acknowledge back to sender
-                        emit(userId, 'chat:sent', { ...savedMsg, tempId, metadata });
-                        
-                    } catch (e) {
-                        console.error('[Socket.io] chat:send persistence error:', e.message);
-                        // Fallback relay only if DB fails
-                        emit(receiverId, 'chat:receive', { 
-                            id: tempId || `chat-live-${Date.now()}`,
-                            chat_id: chatId,
-                            sender_id: userId,
-                            content: msgContent,
-                            type: msgType,
-                            metadata,
-                            created_at: new Date().toISOString()
-                        });
-                    }
-                } else {
-                    console.warn('[Socket.io] chat:send invalid payload:', { chatId, receiverId, hasContent: !!msgContent });
-                }
-            }
-            // Live Location Update
-            else if (event === 'chat:location:update') {
-                const { chatId, receiverId: locReceiverId, lat, lng } = payload;
-                if (!lat || !lng) return;
-
-                // Store in Redis (TTL 30min)
-                await redisClient.set(`location:${userId}`, JSON.stringify({ lat, lng, ts: Date.now() }), 'EX', 1800);
-
-                // Relay to the other participant
-                if (locReceiverId) {
-                    emit(locReceiverId, 'chat:location:update', { senderId: userId, chatId, lat, lng });
-                }
-            }
-            else if (event === 'chat:typing') {
-                const { receiverId, chatId } = payload;
-                if (receiverId) emit(receiverId, 'chat:typing', { chatId, senderId: userId });
-            }
-            else if (event === 'chat:stopTyping') {
-                const { receiverId, chatId } = payload;
-                if (receiverId) emit(receiverId, 'chat:stopTyping', { chatId, senderId: userId });
-            }
-            // Presence heartbeat — refresh TTL
-            else if (event === 'heartbeat') {
-                await redisClient.set(`user:online:${userId}`, '1', 'EX', 30);
-            }
-        }
+        } // End of driver block
 
         // ── PASSENGER EVENTS ────────────────────────────────────────────────
         else if (role === 'passenger') {
@@ -592,6 +532,57 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     await redisClient.del(`rwb:driver:${ride.driver_id}:active_ride`);
                 }
             }
+        } // End of passenger block
+
+        // ── UNIVERSAL EVENTS (Both Driver & Passenger) ──────────────────────
+        if (event === 'chat:send') {
+            const { chatId, receiverId, content, message, tempId, type, metadata } = payload;
+            const msgContent = content || message; // support both keys
+            const msgType = type || 'text';
+
+            if (chatId && receiverId && msgContent) {
+                try {
+                    const ChatModel = require('../models/Chat.model');
+                    const chatModel = new ChatModel(db);
+                    const savedMsg = await chatModel.sendMessage(chatId, userId, msgContent, msgType, null, metadata);
+
+                    // 1. Relay the ACTUAL database-persisted message to the receiver
+                    emit(receiverId, 'chat:receive', { ...savedMsg, metadata });
+
+                    // 2. Acknowledge back to sender
+                    emit(userId, 'chat:sent', { ...savedMsg, tempId, metadata });
+                    
+                } catch (e) {
+                    console.error('[Socket.io] chat:send persistence error:', e.message);
+                    emit(receiverId, 'chat:receive', { 
+                        id: tempId || `chat-live-${Date.now()}`,
+                        chat_id: chatId,
+                        sender_id: userId,
+                        content: msgContent,
+                        type: msgType,
+                        metadata,
+                        created_at: new Date().toISOString()
+                    });
+                }
+            } else {
+                console.warn('[Socket.io] chat:send invalid payload:', { chatId, receiverId, hasContent: !!msgContent });
+            }
+        }
+        else if (event === 'chat:location:update') {
+            const { chatId, receiverId: locReceiverId, lat, lng } = payload;
+            if (lat && lng) {
+                await redisClient.set(`location:${userId}`, JSON.stringify({ lat, lng, ts: Date.now() }), 'EX', 1800);
+                if (locReceiverId) emit(locReceiverId, 'chat:location:update', { senderId: userId, chatId, lat, lng });
+            }
+        }
+        else if (event === 'chat:typing') {
+            if (payload.receiverId) emit(payload.receiverId, 'chat:typing', { chatId: payload.chatId, senderId: userId });
+        }
+        else if (event === 'chat:stopTyping') {
+            if (payload.receiverId) emit(payload.receiverId, 'chat:stopTyping', { chatId: payload.chatId, senderId: userId });
+        }
+        else if (event === 'heartbeat') {
+            await redisClient.set(`user:online:${userId}`, '1', 'EX', 30);
         }
 
     } catch (err) {
