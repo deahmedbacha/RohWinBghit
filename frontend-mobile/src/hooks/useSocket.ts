@@ -25,131 +25,63 @@ import { useEffect } from 'react'
 import { AppState, AppStateStatus } from 'react-native'
 import { useAuthStore } from '../store/authStore'
 import { useRideStore } from '../store/rideStore'
-import { WS_URL } from '../constants/config'
-
-// ── Config ─────────────────────────────────────────────────────────────────
-
-const HEARTBEAT_MS = 15_000
-const RECONNECT_BASE = 1_000    // 1s
-const RECONNECT_MAX = 30_000   // 30s cap
-const RECONNECT_LIMIT = 10       // give up after this many consecutive failures
+import { API_URL } from '../constants/config'
+import { io, Socket } from 'socket.io-client'
 
 // ── Singleton — module-level (shared across all hook instances) ─────────────
 
-let socketRef: WebSocket | null = null
+let socketRef: Socket | null = null
 let listenersRef: Map<string, Set<(payload: any) => void>> = new Map()
-let heartbeatTimer: ReturnType<typeof setInterval> | null = null
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null
-let reconnectAttempts: number = 0
-let intentionalClose: boolean = false
-let pendingQueue: string[] = []   // messages buffered while socket is CONNECTING
 
 // ── Internal helpers ───────────────────────────────────────────────────────
 
-function dispatch(event: string, payload: any) {
-    listenersRef.get(event)?.forEach(cb => cb(payload))
-}
-
-function clearTimers() {
-    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null }
-    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
-}
-
 function connect(setConnected: (v: boolean) => void, token: string) {
-    if (socketRef?.readyState === WebSocket.OPEN ||
-        socketRef?.readyState === WebSocket.CONNECTING) return
+    if (socketRef && socketRef.connected) return
 
-    intentionalClose = false
-    const ws = new WebSocket(`${WS_URL}?token=${token}`)
-    socketRef = ws
+    // Extract the base host (e.g. http://localhost:8080) from API_URL
+    const baseUrl = API_URL.replace(/\/api$/, '')
 
-    ws.onopen = () => {
-        console.log('[WS] Connected to', WS_URL)
-        reconnectAttempts = 0
+    socketRef = io(baseUrl, {
+        auth: { token },
+        transports: ['websocket'],
+        reconnectionDelayMax: 30000,
+    })
+
+    socketRef.on('connect', () => {
+        console.log('[Socket.io] Connected to', baseUrl)
         setConnected(true)
+    })
 
-        // Flush any messages that were queued while connecting
-        if (pendingQueue.length > 0) {
-            pendingQueue.forEach(msg => ws.send(msg))
-            pendingQueue = []
-        }
+    // Listen to ALL incoming events via wildcard onAny
+    socketRef.onAny((event, ...args) => {
+        const payload = args[0] || {}
+        listenersRef.get(event)?.forEach(cb => cb(payload))
+    })
 
-        // Heartbeat — keeps connection alive + refreshes Redis driver TTL
-        clearTimers()
-        heartbeatTimer = setInterval(() => {
-            if (ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({ event: 'ping', payload: {} }))
-            }
-        }, HEARTBEAT_MS)
-    }
+    socketRef.on('connect_error', (err) => {
+        console.warn(`[Socket.io] Connection Error: ${err.message}`)
+    })
 
-    ws.onmessage = (e) => {
-        try {
-            const { event, payload } = JSON.parse(e.data)
-            if (event === 'pong') return   // heartbeat ack
-            dispatch(event, payload ?? {})
-        } catch {
-            console.warn('[WS] Unparseable message:', e.data)
-        }
-    }
-
-    ws.onerror = (e) => {
-        console.warn('[WS] Error:', (e as any).message ?? e)
-    }
-
-    ws.onclose = (e) => {
-        clearTimers()
+    socketRef.on('disconnect', (reason) => {
         setConnected(false)
-        socketRef = null
-
-        // No retry on deliberate close or auth rejection
-        if (intentionalClose || e.code === 1000 || e.code === 4001) {
-            console.log(`[WS] Clean close (code=${e.code})`)
-            return
-        }
-
-        if (reconnectAttempts >= RECONNECT_LIMIT) {
-            console.warn('[WS] Reconnect limit reached — stopping')
-            return
-        }
-
-        const delay = Math.min(
-            RECONNECT_BASE * Math.pow(2, reconnectAttempts),
-            RECONNECT_MAX
-        )
-        reconnectAttempts++
-        console.log(`[WS] Reconnecting in ${delay}ms (attempt ${reconnectAttempts})`)
-        reconnectTimer = setTimeout(() => {
-            const t = useAuthStore.getState().accessToken
-            if (t) connect(setConnected, t)
-        }, delay)
-    }
+        console.log(`[Socket.io] Disconnected: ${reason}`)
+    })
 }
 
 function disconnect() {
-    intentionalClose = true
-    clearTimers()
-    pendingQueue = []   // discard buffered messages on deliberate close
-    socketRef?.close(1000, 'App unmounted')
+    socketRef?.disconnect()
     socketRef = null
 }
 
 // ── Public API (used by child hooks) ───────────────────────────────────────
 
-/** Send a typed JSON event to the server.
- *  If the socket is CONNECTING, the message is queued and sent once open.
- *  If the socket is CLOSED or null, the message is dropped with a warning.
- */
+/** Emit an event directly into the Socket.IO pipeline */
 export function socketSend(event: string, payload: object = {}) {
-    const msg = JSON.stringify({ event, payload })
-    if (socketRef?.readyState === WebSocket.OPEN) {
-        socketRef.send(msg)
-    } else if (socketRef?.readyState === WebSocket.CONNECTING) {
-        // Buffer — will be flushed in ws.onopen
-        pendingQueue.push(msg)
-        console.log(`[WS] Queued '${event}' (connecting...)`)
+    if (socketRef?.connected) {
+        // Socket.io standard emit
+        socketRef.emit(event, payload)
     } else {
-        console.warn(`[WS] Cannot send '${event}' — socket not ready`)
+        console.warn(`[WS] Cannot send '${event}' — socket not ready/connected`)
     }
 }
 
@@ -164,6 +96,11 @@ export function socketOff(event: string, cb: (payload: any) => void) {
     listenersRef.get(event)?.delete(cb)
 }
 
+/** Check if socket is currently connected */
+export function isSocketConnected(): boolean {
+    return !!socketRef?.connected
+}
+
 // ── Root hook (call exactly once in AppNavigator) ──────────────────────────
 
 export function useSocket() {
@@ -175,22 +112,26 @@ export function useSocket() {
 
         connect(setConnected, token)
 
-        // Reconnect when app returns to foreground
+        // Heartbeat: refresh Redis presence TTL every 10s
+        const heartbeatInterval = setInterval(() => {
+            if (socketRef?.connected) {
+                socketRef.emit('heartbeat', {});
+            }
+        }, 10_000);
+
+        // Force reconnect logic natively supported by IO, but we patch AppState bounds
         const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
             if (state === 'active' && token) {
-                if (!socketRef ||
-                    socketRef.readyState === WebSocket.CLOSED ||
-                    socketRef.readyState === WebSocket.CLOSING) {
-                    reconnectAttempts = 0
+                if (!socketRef || !socketRef.connected) {
                     connect(setConnected, token)
                 }
             }
-            // Keep socket alive in background so driver gets offers
         })
 
         return () => {
+            clearInterval(heartbeatInterval)
             sub.remove()
             disconnect()
         }
-    }, [token, setConnected])   // reconnect when token refreshes
+    }, [token, setConnected])
 }

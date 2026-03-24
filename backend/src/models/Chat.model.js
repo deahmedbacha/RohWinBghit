@@ -10,21 +10,18 @@ class ChatModel {
     }
 
     /**
-     * Create or retrieve existing chat between two users
-     * @param {string} user1Id - First user ID
-     * @param {string} user2Id - Second user ID
-     * @returns {Promise<Object>} Chat object
+     * Create or retrieve existing chat between two users for a specific trip
      */
-    async findOrCreate(user1Id, user2Id) {
-        // Ensure consistent ordering to prevent duplicate chats
+    async findOrCreate(user1Id, user2Id, tripId) {
         if (user1Id === user2Id) {
             throw new Error('Cannot create chat with self');
         }
-        const [u1, u2] = [user1Id, user2Id].sort();
 
-        // Check if chat exists
+        // Check if chat exists safely using LEAST/GREATEST logic
         const existingChat = await this.knex(this.tableName)
-            .where({ user1_id: u1, user2_id: u2 })
+            .whereRaw('LEAST(user1_id, user2_id) = LEAST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id])
+            .andWhereRaw('GREATEST(user1_id, user2_id) = GREATEST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id])
+            .andWhere('trip_id', tripId)
             .first();
 
         if (existingChat) {
@@ -34,10 +31,9 @@ class ChatModel {
         // Create new chat
         const [newChat] = await this.knex(this.tableName)
             .insert({
-                user1_id: u1,
-                user2_id: u2,
-                created_at: new Date(),
-                updated_at: new Date()
+                user1_id: user1Id,
+                user2_id: user2Id,
+                trip_id: tripId,
             })
             .returning('*');
 
@@ -62,12 +58,12 @@ class ChatModel {
             .orWhere('user2_id', userId)
             .orderBy('updated_at', 'desc');
 
-        // Fetch last message for each chat
+        // Fetch last message for each chat using the optimized pointers
         const chatsWithLastMessage = await Promise.all(chats.map(async (chat) => {
-            const lastMessage = await this.knex('messages')
-                .where('chat_id', chat.id)
-                .orderBy('created_at', 'desc')
-                .first();
+            let lastMessage = null;
+            if (chat.last_message_id) {
+                lastMessage = await this.knex('messages').where('id', chat.last_message_id).first();
+            }
 
             const unreadCount = await this.knex('messages')
                 .where('chat_id', chat.id)
@@ -92,60 +88,113 @@ class ChatModel {
     }
 
     /**
-     * Get messages for a chat
+     * Get messages for a chat — paginated
      * @param {string} chatId - Chat ID
      * @param {Object} options - Pagination options
-     * @returns {Promise<Array>} List of messages
+     * @returns {Promise<{messages, total, hasMore}>}
      */
     async getMessages(chatId, options = {}) {
-        const { limit = 50, offset = 0 } = options;
+        const { limit = 20, offset = 0 } = options;
 
-        const messages = await this.knex('messages')
-            .where('chat_id', chatId)
-            .orderBy('created_at', 'desc') // returning newest first
-            .limit(limit)
-            .offset(offset);
+        const [messages, [{ count }]] = await Promise.all([
+            this.knex('messages')
+                .where('chat_id', chatId)
+                .orderBy('created_at', 'desc')
+                .limit(limit)
+                .offset(offset),
+            this.knex('messages')
+                .where('chat_id', chatId)
+                .count('* as count')
+        ]);
 
-        return messages.reverse(); // returning oldest first for display
+        return {
+            messages: messages.reverse(), // oldest first for display
+            total: parseInt(count),
+            hasMore: offset + limit < parseInt(count),
+            page: Math.floor(offset / limit) + 1,
+        };
     }
 
     /**
-     * Send a message
-     * @param {string} chatId - Chat ID
-     * @param {string} senderId - Sender ID
-     * @param {string} content - Message content
-     * @returns {Promise<Object>} Created message
+     * Send a message with type support
      */
-    async sendMessage(chatId, senderId, content) {
+    async sendMessage(chatId, senderId, content, type = 'text', mediaUrl = null) {
         const [message] = await this.knex('messages')
             .insert({
                 chat_id: chatId,
                 sender_id: senderId,
                 content,
-                created_at: new Date(),
-                updated_at: new Date()
+                type,
+                media_url: mediaUrl,
             })
             .returning('*');
 
-        // Update chat timestamp
+        // Denormalize last message for fast list rendering
+        const preview = type === 'text' ? content : `📎 ${type}`;
         await this.knex(this.tableName)
             .where('id', chatId)
-            .update('updated_at', new Date());
+            .update({
+                last_message_id: message.id,
+                last_message_content: preview,
+                last_message_at: this.knex.fn.now(),
+                updated_at: this.knex.fn.now()
+            });
 
         return message;
     }
 
     /**
-     * Mark messages as read
+     * Mark messages as read — returns updated message IDs for socket relay
      * @param {string} chatId - Chat ID
      * @param {string} userId - User reading the messages
+     * @returns {Promise<string[]>} Updated message IDs
      */
     async markAsRead(chatId, userId) {
-        await this.knex('messages')
+        const updated = await this.knex('messages')
             .where('chat_id', chatId)
             .whereNot('sender_id', userId)
-            .where('read_at', null)
-            .update('read_at', new Date());
+            .whereNull('read_at')
+            .update({ read_at: new Date() })
+            .returning('id');
+        return updated.map(r => r.id || r);
+    }
+
+    /**
+     * Bulk mark messages as delivered when receiver reconnects
+     * @param {string} userId - Receiver user ID
+     * @returns {Promise<Array>} Messages newly marked delivered
+     */
+    async bulkMarkDelivered(userId) {
+        // Find all undelivered messages in chats where this user is a participant
+        const pending = await this.knex('messages')
+            .join('chats', 'messages.chat_id', 'chats.id')
+            .where(function () {
+                this.where('chats.user1_id', userId).orWhere('chats.user2_id', userId);
+            })
+            .whereNot('messages.sender_id', userId)
+            .whereNull('messages.delivered_at')
+            .select('messages.id', 'messages.chat_id', 'messages.sender_id');
+
+        if (pending.length === 0) return [];
+
+        const ids = pending.map(m => m.id);
+        await this.knex('messages').whereIn('id', ids).update({ delivered_at: new Date() });
+
+        return pending;
+    }
+
+    /**
+     * Update user presence status in DB
+     * @param {string} userId - User ID
+     * @param {boolean} online - Online status
+     */
+    async updatePresence(userId, online = true) {
+        return this.knex('users')
+            .where('id', userId)
+            .update({
+                last_seen_at: this.knex.fn.now(),
+                is_online: online
+            });
     }
 
     /**

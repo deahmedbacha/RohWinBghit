@@ -203,7 +203,12 @@ const TripsScreen = () => {
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                         <DSButton
                             label="Contact"
-                            onPress={() => navigation.navigate('ChatDetail', { otherUser: trip.driver })}
+                            onPress={() => navigation.navigate('ChatDetail', { 
+                                tripId: trip.id,
+                                receiverId: trip.driver?.id || trip.driverId,
+                                otherUserName: trip.driver?.firstName || trip.driver?.fullName || 'Conducteur',
+                                otherUser: trip.driver 
+                            })}
                             variant="ghost"
                             size="sm"
                             leftIcon={<MessageCircle size={16} color={colors.textSecondary} />}

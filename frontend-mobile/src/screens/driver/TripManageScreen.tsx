@@ -526,7 +526,11 @@ export default function TripManageScreen({ route, navigation }: any) {
                                                 />
                                                 <TouchableOpacity 
                                                     style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary + '10', justifyContent: 'center', alignItems: 'center' }}
-                                                    onPress={() => navigation.navigate('ChatDetail', { otherUser: req.passenger })}
+                                                    onPress={() => navigation.navigate('ChatDetail', { 
+                                                        otherUser: req.passenger, 
+                                                        tripId,
+                                                        receiverId: req.passenger?.id || req.passenger?._id || req.passenger?.userId
+                                                    })}
                                                 >
                                                     <MessageCircle size={18} color={colors.primary} />
                                                 </TouchableOpacity>
@@ -563,7 +567,11 @@ export default function TripManageScreen({ route, navigation }: any) {
                                             subtitle={`${seats} place(s) · ${price} DA`}
                                             left={<Avatar uri={passenger?.avatarUrl} name={firstName} size="lg" />}
                                             right={
-                                                <TouchableOpacity onPress={() => navigation.navigate('ChatDetail', { otherUser: passenger })}>
+                                                <TouchableOpacity onPress={() => navigation.navigate('ChatDetail', { 
+                                                    otherUser: passenger, 
+                                                    tripId,
+                                                    receiverId: passenger?.id || passenger?._id || passenger?.userId
+                                                })}>
                                                     <MessageCircle size={22} color={colors.primary} />
                                                 </TouchableOpacity>
                                             }
@@ -622,7 +630,11 @@ export default function TripManageScreen({ route, navigation }: any) {
                                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                                                         <TouchableOpacity 
                                                             style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary + '10', justifyContent: 'center', alignItems: 'center' }}
-                                                            onPress={() => navigation.navigate('ChatDetail', { otherUser: passenger })}
+                                                            onPress={() => navigation.navigate('ChatDetail', { 
+                                                                otherUser: passenger, 
+                                                                tripId,
+                                                                receiverId: passenger?.id || passenger?._id || passenger?.userId
+                                                            })}
                                                         >
                                                             <MessageCircle size={18} color={colors.primary} />
                                                         </TouchableOpacity>

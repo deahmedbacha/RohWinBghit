@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,7 +10,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   Search,
@@ -35,6 +35,7 @@ import { spacing, shadows } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { chatApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { socketOn, socketOff } from '../../hooks/useSocket';
 
 const MessagesScreen = () => {
   const currentUser = useAuthStore(state => state.user);
@@ -51,6 +52,51 @@ const MessagesScreen = () => {
     enabled: !!currentUser,
   });
 
+  const queryClient = useQueryClient();
+
+  // REAL-TIME LIST UPDATES
+  useEffect(() => {
+    if (!currentUser?.id) return;
+
+    const handleMessageUpdate = (msg: any) => {
+        queryClient.setQueryData(['chats'], (old: any) => {
+            if (!Array.isArray(old)) return old;
+            
+            // 1. Check if chat exists in list
+            const chatExists = old.find(c => String(c.id) === String(msg.chat_id || msg.chatId));
+
+            if (chatExists) {
+                // Update existing chat
+                return old.map(c => 
+                    String(c.id) === String(msg.chat_id || msg.chatId)
+                        ? { 
+                            ...c, 
+                            lastMessage: msg,
+                            last_message_content: msg.content,
+                            last_message_at: msg.created_at || msg.createdAt, 
+                            unreadCount: (c.unreadCount || 0) + (msg.sender_id !== currentUser.id ? 1 : 0)
+                          }
+                        : c
+                ).sort((a, b) => 
+                    new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime()
+                );
+            } else {
+                // New chat just appeared (could happen if someone initiates)
+                queryClient.invalidateQueries({ queryKey: ['chats'] });
+                return old;
+            }
+        });
+    };
+
+    socketOn('chat:receive', handleMessageUpdate);
+    socketOn('chat:sent', handleMessageUpdate);
+
+    return () => {
+        socketOff('chat:receive', handleMessageUpdate);
+        socketOff('chat:sent', handleMessageUpdate);
+    };
+  }, [currentUser?.id, queryClient]);
+
   const recentUsers = useMemo(() => {
     if (!chats) return [];
     return (chats || []).slice(0, 8).map((c: any) =>
@@ -60,7 +106,11 @@ const MessagesScreen = () => {
 
   const onChatPress = (chatId: string, otherUser: any) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    navigation.navigate('ChatDetail', { chatId, otherUser });
+    navigation.navigate('ChatDetail', { 
+      chatId, 
+      otherUser,
+      receiverId: otherUser.id || otherUser._id || otherUser.userId
+    });
   };
 
   const formatTime = (dateString: string) => {
@@ -74,10 +124,11 @@ const MessagesScreen = () => {
   };
 
   const renderChatItem = ({ item }: { item: any }) => {
-    const otherUser = item.participants?.find((p: any) => p.id !== currentUser?.id) || {};
-    const lastMsg = item.lastMessage;
+    const otherUser = item.otherUser || item.participants?.find((p: any) => p.id !== currentUser?.id) || {};
+    const lastMsgContent = item.last_message_content || item.lastMessage?.content;
+    const lastMsgAt = item.last_message_at || item.lastMessage?.createdAt;
     const isUnread = item.unreadCount > 0;
-    const passengerName = `${otherUser.firstName} ${otherUser.lastName}`;
+    const displayName = otherUser.fullName || `${otherUser.firstName || ''} ${otherUser.lastName || ''}`.trim() || 'Utilisateur';
 
     return (
       <Card
@@ -86,16 +137,16 @@ const MessagesScreen = () => {
       >
         <Avatar
           uri={otherUser.avatarUrl}
-          name={passengerName}
+          name={displayName}
           size="lg"
         />
         <View style={styles.chatInfo}>
           <View style={styles.chatHeader}>
             <Typography variant="bodyBold" style={{ color: C.textPrimary }} numberOfLines={1}>
-              {passengerName}
+              {displayName}
             </Typography>
             <Typography variant="micro" style={{ color: isUnread ? C.primary : C.textSecondary, fontWeight: isUnread ? '700' : '400' }}>
-              {formatTime(lastMsg?.createdAt)}
+              {formatTime(lastMsgAt)}
             </Typography>
           </View>
 
@@ -105,7 +156,7 @@ const MessagesScreen = () => {
               numberOfLines={1}
               style={[styles.lastMsgText, { color: isUnread ? C.textPrimary : C.textSecondary, fontWeight: isUnread ? '600' : '400' }]}
             >
-              {lastMsg?.senderId === currentUser?.id ? 'Vous: ' : ''}{lastMsg?.content || 'Nouvelle conversation'}
+              {(item.lastMessage?.sender_id || item.lastMessage?.senderId) === currentUser?.id ? 'Vous: ' : ''}{lastMsgContent || 'Nouvelle conversation'}
             </Typography>
             {isUnread ? (
               <Badge label={item.unreadCount.toString()} variant="primary" />

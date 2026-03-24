@@ -9,7 +9,7 @@ class DynamicPricingStrategy {
     this.baseFare = config.baseFare || 50;
     this.pricePerKm = config.pricePerKm || 15;
     this.minimumFare = config.minimumFare || 100;
-    this.maxSurgeMultiplier = config.maxSurgeMultiplier || 2.5;
+    this.maxSurgeMultiplier = config.maxSurgeMultiplier || 3.0; // max surge cap 3.0x
     this.demandThreshold = config.demandThreshold || 1.5;
   }
 
@@ -51,8 +51,8 @@ class DynamicPricingStrategy {
     let subtotal = priceAfterSurge + passengerSurcharge;
     subtotal = Math.max(subtotal, this.minimumFare);
     
-    // Platform fee (10%)
-    const platformFee = subtotal * 0.10;
+    // Platform fee (5%)
+    const platformFee = subtotal * 0.05;
     
     // Final total
     const total = subtotal + platformFee;
@@ -113,9 +113,9 @@ class DynamicPricingStrategy {
     const rushHourMultiplier = this.getRushHourMultiplier(timeOfDay, isWeekend);
     multiplier += rushHourMultiplier;
 
-    // Holiday surge
+    // Holiday surge (+15%)
     if (isHoliday) {
-      multiplier += 0.3;
+      multiplier += 0.15;
     }
 
     // Weather surge
@@ -143,14 +143,11 @@ class DynamicPricingStrategy {
     // Morning rush: 7-9 AM
     if (hour >= 7 && hour <= 9) return 0.4;
     
-    // Lunch rush: 12-2 PM
-    if (hour >= 12 && hour <= 14) return 0.2;
-    
-    // Evening rush: 5-8 PM
+    // Evening rush: 5-8 PM (17-20)
     if (hour >= 17 && hour <= 20) return 0.5;
     
-    // Late night: 11 PM - 5 AM
-    if (hour >= 23 || hour <= 5) return 0.3;
+    // Late night / Night
+    if (hour >= 23 || hour <= 5) return 0.2;
 
     return 0;
   }
@@ -164,11 +161,12 @@ class DynamicPricingStrategy {
     const weatherMultipliers = {
       'clear': 0,
       'cloudy': 0,
-      'rain': 0.2,
-      'heavy-rain': 0.4,
-      'snow': 0.5,
-      'fog': 0.3,
-      'storm': 0.6
+      'rain': 0.10,         // +10%
+      'heavy-rain': 0.15,
+      'snow': 0.20,
+      'fog': 0.05,
+      'extreme_heat': 0.05, // +5%
+      'storm': 0.15         // +15%
     };
     return weatherMultipliers[condition] || 0;
   }

@@ -236,9 +236,9 @@ class AuthController {
                 return ResponseUtil.badRequest(res, 'Phone and code are required');
             }
 
-            // TOTAL BYPASS FOR DEVELOPMENT
-            // Any code starting with 123 or matches 123456
-            if (code === '123456' || code.startsWith('123')) {
+            // TOTAL BYPASS FOR DEVELOPMENT (GATED)
+            // Any code starting with 000 or matches 0000000
+            if (process.env.NODE_ENV !== 'production' && (code === '000000' || code.startsWith('000'))) {
                 console.log(`[DEBUG] BYPASS SUCCESS for phone: ${phone}`);
                 const user = await this.userModel.findByPhone(phone);
 

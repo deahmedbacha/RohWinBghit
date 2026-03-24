@@ -114,7 +114,11 @@ const TripRequestsScreen = () => {
                     <View style={styles.actions}>
                         <TouchableOpacity
                             style={[styles.chatBtn, { backgroundColor: C.surface }]}
-                            onPress={() => navigation.navigate('ChatDetail', { otherUser: item.passenger })}
+                            onPress={() => navigation.navigate('ChatDetail', { 
+                                otherUser: item.passenger,
+                                receiverId: item.passenger?.id || item.passenger?._id || item.passengerId,
+                                tripId: item.tripId // Assuming item.tripId exists or needs to be added
+                            })}
                         >
                             <MessageCircle size={20} color={C.primary} />
                         </TouchableOpacity>

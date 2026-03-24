@@ -4,9 +4,13 @@ import AuthStack from './AuthStack';
 import PassengerStack from './PassengerStack';
 import DriverStack from './DriverStack';
 import VerificationStack from './VerificationStack';
+import { useSocket } from '../hooks/useSocket';
 
 const AppNavigator = () => {
     const { isAuthenticated, user, hasSkippedVerification } = useAuthStore();
+    
+    // 🔥 Establish global singleton Socket.io connection (auto-connects if token exists)
+    useSocket();
 
     if (!isAuthenticated) {
         return <AuthStack />;

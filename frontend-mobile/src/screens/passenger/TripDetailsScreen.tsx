@@ -467,8 +467,20 @@ const TripDetailsScreen = () => {
                             subtitle="⭐️ 4.9 (156 avis)"
                             showChevron
                             borderBottom={false}
-                            onPress={() => navigation.navigate('DriverProfile', { driverId: trip.driverId })}
+                            onPress={() => Alert.alert('À venir', "Le profil public du conducteur sera bientôt disponible.")}
                             style={{ paddingHorizontal: 0 }}
+                        />
+                        <Button
+                            label="Contacter le conducteur"
+                            variant="secondary"
+                            leftIcon={<MessageCircle size={18} color={colors.primary} />}
+                            onPress={() => navigation.navigate('ChatDetail', {
+                                tripId: trip.id,
+                                receiverId: trip.driverId || trip.driver?.id,
+                                otherUserName: trip.driver?.firstName || trip.driver?.fullName || 'Conducteur',
+                                otherUser: trip.driver
+                            })}
+                            style={{ marginTop: 12 }}
                         />
                     </Section>
                 </View>

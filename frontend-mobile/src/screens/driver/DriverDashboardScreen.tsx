@@ -23,6 +23,7 @@ import { useAuthStore } from '../../store/authStore'
 import { Card, Button, Typography, Avatar, ListItem, Section, Badge } from '../../components/index'
 import BlurBox from '../../components/common/BlurBox'
 import http from '../../services/http'
+import { socketSend, socketOn, socketOff } from '../../hooks/useSocket'
 
 const ALGIERS: [number, number] = [3.0865, 36.7372]
 
@@ -239,6 +240,39 @@ const DriverDashboardScreen = () => {
     const cameraRef = useRef<MapboxCameraRef>(null)
     const [toggling, setToggling] = useState(false)
 
+    // ── DEMAND HEATMAP STATE ──────────────────────────────────
+    const [heatmapZones, setHeatmapZones] = useState<any[]>([])
+    const [showHeatmap, setShowHeatmap] = useState(false)
+
+    useEffect(() => {
+        const handler = (zones: any[]) => setHeatmapZones(zones)
+        socketOn('heatmap:zones', handler)
+        return () => socketOff('heatmap:zones', handler)
+    }, [])
+
+    useEffect(() => {
+        if (!showHeatmap || !socketConnected) return
+        socketSend('driver:heatmap:get')
+        const interval = setInterval(() => {
+            socketSend('driver:heatmap:get')
+        }, 15000)
+        return () => clearInterval(interval)
+    }, [showHeatmap, socketConnected])
+
+    // Actively render the visual boundary clusters
+    const heatmapGeoJSON = useMemo(() => ({
+        type: "FeatureCollection",
+        features: heatmapZones.map(zone => ({
+            type: "Feature",
+            properties: { heat: zone.heat_score },
+            geometry: {
+                type: "Point",
+                coordinates: [zone.lng, zone.lat]
+            }
+        }))
+    }), [heatmapZones])
+    // ──────────────────────────────────────────────────────────
+
     // Request location once
     useEffect(() => {
         ; (async () => {
@@ -379,6 +413,34 @@ const DriverDashboardScreen = () => {
                             </Mapbox.PointAnnotation>
                         </>
                     )}
+                    {/* 🔥 Heatmap Overlay */}
+                    {showHeatmap && heatmapGeoJSON?.features?.length > 0 && (
+                        <Mapbox.ShapeSource id="heatmapSource" shape={heatmapGeoJSON as any}>
+                            <Mapbox.CircleLayer
+                                id="heatmapLayer"
+                                style={{
+                                    circleRadius: [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["get", "heat"],
+                                        0, 10,
+                                        100, 40
+                                    ],
+                                    circleColor: [
+                                        "interpolate",
+                                        ["linear"],
+                                        ["get", "heat"],
+                                        0, "#00FF00",
+                                        50, "#FFFF00",
+                                        80, "#FF8800",
+                                        100, "#FF0000"
+                                    ],
+                                    circleOpacity: 0.7,
+                                    circleBlur: 0.8
+                                }}
+                            />
+                        </Mapbox.ShapeSource>
+                    )}
                 </Mapbox.MapView>
             ) : (
                 <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, alignItems: 'center', paddingTop: '40%' }]}>
@@ -412,6 +474,17 @@ const DriverDashboardScreen = () => {
 
                 <View style={s.topWidgets}>
                     <EarningsWidget />
+                    <View style={s.heatmapToggleWrap}>
+                        <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '800', textTransform: 'uppercase', marginBottom: 6 }}>
+                            Demande Live
+                        </Typography>
+                        <Switch
+                            value={showHeatmap}
+                            onValueChange={setShowHeatmap}
+                            trackColor={{ false: isDark ? '#334155' : '#CBD5E1', true: colors.danger + '80' }}
+                            thumbColor={showHeatmap ? colors.danger : (isDark ? '#475569' : '#F8FAFC')}
+                        />
+                    </View>
                 </View>
 
                 <View style={s.bottomPanel}>
@@ -494,7 +567,16 @@ const getStyles = (colors: any, isDark: boolean, insets: any) => StyleSheet.crea
     statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
     statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
     toggleContainer: { paddingLeft: 12 },
-    topWidgets: { marginTop: 16, alignItems: 'flex-start' },
+    topWidgets: { marginTop: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
+    heatmapToggleWrap: { 
+        backgroundColor: colors.card,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: isDark ? '#334155' : '#E2E8F0',
+        alignItems: 'center'
+    },
     bottomPanel: { marginBottom: 12 },
     idleCard: {
         padding: 32, borderRadius: 40,

@@ -4,13 +4,16 @@
  * Logic: (Base + (Km * 5)) / 4 seats + Optional Tip (0-10%)
  */
 
+const PublicApiService = require('./public-api.service');
+const DynamicPricingStrategy = require('./patterns/pricing/dynamic.pricing');
+
 const CONFIG = {
     BASE_DA: 80,
     PER_KM_DA: 5,
     SEATS: 4,  // Fixed divisor for base calculation
     MIN_FARE_DA: 200,
     DRIVER_TIP_MAX: 0.10,
-    PLATFORM_FEE_RATE: 0.15,
+    PLATFORM_FEE_RATE: 0.05,
 };
 
 // Fuel and Consumption
@@ -22,24 +25,57 @@ class FareService {
      * Legacy support for on-demand rides controller.
      * Maps to carpooling logic with 0 tip.
      */
-    static calculateEstimate({ distanceMeters }) {
+    static async calculateEstimate({ distanceMeters, lat, lon }) {
+        // Fetch real-time context
+        let weatherCondition = 'clear';
+        let isHoliday = false;
+
+        if (lat && lon) {
+            try {
+                const weatherInfo = await PublicApiService.getWeather(lat, lon);
+                weatherCondition = weatherInfo.condition;
+            } catch (e) {}
+        }
+
+        try {
+            const currentYear = new Date().getFullYear();
+            const holidays = await PublicApiService.getHolidays(currentYear);
+            const todayStr = new Date().toISOString().split('T')[0];
+            isHoliday = holidays.includes(todayStr);
+        } catch (e) {}
+
+        const pricingStrategy = new DynamicPricingStrategy();
+        
+        // Use the strategy to compute the accurate surge multiplier based on weather and holidays
+        const multiplierInfo = pricingStrategy.calculateSurgeMultiplier({
+            timeOfDay: new Date().getHours(),
+            isWeekend: [0, 6].includes(new Date().getDay()),
+            isHoliday,
+            weatherCondition,
+            demandRatio: 1 // Baseline demand
+        });
+
         const result = this.calculateCarpoolFare({
             distanceM: distanceMeters,
             driverTip: 0
         });
 
+        const surgedFare = Math.round(result.farePerSeatDa * multiplierInfo);
+
         return {
             baseFareCentimes: CONFIG.BASE_DA * 100,
-            surgeMultiplier: 1.0,
-            finalFareCentimes: result.farePerSeatDa * 100,
-            finalFareDA: result.farePerSeatDa,
+            surgeMultiplier: multiplierInfo,
+            finalFareCentimes: surgedFare * 100,
+            finalFareDA: surgedFare,
             breakdown: {
                 baseFee: CONFIG.BASE_DA,
                 distanceFee: Math.round((distanceMeters / 1000) * CONFIG.PER_KM_DA),
                 timeFee: 0,
                 subtotal: result.baseFareDa,
-                surge: 1.0,
-                total: result.farePerSeatDa,
+                surge: multiplierInfo,
+                total: surgedFare,
+                weatherCondition,
+                isHoliday
             }
         };
     }

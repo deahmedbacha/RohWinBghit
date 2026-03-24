@@ -21,15 +21,18 @@ class ChatsController {
 
     initiate = async (req, res) => {
         try {
-            const { targetUserId } = req.body;
+            const { targetUserId, tripId } = req.body;
             if (!targetUserId) {
                 return ResponseUtil.badRequest(res, 'Target user ID required');
+            }
+            if (!tripId) {
+                return ResponseUtil.badRequest(res, 'Trip ID required to bind a chat context');
             }
             if (targetUserId === req.user.userId) {
                 return ResponseUtil.badRequest(res, 'Cannot chat with yourself');
             }
 
-            const chat = await this.chatModel.findOrCreate(req.user.userId, targetUserId);
+            const chat = await this.chatModel.findOrCreate(req.user.userId, targetUserId, tripId);
             ResponseUtil.success(res, chat, 'Chat initiated');
         } catch (error) {
             console.error('Initiate chat error:', error);
@@ -39,18 +42,26 @@ class ChatsController {
 
     getMessages = async (req, res) => {
         try {
-            const { page = 1, limit = 50 } = req.query;
+            const { page = 1, limit = 20 } = req.query;
             const chat = await this.db('chats').where({ id: req.params.chatId }).first();
             if (!chat || (chat.user1_id !== req.user.userId && chat.user2_id !== req.user.userId)) {
                 return ResponseUtil.notFound(res, 'Chat not found');
             }
 
-            const messages = await this.chatModel.getMessages(req.params.chatId, {
+            const result = await this.chatModel.getMessages(req.params.chatId, {
                 limit: parseInt(limit),
                 offset: (parseInt(page) - 1) * parseInt(limit),
             });
 
-            ResponseUtil.success(res, messages, 'Messages retrieved');
+            ResponseUtil.success(res, {
+                messages: result.messages,
+                pagination: {
+                    page: result.page,
+                    limit: parseInt(limit),
+                    total: result.total,
+                    hasMore: result.hasMore,
+                }
+            }, 'Messages retrieved');
         } catch (error) {
             console.error('Get messages error:', error);
             ResponseUtil.error(res, 'Failed to get messages');
@@ -74,11 +85,29 @@ class ChatsController {
 
     markAsRead = async (req, res) => {
         try {
-            await this.chatModel.markAsRead(req.params.chatId, req.user.userId);
-            ResponseUtil.success(res, null, 'Messages marked as read');
+            const updatedIds = await this.chatModel.markAsRead(req.params.chatId, req.user.userId);
+            ResponseUtil.success(res, { updatedCount: updatedIds.length }, 'Messages marked as read');
         } catch (error) {
             console.error('Mark read error:', error);
             ResponseUtil.error(res, 'Failed to mark messages as read');
+        }
+    };
+
+    uploadMedia = async (req, res) => {
+        try {
+            if (!req.file) {
+                return ResponseUtil.badRequest(res, 'Media file required');
+            }
+            
+            // Construct the public URL for the client.
+            // Using /uploads/chats/ since that's what we defined in server.js Multer storage
+            const baseUrl = process.env.BASE_URL || `http://${req.get('host')}`;
+            const fileUrl = `${baseUrl}/uploads/chats/${req.file.filename}`;
+            
+            ResponseUtil.success(res, { url: fileUrl }, 'Media uploaded');
+        } catch (error) {
+            console.error('Upload media error:', error);
+            ResponseUtil.error(res, 'Failed to upload media');
         }
     };
 }

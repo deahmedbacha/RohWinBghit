@@ -13,6 +13,16 @@
 
 require('dotenv').config();
 
+const Sentry = require('@sentry/node');
+const { nodeProfilingIntegration } = require('@sentry/profiling-node');
+
+Sentry.init({
+    dsn: process.env.SENTRY_DSN || '',
+    integrations: [ nodeProfilingIntegration() ],
+    tracesSampleRate: 1.0, 
+    profilesSampleRate: 1.0,
+});
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -29,8 +39,9 @@ const fs = require('fs');
 // Real-Time Services
 // ---------------------------------------------
 const { initWebSocketServer } = require('./services/matching.service');
-const SurgeService = require('./services/surge.service');
 const redis = require('./config/redis');
+const { initWorkers } = require('./workers');
+const HeatmapService = require('./services/heatmap.service');
 
 // ---------------------------------------------
 // Configuration & Utilities
@@ -179,6 +190,7 @@ const storage = multer.diskStorage({
         let dir = 'uploads/general/';
         if (file.fieldname === 'avatar') dir = 'uploads/avatars/';
         if (file.fieldname.includes('vehicle')) dir = 'uploads/vehicles/';
+        if (file.fieldname === 'chat_media') dir = 'uploads/chats/';
         if (
             file.fieldname.includes('identity') ||
             file.fieldname.includes('license') ||
@@ -255,7 +267,7 @@ app.use(`${apiPrefix}/trips`, tripsRoutes(tripsController));
 app.use(`${apiPrefix}/bookings`, bookingsRoutes(bookingsController));
 app.use(`${apiPrefix}/vehicles`, vehiclesRoutes(vehiclesController, { upload }));
 app.use(`${apiPrefix}/reviews`, reviewsRoutes(reviewsController));
-app.use(`${apiPrefix}/chats`, chatsRoutes(chatsController));
+app.use(`${apiPrefix}/chats`, chatsRoutes(chatsController, { upload }));
 app.use(`${apiPrefix}/users`, usersRoutes(usersController, { upload }));
 app.use(`${apiPrefix}/driver`, driverRoutes(driverController));
 app.use(`${apiPrefix}/admin`, adminRoutes(adminController));
@@ -271,138 +283,17 @@ app.use(notFoundHandler);
 app.use(globalErrorHandler);
 
 // =============================================
-// Trip Status Scheduler
+// Background Jobs are now handled by BullMQ in src/workers
 // =============================================
-const startTripStatusScheduler = () => {
-    console.log('--- ⏱️ SCHEDULER: Advanced Trip Lifecycle Active ---');
-    setInterval(async () => {
-        try {
-            const now = new Date();
-
-            const started = await db('trips')
-                .where('status', 'active')
-                .where('departure_time', '<=', now)
-                .update({ status: 'in_progress', updated_at: now });
-            if (started > 0) console.log(`[SCHEDULER] ${started} trips -> IN_PROGRESS`);
-
-            const finished = await db('trips')
-                .whereIn('status', ['active', 'in_progress'])
-                .whereRaw("departure_time + interval '6 hours' <= ?", [now])
-                .update({ status: 'completed', updated_at: now });
-            if (finished > 0) console.log(`[SCHEDULER] ${finished} trips -> FINISHED`);
-        } catch (error) {
-            console.error('[SCHEDULER] Error updating trip statuses:', error);
-        }
-    }, 2 * 60 * 1000);
-};
-
-// =============================================
-// Orphaned Rides Cleanup (fixes 3 critical bugs)
-// =============================================
-const LocationService = require('./services/location.service');
-
-const startOrphanedRidesCleanup = () => {
-    console.log('--- 🧹 CLEANUP: Orphaned Rides Monitor Active (every 5 min) ---');
-
-    setInterval(async () => {
-        try {
-            const now = new Date();
-
-            // ── Bug #1 — in_progress rides without activity for 30 min ──
-            // Driver disconnected mid-ride → ride stuck forever
-            const staleInProgress = await db('rides')
-                .where('status', 'in_progress')
-                .where('updated_at', '<', db.raw("NOW() - INTERVAL '30 minutes'"))
-                .update({
-                    status: 'cancelled',
-                    cancelled_by: 'system',
-                    cancel_reason: 'Course annulée automatiquement — inactivité de 30 min.',
-                    updated_at: now,
-                });
-            if (staleInProgress > 0) {
-                console.log(`[CLEANUP] ${staleInProgress} stale in_progress rides → CANCELLED`);
-            }
-
-            // ── Bug #2 — matched rides without activity for 10 min ──
-            // Passenger closed app after match, driver never started
-            const staleMatched = await db('rides')
-                .whereIn('status', ['matched', 'driver_arriving'])
-                .where('updated_at', '<', db.raw("NOW() - INTERVAL '10 minutes'"))
-                .returning(['id', 'driver_id'])
-                .update({
-                    status: 'cancelled',
-                    cancelled_by: 'system',
-                    cancel_reason: 'Course annulée automatiquement — match expiré.',
-                    updated_at: now,
-                });
-
-            // ── Bug #3 — Free stuck drivers in Redis ──
-            // After server crash or stale rides, drivers stay 'busy' in Redis
-            if (staleMatched && staleMatched.length > 0) {
-                console.log(`[CLEANUP] ${staleMatched.length} stale matched rides → CANCELLED`);
-                for (const ride of staleMatched) {
-                    if (ride.driver_id) {
-                        try {
-                            await LocationService.setAvailable(ride.driver_id);
-                            console.log(`[CLEANUP] Driver ${ride.driver_id} freed from 'busy' → 'online'`);
-                        } catch (e) {
-                            // Driver may already be offline — that's fine
-                        }
-                    }
-                }
-            }
-
-            // Also free drivers stuck on cancelled in_progress rides
-            const stuckDrivers = await db('rides')
-                .where('status', 'cancelled')
-                .where('cancelled_by', 'system')
-                .whereNotNull('driver_id')
-                .where('updated_at', '>=', db.raw("NOW() - INTERVAL '6 minutes'"))
-                .select('driver_id');
-
-            for (const row of stuckDrivers) {
-                try {
-                    const status = await redis.get(`rwb:driver:${row.driver_id}:status`);
-                    if (status === 'busy') {
-                        await LocationService.setAvailable(row.driver_id);
-                        console.log(`[CLEANUP] Freed stuck busy driver: ${row.driver_id}`);
-                    }
-                } catch (e) {
-                    // Redis error — skip
-                }
-            }
-
-            // ── Stale searching rides (no match after 3 min) ──
-            const staleSearching = await db('rides')
-                .where('status', 'searching')
-                .where('updated_at', '<', db.raw("NOW() - INTERVAL '3 minutes'"))
-                .update({
-                    status: 'cancelled',
-                    cancelled_by: 'system',
-                    cancel_reason: 'Aucun chauffeur disponible.',
-                    updated_at: now,
-                });
-            if (staleSearching > 0) {
-                console.log(`[CLEANUP] ${staleSearching} stale searching rides → CANCELLED`);
-            }
-
-        } catch (error) {
-            console.error('[CLEANUP] Error in orphaned rides cleanup:', error);
-        }
-    }, 5 * 60 * 1000); // Every 5 minutes
-};
 
 // =============================================
 // Start Server
 // =============================================
 const PORT = parseInt(process.env.PORT || '8080', 10);
 
-httpServer.listen(PORT, '0.0.0.0', () => {
-    // Scheduled trip status updates
-    startTripStatusScheduler();
-
-    // Orphaned rides cleanup — every 5 min
-    startOrphanedRidesCleanup();
+httpServer.listen(PORT, '0.0.0.0', async () => {
+    // Start BullMQ workers
+    await initWorkers();
 
     // ── W5 FIX: Earnings Reconciliation ─────────────────────────────────────
     // Runs once at boot — inserts missing earnings for completed rides.
@@ -440,17 +331,11 @@ httpServer.listen(PORT, '0.0.0.0', () => {
         }
     })();
 
-    // Surge pricing worker — recomputes demand/supply every 60s
-    const surgeWorker = setInterval(async () => {
-        try {
-            await SurgeService.recomputeAndCache(db);
-        } catch (err) {
-            console.error('[SurgeWorker] Error:', err.message);
-        }
-    }, 60_000);
-
     // Attach WebSocket server for real-time ride matching
     initWebSocketServer(httpServer, db);
+
+    // Boot the global async Demand Heatmap Clustering engine
+    HeatmapService.startBackgroundWorker();
 
     console.log(`
 ╔══════════════════════════════════════════════╗

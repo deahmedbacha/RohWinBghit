@@ -38,8 +38,8 @@ class StandardPricingStrategy {
     // Apply minimum fare
     subtotal = Math.max(subtotal, this.minimumFare);
     
-    // Calculate platform fee (10%)
-    const platformFee = subtotal * 0.10;
+    // Calculate platform fee (5%)
+    const platformFee = subtotal * 0.05;
     
     // Calculate total
     const total = subtotal + platformFee;

@@ -279,7 +279,11 @@ const BookingScreen = () => {
                     />
                     <Button
                         label="Contacter le chauffeur"
-                        onPress={() => navigation.navigate('ChatDetail', { otherUser: trip.driver })}
+                        onPress={() => navigation.navigate('ChatDetail', { 
+                            receiverId: trip.driverId || trip.driver?.id,
+                            tripId: trip.id,
+                            otherUser: trip.driver 
+                        })}
                         variant="outline"
                         leftIcon={<MessageSquare size={20} color={colors.primary} />}
                     />

@@ -4,7 +4,7 @@
 const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
 
-module.exports = (controller) => {
+module.exports = (controller, { upload } = {}) => {
     const router = Router();
 
     router.get('/', authenticate, controller.list);
@@ -12,6 +12,11 @@ module.exports = (controller) => {
     router.get('/:chatId/messages', authenticate, controller.getMessages);
     router.post('/:chatId/messages', authenticate, controller.sendMessage);
     router.post('/:chatId/read', authenticate, controller.markAsRead);
+    
+    // Media Upload
+    if (upload) {
+        router.post('/upload', authenticate, upload.single('chat_media'), controller.uploadMedia);
+    }
 
     return router;
 };

@@ -25,6 +25,8 @@ export const userApi = {
 
     uploadVerificationDocs: (formData: FormData) =>
         http.post('/users/upload-docs', formData),
+    
+    getPublicProfile: (id: string) => http.get(`/users/${id}`),
 }
 
 export const reviewsApi = {
@@ -49,6 +51,11 @@ export const chatApi = {
     markAsRead: (chatId: string) =>
         http.post(`/chats/${chatId}/read`),
 
-    initiate: (targetUserId: string) =>
-        http.post('/chats/initiate', { targetUserId }),
+    initiate: (targetUserId: string, tripId: string) =>
+        http.post('/chats/initiate', { targetUserId, tripId }),
+
+    uploadMedia: (formData: FormData) =>
+        http.post('/chats/upload', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        }),
 }

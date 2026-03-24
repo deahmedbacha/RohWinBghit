@@ -3,11 +3,14 @@
  */
 
 const ResponseUtil = require('../utils/response.util');
+const logger = require('../config/logger');
+const Sentry = require('@sentry/node');
 
 /**
  * 404 handler — placed after all route registrations
  */
 const notFoundHandler = (req, res) => {
+    logger.warn(`404 Not Found: ${req.method} ${req.url}`);
     ResponseUtil.notFound(res, `Route ${req.method} ${req.url} not found`);
 };
 
@@ -16,7 +19,8 @@ const notFoundHandler = (req, res) => {
  */
 // eslint-disable-next-line no-unused-vars
 const globalErrorHandler = (err, req, res, next) => {
-    console.error('Unhandled error:', err);
+    logger.error(`Unhandled Exception: ${err.message}`, { stack: err.stack, method: req.method, url: req.url });
+    Sentry.captureException(err);
 
     // Handle Multer-specific errors (file upload)
     if (err.name === 'MulterError' || (err.message && err.message.includes('File type not allowed'))) {

@@ -47,14 +47,20 @@ const MessagesScreen = () => {
   };
 
   const renderChat = ({ item }: { item: any }) => {
-    const otherUser = item.participants?.find((p: any) => p.id !== currentUser?.id) || {};
-    const displayName = otherUser.firstName ? `${otherUser.firstName} ${otherUser.lastName}` : 'Utilisateur';
+    const otherUser = item.otherUser || item.participants?.find((p: any) => p.id !== currentUser?.id) || {};
+    const fName = otherUser.firstName || otherUser.first_name || otherUser.firstname || '';
+    const lName = otherUser.lastName || otherUser.last_name || otherUser.lastname || '';
+    const displayName = otherUser.fullName || `${fName} ${lName}`.trim() || otherUser.username || 'Utilisateur';
     const isUnread = item.unreadCount > 0;
 
     return (
       <Card
         style={[styles.chatCard, { backgroundColor: C.surface }]}
-        onPress={() => navigation.navigate('ChatDetail', { chatId: item.id, otherUser })}
+        onPress={() => navigation.navigate('ChatDetail', { 
+          chatId: item.id, 
+          otherUser,
+          receiverId: otherUser.id || otherUser._id || otherUser.userId
+        })}
       >
         <Avatar
           uri={otherUser.avatarUrl}
