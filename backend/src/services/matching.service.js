@@ -158,7 +158,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
         // --- GLOBAL FRAUD MIDDLEWARE (REDIS BACKED) ---
         const isSuspended = await redisClient.get(`fraud:suspended:${userId}`);
         if (isSuspended) {
-            emit(userId, 'error', { code: 'ACCOUNT_SUSPENDED', message: 'ACCOUNT_SUSPENDED' });
+            emit(userId, 'app:error', { code: 'ACCOUNT_SUSPENDED', message: 'ACCOUNT_SUSPENDED' });
             return;
         }
 
@@ -166,7 +166,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
         if (['driver:location_update', 'ride:request', 'ride:accept'].includes(event)) {
             const isCooldown = await redisClient.get(`fraud:cooldown:${userId}`);
             if (isCooldown) {
-                emit(userId, 'error', { code: 'ACCOUNT_COOLDOWN', message: 'Too many suspicious actions. Soft ban active.' });
+                emit(userId, 'app:error', { code: 'ACCOUNT_COOLDOWN', message: 'Too many suspicious actions. Soft ban active.' });
                 return;
             }
         }
@@ -176,14 +176,14 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             if (event === 'driver:go_online') {
                 const { vehicleId, lat, lng } = payload;
                 if (!vehicleId) {
-                    emit(userId, 'error', { code: 'MISSING_VEHICLE', message: 'vehicleId required to go online.' });
+                    emit(userId, 'app:error', { code: 'MISSING_VEHICLE', message: 'vehicleId required to go online.' });
                     return;
                 }
 
                 const user = await db('users').where({ id: userId }).first();
                 const vehicle = await db('vehicles').where({ id: vehicleId, owner_id: userId }).first();
                 if (!vehicle) {
-                    emit(userId, 'error', { code: 'VEHICLE_NOT_FOUND', message: 'Vehicle not found or not owned by you.' });
+                    emit(userId, 'app:error', { code: 'VEHICLE_NOT_FOUND', message: 'Vehicle not found or not owned by you.' });
                     return;
                 }
 
@@ -254,7 +254,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     .then(rows => rows[0]);
 
                 if (!ride) {
-                    emit(userId, 'error', { code: 'RIDE_TAKEN', message: 'This ride is no longer available.' });
+                    emit(userId, 'app:error', { code: 'RIDE_TAKEN', message: 'This ride is no longer available.' });
                     return;
                 }
                 
@@ -380,7 +380,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     .first();
 
                 if (!ride) {
-                    emit(userId, 'error', { code: 'RIDE_NOT_FOUND', message: 'Course introuvable ou déjà terminée.' });
+                    emit(userId, 'app:error', { code: 'RIDE_NOT_FOUND', message: 'Course introuvable ou déjà terminée.' });
                     return;
                 }
 
@@ -484,7 +484,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 const dropoffAddress = payload.dropoffAddress ?? payload.dropoffAddr ?? null;
 
                 if (!pickupLat || !pickupLng || !dropoffLat || !dropoffLng) {
-                    emit(userId, 'error', { code: 'MISSING_COORDS', message: 'Pickup and dropoff coordinates are required.' });
+                    emit(userId, 'app:error', { code: 'MISSING_COORDS', message: 'Pickup and dropoff coordinates are required.' });
                     return;
                 }
 
@@ -494,7 +494,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     .first();
                     
                 if (existingRide) {
-                    emit(userId, 'error', {
+                    emit(userId, 'app:error', {
                         code: 'RIDE_ALREADY_ACTIVE',
                         message: 'Vous avez déjà une course en cours.',
                     });
@@ -510,7 +510,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 const fraudService = new FraudDetectionService(db);
                 const spamStatus = await fraudService.checkPassengerSpam(userId);
                 if (spamStatus.blocked) {
-                    emit(userId, 'error', { code: 'SPAM_DETECTED', message: spamStatus.reason });
+                    emit(userId, 'app:error', { code: 'SPAM_DETECTED', message: spamStatus.reason });
                     return;
                 }
 
@@ -527,7 +527,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                         durationSeconds = route.durationSeconds;
                     } catch (routeErr) {
                         console.error('[Matching] Mapbox route error:', routeErr.message);
-                        emit(userId, 'error', { code: 'ROUTE_UNAVAILABLE', message: 'Route service unavailable. Please try again.' });
+                        emit(userId, 'app:error', { code: 'ROUTE_UNAVAILABLE', message: 'Route service unavailable. Please try again.' });
                         return;
                     }
                 }
@@ -596,7 +596,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
 
     } catch (err) {
         console.error(`[WS] handleMessage error for user=${userId} event=${event}:`, err);
-        emit(userId, 'error', { code: 'SERVER_ERROR', message: 'Internal server error' });
+        emit(userId, 'app:error', { code: 'SERVER_ERROR', message: 'Internal server error' });
     }
 }
 

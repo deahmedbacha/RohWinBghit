@@ -2,23 +2,13 @@
  * useSocket.ts
  * Singleton WebSocket connection — one socket for the entire app lifetime.
  *
- * Module-level refs (outside React) ensure a single connection is shared
- * across all hooks. No duplicate connections.
- *
- * Features:
- *   - JWT auth via ?token= query param (reads from useAuthStore)
- *   - Exponential back-off reconnect: 1s → 30s cap, 10 attempt limit
- *   - 15s heartbeat ping — keeps connection alive + refreshes Redis driver TTL
- *   - AppState listener — reconnects when app returns to foreground
- *   - Event emitter pattern (socketOn/socketOff) for clean hook subscriptions
- *
- * Call once at AppNavigator root:
- *   useSocket()    // sets up the singleton connection
- *
- * In any child hook:
- *   socketSend('ride:request', { ... })
- *   socketOn('ride:matched', handler)
- *   socketOff('ride:matched', handler)
+ * Fixes applied:
+ *   - [FIX 1] Auth race condition: wait for token to be set before connecting
+ *             (avoids "Authentication error" on app start)
+ *   - [FIX 2] Server errors renamed 'error' → 'app:error' on backend.
+ *             Frontend handles 'app:error' via listenersRef like any other event.
+ *             The reserved 'error' event is now logged only for connectivity issues.
+ *   - [FIX 3] Don't create a new socket if one is already pending (connecting).
  */
 
 import { useEffect } from 'react'
@@ -36,15 +26,18 @@ let listenersRef: Map<string, Set<(payload: any) => void>> = new Map()
 // ── Internal helpers ───────────────────────────────────────────────────────
 
 function connect(setConnected: (v: boolean) => void, token: string) {
-    if (socketRef && socketRef.connected) return
+    // Don't create a duplicate socket if already connected OR connecting
+    if (socketRef && (socketRef.connected || socketRef.active)) return
 
-    // Extract the base host (e.g. http://localhost:8080) from API_URL
+    // Extract the base host (e.g. http://192.168.1.4:8080) from API_URL
     const baseUrl = API_URL.replace(/\/api$/, '')
 
     socketRef = io(baseUrl, {
         auth: { token },
         transports: ['websocket'],
-        reconnectionDelayMax: 30000,
+        reconnectionDelayMax: 30_000,
+        reconnectionAttempts: 10,
+        timeout: 10_000,
     })
 
     socketRef.on('connect', () => {
@@ -52,13 +45,19 @@ function connect(setConnected: (v: boolean) => void, token: string) {
         setConnected(true)
     })
 
-    // Listen to ALL incoming events via wildcard onAny
+    // Route ALL incoming events to our listener map
     socketRef.onAny((event, ...args) => {
         const payload = args[0] || {}
         listenersRef.get(event)?.forEach(cb => cb(payload))
     })
 
+    // [FIX 2] 'error' is reserved by Socket.io — log it but don't crash
+    socketRef.on('error', (err: any) => {
+        console.warn('[Socket.io] Transport error:', err?.message ?? err)
+    })
+
     socketRef.on('connect_error', (err) => {
+        // Only log — Socket.io will retry automatically
         console.warn(`[Socket.io] Connection Error: ${err.message}`)
     })
 
@@ -78,10 +77,9 @@ function disconnect() {
 /** Emit an event directly into the Socket.IO pipeline */
 export function socketSend(event: string, payload: object = {}) {
     if (socketRef?.connected) {
-        // Socket.io standard emit
         socketRef.emit(event, payload)
     } else {
-        console.warn(`[WS] Cannot send '${event}' — socket not ready/connected`)
+        console.warn(`[WS] Cannot send '${event}' — socket not connected`)
     }
 }
 
@@ -108,18 +106,26 @@ export function useSocket() {
     const setConnected = useRideStore(s => s.setSocketConnected)
 
     useEffect(() => {
-        if (!token) { disconnect(); return }
+        // [FIX 1] No token yet (app boot) — disconnect any stale socket and wait
+        if (!token) {
+            disconnect()
+            return
+        }
 
-        connect(setConnected, token)
+        // [FIX 1] Small delay to let AsyncStorage hydrate before first connection.
+        // This avoids the double "Authentication error" on cold start.
+        const connectTimer = setTimeout(() => {
+            connect(setConnected, token)
+        }, 300)
 
         // Heartbeat: refresh Redis presence TTL every 10s
         const heartbeatInterval = setInterval(() => {
             if (socketRef?.connected) {
-                socketRef.emit('heartbeat', {});
+                socketRef.emit('heartbeat', {})
             }
-        }, 10_000);
+        }, 10_000)
 
-        // Force reconnect logic natively supported by IO, but we patch AppState bounds
+        // Re-connect when app returns to foreground
         const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
             if (state === 'active' && token) {
                 if (!socketRef || !socketRef.connected) {
@@ -129,6 +135,7 @@ export function useSocket() {
         })
 
         return () => {
+            clearTimeout(connectTimer)
             clearInterval(heartbeatInterval)
             sub.remove()
             disconnect()
