@@ -17,27 +17,44 @@ class ChatModel {
             throw new Error('Cannot create chat with self');
         }
 
-        // Check if chat exists safely using LEAST/GREATEST logic
-        const existingChat = await this.knex(this.tableName)
+        // Build query - tripId optional
+        let query = this.knex(this.tableName)
             .whereRaw('LEAST(user1_id, user2_id) = LEAST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id])
-            .andWhereRaw('GREATEST(user1_id, user2_id) = GREATEST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id])
-            .andWhere('trip_id', tripId)
-            .first();
+            .andWhereRaw('GREATEST(user1_id, user2_id) = GREATEST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id]);
 
-        if (existingChat) {
-            return this.format(existingChat);
+        if (tripId) {
+            query = query.andWhere('trip_id', tripId);
         }
 
-        // Create new chat
-        const [newChat] = await this.knex(this.tableName)
-            .insert({
-                user1_id: user1Id,
-                user2_id: user2Id,
-                trip_id: tripId,
-            })
-            .returning('*');
+        let existingChat = await query.first();
 
-        return this.format(newChat);
+        if (!existingChat) {
+            const [newChat] = await this.knex(this.tableName)
+                .insert({
+                    user1_id: user1Id,
+                    user2_id: user2Id,
+                    trip_id: tripId || null,
+                })
+                .returning('*');
+            existingChat = newChat;
+        }
+
+        // Enrich with user data so controller can format with currentUserId
+        const enriched = await this.knex(this.tableName)
+            .select(
+                'chats.*',
+                'u1.first_name as u1_first_name', 'u1.last_name as u1_last_name', 'u1.avatar_url as u1_avatar',
+                'u2.first_name as u2_first_name', 'u2.last_name as u2_last_name', 'u2.avatar_url as u2_avatar'
+            )
+            .leftJoin('users as u1', 'chats.user1_id', 'u1.id')
+            .leftJoin('users as u2', 'chats.user2_id', 'u2.id')
+            .where('chats.id', existingChat.id)
+            .first();
+
+        // _raw kept for the controller to call format()
+        const result = this.format(enriched, null);
+        result._raw = enriched;
+        return result;
     }
 
     /**
@@ -118,7 +135,7 @@ class ChatModel {
     /**
      * Send a message with type support
      */
-    async sendMessage(chatId, senderId, content, type = 'text', mediaUrl = null) {
+    async sendMessage(chatId, senderId, content, type = 'text', mediaUrl = null, metadata = null) {
         const [message] = await this.knex('messages')
             .insert({
                 chat_id: chatId,
@@ -126,11 +143,16 @@ class ChatModel {
                 content,
                 type,
                 media_url: mediaUrl,
+                metadata: metadata ? JSON.stringify(metadata) : null,
             })
             .returning('*');
 
         // Denormalize last message for fast list rendering
-        const preview = type === 'text' ? content : `📎 ${type}`;
+        const preview = type === 'text' ? content
+            : type === 'image' ? '📷 Photo'
+            : type === 'audio' ? '🎤 Vocal'
+            : type === 'location' ? '📍 Position'
+            : `📎 ${type}`;
         await this.knex(this.tableName)
             .where('id', chatId)
             .update({
@@ -139,6 +161,11 @@ class ChatModel {
                 last_message_at: this.knex.fn.now(),
                 updated_at: this.knex.fn.now()
             });
+
+        // Parse metadata back for response
+        if (message.metadata && typeof message.metadata === 'string') {
+            try { message.metadata = JSON.parse(message.metadata); } catch {}
+        }
 
         return message;
     }

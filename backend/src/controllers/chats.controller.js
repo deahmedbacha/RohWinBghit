@@ -25,15 +25,14 @@ class ChatsController {
             if (!targetUserId) {
                 return ResponseUtil.badRequest(res, 'Target user ID required');
             }
-            if (!tripId) {
-                return ResponseUtil.badRequest(res, 'Trip ID required to bind a chat context');
-            }
             if (targetUserId === req.user.userId) {
                 return ResponseUtil.badRequest(res, 'Cannot chat with yourself');
             }
 
-            const chat = await this.chatModel.findOrCreate(req.user.userId, targetUserId, tripId);
-            ResponseUtil.success(res, chat, 'Chat initiated');
+            const chat = await this.chatModel.findOrCreate(req.user.userId, targetUserId, tripId || null);
+            // Pass currentUserId so otherUser is correctly populated
+            const formatted = this.chatModel.format(chat._raw || chat, req.user.userId);
+            ResponseUtil.success(res, formatted, 'Chat initiated');
         } catch (error) {
             console.error('Initiate chat error:', error);
             ResponseUtil.error(res, error.message || 'Failed to initiate chat');

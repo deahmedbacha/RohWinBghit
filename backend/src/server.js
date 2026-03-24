@@ -190,7 +190,10 @@ const storage = multer.diskStorage({
         let dir = 'uploads/general/';
         if (file.fieldname === 'avatar') dir = 'uploads/avatars/';
         if (file.fieldname.includes('vehicle')) dir = 'uploads/vehicles/';
-        if (file.fieldname === 'chat_media') dir = 'uploads/chats/';
+        if (file.fieldname === 'chat_media') {
+            const isAudio = /audio/.test(file.mimetype) || /m4a|mp3|aac|ogg|webm/.test(file.originalname);
+            dir = isAudio ? 'uploads/audio/' : 'uploads/chats/';
+        }
         if (
             file.fieldname.includes('identity') ||
             file.fieldname.includes('license') ||
@@ -214,10 +217,12 @@ const upload = multer({
     fileFilter: (req, file, cb) => {
         const imageTypes = /jpeg|jpg|png|webp/;
         const videoTypes = /mp4|mov|mpeg|quicktime/;
+        const audioTypes = /m4a|mp3|aac|ogg|webm|mpeg/;
         const pdfOk = file.mimetype === 'application/pdf' || /\.pdf$/i.test(path.extname(file.originalname));
         const imageOk = imageTypes.test(file.mimetype) && imageTypes.test(path.extname(file.originalname).toLowerCase());
         const videoOk = (videoTypes.test(file.mimetype) || file.mimetype === 'video/mp4') && videoTypes.test(path.extname(file.originalname).toLowerCase());
-        if (imageOk || videoOk || pdfOk) return cb(null, true);
+        const audioOk = file.mimetype.startsWith('audio/') || audioTypes.test(path.extname(file.originalname).toLowerCase().replace('.', ''));
+        if (imageOk || videoOk || pdfOk || audioOk) return cb(null, true);
         cb(new Error(`File type not allowed: ${file.mimetype} / ${path.extname(file.originalname)}`));
     },
 });

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { Audio } from 'expo-av';
 import {
     View,
     StyleSheet,
@@ -11,6 +13,8 @@ import {
     Image,
     ActivityIndicator,
     Animated,
+    Vibration,
+    Text,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -26,6 +30,8 @@ import {
     MapPin,
     AlertCircle,
     RefreshCw,
+    Mic,
+    MicOff,
 } from 'lucide-react-native';
 import { ChatBubble } from '../components/ChatBubble';
 import { colors, spacing, shadows } from '../constants/theme';
@@ -38,6 +44,20 @@ import { socketSend, socketOn, socketOff, isSocketConnected } from '../hooks/use
 // CONSTANTES
 // ─────────────────────────────────────────────────────────────
 const SEND_TIMEOUT_MS = 15_000;
+
+// ─────────────────────────────────────────────────────────────
+// HELPERS
+// ─────────────────────────────────────────────────────────────
+
+/** Normalise le cache — supporte tableau brut ET objet { messages, pagination } */
+const getMsgs = (old: any): any[] =>
+    old?.messages ?? (Array.isArray(old) ? old : []);
+
+/** Reconstruit l'objet cache en conservant les métadonnées (pagination…) */
+const setMsgs = (old: any, msgs: any[]): any =>
+    old && typeof old === 'object' && !Array.isArray(old)
+        ? { ...old, messages: msgs }
+        : msgs;
 
 // ─────────────────────────────────────────────────────────────
 // TYPING BUBBLE
@@ -102,66 +122,28 @@ const FailedMessageRow = React.memo(({ msg, onRetry }: { msg: any; onRetry: (msg
 const ChatDetailScreen = () => {
     const route = useRoute();
     const navigation = useNavigation<any>();
-    // 1. Un chat ne doit JAMAIS deviner le receiver
     const params = (route.params as any) || {};
     const receiverId = params.receiverId;
     const tripId = params.tripId;
     const initialChatId = params.chatId;
     const initialOtherUser = params.otherUser;
 
-    // 2. SI PAS DE receiver → STOP
-    if (!receiverId && !initialChatId) {
-        console.error('[CHAT] FATAL: Missing receiverId or chatId');
-        return (
-            <SafeAreaView style={styles.centered}>
-                <AlertCircle size={48} color={colors.danger} />
-                <Typography variant="body" style={{ marginTop: 12 }}>
-                    Erreur: Destinataire requis
-                </Typography>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
-                    <Typography color={colors.primary}>Retour</Typography>
-                </TouchableOpacity>
-            </SafeAreaView>
-        );
-    }
-
+    // ── States (TOUS les hooks avant tout return conditionnel) ─
     const [chatId, setChatId] = useState<string | null>(initialChatId ?? null);
     const [otherUser, setOtherUser] = useState<any>(
-        initialOtherUser && typeof initialOtherUser === 'object' 
-            ? initialOtherUser 
+        initialOtherUser && typeof initialOtherUser === 'object'
+            ? initialOtherUser
             : { id: initialOtherUser || receiverId }
     );
     const [isOnline, setIsOnline] = useState(false);
-
-    const { user: currentUser } = useAuthStore();
-    
-    // 3. SI NOM MANQUANT → FETCH PROFILE
-    useEffect(() => {
-        const rid = otherUser?.id || receiverId;
-        if (!rid) return;
-
-        // If we only have ID and no name, fetch it
-        const fName = otherUser?.firstName || otherUser?.first_name;
-        const fulName = otherUser?.fullName || otherUser?.full_name;
-
-        if (!fName && !fulName) {
-            userApi.getPublicProfile(rid)
-                .then(res => {
-                    const profileData = res.data.data;
-                    if (profileData) {
-                        setOtherUser((prev: any) => ({ ...prev, ...profileData }));
-                    }
-                })
-                .catch(err => {
-                    console.warn('[CHAT] Fetching user info failed:', err.message);
-                });
-        }
-    }, [otherUser?.id, receiverId]);
-
     const [message, setMessage] = useState('');
     const [showAttach, setShowAttach] = useState(false);
     const [isTyping, setIsTyping] = useState(false);
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(true);
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
 
+    const { user: currentUser } = useAuthStore();
     const queryClient = useQueryClient();
     const flatListRef = useRef<FlatList>(null);
     const attachAnim = useRef(new Animated.Value(0)).current;
@@ -170,66 +152,61 @@ const ChatDetailScreen = () => {
     const sendTimeouts = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
     const initiating = useRef(false);
 
-    const [page, setPage] = useState(1);
-    const [hasMore, setHasMore] = useState(true);
-    const [isLoadingMore, setIsLoadingMore] = useState(false);
-
-    // ── Nom d'affichage résolu ────────────────────────────────
-    const displayName = useMemo(() => {
-        if (!otherUser) return 'Utilisateur';
-        
-        // Handle various naming field conventions
-        const fName = otherUser.firstName || otherUser.first_name || otherUser.firstname;
-        const lName = otherUser.lastName || otherUser.last_name || otherUser.lastname;
-        const nameParts = [fName, lName].filter(Boolean).join(' ').trim();
-        
-        return (
-            otherUser.fullName ||
-            otherUser.full_name ||
-            nameParts ||
-            otherUser.username ||
-            otherUser.display_name ||
-            otherUser.email ||
-            'Utilisateur'
-        );
-    }, [otherUser]);
-
-
-    const avatarFallback = useMemo(() =>
-        encodeURIComponent(displayName !== 'Utilisateur' ? displayName : 'U'),
-        [displayName]);
+    // ── Voice Recording ───────────────────────────────────────
+    const [isRecording, setIsRecording] = useState(false);
+    const [recordingDuration, setRecordingDuration] = useState(0);
+    const recordingRef = useRef<Audio.Recording | null>(null);
+    const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const recordingAnim = useRef(new Animated.Value(1)).current;
 
     // ─────────────────────────────────────────────────────────
-    // SOLUTION PROPRE POUR CHAT INEXISTANT (INIT AUTO)
+    // FIX BUG #1 : guard APRÈS tous les hooks
+    // ─────────────────────────────────────────────────────────
+    const isFatalError = !receiverId && !initialChatId;
+
+    // ─────────────────────────────────────────────────────────
+    // Fetch profil si nom absent
     // ─────────────────────────────────────────────────────────
     useEffect(() => {
-        const initChat = async () => {
-            if (!chatId && receiverId && !initiating.current) {
-                initiating.current = true;
-                try {
-                    console.log('[CHAT] Initiating chat with:', receiverId);
-                    const res = await chatApi.initiate(receiverId, tripId ?? null);
-                    const chatData = res.data.data;
-                    
-                    setChatId(chatData.id);
-                    if (chatData.otherUser) {
-                        setOtherUser((prev: any) => ({ ...prev, ...chatData.otherUser }));
-                    }
+        if (isFatalError) return;
+        const rid = otherUser?.id || receiverId;
+        if (!rid) return;
 
-                    
-                    // Update navigation params to avoid re-initiating
-                    navigation.setParams({ chatId: chatData.id });
-                } catch (err: any) {
-                    console.error("[CHAT] Init chat failed", err.message);
-                } finally {
-                    initiating.current = false;
+        const hasName =
+            otherUser?.firstName || otherUser?.first_name ||
+            otherUser?.fullName || otherUser?.full_name;
+
+        if (!hasName) {
+            userApi.getPublicProfile(rid)
+                .then(res => {
+                    const profileData = res.data?.data;
+                    if (profileData) setOtherUser((prev: any) => ({ ...prev, ...profileData }));
+                })
+                .catch(err => console.warn('[Chat] getPublicProfile failed:', err.message));
+        }
+    }, [otherUser?.id, receiverId, isFatalError]);
+
+    // ─────────────────────────────────────────────────────────
+    // Initiation du chat
+    // ─────────────────────────────────────────────────────────
+    useEffect(() => {
+        if (isFatalError || chatId || !receiverId || initiating.current) return;
+
+        initiating.current = true;
+        chatApi.initiate(receiverId, tripId ?? null)
+            .then(res => {
+                const chatData = res.data.data;
+                setChatId(chatData.id);
+                navigation.setParams({ chatId: chatData.id });
+                if (chatData.otherUser) {
+                    setOtherUser((prev: any) => ({ ...prev, ...chatData.otherUser }));
                 }
-            }
-        };
-
-        initChat();
-    }, [receiverId, chatId]);
-
+            })
+            .catch(err => {
+                console.error('[Chat] initiate error:', err.message);
+                initiating.current = false; // retry possible seulement en cas d'échec
+            });
+    }, [receiverId, chatId, isFatalError]);
 
     // ─────────────────────────────────────────────────────────
     // SOCKET BINDINGS
@@ -241,14 +218,12 @@ const ChatDetailScreen = () => {
         socketSend('join', { userId: currentUser.id, chatId });
         socketSend('chat:read', { chatId, senderId: otherUser?.id });
 
-        const updateCache = (updater: (oldMsgs: any[]) => any[]) =>
-            queryClient.setQueryData(['messages', chatId], (old: any) => {
-                const existingMsgs = old?.messages ?? (Array.isArray(old) ? old : []);
-                return {
-                    ...old,
-                    messages: updater(existingMsgs)
-                };
-            });
+        /** Met à jour le cache quelle que soit sa forme (tableau ou objet) */
+        const updateCache = (updater: (msgs: any[]) => any[]) => {
+            queryClient.setQueryData(['messages', chatId], (old: any) =>
+                setMsgs(old, updater(getMsgs(old)))
+            );
+        };
 
         const handleReceive = (msg: any) => {
             if (String(msg.chat_id ?? msg.chatId) !== String(chatId)) return;
@@ -257,7 +232,10 @@ const ChatDetailScreen = () => {
                     String(m.id) === String(msg.id) ||
                     (m.content === msg.content &&
                         String(m.sender_id ?? m.senderId) === String(msg.sender_id ?? msg.senderId) &&
-                        Math.abs(new Date(m.created_at ?? m.createdAt).getTime() - new Date(msg.created_at ?? msg.createdAt).getTime()) < 5000)
+                        Math.abs(
+                            new Date(m.created_at ?? m.createdAt).getTime() -
+                            new Date(msg.created_at ?? msg.createdAt).getTime()
+                        ) < 5000)
                 );
                 if (existingIdx !== -1) {
                     const next = [...prev];
@@ -270,6 +248,7 @@ const ChatDetailScreen = () => {
 
         const handleSent = (msg: any) => {
             const tid = msg.tempId;
+            // Annuler le timeout AVANT de toucher le cache
             if (tid && sendTimeouts.current.has(tid)) {
                 clearTimeout(sendTimeouts.current.get(tid)!);
                 sendTimeouts.current.delete(tid);
@@ -330,32 +309,39 @@ const ChatDetailScreen = () => {
             socketOff('chat:delivered', handleDelivered);
             socketOff('user:online', handleOnline);
             socketOff('user:offline', handleOffline);
+            // Cleanup des timeouts au démontage
             sendTimeouts.current.forEach(t => clearTimeout(t));
             sendTimeouts.current.clear();
         };
     }, [currentUser?.id, chatId, otherUser?.id]);
 
     // ─────────────────────────────────────────────────────────
-    // DATA FETCH & PAGINATION
+    // FETCH MESSAGES INITIAUX
+    // FIX BUG #2 : staleTime Infinity — socket est source de vérité
     // ─────────────────────────────────────────────────────────
     const { data: messagesData, isLoading } = useQuery({
         queryKey: ['messages', chatId],
         queryFn: async () => {
             const res = await chatApi.getMessages(chatId!, { page: 1, limit: 20 });
-            return res.data.data;
+            return res.data.data; // { messages: [], pagination: {} }
         },
-        enabled: !!chatId,
+        enabled: !!chatId && !isFatalError,
+        staleTime: Infinity,       // FIX : socket est source de vérité
+        gcTime: 5 * 60 * 1000,
     });
 
-    const messages = messagesData?.messages ?? [];
-
-
+    // Sync pagination depuis la query initiale
     useEffect(() => {
         if (messagesData?.pagination) {
             setHasMore(messagesData.pagination.hasMore ?? false);
         }
     }, [messagesData?.pagination]);
 
+    const messages: any[] = getMsgs(messagesData);
+
+    // ─────────────────────────────────────────────────────────
+    // PAGINATION — scroll vers le haut
+    // ─────────────────────────────────────────────────────────
     const loadOlderMessages = useCallback(async () => {
         if (!hasMore || isLoadingMore || !chatId) return;
         setIsLoadingMore(true);
@@ -366,10 +352,10 @@ const ChatDetailScreen = () => {
             setHasMore(result.pagination?.hasMore ?? false);
             setPage(nextPage);
             queryClient.setQueryData(['messages', chatId], (old: any) => {
-                const current = old?.messages ?? [];
+                const current = getMsgs(old);
                 const currentIds = new Set(current.map((m: any) => String(m.id)));
                 const older = (result.messages ?? []).filter((m: any) => !currentIds.has(String(m.id)));
-                return { ...old, messages: [...older, ...current] };
+                return setMsgs(old, [...older, ...current]);
             });
         } catch (e) {
             console.warn('[Chat] loadOlderMessages error:', e);
@@ -384,26 +370,20 @@ const ChatDetailScreen = () => {
     const sendMessageMutation = useMutation({
         mutationFn: async ({ content, tempId, type = 'text' }: { content: string; tempId: string; type?: string }) => {
             if (!chatId) return Promise.reject('Chat non initialisé');
-            
-            // STRICT + DETERMINISTIC: receiverId is the only source
             if (!receiverId) return Promise.reject('Destinataire requis');
             if (!isSocketConnected()) return Promise.reject('Socket non connecté');
 
             socketSend('chat:send', { chatId, receiverId, content, tempId, type });
 
-
+            // Timeout : marquer failed seulement si encore 'sending' ou 'uploading'
             const timeout = setTimeout(() => {
-                queryClient.setQueryData(['messages', chatId], (old: any) => {
-                    const current = old?.messages ?? [];
-                    return {
-                        ...old,
-                        messages: current.map((m: any) =>
-                            String(m.id) === String(tempId) && (m.status === 'sending' || m.status === 'uploading')
-                                ? { ...m, status: 'failed' }
-                                : m
-                        )
-                    };
-                });
+                queryClient.setQueryData(['messages', chatId], (old: any) =>
+                    setMsgs(old, getMsgs(old).map((m: any) =>
+                        String(m.id) === String(tempId) && (m.status === 'sending' || m.status === 'uploading')
+                            ? { ...m, status: 'failed' }
+                            : m
+                    ))
+                );
                 sendTimeouts.current.delete(tempId);
             }, SEND_TIMEOUT_MS);
             sendTimeouts.current.set(tempId, timeout);
@@ -415,10 +395,9 @@ const ChatDetailScreen = () => {
             await queryClient.cancelQueries({ queryKey: ['messages', chatId] });
             const previousData: any = queryClient.getQueryData(['messages', chatId]);
 
-            queryClient.setQueryData(['messages', chatId], {
-                ...previousData,
-                messages: [
-                    ...(previousData?.messages ?? []),
+            queryClient.setQueryData(['messages', chatId],
+                setMsgs(previousData, [
+                    ...getMsgs(previousData),
                     {
                         id: tempId,
                         chat_id: chatId,
@@ -428,8 +407,8 @@ const ChatDetailScreen = () => {
                         status: 'sending',
                         type,
                     },
-                ]
-            });
+                ])
+            );
 
             if (isNearBottom.current) {
                 setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
@@ -444,42 +423,48 @@ const ChatDetailScreen = () => {
         },
     });
 
+    // ─────────────────────────────────────────────────────────
+    // RETRY
+    // ─────────────────────────────────────────────────────────
     const retryMessage = useCallback((failedMsg: any) => {
-        queryClient.setQueryData(['messages', chatId], (old: any) => ({
-            ...old,
-            messages: (old?.messages ?? []).filter((m: any) => String(m.id) !== String(failedMsg.id))
-        }));
+        queryClient.setQueryData(['messages', chatId], (old: any) =>
+            setMsgs(old, getMsgs(old).filter((m: any) => String(m.id) !== String(failedMsg.id)))
+        );
         const tempId = `temp-${Date.now()}`;
         sendMessageMutation.mutate({ content: failedMsg.content, tempId, type: failedMsg.type || 'text' });
     }, [chatId, queryClient, sendMessageMutation]);
 
+    // ─────────────────────────────────────────────────────────
+    // UPLOAD IMAGE
+    // FIX BUG #3 : deux tempId distincts (placeholder vs socket)
+    // ─────────────────────────────────────────────────────────
     const uploadAndSendImage = useCallback(async (uri: string) => {
         if (!chatId) return;
-        const tempId = `temp-${Date.now()}`;
 
-        // Optimistic UI: Add as 'uploading'
-        queryClient.setQueryData(['messages', chatId], (old: any) => ({
-            ...old,
-            messages: [
-                ...(old?.messages ?? []),
+        // tempId pour le placeholder "uploading" — affiché pendant l'upload
+        const uploadTempId = `temp-upload-${Date.now()}`;
+
+        queryClient.setQueryData(['messages', chatId], (old: any) =>
+            setMsgs(old, [
+                ...getMsgs(old),
                 {
-                    id: tempId,
+                    id: uploadTempId,
                     chat_id: chatId,
                     sender_id: currentUser?.id,
-                    content: uri,
+                    content: uri,        // URI locale pour preview
                     created_at: new Date().toISOString(),
                     status: 'uploading',
-                    type: 'image'
-                }
-            ]
-        }));
+                    type: 'image',
+                },
+            ])
+        );
         setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
 
         try {
             const formData = new FormData();
             const filename = uri.split('/').pop() || 'image.jpg';
             const match = /\.(\w+)$/.exec(filename);
-            const mimeType = match ? `image/${match[1]}` : `image/jpeg`;
+            const mimeType = match ? `image/${match[1]}` : 'image/jpeg';
 
             formData.append('chat_media', {
                 uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
@@ -488,22 +473,23 @@ const ChatDetailScreen = () => {
             } as any);
 
             const { data } = await chatApi.uploadMedia(formData);
-            
-            // Remove uploading placeholder and send via socket via mutation
-            queryClient.setQueryData(['messages', chatId], (old: any) => ({
-                ...old,
-                messages: (old?.messages ?? []).filter(m => String(m.id) !== String(tempId))
-            }));
 
-            sendMessageMutation.mutate({ content: data.url, tempId, type: 'image' });
+            // Supprimer le placeholder uploading
+            queryClient.setQueryData(['messages', chatId], (old: any) =>
+                setMsgs(old, getMsgs(old).filter((m: any) => String(m.id) !== String(uploadTempId)))
+            );
+
+            // Nouveau tempId pour le message socket — distinct du placeholder
+            const socketTempId = `temp-${Date.now()}`;
+            sendMessageMutation.mutate({ content: data.url, tempId: socketTempId, type: 'image' });
+
         } catch (error) {
             console.error('[Chat] Image upload failed:', error);
-            queryClient.setQueryData(['messages', chatId], (old: any) => ({
-                ...old,
-                messages: (old?.messages ?? []).map(m => 
-                    String(m.id) === String(tempId) ? { ...m, status: 'failed' } : m
-                )
-            }));
+            queryClient.setQueryData(['messages', chatId], (old: any) =>
+                setMsgs(old, getMsgs(old).map((m: any) =>
+                    String(m.id) === String(uploadTempId) ? { ...m, status: 'failed' } : m
+                ))
+            );
         }
     }, [chatId, currentUser?.id, queryClient, sendMessageMutation]);
 
@@ -523,19 +509,227 @@ const ChatDetailScreen = () => {
     }, [uploadAndSendImage]);
 
     // ─────────────────────────────────────────────────────────
-    // UI HELPERS
+    // VOICE RECORDING
     // ─────────────────────────────────────────────────────────
+    const startRecording = useCallback(async () => {
+        try {
+            const { granted } = await Audio.requestPermissionsAsync();
+            if (!granted) return;
+
+            await Audio.setAudioModeAsync({
+                allowsRecordingIOS: true,
+                playsInSilentModeIOS: true,
+            });
+
+            const { recording } = await Audio.Recording.createAsync(
+                Audio.RecordingOptionsPresets.HIGH_QUALITY
+            );
+            recordingRef.current = recording;
+            setIsRecording(true);
+            setRecordingDuration(0);
+            Vibration.vibrate(60);
+
+            // Animate mic button pulse
+            Animated.loop(
+                Animated.sequence([
+                    Animated.timing(recordingAnim, { toValue: 1.3, duration: 500, useNativeDriver: true }),
+                    Animated.timing(recordingAnim, { toValue: 1.0, duration: 500, useNativeDriver: true }),
+                ])
+            ).start();
+
+            recordingTimerRef.current = setInterval(() => {
+                setRecordingDuration(d => d + 1);
+            }, 1000);
+        } catch (e) {
+            console.error('[Voice] start error:', e);
+        }
+    }, [recordingAnim]);
+
+    const stopAndSendVoice = useCallback(async () => {
+        try {
+            if (!recordingRef.current) return;
+
+            // Stop animation & timer
+            recordingAnim.stopAnimation();
+            recordingAnim.setValue(1);
+            if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+
+            await recordingRef.current.stopAndUnloadAsync();
+            const uri = recordingRef.current.getURI();
+            const duration = recordingDuration;
+            recordingRef.current = null;
+            setIsRecording(false);
+            setRecordingDuration(0);
+            Vibration.vibrate(40);
+
+            if (!uri || !chatId) return;
+
+            // Dismiss keyboard, show placeholder
+            const uploadTempId = `temp-audio-${Date.now()}`;
+            queryClient.setQueryData(['messages', chatId], (old: any) =>
+                setMsgs(old, [
+                    ...getMsgs(old),
+                    {
+                        id: uploadTempId,
+                        chat_id: chatId,
+                        sender_id: currentUser?.id,
+                        content: uri,
+                        created_at: new Date().toISOString(),
+                        status: 'uploading',
+                        type: 'audio',
+                        metadata: { duration },
+                    },
+                ])
+            );
+            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+
+            // Upload
+            const formData = new FormData();
+            const filename = `voice-${Date.now()}.m4a`;
+            formData.append('chat_media', {
+                uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
+                name: filename,
+                type: 'audio/m4a',
+            } as any);
+
+            const { data } = await chatApi.uploadMedia(formData);
+
+            // Remove placeholder
+            queryClient.setQueryData(['messages', chatId], (old: any) =>
+                setMsgs(old, getMsgs(old).filter((m: any) => String(m.id) !== uploadTempId))
+            );
+
+            // Send via socket
+            const socketTempId = `temp-${Date.now()}`;
+            socketSend('chat:send', {
+                chatId,
+                receiverId,
+                content: data.url,
+                tempId: socketTempId,
+                type: 'audio',
+                metadata: { duration },
+            });
+
+            // Optimistic
+            queryClient.setQueryData(['messages', chatId], (old: any) =>
+                setMsgs(old, [
+                    ...getMsgs(old),
+                    {
+                        id: socketTempId,
+                        chat_id: chatId,
+                        sender_id: currentUser?.id,
+                        content: data.url,
+                        created_at: new Date().toISOString(),
+                        status: 'sending',
+                        type: 'audio',
+                        metadata: { duration },
+                    },
+                ])
+            );
+        } catch (e) {
+            console.error('[Voice] stop error:', e);
+            setIsRecording(false);
+            setRecordingDuration(0);
+        }
+    }, [recordingDuration, chatId, currentUser?.id, receiverId, queryClient, recordingAnim]);
+
+    // ─────────────────────────────────────────────────────────
+    // SEND LOCATION
+    // ─────────────────────────────────────────────────────────
+    const sendLocation = useCallback(async () => {
+        try {
+            setShowAttach(false);
+            const { granted } = await Location.requestForegroundPermissionsAsync();
+            if (!granted) return;
+
+            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+            const { latitude: lat, longitude: lng } = loc.coords;
+
+            if (!chatId || !receiverId) return;
+
+            const tempId = `temp-${Date.now()}`;
+            const metadata = { lat, lng };
+
+            // Optimistic
+            queryClient.setQueryData(['messages', chatId], (old: any) =>
+                setMsgs(old, [
+                    ...getMsgs(old),
+                    {
+                        id: tempId,
+                        chat_id: chatId,
+                        sender_id: currentUser?.id,
+                        content: `${lat},${lng}`,
+                        created_at: new Date().toISOString(),
+                        status: 'sending',
+                        type: 'location',
+                        metadata,
+                    },
+                ])
+            );
+            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50);
+
+            socketSend('chat:send', {
+                chatId,
+                receiverId,
+                content: `${lat},${lng}`,
+                tempId,
+                type: 'location',
+                metadata,
+            });
+        } catch (e) {
+            console.error('[Location] error:', e);
+        }
+    }, [chatId, receiverId, currentUser?.id, queryClient]);
+
+
+
+    // ─────────────────────────────────────────────────────────
+    // TRI + DEDUPLICATION
+    // ─────────────────────────────────────────────────────────
+    const displayName = useMemo(() => {
+        if (!otherUser) return 'Utilisateur';
+        const fName = otherUser.firstName || otherUser.first_name || otherUser.firstname;
+        const lName = otherUser.lastName || otherUser.last_name || otherUser.lastname;
+        const nameParts = [fName, lName].filter(Boolean).join(' ').trim();
+        return (
+            otherUser.fullName ||
+            otherUser.full_name ||
+            nameParts ||
+            otherUser.username ||
+            otherUser.display_name ||
+            otherUser.email ||
+            'Utilisateur'
+        );
+    }, [otherUser]);
+
+    const avatarFallback = useMemo(() =>
+        encodeURIComponent(displayName !== 'Utilisateur' ? displayName : 'U'),
+        [displayName]);
+
     const sortedMessages = useMemo(() => {
         const seen = new Set<string>();
         return [...messages]
-            .filter(m => { if (seen.has(String(m.id))) return false; seen.add(String(m.id)); return true; })
-            .sort((a, b) => new Date(a.created_at ?? a.createdAt ?? 0).getTime() - new Date(b.created_at ?? b.createdAt ?? 0).getTime());
+            .filter(m => {
+                const key = String(m.id);
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            })
+            .sort((a, b) =>
+                new Date(a.created_at ?? a.createdAt ?? 0).getTime() -
+                new Date(b.created_at ?? b.createdAt ?? 0).getTime()
+            );
     }, [messages]);
 
     const listData = useMemo(() =>
-        isTyping ? [...sortedMessages, { id: 'typing-indicator', type: 'typing' }] : sortedMessages,
+        isTyping
+            ? [...sortedMessages, { id: 'typing-indicator', type: 'typing' }]
+            : sortedMessages,
         [sortedMessages, isTyping]);
 
+    // ─────────────────────────────────────────────────────────
+    // RENDER MESSAGE
+    // ─────────────────────────────────────────────────────────
     const renderMessage = useCallback(({ item, index }: { item: any; index: number }) => {
         if (item.type === 'typing') return <TypingBubble />;
 
@@ -558,6 +752,9 @@ const ChatDetailScreen = () => {
         );
     }, [sortedMessages, currentUser, retryMessage]);
 
+    // ─────────────────────────────────────────────────────────
+    // ATTACH MENU
+    // ─────────────────────────────────────────────────────────
     const toggleAttach = useCallback(() => {
         Animated.spring(attachAnim, {
             toValue: showAttach ? 0 : 1,
@@ -567,6 +764,9 @@ const ChatDetailScreen = () => {
         setShowAttach(v => !v);
     }, [showAttach, attachAnim]);
 
+    // ─────────────────────────────────────────────────────────
+    // TYPING EVENTS
+    // ─────────────────────────────────────────────────────────
     const handleChangeText = useCallback((text: string) => {
         setMessage(text);
         if (!chatId || !receiverId) return;
@@ -577,7 +777,9 @@ const ChatDetailScreen = () => {
         }, 1000);
     }, [chatId, receiverId]);
 
-
+    // ─────────────────────────────────────────────────────────
+    // SCROLL — pagination en haut + auto-scroll en bas
+    // ─────────────────────────────────────────────────────────
     const handleScroll = useCallback((e: any) => {
         const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
         isNearBottom.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 100;
@@ -585,6 +787,23 @@ const ChatDetailScreen = () => {
             loadOlderMessages();
         }
     }, [hasMore, isLoadingMore, loadOlderMessages]);
+
+    // ─────────────────────────────────────────────────────────
+    // FIX BUG #1 : guard APRÈS tous les hooks
+    // ─────────────────────────────────────────────────────────
+    if (isFatalError) {
+        return (
+            <SafeAreaView style={styles.centered}>
+                <AlertCircle size={48} color={colors.danger || '#EF4444'} />
+                <Typography variant="body" style={{ marginTop: 12, color: colors.textSecondary }}>
+                    Erreur : destinataire requis
+                </Typography>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
+                    <Typography color={colors.primary}>Retour</Typography>
+                </TouchableOpacity>
+            </SafeAreaView>
+        );
+    }
 
     // ─────────────────────────────────────────────────────────
     // LOADER INITIAL
@@ -601,7 +820,7 @@ const ChatDetailScreen = () => {
     }
 
     // ─────────────────────────────────────────────────────────
-    // RENDER
+    // RENDER PRINCIPAL
     // ─────────────────────────────────────────────────────────
     return (
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -696,17 +915,40 @@ const ChatDetailScreen = () => {
                     >
                         <View style={styles.attachGrid}>
                             {[
-                                { icon: <Camera size={24} color="#6366F1" />, label: 'Caméra', bg: '#EEF2FF' },
+                                { icon: <Camera size={24} color="#6366F1" />, label: 'Caméra', bg: '#EEF2FF', onPress: undefined },
                                 { icon: <ImageIcon size={24} color="#10B981" />, label: 'Galerie', bg: '#F0FDF4', onPress: handlePickImage },
-                                { icon: <MapPin size={24} color="#F59E0B" />, label: 'Lieu', bg: '#FFF7ED' },
+                                { icon: <MapPin size={24} color="#F59E0B" />, label: 'Ma position', bg: '#FFF7ED', onPress: sendLocation },
                             ].map(({ icon, label, bg, onPress }) => (
-                                <TouchableOpacity key={label} style={styles.attachItem} onPress={onPress}>
-                                    <View style={[styles.attachIconBox, { backgroundColor: bg }]}>{icon}</View>
+                                <TouchableOpacity key={label} style={styles.attachItem} onPress={onPress} disabled={!onPress}>
+                                    <View style={[styles.attachIconBox, { backgroundColor: bg, opacity: onPress ? 1 : 0.5 }]}>
+                                        {icon}
+                                    </View>
                                     <Typography variant="micro">{label}</Typography>
                                 </TouchableOpacity>
                             ))}
                         </View>
                     </Animated.View>
+                )}
+
+                {/* RECORDING INDICATOR */}
+                {isRecording && (
+                    <View style={styles.recordingBar}>
+                        <Animated.View style={[styles.recordingDot, { transform: [{ scale: recordingAnim }] }]} />
+                        <Text style={styles.recordingText}>
+                            {`${Math.floor(recordingDuration / 60)}:${String(recordingDuration % 60).padStart(2, '0')}`} · Enregistrement...
+                        </Text>
+                        <TouchableOpacity onPress={() => {
+                            recordingAnim.stopAnimation();
+                            recordingAnim.setValue(1);
+                            if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+                            recordingRef.current?.stopAndUnloadAsync();
+                            recordingRef.current = null;
+                            setIsRecording(false);
+                            setRecordingDuration(0);
+                        }}>
+                            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '600' }}>Annuler</Text>
+                        </TouchableOpacity>
+                    </View>
                 )}
 
                 {/* INPUT BAR */}
@@ -717,24 +959,48 @@ const ChatDetailScreen = () => {
                         </TouchableOpacity>
                         <TextInput
                             style={styles.input}
-                            placeholder="Écrivez votre message..."
+                            placeholder={isRecording ? '' : 'Écrivez votre message...'}
                             placeholderTextColor={colors.textMuted}
                             value={message}
                             onChangeText={handleChangeText}
                             multiline
+                            editable={!isRecording}
                         />
-                        <TouchableOpacity
-                            style={[styles.sendBtn, (!message.trim() || !chatId) && styles.sendBtnDisabled]}
-                            onPress={() => {
-                                const trimmed = message.trim();
-                                if (!trimmed) return;
-                                const tempId = `temp-${Date.now()}`;
-                                sendMessageMutation.mutate({ content: trimmed, tempId });
-                            }}
-                            disabled={!message.trim() || !chatId}
-                        >
-                            <Send size={20} color={colors.textWhite} />
-                        </TouchableOpacity>
+                        {/* MIC button — shown when no text */}
+                        {!message.trim() && !isRecording && (
+                            <TouchableOpacity
+                                style={[styles.sendBtn, { backgroundColor: '#6366f1' }]}
+                                onPressIn={startRecording}
+                                onPressOut={stopAndSendVoice}
+                                delayLongPress={300}
+                            >
+                                <Mic size={20} color="#fff" />
+                            </TouchableOpacity>
+                        )}
+                        {/* SEND button — shown when text exists */}
+                        {message.trim().length > 0 && (
+                            <TouchableOpacity
+                                style={[styles.sendBtn, !chatId && styles.sendBtnDisabled]}
+                                onPress={() => {
+                                    const trimmed = message.trim();
+                                    if (!trimmed) return;
+                                    const tempId = `temp-${Date.now()}`;
+                                    sendMessageMutation.mutate({ content: trimmed, tempId });
+                                }}
+                                disabled={!chatId}
+                            >
+                                <Send size={20} color={colors.textWhite} />
+                            </TouchableOpacity>
+                        )}
+                        {/* STOP recording button */}
+                        {isRecording && (
+                            <TouchableOpacity
+                                style={[styles.sendBtn, { backgroundColor: '#ef4444' }]}
+                                onPress={stopAndSendVoice}
+                            >
+                                <MicOff size={20} color="#fff" />
+                            </TouchableOpacity>
+                        )}
                     </View>
                 </View>
             </KeyboardAvoidingView>
@@ -833,6 +1099,23 @@ const styles = StyleSheet.create({
     attachIconBox: {
         width: 56, height: 56, borderRadius: 28,
         justifyContent: 'center', alignItems: 'center', marginBottom: 8,
+    },
+    recordingBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff1f2',
+        paddingHorizontal: spacing.xl,
+        paddingVertical: 10,
+        gap: 10,
+        borderTopWidth: 1,
+        borderTopColor: '#fecdd3',
+    },
+    recordingDot: {
+        width: 10, height: 10, borderRadius: 5,
+        backgroundColor: '#ef4444',
+    },
+    recordingText: {
+        flex: 1, color: '#ef4444', fontSize: 13, fontWeight: '600',
     },
 });
 

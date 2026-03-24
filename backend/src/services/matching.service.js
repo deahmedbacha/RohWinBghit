@@ -412,20 +412,21 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             }
             // Real-Time Chat Relay + Persistence
             else if (event === 'chat:send') {
-                const { chatId, receiverId, content, message, tempId } = payload;
+                const { chatId, receiverId, content, message, tempId, type, metadata } = payload;
                 const msgContent = content || message; // support both keys
+                const msgType = type || 'text';
 
                 if (chatId && receiverId && msgContent) {
                     try {
                         const ChatModel = require('../models/Chat.model');
                         const chatModel = new ChatModel(db);
-                        const savedMsg = await chatModel.sendMessage(chatId, userId, msgContent);
+                        const savedMsg = await chatModel.sendMessage(chatId, userId, msgContent, msgType, null, metadata);
 
                         // 1. Relay the ACTUAL database-persisted message to the receiver
-                        emit(receiverId, 'chat:receive', savedMsg);
+                        emit(receiverId, 'chat:receive', { ...savedMsg, metadata });
 
-                        // 2. Acknowledge back to sender (optional, but good for UI confirmation)
-                        emit(userId, 'chat:sent', { ...savedMsg, tempId });
+                        // 2. Acknowledge back to sender
+                        emit(userId, 'chat:sent', { ...savedMsg, tempId, metadata });
                         
                     } catch (e) {
                         console.error('[Socket.io] chat:send persistence error:', e.message);
@@ -435,11 +436,26 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                             chat_id: chatId,
                             sender_id: userId,
                             content: msgContent,
+                            type: msgType,
+                            metadata,
                             created_at: new Date().toISOString()
                         });
                     }
                 } else {
                     console.warn('[Socket.io] chat:send invalid payload:', { chatId, receiverId, hasContent: !!msgContent });
+                }
+            }
+            // Live Location Update
+            else if (event === 'chat:location:update') {
+                const { chatId, receiverId: locReceiverId, lat, lng } = payload;
+                if (!lat || !lng) return;
+
+                // Store in Redis (TTL 30min)
+                await redisClient.set(`location:${userId}`, JSON.stringify({ lat, lng, ts: Date.now() }), 'EX', 1800);
+
+                // Relay to the other participant
+                if (locReceiverId) {
+                    emit(locReceiverId, 'chat:location:update', { senderId: userId, chatId, lat, lng });
                 }
             }
             else if (event === 'chat:typing') {
