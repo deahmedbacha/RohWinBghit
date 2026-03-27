@@ -1,0 +1,262 @@
+name: CI/CD — RohWinBghit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: "Lint & Tests — ${{ matrix.package }}"
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: backend
+            dir: backend
+            test_cmd: npm run test:ci
+            lint_cmd: npm run lint
+
+          - package: mobile
+            dir: frontend-mobile
+            test_cmd: npm run test:ci
+            lint_cmd: npm run lint
+
+          - package: web
+            dir: frontend-web
+            test_cmd: npm run test -- --run   
+            lint_cmd: npm run lint
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rohwin_test
+          POSTGRES_PASSWORD: rohwin_test
+          POSTGRES_DB: rohwin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: ${{ matrix.dir }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.dir }}
+        run: npm ci
+
+      - name: Run DB migrations (backend only)
+        if: matrix.package == 'backend'
+        working-directory: backend
+        env:
+          NODE_ENV: test
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: rohwin_test
+          DB_PASSWORD: rohwin_test
+          DB_NAME: rohwin_test
+        run: npx knex migrate:latest --knexfile knexfile.js
+
+      - name: Lint
+        working-directory: ${{ matrix.dir }}
+        run: ${{ matrix.lint_cmd }}
+
+      - name: Tests avec couverture
+        working-directory: ${{ matrix.dir }}
+        env:
+          NODE_ENV: test
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: rohwin_test
+          DB_PASSWORD: rohwin_test
+          DB_NAME: rohwin_test
+          JWT_SECRET: ci-test-secret-not-for-production
+          JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production
+        run: ${{ matrix.test_cmd }}
+
+      - name: Upload couverture vers Codecov
+        if: always()
+        uses: codecov/codecov-action@v4
+        with:
+          directory: ${{ matrix.dir }}/coverage
+          flags: ${{ matrix.package }}
+          fail_ci_if_error: false
+
+  docker-build:
+    name: "Docker — Build & Push backend"
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    permissions:
+      contents: read
+      packages: write     
+
+    outputs:
+      image: ${{ steps.meta.outputs.tags }}
+      digest: ${{ steps.push.outputs.digest }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Login ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   
+
+      - name: Docker metadata (tags + labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}/backend
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest
+
+      - name: Setup Buildx (cache multi-plateforme)
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build & Push
+        id: push
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-vps:
+    name: "Deploy — VPS production"
+    runs-on: ubuntu-latest
+    needs: docker-build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    environment:
+      name: production
+      url: https://${{ secrets.SSH_HOST }}
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          connect_timeout: 30s
+          script: |
+            set -e
+
+            echo "━━━ [1/4] Pull nouvelle image ━━━"
+            IMAGE="ghcr.io/${{ github.repository }}/backend:latest"
+            docker pull "$IMAGE"
+
+            echo "━━━ [2/4] Migrations DB ━━━"
+            cd ~/rohwinbghit
+            docker compose run --rm backend npx knex migrate:latest --knexfile knexfile.js
+
+            echo "━━━ [3/4] Redémarrage conteneurs ━━━"
+            docker compose up -d --no-deps backend
+
+            echo "━━━ [4/4] Health check ━━━"
+            for i in $(seq 1 10); do
+              STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health || echo "000")
+              if [ "$STATUS" = "200" ]; then
+                echo "✅ Backend healthy (tentative $i)"
+                break
+              fi
+              echo "⏳ Attente... ($i/10) — HTTP $STATUS"
+              sleep 3
+            done
+
+            if [ "$STATUS" != "200" ]; then
+              echo "❌ Health check échoué après 30s"
+              exit 1
+            fi
+
+            echo "🚀 Deploy terminé — $(date)"
+
+  eas-update:
+    name: "EAS — OTA Update mobile"
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend-mobile/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend-mobile
+        run: npm ci
+
+      - name: Setup Expo + EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          expo-version: latest
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: TypeScript check
+        working-directory: frontend-mobile
+        run: npx tsc --noEmit
+
+      - name: EAS Update — push OTA sur main
+        working-directory: frontend-mobile
+        run: |
+          eas update \
+            --branch main \
+            --message "CI: ${{ github.sha }} — ${{ github.event.head_commit.message }}" \
+            --non-interactive
+
+  notify:
+    name: "Récap pipeline"
+    runs-on: ubuntu-latest
+    needs: [lint-and-test, docker-build, deploy-vps, eas-update]
+    if: always() && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Résumé pipeline
+        run: |
+          echo "## 📊 Résumé CI/CD — RohWinBghit" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Job | Statut |" >> $GITHUB_STEP_SUMMARY
+          echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Lint & Tests | ${{ needs.lint-and-test.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Docker Build | ${{ needs.docker-build.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Deploy VPS   | ${{ needs.deploy-vps.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| EAS Update   | ${{ needs.eas-update.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "**Message:** ${{ github.event.head_commit.message }}" >> $GITHUB_STEP_SUMMARY

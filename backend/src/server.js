@@ -254,6 +254,7 @@ app.get('/', (req, res) => {
 app.get(`${apiPrefix}/health`, (req, res) => {
     ResponseUtil.success(res, { status: 'healthy' }, 'Server is healthy');
 });
+app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 // Mount routes
 app.use(`${apiPrefix}/auth`, authRoutes(authController));
