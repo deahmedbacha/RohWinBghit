@@ -39,7 +39,8 @@ import { useTheme } from '../../context/ThemeContext';
 
 import { bookingsApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
-import { useWebSocket } from '../../hooks/useWebSocket';
+import { useEffect } from 'react';
+import { socketOn, socketOff } from '../../hooks/useSocket';
 import { Card, Button as DSButton, Avatar, Badge, ListItem } from '../../components/index';
 
 const { width } = Dimensions.get('window');
@@ -70,30 +71,34 @@ const TripsScreen = () => {
     }, [refetch])
   );
 
-  // --- REAL-TIME UPDATES ---
-  const { connect } = useWebSocket({
-    enabled: !!user,
-    onMessage: (event, payload) => {
-      if (event === 'booking:cancelled') {
-        refetch();
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        if (activeTab === 0) {
-          Alert.alert(
-            "Trajet Annulé",
-            "Un de vos trajets a été annulé par le conducteur.",
-            [{ text: "OK", onPress: () => setActiveTab(2) }]
-          );
-        }
+  // --- REAL-TIME UPDATES via Socket.IO singleton ---
+  useEffect(() => {
+    const handleBookingCancelled = (_payload: any) => {
+      refetch();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      if (activeTab === 0) {
+        Alert.alert(
+          "Trajet Annulé",
+          "Un de vos trajets a été annulé par le conducteur.",
+          [{ text: "OK", onPress: () => setActiveTab(2) }]
+        );
       }
-      if (event === 'booking:confirmed') {
-        refetch();
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-      if (event === 'booking:new') {
-        refetch();
-      }
-    }
-  });
+    };
+    const handleBookingConfirmed = (_payload: any) => {
+      refetch();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    };
+    const handleBookingNew = (_payload: any) => { refetch(); };
+
+    socketOn('booking:cancelled', handleBookingCancelled);
+    socketOn('booking:confirmed', handleBookingConfirmed);
+    socketOn('booking:new', handleBookingNew);
+    return () => {
+      socketOff('booking:cancelled', handleBookingCancelled);
+      socketOff('booking:confirmed', handleBookingConfirmed);
+      socketOff('booking:new', handleBookingNew);
+    };
+  }, [refetch, activeTab]);
 
   const filteredBookings = useMemo(() => {
     if (!bookings) return [];

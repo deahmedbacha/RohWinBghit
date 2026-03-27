@@ -101,7 +101,13 @@ class ChatsController {
             // Construct the public URL for the client.
             // Using /uploads/chats/ since that's what we defined in server.js Multer storage
             const baseUrl = process.env.BASE_URL || `http://${req.get('host')}`;
-            const fileUrl = `${baseUrl}/uploads/chats/${req.file.filename}`;
+            
+            // Determine subfolder based on multer logic (or just inspect req.file.destination)
+            let subfolder = 'chats';
+            if (req.file.destination && req.file.destination.includes('audio')) {
+                subfolder = 'audio';
+            }
+            const fileUrl = `${baseUrl}/uploads/${subfolder}/${req.file.filename}`;
             
             ResponseUtil.success(res, { url: fileUrl }, 'Media uploaded');
         } catch (error) {

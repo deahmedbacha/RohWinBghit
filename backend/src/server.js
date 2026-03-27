@@ -59,7 +59,6 @@ const BookingModel = require('./models/Booking.model');
 const ReviewModel = require('./models/Review.model');
 const VehicleModel = require('./models/Vehicle.model');
 const WilayaModel = require('./models/Wilaya.model');
-const RouteModel = require('./models/Route.model');
 const ChatModel = require('./models/Chat.model');
 
 // ---------------------------------------------
@@ -114,7 +113,6 @@ const bookingModel = new BookingModel(db);
 const reviewModel = new ReviewModel(db);
 const vehicleModel = new VehicleModel(db);
 const wilayaModel = new WilayaModel(db);
-const routeModel = new RouteModel(db);
 const chatModel = new ChatModel(db);
 
 // =============================================
@@ -150,16 +148,7 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// GLOBAL DEBUG LOGGER (After body parsing)
-app.use((req, res, next) => {
-    if (req.url.includes('/auth/')) {
-        console.log(`\n--- [INCOMING REQUEST] ---`);
-        console.log(`Method: ${req.method} | URL: ${req.url}`);
-        console.log(`Body:`, JSON.stringify(req.body, null, 2));
-        console.log(`--------------------------\n`);
-    }
-    next();
-});
+
 
 // Compression
 app.use(compression());
@@ -230,7 +219,7 @@ const upload = multer({
 // =============================================
 // Controller Initialization (Dependency Injection)
 // =============================================
-const deps = { db, redis, userModel, tripModel, bookingModel, reviewModel, vehicleModel, wilayaModel, routeModel, chatModel, upload };
+const deps = { db, redis, userModel, tripModel, bookingModel, reviewModel, vehicleModel, wilayaModel, chatModel, upload };
 
 const authController = new AuthController(deps);
 const tripsController = new TripsController(deps);

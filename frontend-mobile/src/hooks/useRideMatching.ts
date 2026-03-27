@@ -23,8 +23,9 @@
  *   7. completeRide()      → earnings recorded, ride:completed
  */
 
-import { useState, useCallback, useRef } from 'react'
-import { useWebSocket, WsStatus } from './useWebSocket'
+import { useState, useCallback, useEffect } from 'react'
+import { socketOn, socketOff, socketSend } from './useSocket'
+import { useRideStore } from '../store/rideStore'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -88,7 +89,8 @@ interface UseRideMatchingOptions {
 // ── Hook ───────────────────────────────────────────────────────────────────
 
 export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions) {
-    const [wsStatus, setWsStatus] = useState<WsStatus>('disconnected')
+    const isSocketConnected = useRideStore(s => s.socketConnected)
+    const wsStatus = isSocketConnected ? 'connected' : 'disconnected'
     const [rideStatus, setRideStatus] = useState<RideStatus>('idle')
     const [rideId, setRideId] = useState<string | null>(null)
     const [fareInfo, setFareInfo] = useState<FareInfo | null>(null)
@@ -193,59 +195,75 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
         }
     }, [])
 
-    const { status, send, disconnect, connect } = useWebSocket({
-        onMessage: handleMessage,
-        enabled,
-    })
-
-    // Sync WS connection status to local state
-    // (allows UI to show "Connexion…" banner)
-    if (status !== wsStatus) setWsStatus(status)
+    // Set up listeners for all ride events
+    useEffect(() => {
+        if (!enabled) return;
+        
+        const events = [
+            'ride:searching', 'ride:matched', 'ride:driver_arrived', 'ride:started',
+            'ride:driver_location', 'ride:completed', 'ride:cancelled', 'ride:no_drivers',
+            'ride:offer', 'ride:offer_expired', 'ride:offer_cancelled', 'ride:confirmed',
+            'app:error'
+        ];
+        
+        const listener = (event: string) => (payload: any) => handleMessage(event, payload);
+        const map = new Map();
+        
+        events.forEach(evt => {
+            const cb = listener(evt);
+            map.set(evt, cb);
+            socketOn(evt, cb);
+        });
+        
+        return () => {
+            events.forEach(evt => socketOff(evt, map.get(evt)));
+        };
+    }, [enabled, handleMessage]);
 
     // ── Public action API ──────────────────────────────────────────────────
 
     /** DRIVER: appear in the matching pool */
     const goOnline = useCallback((vehicleId: string, lat: number, lng: number) => {
-        send('driver:go_online', { vehicleId, lat, lng })
-    }, [send])
+        socketSend('driver:go_online', { vehicleId, lat, lng })
+    }, [])
 
     /** DRIVER: leave the matching pool */
     const goOffline = useCallback(() => {
-        send('driver:go_offline', {})
-    }, [send])
+        socketSend('driver:go_offline', {})
+    }, [])
 
     /** DRIVER: stream current GPS position to server */
     const updateLocation = useCallback((lat: number, lng: number, heading?: number) => {
-        send('driver:location_update', { lat, lng, heading })
-    }, [send])
+        socketSend('driver:location_update', { lat, lng, heading })
+    }, [])
 
     /** DRIVER: accept an incoming ride offer */
     const acceptOffer = useCallback((offeredRideId: string) => {
-        send('ride:accept', { rideId: offeredRideId })
-    }, [send])
+        socketSend('ride:accept', { rideId: offeredRideId })
+    }, [])
 
     /** DRIVER: decline an incoming ride offer */
     const declineOffer = useCallback((offeredRideId: string) => {
-        send('ride:decline', { rideId: offeredRideId })
-    }, [send])
+        socketSend('ride:decline', { rideId: offeredRideId })
+    }, [])
 
     /** DRIVER: arrived at pickup point */
     const markArrived = useCallback(() => {
         if (!rideId) return
-        send('ride:arrived', { rideId })
-    }, [send, rideId])
+        socketSend('ride:arrived', { rideId })
+    }, [rideId])
 
     /** DRIVER: start the ride (passenger on board) */
     const startRide = useCallback(() => {
         if (!rideId) return
-        send('ride:start', { rideId })
-    }, [send, rideId])
+        socketSend('ride:start', { rideId })
+    }, [rideId])
 
     /** DRIVER: complete the ride */
     const completeRide = useCallback((finalLat?: number, finalLng?: number) => {
         if (!rideId) return
-        send('ride:complete', { rideId, finalLat, finalLng })
-    }, [send, rideId])
+        socketSend('ride:complete', { rideId, finalLat, finalLng })
+    }, [rideId])
 
     /** PASSENGER: request a new on-demand ride */
     const requestRide = useCallback((params: {
@@ -261,15 +279,15 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
     }) => {
         setRideStatus('searching')
         setError(null)
-        send('ride:request', params)
-    }, [send])
+        socketSend('ride:request', params)
+    }, [])
 
     /** PASSENGER: cancel an active or searching ride */
     const cancelRide = useCallback((reason?: string) => {
         if (!rideId) return
-        send('ride:cancel', { rideId, reason })
+        socketSend('ride:cancel', { rideId, reason })
         setRideStatus('cancelled')
-    }, [send, rideId])
+    }, [rideId])
 
     /** Reset all ride state (call after rating modal dismissed) */
     const resetRide = useCallback(() => {
@@ -286,8 +304,8 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
     return {
         // Connection
         wsStatus,
-        connect,
-        disconnect,
+        connect: () => {}, // Stubs for backward compat
+        disconnect: () => {},
 
         // Ride state
         rideStatus,
