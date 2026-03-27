@@ -19,30 +19,41 @@ build/
 web-build/
 **/dist/
 **/build/
+frontend-web/dist/
+frontend-mobile/dist/
 
-# IDE / OS
+# IDE / OS artefacts
 .DS_Store
+**/.DS_Store
 .vscode/
+*.localized
+.idea/
 
 # --- Logs et Tests ---
 *.log
 coverage/
+backend/logs/
+backend/debug.log
 
-# --- Uploads Backend ---
+# --- Uploads Backend (fichiers utilisateurs, jamais dans le repo) ---
 backend/uploads/
 
 # --- Python & IA (Service) ---
 venv/
 **/venv/
 __pycache__/
-**/*/__pycache__/
+**/__pycache__/
 *.pyc
 *.pyo
 backend/ai-service/models/models/
 backend/ai-service/models/*.zip
+backend/ai-service/venv/
+backend/ai-service/**/__pycache__/
 
 # --- Mobile (Expo) ---
 .expo/
 frontend-mobile/dist/
-web-build/frontend-mobile/android/
+web-build/
+frontend-mobile/android/
 frontend-mobile/ios/
+
