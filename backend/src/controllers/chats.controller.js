@@ -69,18 +69,26 @@ class ChatsController {
 
     sendMessage = async (req, res) => {
         try {
-            const { content } = req.body;
-            if (!content) {
-                return ResponseUtil.badRequest(res, 'Message content required');
+            const { content, type = 'text', mediaUrl = null, metadata = null } = req.body;
+            if (!content && !mediaUrl) {
+                return ResponseUtil.badRequest(res, 'Message content or media URL required');
             }
 
-            const message = await this.chatModel.sendMessage(req.params.chatId, req.user.userId, content);
+            const message = await this.chatModel.sendMessage(
+                req.params.chatId,
+                req.user.userId,
+                content || '',
+                type,
+                mediaUrl,
+                metadata
+            );
             ResponseUtil.created(res, message, 'Message sent');
         } catch (error) {
             console.error('Send message error:', error);
             ResponseUtil.error(res, 'Failed to send message');
         }
     };
+
 
     markAsRead = async (req, res) => {
         try {

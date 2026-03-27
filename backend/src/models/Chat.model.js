@@ -63,46 +63,54 @@ class ChatModel {
      * @returns {Promise<Array>} List of chats
      */
     async getUserChats(userId) {
+        // ── Step 1: Fetch all chats + user info + last message in a single query ──
         const chats = await this.knex(this.tableName)
             .select(
                 'chats.*',
                 'u1.first_name as u1_first_name', 'u1.last_name as u1_last_name', 'u1.avatar_url as u1_avatar',
-                'u2.first_name as u2_first_name', 'u2.last_name as u2_last_name', 'u2.avatar_url as u2_avatar'
+                'u2.first_name as u2_first_name', 'u2.last_name as u2_last_name', 'u2.avatar_url as u2_avatar',
+                // Last message fields via JOIN (no N+1)
+                'lm.content as lm_content',
+                'lm.created_at as lm_created_at',
+                'lm.read_at as lm_read_at',
+                'lm.sender_id as lm_sender_id',
+                'lm.type as lm_type'
             )
             .leftJoin('users as u1', 'chats.user1_id', 'u1.id')
             .leftJoin('users as u2', 'chats.user2_id', 'u2.id')
-            .where('user1_id', userId)
-            .orWhere('user2_id', userId)
-            .orderBy('updated_at', 'desc');
+            .leftJoin('messages as lm', 'chats.last_message_id', 'lm.id')
+            .where('chats.user1_id', userId)
+            .orWhere('chats.user2_id', userId)
+            .orderBy('chats.updated_at', 'desc');
 
-        // Fetch last message for each chat using the optimized pointers
-        const chatsWithLastMessage = await Promise.all(chats.map(async (chat) => {
-            let lastMessage = null;
-            if (chat.last_message_id) {
-                lastMessage = await this.knex('messages').where('id', chat.last_message_id).first();
-            }
+        if (chats.length === 0) return [];
 
-            const unreadCount = await this.knex('messages')
-                .where('chat_id', chat.id)
-                .where('read_at', null)
-                .whereNot('sender_id', userId)
-                .count('* as count')
-                .first();
+        // ── Step 2: Fetch ALL unread counts in ONE query (GROUP BY) ──
+        const chatIds = chats.map(c => c.id);
+        const unreadRows = await this.knex('messages')
+            .select('chat_id')
+            .count('* as count')
+            .whereIn('chat_id', chatIds)
+            .whereNull('read_at')
+            .whereNot('sender_id', userId)
+            .groupBy('chat_id');
 
-            return {
-                ...this.format(chat, userId),
-                lastMessage: lastMessage ? {
-                    content: lastMessage.content,
-                    createdAt: lastMessage.created_at,
-                    isRead: !!lastMessage.read_at,
-                    senderId: lastMessage.sender_id
-                } : null,
-                unreadCount: parseInt(unreadCount.count)
-            };
+        const unreadMap = new Map(unreadRows.map(r => [r.chat_id, parseInt(r.count)]));
+
+        // ── Step 3: Assemble the response ──
+        return chats.map(chat => ({
+            ...this.format(chat, userId),
+            lastMessage: chat.last_message_id ? {
+                content: chat.lm_content,
+                createdAt: chat.lm_created_at,
+                isRead: !!chat.lm_read_at,
+                senderId: chat.lm_sender_id,
+                type: chat.lm_type || 'text',
+            } : null,
+            unreadCount: unreadMap.get(chat.id) ?? 0,
         }));
-
-        return chatsWithLastMessage;
     }
+
 
     /**
      * Get messages for a chat — paginated
