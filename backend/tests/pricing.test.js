@@ -72,4 +72,20 @@ describe('Dynamic Pricing Engine', () => {
     // Should cap at 3.0x maxSurgeMultiplier
     expect(SurgeExtreme).toBeCloseTo(3.0);
   });
+
+  test('Weekend surge adds 0.1', () => {
+    const surge = strategy.calculateSurgeMultiplier({
+      isWeekend: true,
+      timeOfDay: 15
+    });
+    expect(surge).toBeCloseTo(1.1);
+  });
+
+  test('Afternoon rush hour adds 0.3', () => {
+    const surge = strategy.calculateSurgeMultiplier({
+      timeOfDay: 17, // 5 PM
+      isWeekend: false
+    });
+    expect(surge).toBeCloseTo(1.3);
+  });
 });

@@ -17,8 +17,13 @@ class TokenBlacklist {
         this._initRedis();
     }
 
-    /** Attempt Redis connection; fall back silently in dev */
     _initRedis() {
+        // En environnement de test, Redis n'est pas disponible — skip proprement
+        if (process.env.NODE_ENV === 'test') {
+            this.redis = null;
+            return;
+        }
+
         const redisUrl = process.env.REDIS_URL;
         if (!redisUrl) {
             console.log('[TokenBlacklist] No REDIS_URL — using in-memory fallback (NOT safe for multi-instance)');
@@ -127,5 +132,6 @@ class TokenBlacklist {
     }
 }
 
-// Export singleton
+// Export class for testability and instance as default
 module.exports = new TokenBlacklist();
+module.exports.TokenBlacklist = TokenBlacklist;

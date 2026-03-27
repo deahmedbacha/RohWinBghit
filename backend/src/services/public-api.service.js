@@ -167,7 +167,14 @@ class PublicApiService {
             }
 
             // Extract just the dates of the holidays
-            const holidayDates = holidaysData.map(h => h.date);
+            // Guard : normalise en tableau quelle que soit la forme de la réponse
+            const list = Array.isArray(holidaysData)
+                ? holidaysData
+                : Array.isArray(holidaysData?.data)
+                    ? holidaysData.data
+                    : Object.values(holidaysData ?? {});
+
+            const holidayDates = list.map(h => h.date).filter(Boolean);
 
             await redis.set(cacheKey, JSON.stringify(holidayDates), 'EX', 30 * 24 * 60 * 60); // 30 days cache
             return holidayDates;

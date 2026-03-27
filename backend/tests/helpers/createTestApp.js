@@ -79,7 +79,7 @@ async function createTestApp() {
 
     // Run migrations so test DB is always in sync
     await db.migrate.latest();
-    await db.seed.run();
+    // await db.seed.run(); // Disabled to avoid unique constraint conflicts between tests
 
     const userModel = new UserModel(db);
     const chatModel = new ChatModel(db);

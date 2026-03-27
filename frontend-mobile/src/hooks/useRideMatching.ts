@@ -185,6 +185,7 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
 
             // ── Universal ────────────────────────────────────────────────
             case 'error':
+            case 'app:error':
                 console.warn('[WS][error]', payload)
                 setError(payload.message ?? 'Une erreur est survenue.')
                 break

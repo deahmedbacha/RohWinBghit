@@ -1,18 +1,15 @@
 const HeatmapService = require('../src/services/heatmap.service');
-
-// Mock Redis global
-jest.mock('../src/config/redis', () => ({
-    get: jest.fn(),
-    set: jest.fn(),
-    zadd: jest.fn(),
-    hset: jest.fn(),
-    zremrangebyscore: jest.fn(),
-    zrange: jest.fn(),
-    hmget: jest.fn()
-}));
-
 const redisMock = require('../src/config/redis');
 const ngeohash = require('ngeohash');
+
+// Wrap redis methods in spies
+jest.spyOn(redisMock, 'get');
+jest.spyOn(redisMock, 'set');
+jest.spyOn(redisMock, 'zadd');
+jest.spyOn(redisMock, 'hset');
+jest.spyOn(redisMock, 'zremrangebyscore');
+jest.spyOn(redisMock, 'zrange');
+jest.spyOn(redisMock, 'hmget');
 
 describe('Demand Heatmap Engine', () => {
 
@@ -30,8 +27,7 @@ describe('Demand Heatmap Engine', () => {
         // Return 5 mocked users
         redisMock.zrange.mockResolvedValueOnce(['u1', 'u2', 'u3', 'u4']);
         
-        // Return locations very close to each other (Algiers center roughly)
-        // These coords all fall into the same Level 5 GeoHash
+        // Return locations very close to each other
         const loc1 = '36.7538:3.0588';
         const loc2 = '36.7540:3.0590';
         const loc3 = '36.7550:3.0600';
@@ -56,11 +52,11 @@ describe('Demand Heatmap Engine', () => {
         
         const zone = cachedResult[0];
         expect(zone.demand_count).toBe(4);
-        expect(zone.heat_score).toBeGreaterThan(20); // Math.log10(5) * 80 ~= 55.9 -> 56
+        expect(zone.heat_score).toBe(56); // Math.round(Math.log10(4 + 1) * 80) = 56
     });
 
     test('computeHeatmap handles empty states correctly', async () => {
-        redisMock.zrange.mockResolvedValueOnce([]); // No active riders
+        redisMock.zrange.mockResolvedValueOnce([]); 
 
         let cachedResultStr = null;
         redisMock.set.mockImplementation((key, val) => {
@@ -69,8 +65,8 @@ describe('Demand Heatmap Engine', () => {
 
         await HeatmapService.computeHeatmap();
 
-        expect(cachedResultStr).toBe('[]'); // Correctly caches an empty array to spare client crashes
-        expect(redisMock.hmget).not.toHaveBeenCalled(); // Skips expensive lookups
+        expect(cachedResultStr).toBe('[]');
+        expect(redisMock.hmget).not.toHaveBeenCalled(); 
     });
 
     test('getHeatZones returns parsed array via O(1) fetch', async () => {

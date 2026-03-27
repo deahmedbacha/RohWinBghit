@@ -149,17 +149,22 @@ async function createWsTestServer() {
     await db.migrate.latest();
 
     const httpServer = http.createServer();
-
-    // Load AFTER all jest.mock() calls above so mocks are in place
-    const { initWebSocketServer } = require('../../src/services/matching.service');
-    const io = initWebSocketServer(httpServer, db);
-
     await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
 
     const { port } = httpServer.address();
     const url = `http://127.0.0.1:${port}`;
 
-    return { httpServer, io, db, url, redisMock, locationServiceMock };
+    // jest.isolateModules garantit que matching.service.js est rechargé
+    // dans ce contexte avec les jest.mock() déjà en place,
+    // même si une autre suite l'a chargé avant dans le même worker.
+    let result;
+    jest.isolateModules(() => {
+        const { initWebSocketServer } = require('../../src/services/matching.service');
+        const io = initWebSocketServer(httpServer, db);
+        result = { httpServer, io, db, url, redisMock, locationServiceMock };
+    });
+
+    return result;
 }
 
 async function closeWsTestServer({ httpServer, io, db }) {

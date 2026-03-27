@@ -58,6 +58,7 @@ afterEach(async () => {
 
 afterAll(async () => {
     await db.destroy();
+    await require('../src/utils/token-blacklist').disconnect();
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -602,14 +602,19 @@ function initWebSocketServer(httpServer, db) {
         adapter = createAdapter(pubClient, subClient);
     }
 
-    io = new Server(httpServer, {
+    const options = {
         cors: {
             origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*',
             methods: ['GET', 'POST'],
             credentials: true
-        },
-        adapter: adapter
-    });
+        }
+    };
+
+    if (adapter) {
+        options.adapter = adapter;
+    }
+
+    io = new Server(httpServer, options);
 
     console.log('[Socket.io] Real-time server attached with Redis pub/sub adapter');
 

@@ -10,8 +10,9 @@ const { registerSchema, loginSchema, refreshSchema, forgotPasswordSchema, resetP
 // Prevent brute-forcing OTPs (e.g., 5 requests per 10 mins)
 const otpLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,
-    max: 1000, // Increased to 1000 for development/testing
+    max: process.env.NODE_ENV === 'test' ? 3 : 1000, // 3 in test, 1000 in dev
     message: { success: false, message: 'Trop de tentatives OTP. Veuillez réessayer plus tard.' },
+    keyGenerator: (req) => req.body.phone || req.ip
 });
 
 module.exports = (controller) => {
@@ -26,8 +27,8 @@ module.exports = (controller) => {
     router.post('/logout', authenticate, controller.logout);
 
     // OTP auth routes
-    router.post('/send-otp', validate(sendOtpSchema), controller.sendOtp);
-    router.post('/verify-otp', validate(verifyOtpSchema), controller.verifyOtp);
+    router.post('/send-otp', otpLimiter, validate(sendOtpSchema), controller.sendOtp);
+    router.post('/verify-otp', otpLimiter, validate(verifyOtpSchema), controller.verifyOtp);
     router.post('/complete-registration', controller.completeRegistration);
 
     return router;

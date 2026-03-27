@@ -36,6 +36,7 @@ afterEach(async () => {
 
 afterAll(async () => {
     await db.destroy();
+    await require('../src/utils/token-blacklist').disconnect();
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -86,6 +87,28 @@ describe('PUT /api/users/profile', () => {
         expect(updated.date_of_birth).toBeDefined();
     });
 
+    it('200 — accepts YYYY-MM-DD dateOfBirth directly', async () => {
+        const { user, accessToken } = await createTestUser(db);
+        await request(app)
+            .put('/api/users/profile')
+            .set('Authorization', `Bearer ${accessToken}`)
+            .send({ dateOfBirth: '1990-12-31' });
+        
+        const updated = await db('users').where({ id: user.id }).first();
+        expect(updated.date_of_birth).toBeDefined();
+    });
+
+    it('200 — handles invalid date format gracefully (passes through)', async () => {
+        const { user, accessToken } = await createTestUser(db);
+        await request(app)
+            .put('/api/users/profile')
+            .set('Authorization', `Bearer ${accessToken}`)
+            .send({ dateOfBirth: 'invalid-date' });
+        
+        const updated = await db('users').where({ id: user.id }).first();
+        expect(updated.date_of_birth).toBeDefined();
+    });
+
     it('200 — only whitelisted fields are updated (wilayaCode)', async () => {
         const { accessToken } = await createTestUser(db);
 
@@ -110,6 +133,39 @@ describe('PUT /api/users/profile', () => {
 
         // Should succeed (role update allowed per current controller)
         expect(res.status).toBe(200);
+    });
+
+    it('200 — handles non-3-part slash date (passes through)', async () => {
+        const { user, accessToken } = await createTestUser(db);
+        await request(app)
+            .put('/api/users/profile')
+            .set('Authorization', `Bearer ${accessToken}`)
+            .send({ dateOfBirth: '12/2024' });
+        
+        const updated = await db('users').where({ id: user.id }).first();
+        expect(updated.date_of_birth).toBeDefined();
+    });
+});
+
+describe('POST /api/users/avatar', () => {
+    it('400 — fails if no file is provided', async () => {
+        const { accessToken } = await createTestUser(db);
+        const res = await request(app)
+            .post('/api/users/avatar')
+            .set('Authorization', `Bearer ${accessToken}`);
+        
+        expect(res.status).toBe(400);
+    });
+});
+
+describe('POST /api/users/upload-passenger-docs', () => {
+    it('400 — fails if no documents are provided', async () => {
+        const { accessToken } = await createTestUser(db);
+        const res = await request(app)
+            .post('/api/users/upload-passenger-docs')
+            .set('Authorization', `Bearer ${accessToken}`);
+            
+        expect(res.status).toBe(400);
     });
 });
 
