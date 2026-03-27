@@ -1,24 +1,39 @@
 /**
- * RohWinBghit Design System v3.0 — Theme Index
- * Single import point: import { theme } from '@/theme'
+ * RohWinBghit Design System — Theme Index
+ *
+ * ⚠️  SINGLE SOURCE OF TRUTH: constants/theme.ts
+ *
+ * This file is a compatibility bridge so that any import from either:
+ *   import { spacing } from '../theme'
+ *   import { spacing } from '../../constants/theme'
+ * ...returns the exact same token values.
+ *
+ * To modify tokens, edit: src/constants/theme.ts
  */
 
-import { colors }     from './colors';
-import { spacing }    from './spacing';
-import { radius }     from './radius';
-import { shadows }    from './shadows';
-import { typography } from './typography';
+export {
+  // Colors
+  colors,
+  lightColors,
+  darkColors,
+  // Tokens
+  spacing,
+  radius,
+  shadows,
+  typography,
+  gradients,
+  sizes,
+  animation,
+  easings,
+  variants,
+  glassmorphism,
+  fontFamilies,
+  fontWeights,
+  // Theme object (React Native Paper compatible)
+  theme,
+} from '../constants/theme';
 
-export { colors }     from './colors';
-export { spacing }    from './spacing';
-export { radius }     from './radius';
-export { shadows }    from './shadows';
-export { typography } from './typography';
-export type { Colors }      from './colors';
-export type { Spacing }     from './spacing';
-export type { Radius }      from './radius';
-export type { Shadows }     from './shadows';
-export type { Typography }  from './typography';
+export type { BaseColors, ThemeColors } from '../constants/theme';
 
 // ── Algeria helpers ──────────────────────────────────────────
 /** Format price in Algerian Dinar: 1200 → "1 200 DA" */
@@ -36,17 +51,3 @@ export const t = (text: BilingualText, lang: 'fr' | 'ar'): string =>
 
 /** Payment method order (DZ-specific) */
 export const PAYMENT_ORDER = ['CIB', 'Edahabia', 'Cash', 'PayPal'] as const;
-
-// ── Unified theme object ─────────────────────────────────────
-export const theme = {
-  colors,
-  spacing,
-  radius,
-  shadows,
-  typography,
-  // Helpers
-  formatDA,
-  formatWilaya,
-} as const;
-
-export default theme;

@@ -36,12 +36,6 @@ const getBaseUrl = (): string => {
 
 export const API_URL = getBaseUrl()
 
-/**
- * WebSocket URL — derived from API_URL by swapping http→ws scheme.
- * The backend attaches its WS server at /ws on the same port.
- * e.g.  http://10.0.2.2:8080/api  →  ws://10.0.2.2:8080/ws
- */
-export const WS_URL = API_URL.replace(/^http/, 'ws').replace(/\/api$/, '/ws')
 
 /**
  * Quick setup for physical device testing:
