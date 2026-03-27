@@ -72,6 +72,13 @@ function disconnect() {
     socketRef = null
 }
 
+// ── Test-only escape hatch — reset singleton state between tests ────────────
+// Only called in Jest — tree-shaken in production builds
+export function __resetForTesting() {
+    socketRef = null
+    listenersRef = new Map()
+}
+
 // ── Public API (used by child hooks) ───────────────────────────────────────
 
 /** Emit an event directly into the Socket.IO pipeline */

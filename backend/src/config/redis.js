@@ -42,7 +42,12 @@ function createRedisClient() {
 
 // Singleton — reuse the same client across the app
 if (!redisClient) {
-    redisClient = createRedisClient();
+    if (process.env.NODE_ENV === 'test') {
+        const RedisMock = require('ioredis-mock');
+        redisClient = new RedisMock();
+    } else {
+        redisClient = createRedisClient();
+    }
 }
 
 module.exports = redisClient;

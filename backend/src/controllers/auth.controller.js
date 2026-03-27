@@ -320,8 +320,14 @@ class AuthController {
         try {
             const { registrationToken, firstName, lastName, wilayaCode, hasCar, hasLicenseTwoYears, gender, dateOfBirth } = req.body;
 
-            // 1. Verify token
-            const decoded = JWTUtil.verifyAccessToken(registrationToken);
+            // 1. Verify token safely to avoid uncaught jwt malformed errors
+            let decoded;
+            try {
+                decoded = JWTUtil.verifyAccessToken(registrationToken);
+            } catch (jwtError) {
+                return ResponseUtil.unauthorized(res, 'Invalid registration token');
+            }
+
             if (!decoded.registration) {
                 return ResponseUtil.unauthorized(res, 'Invalid registration token');
             }

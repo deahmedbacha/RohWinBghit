@@ -154,6 +154,7 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
 // ── Message Handler ────────────────────────────────────────────────────────
 
 async function handleMessage(socket, userId, role, event, payload, db) {
+    console.log(`[DEBUG] handleMessage triggered - User: ${userId}, Role: ${role}, Event: ${event}`);
     try {
         // --- GLOBAL FRAUD MIDDLEWARE (REDIS BACKED) ---
         const isSuspended = await redisClient.get(`fraud:suspended:${userId}`);
@@ -594,8 +595,12 @@ async function handleMessage(socket, userId, role, event, payload, db) {
 // ── Server Bootstrap ───────────────────────────────────────────────────────
 
 function initWebSocketServer(httpServer, db) {
-    const pubClient = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
-    const subClient = pubClient.duplicate();
+    let adapter;
+    if (process.env.NODE_ENV !== 'test') {
+        const pubClient = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+        const subClient = pubClient.duplicate();
+        adapter = createAdapter(pubClient, subClient);
+    }
 
     io = new Server(httpServer, {
         cors: {
@@ -603,7 +608,7 @@ function initWebSocketServer(httpServer, db) {
             methods: ['GET', 'POST'],
             credentials: true
         },
-        adapter: createAdapter(pubClient, subClient)
+        adapter: adapter
     });
 
     console.log('[Socket.io] Real-time server attached with Redis pub/sub adapter');
@@ -637,28 +642,6 @@ function initWebSocketServer(httpServer, db) {
             }
         });
 
-        // ── PRESENCE: mark online in Redis ─────────────────────────────────
-        await redisClient.set(`user:online:${userId}`, '1', 'EX', 30);
-        await redisClient.set(`user:last_seen:${userId}`, Date.now());
-
-        // ── DELIVERED: bulk mark pending messages as delivered on connect ───
-        try {
-            const ChatModel = require('../models/Chat.model');
-            const chatModel = new ChatModel(db);
-            const delivered = await chatModel.bulkMarkDelivered(userId);
-            // Notify each sender that their messages have been delivered
-            const senderGroups = {};
-            for (const msg of delivered) {
-                if (!senderGroups[msg.sender_id]) senderGroups[msg.sender_id] = [];
-                senderGroups[msg.sender_id].push(msg.id);
-            }
-            for (const [senderId, messageIds] of Object.entries(senderGroups)) {
-                emit(senderId, 'chat:delivered', { messageIds });
-            }
-        } catch (e) {
-            console.warn('[Socket.io] bulkMarkDelivered error:', e.message);
-        }
-
         // ── HEARTBEAT: refresh presence TTL every 10s ──────────────────────
         // Handled via client emitting 'heartbeat' event
 
@@ -687,12 +670,37 @@ function initWebSocketServer(httpServer, db) {
                 setTimeout(async () => {
                     const room = io.sockets.adapter.rooms.get(`user:${userId}`);
                     if (!room || room.size === 0) {
-                        await LocationService.setOffline(userId);
+                        try {
+                            const LocationService = require('./location.service');
+                            await LocationService.setOffline(userId);
+                        } catch (e) {}
                         await redisClient.del(`rwb:driver:${userId}:active_ride`);
                     }
                 }, 30_000); // 30s grace period
             }
         });
+
+        // ── PRESENCE: mark online in Redis ─────────────────────────────────
+        await redisClient.set(`user:online:${userId}`, '1', 'EX', 30);
+        await redisClient.set(`user:last_seen:${userId}`, Date.now());
+
+        // ── DELIVERED: bulk mark pending messages as delivered on connect ───
+        try {
+            const ChatModel = require('../models/Chat.model');
+            const chatModel = new ChatModel(db);
+            const delivered = await chatModel.bulkMarkDelivered(userId);
+            // Notify each sender that their messages have been delivered
+            const senderGroups = {};
+            for (const msg of delivered) {
+                if (!senderGroups[msg.sender_id]) senderGroups[msg.sender_id] = [];
+                senderGroups[msg.sender_id].push(msg.id);
+            }
+            for (const [senderId, messageIds] of Object.entries(senderGroups)) {
+                emit(senderId, 'chat:delivered', { messageIds });
+            }
+        } catch (e) {
+            console.warn('[Socket.io] bulkMarkDelivered error:', e.message);
+        }
     });
 
     return io;

@@ -287,7 +287,7 @@ class RidesController {
                 fetchSurgeMultiplier(this.db, this.redis, wilayaCode ?? null),
             ]);
 
-            const estimate = FareService.calculateEstimate({
+            const estimate = await FareService.calculateEstimate({
                 distanceMeters: route.distanceM,
                 durationSeconds: route.durationS,
                 surgeMultiplier,

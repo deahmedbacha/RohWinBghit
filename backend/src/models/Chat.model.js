@@ -151,7 +151,6 @@ class ChatModel {
                 content,
                 type,
                 media_url: mediaUrl,
-                metadata: metadata ? JSON.stringify(metadata) : null,
             })
             .returning('*');
 
