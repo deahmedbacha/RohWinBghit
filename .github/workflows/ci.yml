@@ -158,13 +158,13 @@ jobs:
 
     environment:
       name: production
-      url: https://${{ secrets.SSH_HOST }}
+      url: https://${{ vars.SSH_HOST }}
 
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.SSH_HOST }}
+          host: ${{ vars.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           connect_timeout: 30s

@@ -17,7 +17,7 @@ import { Card, Button, Typography, Badge, Avatar } from '../../components/index'
 import { spacing, radius, shadows, fontFamilies } from '../../constants/theme';
 
 import { bookingsApi } from '../../services/api';
-import { useWebSocket } from '../../hooks/useWebSocket';
+import { useSocket, socketOn, socketOff } from '../../hooks/useSocket';
 import { useAuthStore } from '../../store/authStore';
 
 const TicketScreen = () => {
@@ -37,19 +37,28 @@ const TicketScreen = () => {
     enabled: !!bookingId,
   });
 
-  useWebSocket({
-    enabled: !!user,
-    onMessage: (event, payload) => {
-      if ((event === 'booking:cancelled' || event === 'booking:confirmed') && payload.bookingId === bookingId) {
+  React.useEffect(() => {
+    if (!user) return;
+
+    const handleBookingUpdate = (payload: any) => {
+      if (payload.bookingId === bookingId) {
         refetch();
-        if (event === 'booking:cancelled') {
+        if (payload.status === 'cancelled' || payload.event === 'booking:cancelled') {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         } else {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         }
       }
-    }
-  });
+    };
+
+    socketOn('booking:cancelled', handleBookingUpdate);
+    socketOn('booking:confirmed', handleBookingUpdate);
+
+    return () => {
+      socketOff('booking:cancelled', handleBookingUpdate);
+      socketOff('booking:confirmed', handleBookingUpdate);
+    };
+  }, [user, bookingId]);
 
   const handleShare = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
