@@ -27,7 +27,7 @@ jobs:
           - package: mobile
             dir: frontend-mobile
             test_cmd: npm run test:ci
-            lint_cmd: npm run lint
+            lint_cmd: npx tsc --noEmit
 
           - package: web
             dir: frontend-web
@@ -62,7 +62,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: ${{ matrix.dir }}
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
       - name: Run DB migrations (backend only)
         if: matrix.package == 'backend'
