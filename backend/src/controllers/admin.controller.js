@@ -108,7 +108,7 @@ class AdminController {
                 .where({ id: req.params.id })
                 .update({
                     is_verified: true,
-                    verification_status: 'verified',
+                    verification_status: 'approved',
                     email_verified_at: new Date(),
                     verified_at: new Date(),
                     updated_at: new Date()

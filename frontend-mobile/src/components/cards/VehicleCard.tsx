@@ -2,6 +2,7 @@ import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { colors, spacing, typography, fontFamilies, fontWeights } from '../../constants/theme';
 import { Typography } from '../common/Typography';
+// TODO: move Card to common/
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { Car, Settings2, Hash } from 'lucide-react-native';

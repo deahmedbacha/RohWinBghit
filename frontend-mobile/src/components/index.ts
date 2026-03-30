@@ -16,13 +16,13 @@ export { Typography } from './common/Typography';
 
 
 // ── UI ──────────────────────────────────────────────────────
+// TODO: move Card to common/
 export { default as Card } from './ui/Card';
+// TODO: move Modal to common/
 export { default as Modal } from './ui/Modal';
-export { default as Button } from './ui/Button';
-export type { ButtonProps, ButtonVariant, ButtonSize } from './ui/Button';
+export { Button } from './common/Button';
 
-export { default as Input } from './ui/Input';
-export type { InputProps, InputState } from './ui/Input';
+export { Input } from './common/Input';
 
 export { default as Avatar } from './ui/Avatar';
 export { default as Badge } from './ui/Badge';

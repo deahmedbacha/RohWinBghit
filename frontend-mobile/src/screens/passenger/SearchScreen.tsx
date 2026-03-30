@@ -645,13 +645,12 @@ const SearchScreen = () => {
                 </View>
 
                 <Button
-                  label="Rechercher"
+                  title="Rechercher"
                   onPress={handleSearch}
                   disabled={!from || !to}
                   leftIcon={<Search size={22} color="#FFF" strokeWidth={2.5} />}
                   size="lg"
-                  fullWidth
-                  style={{ marginTop: 24 }}
+                  style={{ marginTop: 24, width: '100%' }}
                 />
               </View>
             ) : (
@@ -709,7 +708,7 @@ const SearchScreen = () => {
             <Plus size={20} color={colors.textPrimary} />
           </TouchableOpacity>
         </View>
-        <Button label="Valider" onPress={() => setSeatsModalVisible(false)} fullWidth style={{ marginTop: 30 }} />
+        <Button title="Valider" onPress={() => setSeatsModalVisible(false)} style={{ marginTop: 30, width: '100%' }} />
       </Modal>
     </View>
   );

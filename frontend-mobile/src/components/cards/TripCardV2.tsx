@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { spacing, radius, typography, fontFamilies, fontWeights } from '../../constants/theme';
 import { Typography } from '../common/Typography';
+// TODO: move Card to common/
 import { Card } from '../ui/Card';
 import { Image } from 'expo-image';
 import { MapPin, Clock, Users, ArrowRight } from 'lucide-react-native';

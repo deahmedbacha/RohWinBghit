@@ -15,7 +15,7 @@
 'use strict';
 
 const bcrypt = require('bcryptjs');
-const JWTUtil = require('../../src/utils/jwt.util');
+const JWTUtil = require('../src/utils/jwt.util');
 
 // ── Users ──────────────────────────────────────────────────────────────────
 

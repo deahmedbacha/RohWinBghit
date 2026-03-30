@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import { Typography } from './Typography';
-import Button from '../ui/Button';
+import { Button } from './Button';
 import { spacing, radius } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { AlertCircle, Inbox, Loader2, SearchX, WifiOff } from 'lucide-react-native';
@@ -69,7 +69,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             )}
             {actionLabel && onAction && (
                 <Button
-                    label={actionLabel}
+                    title={actionLabel}
                     onPress={onAction}
                     variant="primary"
                     style={styles.button}
@@ -102,7 +102,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
             </Typography>
             {onRetry && (
                 <Button
-                    label="Réessayer maintenant"
+                    title="Réessayer maintenant"
                     onPress={onRetry}
                     variant="outline"
                     style={styles.button}

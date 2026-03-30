@@ -13,6 +13,9 @@
 
 require('dotenv').config();
 
+// Default configuration for AI service
+process.env.AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
+
 const Sentry = require('@sentry/node');
 const { nodeProfilingIntegration } = require('@sentry/profiling-node');
 
