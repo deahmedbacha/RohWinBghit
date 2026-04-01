@@ -69,6 +69,7 @@ const EarningsController = require('./controllers/earnings.controller');
 const RatingsController = require('./controllers/ratings.controller');
 const RidesController = require('./controllers/rides.controller');
 const VerificationController = require('./controllers/verification.controller');
+const VehicleMediaController = require('./controllers/vehicle-media.controller');
 
 // ---------------------------------------------
 // Route Factories
@@ -88,6 +89,7 @@ const earningsRoutes = require('./routes/earnings.routes');
 const ratingsRoutes = require('./routes/ratings.routes');
 const ridesRoutes = require('./routes/rides.routes');
 const verificationRoutes = require('./routes/verification.routes');
+const vehicleMediaRoutes = require('./routes/vehicle-media.routes');
 
 // =============================================
 // App Setup
@@ -113,6 +115,12 @@ const chatModel = new ChatModel(db);
 // Security headers — allow cross-origin resource loading for static files (images)
 app.use(helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: {
+        directives: {
+            ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+            "frame-ancestors": ["'self'", "*"], // Allow iframe embedding in admin panel
+        },
+    },
 }));
 
 // CORS
@@ -178,7 +186,7 @@ const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         let dir = 'uploads/general/';
         if (file.fieldname === 'avatar') dir = 'uploads/avatars/';
-        if (file.fieldname.includes('vehicle')) dir = 'uploads/vehicles/';
+        if (file.fieldname.includes('vehicle') || file.fieldname === 'photos' || file.fieldname === 'document') dir = 'uploads/vehicles/';
         if (
             file.fieldname.includes('identity') ||
             file.fieldname.includes('license') ||
@@ -230,6 +238,7 @@ const earningsController = new EarningsController(deps);
 const ratingsController = new RatingsController(deps);
 const ridesController = new RidesController(deps);
 const verificationController = new VerificationController(deps);
+const vehicleMediaController = new VehicleMediaController(deps);
 
 // =============================================
 // Routes
@@ -254,11 +263,12 @@ app.use(`${apiPrefix}/auth`, authRoutes(authController));
 app.use(`${apiPrefix}/trips`, tripsRoutes(tripsController));
 app.use(`${apiPrefix}/bookings`, bookingsRoutes(bookingsController));
 app.use(`${apiPrefix}/vehicles`, vehiclesRoutes(vehiclesController, { upload }));
+app.use(`${apiPrefix}/vehicles`, vehicleMediaRoutes(vehicleMediaController, { upload }));
 app.use(`${apiPrefix}/reviews`, reviewsRoutes(reviewsController));
 app.use(`${apiPrefix}/chats`, chatsRoutes(chatsController));
 app.use(`${apiPrefix}/users`, usersRoutes(usersController, { upload }));
 app.use(`${apiPrefix}/driver`, driverRoutes(driverController));
-app.use(`${apiPrefix}/admin`, adminRoutes(adminController));
+app.use(`${apiPrefix}/admin`, adminRoutes(adminController, vehicleMediaController));
 app.use(`${apiPrefix}/payments`, paymentsRoutes(paymentsController));
 app.use(`${apiPrefix}/wilayas`, wilayasRoutes(wilayasController));
 app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));

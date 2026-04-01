@@ -38,6 +38,15 @@ const UsersManagement = () => {
         }
     })
 
+    const toggleActiveMutation = useMutation({
+        mutationFn: (id: string) => adminApi.toggleUserActive(id),
+        onSuccess: (res) => {
+            queryClient.invalidateQueries({ queryKey: ['admin-users'] })
+            toast.success(res.data?.message || 'Statut mis à jour')
+        },
+        onError: () => toast.error('Échec de la mise à jour'),
+    })
+
     const getRoleBadgeStyles = (role: string) => {
         switch (role) {
             case 'admin': return 'bg-purple-50 text-purple-600 border-purple-100'
@@ -196,8 +205,16 @@ const UsersManagement = () => {
                                                             <span className="material-symbols-outlined absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-sm">arrow_drop_down</span>
                                                         </div>
 
-                                                        <button className="w-10 h-10 flex items-center justify-center bg-white text-slate-400 hover:text-slate-900 rounded-xl hover:bg-slate-50 border border-slate-200 transition-all">
-                                                            <span className="material-symbols-outlined text-xl">more_vert</span>
+                                                        <button
+                                                            onClick={() => toggleActiveMutation.mutate(user.id)}
+                                                            className={`w-10 h-10 flex items-center justify-center rounded-xl border transition-all ${
+                                                                user.isActive !== false
+                                                                    ? 'bg-red-50 text-red-500 border-red-100 hover:bg-red-100'
+                                                                    : 'bg-green-50 text-green-600 border-green-100 hover:bg-green-100'
+                                                            }`}
+                                                            title={user.isActive !== false ? 'Suspendre' : 'Réactiver'}
+                                                        >
+                                                            <span className="material-symbols-outlined text-xl">{user.isActive !== false ? 'block' : 'check_circle'}</span>
                                                         </button>
                                                     </div>
                                                 </td>

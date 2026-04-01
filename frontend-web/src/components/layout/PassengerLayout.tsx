@@ -3,6 +3,7 @@ import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { resolveMediaUrl } from '../../utils/media';
 import ThemeToggle from '../common/ThemeToggle';
+import NotificationPanel from '../common/NotificationPanel';
 
 const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
     const { user, logout } = useAuthStore();
@@ -178,10 +179,7 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                     {/* Right Actions */}
                     <div className="flex items-center gap-3">
                         <ThemeToggle />
-                        <button className="p-2 text-slate-400 hover:text-brand-green hover:bg-green-50 dark:hover:bg-brand-green/10 rounded-xl transition-all relative">
-                            <span className="material-symbols-outlined text-[22px]">notifications</span>
-                            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span>
-                        </button>
+                        <NotificationPanel />
                         <button onClick={() => navigate('/passenger/messages')} className="p-2 text-slate-400 hover:text-brand-green hover:bg-green-50 rounded-xl transition-all">
                             <span className="material-symbols-outlined text-[22px]">mail</span>
                         </button>

@@ -3,6 +3,7 @@
  */
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
+const NotificationService = require('../services/notification.service');
 
 const PROFILE_UPDATE_FIELDS = [
     'first_name', 'last_name', 'phone', 'date_of_birth', 'gender', 'role',
@@ -93,19 +94,45 @@ class UsersController {
 
     getNotifications = async (req, res) => {
         try {
-            // TODO: implement real notifications — currently stubbed
-            ResponseUtil.success(res, [], 'Notifications retrieved');
+            const { page = 1, limit = 30 } = req.query;
+            const result = await NotificationService.getForUser(this.db, req.user.userId, {
+                page: parseInt(page),
+                limit: parseInt(limit),
+            });
+            ResponseUtil.success(res, result, 'Notifications retrieved');
         } catch (error) {
+            console.error('Get notifications error:', error);
             ResponseUtil.error(res, 'Failed to get notifications');
         }
     };
 
     markNotificationRead = async (req, res) => {
         try {
-            // TODO: implement real notification read
-            ResponseUtil.success(res, null, 'Notification marked as read');
+            const notification = await NotificationService.markAsRead(this.db, req.params.id, req.user.userId);
+            if (!notification) {
+                return ResponseUtil.notFound(res, 'Notification not found');
+            }
+            ResponseUtil.success(res, notification, 'Notification marked as read');
         } catch (error) {
             ResponseUtil.error(res, 'Failed to mark notification as read');
+        }
+    };
+
+    markAllNotificationsRead = async (req, res) => {
+        try {
+            const count = await NotificationService.markAllAsRead(this.db, req.user.userId);
+            ResponseUtil.success(res, { markedCount: count }, 'All notifications marked as read');
+        } catch (error) {
+            ResponseUtil.error(res, 'Failed to mark all notifications as read');
+        }
+    };
+
+    getUnreadCount = async (req, res) => {
+        try {
+            const count = await NotificationService.getUnreadCount(this.db, req.user.userId);
+            ResponseUtil.success(res, { count }, 'Unread count retrieved');
+        } catch (error) {
+            ResponseUtil.error(res, 'Failed to get unread count');
         }
     };
 

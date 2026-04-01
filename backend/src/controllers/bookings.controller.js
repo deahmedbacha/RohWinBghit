@@ -5,6 +5,7 @@
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { emit } = require('../services/matching.service');
+const NotificationService = require('../services/notification.service');
 
 const BOOKING_CREATE_FIELDS = ['trip_id', 'num_seats', 'payment_method', 'boarding_waypoint_id'];
 
@@ -163,7 +164,7 @@ class BookingsController {
                 return booking;
             });
 
-            // Notify driver in real-time if online
+            // Notify driver in real-time if online + persist notification
             try {
                 const passenger = await this.db('users').where({ id: req.user.userId }).first();
                 const trip = await this.db('trips').where({ id: result.trip_id }).first();
@@ -179,6 +180,26 @@ class BookingsController {
                         toCity: trip.to_city,
                         departureDate: trip.departure_date,
                         departureTime: trip.departure_time
+                    });
+
+                    // Persist notification for the driver
+                    await NotificationService.create(this.db, {
+                        userId: trip.driver_id,
+                        type: 'booking_new',
+                        title: 'Nouvelle réservation',
+                        message: `${passenger.first_name} a réservé ${result.num_seats} place(s) pour ${trip.from_city} → ${trip.to_city}`,
+                        data: { bookingId: result.id, tripId: trip.id },
+                        actionUrl: `/driver/trips/${trip.id}`,
+                    });
+
+                    // Persist notification for the passenger (confirmation)
+                    await NotificationService.create(this.db, {
+                        userId: req.user.userId,
+                        type: 'booking_confirmed',
+                        title: 'Réservation confirmée',
+                        message: `Votre réservation de ${result.num_seats} place(s) pour ${trip.from_city} → ${trip.to_city} a été enregistrée.`,
+                        data: { bookingId: result.id, tripId: trip.id },
+                        actionUrl: `/passenger/bookings`,
                     });
                 }
             } catch (notifyError) {
@@ -405,7 +426,7 @@ class BookingsController {
 
             ResponseUtil.success(res, result, `Réservation ${status} avec succès`);
 
-            // Notify passenger in real-time
+            // Notify passenger in real-time + persist notification
             try {
                 const { emit } = require('../services/matching.service');
                 const pId = result.passenger_id;
@@ -418,6 +439,27 @@ class BookingsController {
                         bookingId: result.id,
                         tripId: result.trip_id,
                         status: result.status
+                    });
+
+                    // Persist notification for passenger
+                    const trip = await this.db('trips').where({ id: result.trip_id }).first();
+                    const notifType = status === 'confirmed' ? 'booking_confirmed' :
+                        status === 'cancelled' ? 'booking_cancelled' : 'system';
+                    const notifTitle = status === 'confirmed' ? 'Réservation confirmée ✓' :
+                        status === 'cancelled' ? 'Réservation annulée' : 'Mise à jour réservation';
+                    const notifMessage = status === 'confirmed'
+                        ? `Votre réservation pour ${trip?.from_city || ''} → ${trip?.to_city || ''} a été confirmée par le conducteur.`
+                        : status === 'cancelled'
+                            ? `Votre réservation pour ${trip?.from_city || ''} → ${trip?.to_city || ''} a été annulée.`
+                            : `Votre réservation a été mise à jour (${status}).`;
+
+                    await NotificationService.create(this.db, {
+                        userId: pId,
+                        type: notifType,
+                        title: notifTitle,
+                        message: notifMessage,
+                        data: { bookingId: result.id, tripId: result.trip_id },
+                        actionUrl: `/passenger/bookings`,
                     });
                 }
             } catch (notifyError) {

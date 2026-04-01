@@ -113,7 +113,8 @@ exports.seed = async function (knex) {
     { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 6, from_city: 'Béjaïa', to_wilaya_id: 15, to_city: 'Tizi Ouzou', departure_time: getFutureDate(3, 7, 0), duration_minutes: 90, available_seats: 3, price_per_seat: 400.00, description: 'Route de mer en Kabylie.', status: 'active' },
   ];
 
-  const trips = await knex('trips').insert(tripsData).returning('*');
+  const tripsToInsert = tripsData.map(t => ({ ...t, total_seats: t.available_seats, price_per_seat: t.price_per_seat }));
+  const trips = await knex('trips').insert(tripsToInsert).returning('*');
 
   // 4. Insert Booking for Passenger on the first trip
   await knex('bookings').insert([

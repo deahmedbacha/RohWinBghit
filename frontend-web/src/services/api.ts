@@ -177,11 +177,29 @@ export const vehiclesApi = {
   create: (data: CreateVehicleRequest) => api.post('/vehicles', data),
 
   update: (id: string, data: UpdateVehicleRequest) => api.put(`/vehicles/${id}`, data),
+  
+  setPrimary: (id: string) => api.patch(`/vehicles/${id}/set-primary`),
 
   delete: (id: string) => api.delete(`/vehicles/${id}`),
   uploadImage: (formData: FormData) => api.post('/vehicles/upload-image', formData, {
     headers: { 'Content-Type': 'multipart/form-data' }
   }),
+
+  // Photos
+  uploadPhotos: (vehicleId: string, formData: FormData) =>
+    api.post(`/vehicles/${vehicleId}/photos`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
+  getPhotos: (vehicleId: string) => api.get(`/vehicles/${vehicleId}/photos`),
+  deletePhoto: (vehicleId: string, photoId: string) =>
+    api.delete(`/vehicles/${vehicleId}/photos/${photoId}`),
+
+  // Documents
+  uploadDocument: (vehicleId: string, formData: FormData) =>
+    api.post(`/vehicles/${vehicleId}/documents`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }),
+  getDocuments: (vehicleId: string) => api.get(`/vehicles/${vehicleId}/documents`),
 }
 
 export const paymentsApi = {
@@ -244,6 +262,12 @@ export const userApi = {
   markNotificationAsRead: (id: string) =>
     api.post(`/users/notifications/${id}/read`),
 
+  markAllNotificationsAsRead: () =>
+    api.post('/users/notifications/read-all'),
+
+  getUnreadNotificationCount: () =>
+    api.get('/users/notifications/unread-count'),
+
   submitVerification: (data: {
     identityCardFrontUrl?: string
     identityCardBackUrl?: string
@@ -270,14 +294,32 @@ export const driverApi = {
 export const adminApi = {
   getStats: () => api.get('/admin/stats'),
 
-  getUsers: (params?: { query?: string; role?: string; limit?: number; offset?: number }) =>
+  getUsers: (params?: { query?: string; role?: string; status?: string; search?: string; sort?: string; page?: number; limit?: number }) =>
     api.get('/admin/users', { params }),
+
+  getUserDetail: (id: string) =>
+    api.get(`/admin/users/${id}`),
+
+  updateUser: (id: string, data: { firstName?: string; lastName?: string; email?: string; phone?: string; gender?: string }) =>
+    api.patch(`/admin/users/${id}`, data),
+
+  deleteUser: (id: string) =>
+    api.delete(`/admin/users/${id}`),
+
+  exportUsers: (params?: { role?: string; status?: string; search?: string }) =>
+    api.get('/admin/users/export', { params, responseType: 'blob' }),
 
   updateUserRole: (id: string, role: string) =>
     api.patch(`/admin/users/${id}/role`, { role }),
 
   verifyUser: (id: string) =>
     api.patch(`/admin/users/${id}/verify`),
+
+  rejectUser: (id: string, reason?: string) =>
+    api.patch(`/admin/users/${id}/reject`, { reason }),
+
+  toggleUserActive: (id: string) =>
+    api.patch(`/admin/users/${id}/toggle-active`),
 
   getVehicles: (params?: { status?: string }) =>
     api.get('/admin/vehicles', { params }),
@@ -290,6 +332,35 @@ export const adminApi = {
 
   getTrips: (params?: { status?: string }) =>
     api.get('/admin/trips', { params }),
+
+  getBookings: (params?: { status?: string; limit?: number; offset?: number }) =>
+    api.get('/admin/bookings', { params }),
+
+  getActivity: () =>
+    api.get('/admin/activity'),
+
+  // Document review
+  getDocuments: (params?: { status?: string }) =>
+    api.get('/admin/documents', { params }),
+
+  reviewDocument: (id: string, data: { status: 'approved' | 'rejected'; rejectionReason?: string }) =>
+    api.patch(`/admin/documents/${id}/review`, data),
+
+  // Drivers (dedicated)
+  getDrivers: (params?: { status?: string; search?: string; limit?: number; offset?: number }) =>
+    api.get('/admin/drivers', { params }),
+
+  getDriverDetail: (id: string) =>
+    api.get(`/admin/drivers/${id}`),
+
+  verifyDriver: (id: string) =>
+    api.patch(`/admin/drivers/${id}/verify`),
+
+  suspendDriver: (id: string) =>
+    api.patch(`/admin/drivers/${id}/suspend`),
+
+  deleteDriver: (id: string) =>
+    api.delete(`/admin/drivers/${id}`),
 }
 
 export default api

@@ -49,6 +49,7 @@ const DriversManagement = lazy(() => import('./pages/admin/DriversManagement'))
 const BookingsManagement = lazy(() => import('./pages/admin/BookingsManagement'))
 const PaymentsManagement = lazy(() => import('./pages/admin/PaymentsManagement'))
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'))
+const DocumentsReview = lazy(() => import('./pages/admin/DocumentsReview'))
 
 // ─── Redirect helpers ────────────────────────────────────────
 // These are separate components so they call useLocation/useNavigate locally,
@@ -207,6 +208,7 @@ function App() {
               <Route path="bookings" element={<BookingsManagement />} />
               <Route path="payments" element={<PaymentsManagement />} />
               <Route path="settings" element={<AdminSettings />} />
+              <Route path="documents" element={<DocumentsReview />} />
             </Route>
           </Route>
 

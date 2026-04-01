@@ -14,6 +14,7 @@ const AdminLayout: React.FC = () => {
         { id: 'users', path: '/admin/users', icon: 'group', label: 'Utilisateurs' },
         { id: 'drivers', path: '/admin/drivers', icon: 'badge', label: 'Conducteurs' },
         { id: 'vehicles', path: '/admin/vehicles', icon: 'minor_crash', label: 'Véhicules' },
+        { id: 'documents', path: '/admin/documents', icon: 'verified', label: 'Documents' },
         { id: 'trips', path: '/admin/trips', icon: 'map', label: 'Trajets' },
         { id: 'bookings', path: '/admin/bookings', icon: 'confirmation_number', label: 'Réservations' },
         { id: 'payments', path: '/admin/payments', icon: 'payments', label: 'Paiements' },
