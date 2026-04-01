@@ -6,6 +6,7 @@ import { fr } from 'date-fns/locale';
 import { useNavigate, Link } from 'react-router-dom';
 import { cn } from '@/utils/cn';
 import { WILAYAS } from '../../constants/wilayas';
+import { resolveMediaUrl } from '../../utils/media';
 
 // ─── Wilaya Select ───────────────────────────────────────────
 const WilayaSelect: React.FC<{
@@ -475,7 +476,8 @@ const SearchTrips: React.FC = () => {
                                         const fromCity = trip.from?.city ?? trip.from_city;
                                         const toCity = trip.to?.city ?? trip.to_city;
                                         const driverName = trip.driver?.fullName ?? trip.driver_name;
-                                        const driverAvatar = trip.driver?.avatarUrl ?? trip.driver_avatar;
+                                        const driverAvatarRaw = trip.driver?.avatarUrl ?? trip.driver_avatar;
+                                        const driverAvatar = (driverAvatarRaw && driverAvatarRaw !== 'null') ? resolveMediaUrl(driverAvatarRaw) : null;
                                         const driverRating = trip.driver_rating;
                                         const estDuration = trip.distance?.durationMinutes ?? trip.est_duration;
                                         const isFull = availableSeats === 0;
@@ -565,8 +567,14 @@ const SearchTrips: React.FC = () => {
                                                             {/* Driver */}
                                                             <div className="flex items-center gap-2.5 shrink-0 hidden sm:flex">
                                                                 <div className="relative">
-                                                                    <img src={driverAvatar || `https://ui-avatars.com/api/?name=${driverName}&background=22c55e&color=fff&size=40`}
-                                                                        className="w-10 h-10 rounded-full object-cover border-2 border-gray-100 dark:border-slate-700 group-hover:border-brand-green/30 transition-colors" alt={driverName} />
+                                                                    <img src={driverAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(driverName)}&background=22c55e&color=fff&size=40`}
+                                                                        className="w-10 h-10 rounded-full object-cover border-2 border-gray-100 dark:border-slate-700 group-hover:border-brand-green/30 transition-colors" alt={driverName}
+                                                                        onError={(e) => {
+                                                                            const target = e.target as HTMLImageElement;
+                                                                            target.onerror = null;
+                                                                            target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(driverName)}&background=22c55e&color=fff&size=40`;
+                                                                        }}
+                                                                    />
                                                                     {driverRating && Number(driverRating) >= 4.5 && (
                                                                         <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900">
                                                                             <span className="material-symbols-outlined text-white text-[8px]">check</span>

@@ -7,6 +7,7 @@ const pickAllowedFields = require('../utils/pick-fields.util');
 const VEHICLE_CREATE_FIELDS = [
     'make', 'model', 'condition', 'color', 'licensePlate', 'vehicleType',
     'seats', 'luggageCapacity', 'hasAc', 'hasWifi', 'allowsPets', 'allowsSmoking',
+    'year', 'imageUrl',
 ];
 
 const VEHICLE_UPDATE_FIELDS = [...VEHICLE_CREATE_FIELDS];
@@ -70,6 +71,25 @@ class VehiclesController {
         } catch (error) {
             console.error('[VehicleUpdate Error]', error);
             ResponseUtil.error(res, 'Échec de la mise à jour du véhicule : ' + error.message);
+        }
+    };
+
+    setPrimary = async (req, res) => {
+        try {
+            // Check ownership
+            const vehicle = await this.db('vehicles').where({ id: req.params.id, owner_id: req.user.userId }).first();
+            if (!vehicle) return ResponseUtil.notFound(res, 'Véhicule non trouvé');
+
+            // Reset all to false for this user
+            await this.db('vehicles').where({ owner_id: req.user.userId }).update({ is_primary: false });
+            
+            // Set the selected one to true
+            await this.db('vehicles').where({ id: req.params.id }).update({ is_primary: true });
+
+            ResponseUtil.success(res, null, 'Véhicule principal configuré avec succès');
+        } catch (error) {
+            console.error('[SetPrimary Error]', error);
+            ResponseUtil.error(res, 'Échec de la configuration du véhicule principal');
         }
     };
 

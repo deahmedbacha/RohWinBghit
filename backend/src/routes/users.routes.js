@@ -13,6 +13,8 @@ module.exports = (controller, { upload }) => {
     router.post('/avatar', authenticate, upload.single('avatar'), controller.uploadAvatar);
     router.put('/password', authenticate, validate(changePasswordSchema), controller.changePassword);
     router.get('/notifications', authenticate, controller.getNotifications);
+    router.get('/notifications/unread-count', authenticate, controller.getUnreadCount);
+    router.post('/notifications/read-all', authenticate, controller.markAllNotificationsRead);
     router.post('/notifications/:id/read', authenticate, controller.markNotificationRead);
     router.post('/verification/submit', authenticate, controller.submitVerification);
     router.post('/upload-docs', authenticate, upload.fields([

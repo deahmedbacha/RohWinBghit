@@ -25,7 +25,8 @@ class VehicleModel {
         owner_id: vehicleData.driverId || vehicleData.ownerId,
         make: vehicleData.make,
         model: vehicleData.model,
-        condition: vehicleData.condition || 'bon',
+        year: vehicleData.year || null,
+        condition: vehicleData.condition || 'good',
         color: vehicleData.color,
         license_plate_encrypted: encryptedPlate.encrypted,
         license_plate_iv: encryptedPlate.iv,
@@ -38,6 +39,7 @@ class VehicleModel {
         has_wifi: vehicleData.hasWifi || false,
         allows_pets: vehicleData.allowsPets || false,
         allows_smoking: vehicleData.allowsSmoking || false,
+        image_url: vehicleData.imageUrl || null,
         insurance_document_url: vehicleData.insuranceDocumentUrl,
         registration_document_url: vehicleData.registrationDocumentUrl,
         is_verified: false,
@@ -117,6 +119,7 @@ class VehicleModel {
     const fieldMapping = {
       make: 'make',
       model: 'model',
+      year: 'year',
       condition: 'condition',
       color: 'color',
       vehicleType: 'vehicle_type',
@@ -126,6 +129,7 @@ class VehicleModel {
       hasWifi: 'has_wifi',
       allowsPets: 'allows_pets',
       allowsSmoking: 'allows_smoking',
+      imageUrl: 'image_url',
       insuranceDocumentUrl: 'insurance_document_url',
       registrationDocumentUrl: 'registration_document_url'
     };
@@ -217,12 +221,14 @@ class VehicleModel {
       ownerId: vehicle.owner_id,
       make: vehicle.make,
       model: vehicle.model,
+      year: vehicle.year,
       condition: vehicle.condition,
       color: vehicle.color,
       licensePlate: this.decryptLicensePlate(vehicle),
       licensePlateRaw: vehicle.license_plate_encrypted,
       licensePlateMasked: this.maskLicensePlate(this.decryptLicensePlate(vehicle)),
       vehicleType: vehicle.vehicle_type,
+      imageUrl: vehicle.image_url,
       seats: vehicle.seats,
       luggageCapacity: vehicle.luggage_capacity,
       features: {
@@ -235,6 +241,7 @@ class VehicleModel {
         insurance: vehicle.insurance_document_url,
         registration: vehicle.registration_document_url
       },
+      isPrimary: vehicle.is_primary || false,
       isVerified: vehicle.is_verified,
       verifiedAt: vehicle.verified_at,
       isActive: vehicle.is_active,

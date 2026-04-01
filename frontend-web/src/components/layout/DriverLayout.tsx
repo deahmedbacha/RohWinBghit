@@ -4,6 +4,7 @@ import { useAuthStore } from '../../store/authStore';
 import { cn } from '@/utils/cn';
 import { resolveMediaUrl } from '../../utils/media';
 import ThemeToggle from '../common/ThemeToggle';
+import NotificationPanel from '../common/NotificationPanel';
 
 const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
     const { user, logout } = useAuthStore();
@@ -171,10 +172,7 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                         <div className="h-10 w-px bg-slate-100 hidden md:block"></div>
 
                         {/* Notifications */}
-                        <button className="relative w-12 h-12 flex items-center justify-center text-slate-400 bg-slate-50 rounded-2xl hover:bg-white hover:text-slate-900 hover:shadow-xl transition-all duration-500 group">
-                            <span className="material-symbols-outlined text-[26px]">notifications</span>
-                            <span className="absolute top-3 right-3 w-2 h-2 bg-red-500 rounded-full border-2 border-white animate-bounce"></span>
-                        </button>
+                        <NotificationPanel />
 
                         {/* Profile Section */}
                         <div className="flex items-center gap-4 pl-4 border-l border-slate-100 dark:border-slate-800 md:border-none md:pl-0">
