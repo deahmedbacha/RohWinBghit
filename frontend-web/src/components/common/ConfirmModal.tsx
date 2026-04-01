@@ -34,7 +34,7 @@ const ConfirmModal = ({
             />
 
             {/* Modal */}
-            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-fade-in-up">
+            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-sm max-h-[90vh] overflow-y-auto animate-fade-in-up">
                 <div className="p-8 text-center">
                     {/* Icon */}
                     <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-6 ${destructive ? 'bg-red-50' : 'bg-blue-50'

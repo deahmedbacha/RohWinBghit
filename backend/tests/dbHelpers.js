@@ -32,6 +32,7 @@ async function createTestUser(db, overrides = {}) {
         password: await bcrypt.hash('Password123!', 10),
         role: 'passenger',
         is_verified: true,
+        identity_status: 'verified',
         created_at: new Date(),
         updated_at: new Date(),
     };

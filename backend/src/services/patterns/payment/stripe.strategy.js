@@ -212,7 +212,7 @@ class StripeStrategy {
   }
 
   getSupportedCurrencies() {
-    return ['EUR', 'USD', 'GBP', 'CAD', 'AUD'];
+    return ['DZD', 'EUR', 'USD', 'GBP', 'CAD', 'AUD'];
   }
 }
 

@@ -187,7 +187,7 @@ const HomeScreen = () => {
                 onPress={() => { setSelectionType('from'); setModalVisible(true); }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
-                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primary + '10', justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary + '10', justifyContent: 'center', alignItems: 'center' }}>
                   <MapPin size={20} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -205,7 +205,7 @@ const HomeScreen = () => {
                 onPress={() => { setSelectionType('to'); setModalVisible(true); }}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
-                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.primary + '10', justifyContent: 'center', alignItems: 'center' }}>
+                <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: colors.primary + '10', justifyContent: 'center', alignItems: 'center' }}>
                   <Search size={20} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>

@@ -17,7 +17,10 @@ const config = {
     },
     pool: {
       min: 2,
-      max: 10
+      max: 10,
+      acquireTimeoutMillis: 10000,
+      createTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000,
     },
     migrations: {
       directory: path.join(__dirname, '../../migrations'),
@@ -41,7 +44,10 @@ const config = {
     },
     pool: {
       min: 2,
-      max: 20
+      max: 20,
+      acquireTimeoutMillis: 10000,
+      createTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000,
     },
     migrations: {
       directory: path.join(__dirname, '../../migrations'),
@@ -64,7 +70,10 @@ const config = {
     },
     pool: {
       min: 1,
-      max: 5
+      max: 5,
+      acquireTimeoutMillis: 10000,
+      createTimeoutMillis: 5000,
+      idleTimeoutMillis: 30000,
     },
     migrations: {
       directory: path.join(__dirname, '../../migrations'),

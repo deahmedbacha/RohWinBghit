@@ -63,7 +63,7 @@ const ReviewModal = ({ isOpen, onClose, booking }: ReviewModalProps) => {
             />
 
             {/* Modal */}
-            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-in-up">
+            <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto animate-fade-in-up">
                 {/* Header */}
                 <div className="bg-gradient-to-br from-brand-green to-brand-dark p-8 text-center text-white relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2"></div>
