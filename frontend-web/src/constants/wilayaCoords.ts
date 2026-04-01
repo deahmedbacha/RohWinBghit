@@ -51,16 +51,16 @@ export const WILAYA_COORDS: WilayaCoords = {
     46: [35.307, -1.140], // Aïn Témouchent
     47: [32.491, 3.673], // Ghardaïa
     48: [35.741, 0.552], // Relizane
-    49: [33.996, 5.922], // El M'Ghair
-    50: [33.106, 6.068], // Touggourt
-    51: [24.553, 9.485], // Djanet
-    52: [27.245, 2.483], // Aïn Salah
-    53: [19.671, 5.766], // Aïn Guezzam
-    54: [29.263, 0.231], // Timimoun
-    55: [21.328, 0.954], // Bordj Badji Mokhtar
-    56: [34.331, 5.061], // Ouled Djellal
-    57: [30.133, -2.167], // Béni Abbès
-    58: [27.193, 2.487], // In Salah
+    49: [29.263, 0.231], // Timimoun
+    50: [21.328, 0.954], // Bordj Badji Mokhtar
+    51: [34.331, 5.061], // Ouled Djellal
+    52: [30.133, -2.167], // Béni Abbès
+    53: [27.193, 2.487], // In Salah
+    54: [19.671, 5.766], // In Guezzam
+    55: [33.106, 6.068], // Touggourt
+    56: [24.553, 9.485], // Djanet
+    57: [33.996, 5.922], // El M'Ghair
+    58: [30.583, 2.883], // El Meniaa
     59: [34.113, 2.102], // Aflou
     60: [32.889, 0.544], // El Abiodh Sidi Cheikh
     61: [34.246, -1.385], // El Aricha

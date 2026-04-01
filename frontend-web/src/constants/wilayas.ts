@@ -1,6 +1,9 @@
 /**
  * Liste complète des 69 wilayas d'Algérie
- * Source: Découpage administratif officiel (2019)
+ * Source: Découpage administratif officiel (2019 + 2025)
+ * Codes 1-48: wilayas historiques
+ * Codes 49-58: wilayas issues du découpage de 2019 (officialisé 2021)
+ * Codes 59-69: wilayas supplémentaires approuvées le 16 novembre 2025
  */
 export const WILAYAS: { code: number; name: string }[] = [
     { code: 1, name: 'Adrar' },
@@ -51,16 +54,16 @@ export const WILAYAS: { code: number; name: string }[] = [
     { code: 46, name: 'Aïn Témouchent' },
     { code: 47, name: 'Ghardaïa' },
     { code: 48, name: 'Relizane' },
-    { code: 49, name: "El M'Ghair" },
-    { code: 50, name: 'Touggourt' },
-    { code: 51, name: 'Djanet' },
-    { code: 52, name: 'Aïn Salah' },
-    { code: 53, name: 'Aïn Guezzam' },
-    { code: 54, name: 'Timimoun' },
-    { code: 55, name: 'Bordj Badji Mokhtar' },
-    { code: 56, name: 'Ouled Djellal' },
-    { code: 57, name: 'Béni Abbès' },
-    { code: 58, name: 'In Salah' },
+    { code: 49, name: 'Timimoun' },
+    { code: 50, name: 'Bordj Badji Mokhtar' },
+    { code: 51, name: 'Ouled Djellal' },
+    { code: 52, name: 'Béni Abbès' },
+    { code: 53, name: 'In Salah' },
+    { code: 54, name: 'In Guezzam' },
+    { code: 55, name: 'Touggourt' },
+    { code: 56, name: 'Djanet' },
+    { code: 57, name: "El M'Ghair" },
+    { code: 58, name: 'El Meniaa' },
     { code: 59, name: 'Aflou' },
     { code: 60, name: 'El Abiodh Sidi Cheikh' },
     { code: 61, name: 'El Aricha' },

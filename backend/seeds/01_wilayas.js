@@ -1,5 +1,8 @@
 /**
- * Wilayas Seed Data (Algeria - 58 Wilayas)
+ * Wilayas Seed Data (Algeria - 69 Wilayas)
+ * Codes 1-48: wilayas historiques
+ * Codes 49-58: découpage 2019 (officialisé 2021)
+ * Codes 59-69: wilayas supplémentaires approuvées le 16 novembre 2025
  */
 exports.seed = async function (knex) {
   // No del() to avoid FK constraint issues with existing trips
@@ -55,15 +58,27 @@ exports.seed = async function (knex) {
     { code: 46, name: 'Aïn Témouchent', name_fr: 'Aïn Témouchent', name_ar: 'عين تموشنت', latitude: 35.3000, longitude: -1.1333 },
     { code: 47, name: 'Ghardaïa', name_fr: 'Ghardaïa', name_ar: 'غرداية', latitude: 32.4833, longitude: 3.6667 },
     { code: 48, name: 'Relizane', name_fr: 'Relizane', name_ar: 'غليزان', latitude: 35.7333, longitude: 0.5500 },
-    { code: 49, name: 'El M\'ghair', name_fr: 'El M\'ghair', name_ar: 'المغير', latitude: 33.9500, longitude: 5.9167 },
-    { code: 50, name: 'El Menia', name_fr: 'El Menia', name_ar: 'المنيعة', latitude: 30.5833, longitude: 2.8833 },
+    { code: 49, name: 'Timimoun', name_fr: 'Timimoun', name_ar: 'تيميمون', latitude: 29.2583, longitude: 0.2306 },
+    { code: 50, name: 'Bordj Badji Mokhtar', name_fr: 'Bordj Badji Mokhtar', name_ar: 'برج باجي مختار', latitude: 21.3333, longitude: 0.9500 },
     { code: 51, name: 'Ouled Djellal', name_fr: 'Ouled Djellal', name_ar: 'أولاد جلال', latitude: 34.4333, longitude: 5.0667 },
-    { code: 52, name: 'Bordj Baji Mokhtar', name_fr: 'Bordj Baji Mokhtar', name_ar: 'برج باجي مختار', latitude: 21.3333, longitude: 0.9500 },
-    { code: 53, name: 'Béni Abbès', name_fr: 'Béni Abbès', name_ar: 'بني عباس', latitude: 30.1333, longitude: -2.1667 },
-    { code: 54, name: 'Timimoun', name_fr: 'Timimoun', name_ar: 'تيميمون', latitude: 29.2583, longitude: 0.2306 },
+    { code: 52, name: 'Béni Abbès', name_fr: 'Béni Abbès', name_ar: 'بني عباس', latitude: 30.1333, longitude: -2.1667 },
+    { code: 53, name: 'In Salah', name_fr: 'In Salah', name_ar: 'عين صالح', latitude: 27.1972, longitude: 2.4833 },
+    { code: 54, name: 'In Guezzam', name_fr: 'In Guezzam', name_ar: 'عين قزام', latitude: 19.5667, longitude: 5.7667 },
     { code: 55, name: 'Touggourt', name_fr: 'Touggourt', name_ar: 'تقرت', latitude: 33.1000, longitude: 6.0667 },
     { code: 56, name: 'Djanet', name_fr: 'Djanet', name_ar: 'جانت', latitude: 24.5542, longitude: 9.4847 },
-    { code: 57, name: 'In Salah', name_fr: 'In Salah', name_ar: 'عين صالح', latitude: 27.1972, longitude: 2.4833 },
-    { code: 58, name: 'In Guezzam', name_fr: 'In Guezzam', name_ar: 'عين قزام', latitude: 19.5667, longitude: 5.7667 }
+    { code: 57, name: 'El M\'Ghair', name_fr: 'El M\'Ghair', name_ar: 'المغير', latitude: 33.9500, longitude: 5.9167 },
+    { code: 58, name: 'El Meniaa', name_fr: 'El Meniaa', name_ar: 'المنيعة', latitude: 30.5833, longitude: 2.8833 },
+    // ── 11 nouvelles wilayas approuvées le 16 novembre 2025 ──
+    { code: 59, name: 'Aflou', name_fr: 'Aflou', name_ar: 'أفلو', latitude: 34.1080, longitude: 2.1020 },
+    { code: 60, name: 'El Abiodh Sidi Cheikh', name_fr: 'El Abiodh Sidi Cheikh', name_ar: 'الأبيض سيدي الشيخ', latitude: 32.8900, longitude: 0.5440 },
+    { code: 61, name: 'El Aricha', name_fr: 'El Aricha', name_ar: 'العريشة', latitude: 34.2167, longitude: -1.2500 },
+    { code: 62, name: 'El Kantara', name_fr: 'El Kantara', name_ar: 'القنطرة', latitude: 35.2250, longitude: 5.7050 },
+    { code: 63, name: 'Barika', name_fr: 'Barika', name_ar: 'بريكة', latitude: 35.3833, longitude: 5.3667 },
+    { code: 64, name: 'Bou Saâda', name_fr: 'Bou Saâda', name_ar: 'بوسعادة', latitude: 35.2100, longitude: 4.1700 },
+    { code: 65, name: 'Bir El Ater', name_fr: 'Bir El Ater', name_ar: 'بئر العاتر', latitude: 34.7530, longitude: 8.0550 },
+    { code: 66, name: 'Ksar El Boukhari', name_fr: 'Ksar El Boukhari', name_ar: 'قصر البخاري', latitude: 35.8890, longitude: 2.7300 },
+    { code: 67, name: 'Ksar Chellala', name_fr: 'Ksar Chellala', name_ar: 'قصر الشلالة', latitude: 35.2167, longitude: 2.3167 },
+    { code: 68, name: 'Aïn Oussera', name_fr: 'Aïn Oussera', name_ar: 'عين وسارة', latitude: 35.4500, longitude: 2.9000 },
+    { code: 69, name: 'Messaad', name_fr: 'Messaad', name_ar: 'مسعد', latitude: 34.1700, longitude: 3.5000 },
   ]).onConflict('code').merge();
 };

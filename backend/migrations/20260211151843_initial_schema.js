@@ -7,7 +7,7 @@ exports.up = async function (knex) {
     // ── 1. Wilayas ─────────────────────────────────────────────────────────
     // En premier — users.wilaya_code la référence
     await knex.schema.createTable('wilayas', (table) => {
-        table.integer('code').primary();            // 1–58
+        table.integer('code').primary();            // 1–69
         table.string('name').notNullable();
         table.string('name_ar').notNullable();
         table.string('name_fr').notNullable();
