@@ -235,11 +235,10 @@ const HomeScreen = () => {
               </View>
 
               <Button
-                label="Rechercher un trajet"
+                title="Rechercher un trajet"
                 onPress={handleSearch}
                 size="lg"
-                fullWidth
-                style={{ marginTop: 8 }}
+                style={{ marginTop: 8, width: '100%' }}
               />
             </View>
           </Card>
@@ -281,7 +280,7 @@ const HomeScreen = () => {
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Chercher une wilaya..."
-            leftIcon={<Search size={20} color={colors.textSecondary} />}
+            icon={Search}
           />
         </View>
 
@@ -315,7 +314,7 @@ const HomeScreen = () => {
           </TouchableOpacity>
         </View>
 
-        <Button label="Valider" onPress={() => setSeatsModalVisible(false)} style={{ height: 56, marginTop: 24 }} variant="primary" size="lg" />
+        <Button title="Valider" onPress={() => setSeatsModalVisible(false)} style={{ height: 56, marginTop: 24 }} variant="primary" size="lg" />
       </Modal>
 
       <Modal visible={showDatePicker} variant="dialog" title="Choisir une date" onClose={() => setShowDatePicker(false)}>

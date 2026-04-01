@@ -12,6 +12,7 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 **/.env
+**/.env.local
 
 # Build / Output
 dist/
@@ -37,6 +38,8 @@ backend/debug.log
 
 # --- Uploads Backend (fichiers utilisateurs, jamais dans le repo) ---
 backend/uploads/
+backend/uploads/verifications/
+backend/uploads/vehicles/
 
 # --- Python & IA (Service) ---
 venv/
@@ -56,4 +59,8 @@ frontend-mobile/dist/
 web-build/
 frontend-mobile/android/
 frontend-mobile/ios/
+frontend-mobile/android/.cxx/
+frontend-mobile/android/app/build/
+frontend-mobile/ios/build/
+frontend-mobile/ios/Pods/
 

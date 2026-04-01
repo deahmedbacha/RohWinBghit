@@ -17,12 +17,14 @@ import { useTheme } from '../../context/ThemeContext';
 
 
 interface ButtonProps {
-    title: string;
+    title?: string;
+    label?: string;
     onPress: () => void;
     variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'glass';
     size?: 'sm' | 'md' | 'lg';
     loading?: boolean;
     disabled?: boolean;
+    fullWidth?: boolean;
     leftIcon?: React.ReactNode;
     rightIcon?: React.ReactNode;
     style?: ViewStyle;
@@ -32,11 +34,13 @@ interface ButtonProps {
 
 export const Button: React.FC<ButtonProps> = ({
     title,
+    label,
     onPress,
     variant = 'primary',
     size = 'md',
     loading = false,
     disabled = false,
+    fullWidth = false,
     leftIcon,
     rightIcon,
     style,
@@ -156,7 +160,7 @@ export const Button: React.FC<ButtonProps> = ({
                         color={variantStyles.text}
                         style={textStyle}
                     >
-                        {title}
+                        {title || label}
                     </Typography>
                     {rightIcon && <View style={styles.iconRight}>{rightIcon}</View>}
                 </>
@@ -170,6 +174,7 @@ export const Button: React.FC<ButtonProps> = ({
                 { transform: [{ scale: scaleAnim }] },
                 styles.base,
                 sizeStyles.container,
+                fullWidth && { width: '100%' },
                 disabled && styles.disabled,
                 style,
             ]}
