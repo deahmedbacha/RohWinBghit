@@ -194,18 +194,18 @@ const TripsScreen = () => {
 
                 {/* --- FOOTER --- */}
                 <View style={{ flexDirection: 'row', padding: spacing.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'space-between' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: spacing.sm }}>
                         <Avatar uri={trip.driver?.avatarUrl} size="sm" />
-                        <View>
-                            <Typography variant="captionBold" color={colors.textPrimary}>
+                        <View style={{ flex: 1 }}>
+                            <Typography variant="captionBold" color={colors.textPrimary} numberOfLines={1}>
                                 {trip.driver?.fullName || 'Conducteur'}
                             </Typography>
-                            <Typography variant="micro" color={colors.textSecondary}>
-                                {trip.vehicle?.model || 'Véhicule'}
+                            <Typography variant="micro" color={colors.textSecondary} numberOfLines={1}>
+                                {trip.vehicle?.model || trip.vehicle?.make ? `${trip.vehicle?.make || ''} ${trip.vehicle?.model || ''}`.trim() : 'Véhicule'}
                             </Typography>
                         </View>
                     </View>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <View style={{ flexDirection: 'row', gap: 8, flexShrink: 0 }}>
                         <DSButton
                             label="Contact"
                             onPress={() => navigation.navigate('ChatDetail', { 

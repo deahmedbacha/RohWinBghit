@@ -163,7 +163,7 @@ const TicketScreen = () => {
                     {formatTimeHHmm(trip?.departure?.time || trip?.departure_time)}
                   </Typography>
                   <Typography variant="h3" style={styles.cityNameSub}>{trip?.from?.city || 'Alger'}</Typography>
-                  <Typography variant="caption" color={colors.textSecondary}>{trip?.from?.address || 'Départ'}</Typography>
+                  <Typography variant="caption" color={colors.textSecondary} numberOfLines={2}>{trip?.from?.address || 'Départ'}</Typography>
                 </View>
 
                 <View style={styles.routeConnectorLine}>
@@ -186,7 +186,7 @@ const TicketScreen = () => {
                     {formatTimeHHmm(trip?.arrival?.time || trip?.estimatedArrival)}
                   </Typography>
                   <Typography variant="h3" style={styles.cityNameSub}>{trip?.to?.city || 'Oran'}</Typography>
-                  <Typography variant="caption" color={colors.textSecondary} style={{ textAlign: 'right' }}>{trip?.to?.address || "Arrivée"}</Typography>
+                  <Typography variant="caption" color={colors.textSecondary} style={{ textAlign: 'right' }} numberOfLines={2}>{trip?.to?.address || "Arrivée"}</Typography>
                 </View>
               </View>
 
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
   cityBlock: {
-    flex: 1,
+    flex: 3,
   },
   cityNameSub: {
     fontSize: 22,
@@ -408,9 +408,9 @@ const styles = StyleSheet.create({
   },
 
   routeConnectorLine: {
-    flex: 1,
+    flex: 2,
     alignItems: 'center',
-    marginHorizontal: 15,
+    marginHorizontal: 5,
     paddingTop: 10,
   },
   durationTagSmall: {
