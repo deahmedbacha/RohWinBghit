@@ -36,6 +36,11 @@ coverage/
 backend/logs/
 backend/debug.log
 
+# --- Fichiers temporaires générés ---
+backend/output.txt
+frontend-mobile/tmp_tsc.txt
+**/tmp_*.txt
+
 # --- Uploads Backend (fichiers utilisateurs, jamais dans le repo) ---
 backend/uploads/
 backend/uploads/verifications/
