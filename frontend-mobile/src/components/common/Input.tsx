@@ -18,7 +18,9 @@ import { colors, spacing, radius } from '../../constants/theme';
 export interface InputProps extends Omit<TextInputProps, 'onChangeText'> {
     label?: string;
     error?: string;
+    hint?: string;
     helperText?: string;
+    state?: 'default' | 'error' | 'success';
     icon?: React.ElementType<any>;
     leftIcon?: React.ReactNode;
     rightIcon?: React.ReactNode;
@@ -51,7 +53,9 @@ export const Input = React.forwardRef<TextInput, InputProps>(
             style,
             label,
             error,
+            hint,
             helperText,
+            state = 'default',
             icon: Icon,
             leftIcon,
             rightIcon,
@@ -112,16 +116,23 @@ export const Input = React.forwardRef<TextInput, InputProps>(
             onChangeText?.('');
         };
 
-        // Interpolations
-        const labelColor = focusAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [colors.textMuted, colors.primary]
-        });
+        // State-driven colors
+        const stateColor = state === 'error' ? colors.danger : state === 'success' ? colors.success : undefined;
 
-        const borderColor = focusAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: ['transparent', colors.primary]
-        });
+        // Interpolations
+        const labelColor = stateColor
+            ? stateColor
+            : focusAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [colors.textMuted, colors.primary]
+            });
+
+        const borderColor = stateColor
+            ? stateColor
+            : focusAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: ['transparent', colors.primary]
+            });
 
         const bgColor = focusAnim.interpolate({
             inputRange: [0, 1],
@@ -230,14 +241,16 @@ export const Input = React.forwardRef<TextInput, InputProps>(
                     </Animated.View>
                 </View>
 
-                {(error || helperText) && (
+                {(error || hint || helperText) && (
                     <Text
                         style={[
                             styles.helperText,
-                            error ? styles.errorText : styles.normalHelperText
+                            error || state === 'error' ? styles.errorText
+                                : state === 'success' ? styles.successText
+                                : styles.normalHelperText
                         ]}
                     >
-                        {error || helperText}
+                        {error || hint || helperText}
                     </Text>
                 )}
             </View>
@@ -300,6 +313,10 @@ const styles = StyleSheet.create({
     },
     errorText: {
         color: colors.danger,
+        fontWeight: '500',
+    },
+    successText: {
+        color: colors.success,
         fontWeight: '500',
     },
     normalHelperText: {
