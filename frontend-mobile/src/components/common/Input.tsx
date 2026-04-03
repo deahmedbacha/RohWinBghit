@@ -20,6 +20,9 @@ export interface InputProps extends Omit<TextInputProps, 'onChangeText'> {
     error?: string;
     helperText?: string;
     icon?: React.ElementType<any>;
+    leftIcon?: React.ReactNode;
+    rightIcon?: React.ReactNode;
+    required?: boolean;
     fullWidth?: boolean;
     inputSize?: 'sm' | 'md' | 'lg';
     clearable?: boolean;
@@ -50,6 +53,9 @@ export const Input = React.forwardRef<TextInput, InputProps>(
             error,
             helperText,
             icon: Icon,
+            leftIcon,
+            rightIcon,
+            required,
             fullWidth = false,
             inputSize = 'md',
             clearable = false,
@@ -137,6 +143,7 @@ export const Input = React.forwardRef<TextInput, InputProps>(
                         ]}
                     >
                         {label}
+                        {required && <Text style={{ color: colors.danger }}> *</Text>}
                     </Animated.Text>
                 )}
 
@@ -158,6 +165,11 @@ export const Input = React.forwardRef<TextInput, InputProps>(
                             <Animated.View style={{ marginRight: spacing.sm, transform: [{ scale: iconScale }] }}>
                                 <Icon size={sizeConfig.iconSize} color={isFocused ? colors.primary : colors.grey} />
                             </Animated.View>
+                        )}
+                        {leftIcon && (
+                            <View style={{ marginRight: spacing.sm }}>
+                                {leftIcon}
+                            </View>
                         )}
 
                         <TextInput
@@ -182,6 +194,11 @@ export const Input = React.forwardRef<TextInput, InputProps>(
                         />
 
                         <View style={styles.rightIcons}>
+                            {rightIcon && (
+                                <View style={{ marginLeft: spacing.sm }}>
+                                    {rightIcon}
+                                </View>
+                            )}
                             {clearable && hasValue && !isPassword && (
                                 <Pressable
                                     onPress={handleClear}
