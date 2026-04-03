@@ -1,41 +1,57 @@
 /**
- * RohWinBghit Design System — Theme Index
+ * RohWinBghit Design System v3.0 — Theme Index
  *
- * ⚠️  SINGLE SOURCE OF TRUTH: constants/theme.ts
+ * ✅ SINGLE SOURCE OF TRUTH: src/theme/
  *
- * This file is a compatibility bridge so that any import from either:
- *   import { spacing } from '../theme'
- *   import { spacing } from '../../constants/theme'
- * ...returns the exact same token values.
+ * This barrel re-exports every token from the modular files.
+ * All imports should use either:
+ *   import { spacing } from '../theme'          // from within src/
+ *   import { spacing } from '../../constants/theme' // legacy (still works)
  *
- * To modify tokens, edit: src/constants/theme.ts
+ * The legacy constants/theme.ts now re-exports from here.
  */
 
+// ── Colors ────────────────────────────────────────────────────
 export {
-  // Colors
   colors,
   lightColors,
   darkColors,
-  // Tokens
-  spacing,
-  radius,
-  shadows,
-  typography,
-  gradients,
-  sizes,
-  animation,
-  easings,
-  variants,
-  glassmorphism,
+} from './colorScales';
+export type { BaseColors, ThemeColors } from './colorScales';
+
+// ── Typography ────────────────────────────────────────────────
+export {
   fontFamilies,
   fontWeights,
-  // Theme object (React Native Paper compatible)
-  theme,
-} from '../constants/theme';
+  typography,
+  typeScale,
+} from './typography';
+export type { Typography } from './typography';
 
-export type { BaseColors, ThemeColors } from '../constants/theme';
+// ── Layout tokens ─────────────────────────────────────────────
+export { spacing }   from './spacing';
+export type { Spacing } from './spacing';
 
-// ── Algeria helpers ──────────────────────────────────────────
+export { radius }    from './radius';
+export type { Radius } from './radius';
+
+export { shadows }   from './shadows';
+export type { Shadows } from './shadows';
+
+// ── Extra tokens ──────────────────────────────────────────────
+export {
+  sizes,
+  gradients,
+  animation,
+  variants,
+  easings,
+  glassmorphism,
+} from './tokens';
+
+// ── React Native Paper theme ──────────────────────────────────
+export { theme } from './paperTheme';
+
+// ── Algeria helpers ───────────────────────────────────────────
 /** Format price in Algerian Dinar: 1200 → "1 200 DA" */
 export const formatDA = (n: number): string =>
   n.toLocaleString('fr-DZ') + ' DA';

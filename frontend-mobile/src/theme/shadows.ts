@@ -1,7 +1,8 @@
 /**
  * RohWinBghit Design System v3.0 — Shadow Tokens
- * Mapped from --sh1/sh2/sh3 + brand-shadow conventions
- * Note: React Native uses elevation + shadowColor/offset/opacity/radius
+ * Mapped from --sh1/sh2/sh3 + brand-shadow conventions.
+ * Includes semantic aliases AND size-based aliases (xs/sm/md/lg/xl)
+ * used throughout the codebase.
  */
 import { Platform } from 'react-native';
 
@@ -22,27 +23,41 @@ const sh = (
     android: { elevation },
   }) ?? {};
 
+// ── Named semantic shadows ────────────────────────────────────
+const subtle  = sh(1,  '#000',     0.04, 1,  3);
+const medium  = sh(4,  '#000',     0.07, 4,  16);
+const strong  = sh(12, '#000',     0.10, 12, 40);
+const brand   = sh(6,  '#2E8B4A', 0.25, 4,  14);
+
 export const shadows = {
-  /** --sh1: 0 1px 3px rgba(0,0,0,.04), 0 1px 6px rgba(0,0,0,.03) */
-  subtle: sh(1, '#000', 0.04, 1, 3),
-
-  /** --sh2: 0 4px 16px rgba(0,0,0,.07), 0 2px 6px rgba(0,0,0,.04) */
-  medium: sh(4, '#000', 0.07, 4, 16),
-
-  /** --sh3: 0 12px 40px rgba(0,0,0,.10), 0 4px 12px rgba(0,0,0,.05) */
-  strong: sh(12, '#000', 0.10, 12, 40),
-
-  /** Brand green shadow for primary buttons */
-  brand: sh(6, '#2E8B4A', 0.25, 4, 14),
-  brandStrong: sh(10, '#2E8B4A', 0.30, 8, 20),
-
-  /** Card resting state */
-  card: sh(2, '#000', 0.05, 1, 4),
-
-  /** Premium / purple tint */
-  premium: sh(6, '#7C3AED', 0.20, 4, 12),
-
   none: {},
+
+  // ── Semantic names (DS v3.0) ───────────────────────────────
+  subtle,
+  medium,
+  strong,
+
+  // ── Size aliases (used by most screens) ───────────────────
+  xs:   subtle,
+  sm:   subtle,
+  md:   medium,
+  lg:   strong,
+  xl:   strong,
+  xxl:  strong,
+
+  // ── Brand ─────────────────────────────────────────────────
+  primary:       brand,
+  primaryStrong: sh(10, '#2E8B4A', 0.30, 8, 20),
+  brand,
+  brandStrong:   sh(10, '#2E8B4A', 0.30, 8, 20),
+
+  // ── Component shadows ─────────────────────────────────────
+  card:      sh(2,  '#000',    0.05, 1, 4),
+  cardHover: sh(4,  '#000',    0.07, 4, 16),
+  floating:  strong,
+
+  // ── Premium / purple ──────────────────────────────────────
+  premium: sh(6, '#7C3AED', 0.20, 4, 12),
 } as const;
 
 export type Shadows = typeof shadows;

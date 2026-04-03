@@ -4,11 +4,14 @@
  */
 
 export const radius = {
+  none: 0,
+  xs:   4,
   sm:   8,    // --r-sm
   md:   12,   // --r-md
   lg:   16,   // --r-lg
   xl:   24,   // --r-xl
   xxl:  32,   // --r-2xl
+  xxxl: 32,   // alias of xxl for legacy compat
   full: 9999, // --r-full
 
   // Component-specific

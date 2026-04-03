@@ -23,12 +23,15 @@ export const spacing = {
   lg:  16,  // = sp4
   xl:  20,  // = sp5
   xxl: 24,  // = sp6
-  xxxl: 32, // = sp8
+  xxxl:  32, // = sp8
+  xxxxl: 40, // = sp9
+  huge:  48, // = sp10
 
-  // Layout
-  screenH: 20,
-  screenV: 28,
-  cardPad: 22,
+  // Semantic layout
+  screenBase: 20,
+  screenH:    20,
+  screenV:    28,
+  cardPad:    22,
   sectionGap: 36,
 } as const;
 
