@@ -49,6 +49,7 @@ import { tripsApi, reviewsApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { useUserStore } from '../../store/userStore';
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox';
+import MapView, { Marker as MapsMarker, Polyline as MapsPolyline } from 'react-native-maps';
 import http from '../../services/http';
 import { WILAYAS } from '../../constants/wilayas';
 
@@ -252,10 +253,53 @@ const TripDetailsScreen = () => {
                         ))}
                     </Mapbox.MapView>
                 ) : (
-                    <View style={styles.mapBg}>
-                        <View style={styles.gridLineV} />
-                        <View style={styles.gridLineH} />
-                    </View>
+                    <MapView
+                        style={StyleSheet.absoluteFill}
+                        initialRegion={
+                            trip.from?.latitude && trip.to?.latitude
+                                ? {
+                                      latitude: (trip.from.latitude + trip.to.latitude) / 2,
+                                      longitude: (trip.from.longitude + trip.to.longitude) / 2,
+                                      latitudeDelta: Math.max(Math.abs(trip.from.latitude - trip.to.latitude) * 1.5, 0.1),
+                                      longitudeDelta: Math.max(Math.abs(trip.from.longitude - trip.to.longitude) * 1.5, 0.1),
+                                  }
+                                : undefined
+                        }
+                    >
+                        {trip.from?.longitude && trip.from?.latitude && (
+                            <MapsMarker coordinate={{ latitude: trip.from.latitude, longitude: trip.from.longitude }}>
+                                <View style={styles.mapMarkerContainer}>
+                                    <View style={[styles.markerLabel, { backgroundColor: colors.surface }]}>
+                                        <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '800' }}>{trip.from?.city}</Typography>
+                                    </View>
+                                    <View style={[styles.markerDot, { borderColor: isDark ? colors.border : colors.textPrimary, backgroundColor: colors.surface }]} />
+                                </View>
+                            </MapsMarker>
+                        )}
+
+                        {trip.to?.longitude && trip.to?.latitude && (
+                            <MapsMarker coordinate={{ latitude: trip.to.latitude, longitude: trip.to.longitude }}>
+                                <View style={styles.mapMarkerContainer}>
+                                    <View style={[styles.markerLabelDest, { backgroundColor: colors.textPrimary }]}>
+                                        <Typography variant="micro" style={{ fontWeight: '800', color: 'white' }}>{trip.to?.city}</Typography>
+                                    </View>
+                                    <View style={[styles.destTip, { borderTopColor: colors.textPrimary }]} />
+                                </View>
+                            </MapsMarker>
+                        )}
+
+                        {trip.from?.latitude && trip.to?.latitude && (
+                            <MapsPolyline 
+                                coordinates={[
+                                    { latitude: trip.from.latitude, longitude: trip.from.longitude },
+                                    { latitude: trip.to.latitude, longitude: trip.to.longitude }
+                                ]} 
+                                strokeColor={colors.primary} 
+                                strokeWidth={4} 
+                                lineDashPattern={[10, 10]}
+                            />
+                        )}
+                    </MapView>
                 )}
 
                 {/* Overlays */}

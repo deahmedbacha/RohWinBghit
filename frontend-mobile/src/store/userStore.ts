@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import api from '../services/api';
 
 interface VerificationState {
-    identityStatus: 'unverified' | 'pending' | 'verified' | 'rejected';
+    identityStatus: 'unverified' | 'pending' | 'verified' | 'approved' | 'rejected';
     rejectionReason: string | null;
     attemptCount: number;
     isVerificationModalVisible: boolean;
@@ -10,7 +10,7 @@ interface VerificationState {
     showVerificationModal: () => void;
     hideVerificationModal: () => void;
     refreshVerificationStatus: () => Promise<void>;
-    setIdentityStatus: (status: 'unverified' | 'pending' | 'verified' | 'rejected') => void;
+    setIdentityStatus: (status: 'unverified' | 'pending' | 'verified' | 'approved' | 'rejected') => void;
 }
 
 export const useUserStore = create<VerificationState>((set) => ({

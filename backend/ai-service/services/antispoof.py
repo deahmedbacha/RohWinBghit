@@ -70,6 +70,14 @@ class AntiSpoofDetector:
             "lbp_variance": round(lbp_var, 3),
         }
 
+    def analyze_single_frame(self, img_bytes: bytes) -> tuple:
+        """Analyze a single image for anti-spoofing (from raw bytes)."""
+        nparr = np.frombuffer(img_bytes, np.uint8)
+        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if img is None:
+            return 0.0, {}
+        return self._analyze_frame(img)
+
     def _lbp_variance(self, gray: np.ndarray) -> float:
         """Simplified Local Binary Pattern variance."""
         lbp_img = np.zeros_like(gray)

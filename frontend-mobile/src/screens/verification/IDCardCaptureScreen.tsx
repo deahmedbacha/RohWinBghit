@@ -1,202 +1,449 @@
 // screens/verification/IDCardCaptureScreen.tsx
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+// ML Kit on-device auto-capture — no manual button, no backend polling
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
     View, Text, TouchableOpacity, StyleSheet,
-    Dimensions, SafeAreaView, Image, Alert, StatusBar,
+    Image, Alert, StatusBar, useWindowDimensions, Animated, Easing
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as FaceDetector from 'expo-face-detector';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ChevronLeft, Info, Camera as CameraIcon, CheckCircle2 } from 'lucide-react-native';
+import { ChevronLeft, Zap, ZapOff, Camera as CameraIcon } from 'lucide-react-native';
 import { useAuthStore } from '../../store/authStore';
 import { spacing, shadows } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography, Button, Card } from '../../components/index';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { scan } from '@infinitered/react-native-mlkit-text-recognition';
+import http from '../../services/http';
 
-const { width: W, height: H } = Dimensions.get('window');
-const FRAME_W = W * 0.85;
-const FRAME_H = FRAME_W * (54 / 85.6);
-const FRAME_TOP = (H - FRAME_H) / 2 - 40;
-const FRAME_LEFT = (W - FRAME_W) / 2;
-
-type CombinedStatus = 'idle' | 'no_face' | 'good';
-type ScreenMode = 'capture' | 'preview';
 type NavProp = NativeStackNavigationProp<any>;
+type Step = 'front' | 'back';
+type DetectionStatus = 'scanning' | 'detected' | 'captured' | 'transitioning';
 
+interface ParsedCardData {
+    card_last_name?: string;
+    card_first_name?: string;
+    card_dob?: string;
+    card_expiry?: string;
+    card_number?: string;
+}
+
+// ─── MRZ / CIN Detection Helpers ──────────────────────────────
+const MRZ_LINE_RE = /^[A-Z0-9<]{30}$/;
+const CIN_NUMBER_RE = /\b\d{9}\b/;
+const KEYWORDS_LATIN = ['REPUBLIQUE', 'ALGERIENNE', 'CARTE NATIONALE', 'IDENTITE', 'DEMOCRATIQUE'];
+const KEYWORDS_ARABIC = ['بطاقة', 'التعريف', 'الوطنية', 'الجمهورية', 'الجزائرية'];
+
+function detectCIN(fullText: string): { detected: boolean; confidence: number } {
+    const lines = fullText.split('\n').map(l => l.trim().replace(/\s/g, ''));
+    let score = 0;
+
+    // Check MRZ lines (strongest signal)
+    const mrzLines = lines.filter(l => MRZ_LINE_RE.test(l));
+    if (mrzLines.length >= 2) score += 3;
+    else if (mrzLines.length === 1) score += 1.5;
+
+    // Check Latin keywords
+    const upperText = fullText.toUpperCase();
+    const latinHits = KEYWORDS_LATIN.filter(kw => upperText.includes(kw)).length;
+    if (latinHits >= 2) score += 2;
+    else if (latinHits === 1) score += 1;
+
+    // Check Arabic keywords
+    const arabicHits = KEYWORDS_ARABIC.filter(kw => fullText.includes(kw)).length;
+    if (arabicHits >= 2) score += 2;
+    else if (arabicHits === 1) score += 1;
+
+    // Check 9-digit CIN number
+    if (CIN_NUMBER_RE.test(fullText)) score += 1.5;
+
+    // Normalize to 0-1 confidence
+    const confidence = Math.min(score / 5, 1);
+    return { detected: confidence >= 0.4, confidence };
+}
+
+function parseMRZ(fullText: string): ParsedCardData {
+    const lines = fullText.split('\n').map(l => l.trim().replace(/\s/g, ''));
+    const mrzLines = lines.filter(l => MRZ_LINE_RE.test(l));
+    const data: ParsedCardData = {};
+
+    // Try to extract 9-digit ID
+    const idMatch = fullText.match(CIN_NUMBER_RE);
+    if (idMatch) data.card_number = idMatch[0];
+
+    if (mrzLines.length >= 2) {
+        // Algerian CIN MRZ: Line 1 = ID type + country + name, Line 2 = doc number + DOB + expiry
+        const line1 = mrzLines[0];
+        const line2 = mrzLines[1];
+
+        // Line 1: ID[country]<<[SURNAME]<<[GIVEN]<<<...
+        const nameSection = line1.substring(5); // skip IDZZA or similar
+        const nameParts = nameSection.split('<<').filter(Boolean);
+        if (nameParts.length >= 1) {
+            data.card_last_name = nameParts[0].replace(/</g, ' ').trim();
+        }
+        if (nameParts.length >= 2) {
+            data.card_first_name = nameParts[1].replace(/</g, ' ').trim();
+        }
+
+        // Line 2: [doc_number][check]DZA[DOB][check][sex][expiry][check]...
+        if (line2.length >= 20) {
+            const dobStr = line2.substring(13, 19); // YYMMDD
+            const expiryStr = line2.substring(21, 27); // YYMMDD
+            if (/^\d{6}$/.test(dobStr)) {
+                data.card_dob = `${dobStr.substring(0, 2)}/${dobStr.substring(2, 4)}/${dobStr.substring(4, 6)}`;
+            }
+            if (/^\d{6}$/.test(expiryStr)) {
+                data.card_expiry = `${expiryStr.substring(0, 2)}/${expiryStr.substring(2, 4)}/${expiryStr.substring(4, 6)}`;
+            }
+            // Doc number is typically first 9 chars
+            if (!data.card_number) {
+                data.card_number = line2.substring(0, 9).replace(/</g, '');
+            }
+        }
+    }
+
+    return data;
+}
+
+// ─── Progress Steps Component ─────────────────────────────────
+const ProgressBar = ({ step }: { step: Step }) => {
+    const { colors: C } = useTheme();
+    const steps = [
+        { key: 'front', label: 'Recto' },
+        { key: 'back', label: 'Verso' },
+        { key: 'face', label: 'Visage' },
+    ];
+    const currentIdx = step === 'front' ? 0 : 1;
+
+    return (
+        <View style={progressStyles.container}>
+            {steps.map((s, i) => {
+                const isActive = i === currentIdx;
+                const isDone = i < currentIdx;
+                const bg = isDone ? C.success : isActive ? C.primary : 'rgba(255,255,255,0.2)';
+                return (
+                    <View key={s.key} style={progressStyles.stepRow}>
+                        <View style={[progressStyles.dot, { backgroundColor: bg }]}>
+                            {isDone && <Text style={progressStyles.check}>✓</Text>}
+                        </View>
+                        <Text style={[progressStyles.label, { color: isActive || isDone ? '#FFF' : 'rgba(255,255,255,0.5)' }]}>
+                            {s.label}
+                        </Text>
+                        {i < steps.length - 1 && (
+                            <View style={[progressStyles.line, { backgroundColor: isDone ? C.success : 'rgba(255,255,255,0.15)' }]} />
+                        )}
+                    </View>
+                );
+            })}
+        </View>
+    );
+};
+
+// ─── Animated Corner Component ────────────────────────────────
+const AnimatedCorner = ({ pos, color, size = 28 }: { pos: 'TL' | 'TR' | 'BL' | 'BR'; color: string; size?: number }) => {
+    const T = 3;
+    const posMap: Record<string, any> = {
+        TL: { top: -T, left: -T, borderTopWidth: T, borderLeftWidth: T, borderTopLeftRadius: 14 },
+        TR: { top: -T, right: -T, borderTopWidth: T, borderRightWidth: T, borderTopRightRadius: 14 },
+        BL: { bottom: -T, left: -T, borderBottomWidth: T, borderLeftWidth: T, borderBottomLeftRadius: 14 },
+        BR: { bottom: -T, right: -T, borderBottomWidth: T, borderRightWidth: T, borderBottomRightRadius: 14 },
+    };
+    return <View style={[{ position: 'absolute', width: size, height: size, borderColor: color }, posMap[pos]]} />;
+};
+
+// ─── Main Screen ──────────────────────────────────────────────
 export const IDCardCaptureScreen = () => {
     const { colors: C, isDark } = useTheme();
     const insets = useSafeAreaInsets();
     const navigation = useNavigation<NavProp>();
     const [permission, requestPermission] = useCameraPermissions();
+    const { width: W, height: H } = useWindowDimensions();
 
-    const STATUS_CFG: Record<CombinedStatus, { color: string; msg: string }> = {
-        idle: { color: '#FFF', msg: '' },
-        no_face: { color: C.danger, msg: 'Visage non détecté sur la CIN' },
-        good: { color: C.success, msg: 'Parfait — prêt à capturer' },
-    };
+    const FRAME_W = W * 0.88;
+    const FRAME_H = FRAME_W * (54 / 85.6);
+    const FRAME_TOP = Math.max(0, (H - FRAME_H) / 2 - 60);
+    const FRAME_LEFT = (W - FRAME_W) / 2;
 
-    const [step, setStep] = useState<'front' | 'back'>('front');
-    const [screenMode, setScreenMode] = useState<ScreenMode>('capture');
-    const [status, setStatus] = useState<CombinedStatus>('idle');
+    // ── State ──
+    const [step, setStep] = useState<Step>('front');
+    const [detectionStatus, setDetectionStatus] = useState<DetectionStatus>('scanning');
+    const [statusText, setStatusText] = useState('Placez le RECTO de votre CIN dans le cadre');
     const [frontUri, setFrontUri] = useState<string | null>(null);
+    const [backUri, setBackUri] = useState<string | null>(null);
+    const [parsedData, setParsedData] = useState<ParsedCardData>({});
+    const [torchOn, setTorchOn] = useState(false);
+    const [showFallback, setShowFallback] = useState(false);
+    const [isUploading, setIsUploading] = useState(false);
     const [previewUri, setPreviewUri] = useState<string | null>(null);
-    const [isCapturing, setIsCapturing] = useState(false);
 
+    // ── Refs ──
     const cameraRef = useRef<CameraView>(null);
     const isMountedRef = useRef(true);
-    const isPollingRef = useRef(false);
-    const prevStatus = useRef<CombinedStatus>('idle');
+    const isProcessingRef = useRef(false);
+    const confirmCountRef = useRef(0); // require 2 consecutive detections before capture
+
+    // ── Animations ──
+    const pulseAnim = useRef(new Animated.Value(1)).current;
+    const flipProgress = useRef(new Animated.Value(0)).current;
 
     const user = useAuthStore(state => state.user);
     const role = user?.role || 'passenger';
-    const totalSteps = role === 'driver' ? 2 : 1;
 
     useEffect(() => {
         isMountedRef.current = true;
         return () => { isMountedRef.current = false; };
     }, []);
 
+    // Pulse animation for the frame when detected
     useEffect(() => {
-        if (step === 'back') {
-            prevStatus.current = 'good';
-            setStatus('good');
-            return;
+        if (detectionStatus === 'detected') {
+            Animated.loop(
+                Animated.sequence([
+                    Animated.timing(pulseAnim, { toValue: 1.02, duration: 400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+                    Animated.timing(pulseAnim, { toValue: 1, duration: 400, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+                ])
+            ).start();
+        } else {
+            pulseAnim.setValue(1);
         }
+    }, [detectionStatus]);
 
-        if (screenMode !== 'capture' || isCapturing) return;
+    // ── 45-second fallback timeout ──
+    useEffect(() => {
+        if (detectionStatus === 'captured' || detectionStatus === 'transitioning') return;
+        setShowFallback(false);
+        const timer = setTimeout(() => {
+            if (isMountedRef.current && detectionStatus === 'scanning') {
+                setShowFallback(true);
+            }
+        }, 45000);
+        return () => clearTimeout(timer);
+    }, [step, detectionStatus]);
 
-        prevStatus.current = 'idle';
-        setStatus('idle');
+    // ── Main scan loop (600ms) ──
+    useEffect(() => {
+        if (detectionStatus === 'captured' || detectionStatus === 'transitioning' || isUploading) return;
 
         let active = true;
 
-        const detectFace = async () => {
-            if (!active || isPollingRef.current) return;
-            if (!cameraRef.current || !isMountedRef.current) return;
-            if (isCapturing || screenMode !== 'capture') return;
+        const scanFrame = async () => {
+            if (!active || isProcessingRef.current || !cameraRef.current || !isMountedRef.current) return;
+            if (detectionStatus === 'captured' || detectionStatus === 'transitioning') return;
 
-            isPollingRef.current = true;
+            isProcessingRef.current = true;
             try {
                 const photo = await cameraRef.current.takePictureAsync({
-                    quality: 0.1,
-                    base64: false,
+                    quality: 0.3,
                     skipProcessing: true,
                 });
-
                 if (!photo || !active || !isMountedRef.current) return;
 
-                const result = await FaceDetector.detectFacesAsync(photo.uri, {
-                    mode: FaceDetector.FaceDetectorMode.fast,
-                    detectLandmarks: FaceDetector.FaceDetectorLandmarks.none,
-                    runClassifications: FaceDetector.FaceDetectorClassifications.none,
-                });
+                // Resize for fast ML Kit processing
+                const resized = await ImageManipulator.manipulateAsync(
+                    photo.uri,
+                    [{ resize: { width: 640 } }],
+                    { compress: 0.4, format: ImageManipulator.SaveFormat.JPEG }
+                );
 
+                // Run ML Kit text recognition on-device
+                const results = await scan(resized.uri);
                 if (!active || !isMountedRef.current) return;
 
-                const next: CombinedStatus = result.faces.length > 0 ? 'good' : 'no_face';
-                if (next !== prevStatus.current) {
-                    prevStatus.current = next;
-                    setStatus(next);
-                    if (next === 'good') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                // Combine all recognized text
+                const fullText = results.map((block: any) => block.text || '').join('\n');
+                console.log(`[MLKit] Recognized ${fullText.length} chars`);
+
+                const { detected, confidence } = detectCIN(fullText);
+
+                if (detected) {
+                    confirmCountRef.current += 1;
+                    setStatusText(step === 'front' ? 'Carte détectée...' : 'Verso détecté...');
+                    setDetectionStatus('detected');
+
+                    // Require 2 consecutive positive detections to auto-capture
+                    if (confirmCountRef.current >= 2) {
+                        console.log(`[MLKit] Auto-capture! confidence=${confidence.toFixed(2)}`);
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                        setDetectionStatus('captured');
+
+                        // Parse MRZ data from the recognized text
+                        if (step === 'front') {
+                            const card = parseMRZ(fullText);
+                            setParsedData(prev => ({ ...prev, ...card }));
+                        }
+
+                        // Take a high-quality capture for upload
+                        const finalPhoto = await cameraRef.current!.takePictureAsync({
+                            quality: 0.9,
+                            skipProcessing: false,
+                        });
+
+                        if (finalPhoto && isMountedRef.current) {
+                            if (step === 'front') {
+                                setFrontUri(finalPhoto.uri);
+                                setStatusText('✓ Recto capturé');
+                                // Transition to verso after a brief delay
+                                setTimeout(() => {
+                                    if (isMountedRef.current) {
+                                        setDetectionStatus('transitioning');
+                                        setTimeout(() => {
+                                            if (isMountedRef.current) {
+                                                setStep('back');
+                                                setDetectionStatus('scanning');
+                                                setStatusText('Placez le VERSO de votre CIN dans le cadre');
+                                                confirmCountRef.current = 0;
+                                            }
+                                        }, 2500);
+                                    }
+                                }, 1000);
+                            } else {
+                                setBackUri(finalPhoto.uri);
+                                setStatusText('✓ Verso capturé');
+                                // Both sides done → upload
+                                setTimeout(() => {
+                                    if (isMountedRef.current) {
+                                        uploadBothSides(frontUri!, finalPhoto.uri);
+                                    }
+                                }, 800);
+                            }
+                        }
+                    }
+                } else {
+                    confirmCountRef.current = 0;
+                    if (detectionStatus !== 'captured' && detectionStatus !== 'transitioning') {
+                        setDetectionStatus('scanning');
+                        setStatusText(step === 'front'
+                            ? 'Placez le RECTO de votre CIN dans le cadre'
+                            : 'Placez le VERSO de votre CIN dans le cadre'
+                        );
+                    }
                 }
-            } catch (_) {
+            } catch (err: any) {
+                console.warn('[MLKit] scan error:', err.message);
             } finally {
-                isPollingRef.current = false;
+                isProcessingRef.current = false;
             }
         };
 
-        const initialDelay = setTimeout(detectFace, 600);
-        const interval = setInterval(detectFace, 1200);
+        const interval = setInterval(scanFrame, 600);
+        // Kick off one immediately
+        setTimeout(scanFrame, 300);
 
         return () => {
             active = false;
-            clearTimeout(initialDelay);
             clearInterval(interval);
-            isPollingRef.current = false;
         };
-    }, [step, screenMode, isCapturing]);
+    }, [step, detectionStatus, isUploading, frontUri]);
 
-    const capture = useCallback(async () => {
-        if (!cameraRef.current || isCapturing) return;
-        if (step === 'front' && status !== 'good') {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert('Visage requis', 'Veuillez vous assurer que votre visage est visible sur la carte.');
-            return;
-        }
-
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        setIsCapturing(true);
+    // ── Upload both sides + parsed data ──
+    const uploadBothSides = async (recto: string, verso: string) => {
+        setIsUploading(true);
         try {
-            const photo = await cameraRef.current.takePictureAsync({
-                quality: 0.9,
-                base64: false,
-                skipProcessing: false,
+            const formData = new FormData();
+            formData.append('cin_recto', {
+                uri: recto,
+                type: 'image/jpeg',
+                name: 'recto.jpg',
+            } as any);
+            formData.append('cin_verso', {
+                uri: verso,
+                type: 'image/jpeg',
+                name: 'verso.jpg',
+            } as any);
+
+            // Append parsed card data
+            if (parsedData.card_last_name) formData.append('card_last_name', parsedData.card_last_name);
+            if (parsedData.card_first_name) formData.append('card_first_name', parsedData.card_first_name);
+            if (parsedData.card_dob) formData.append('card_dob', parsedData.card_dob);
+            if (parsedData.card_expiry) formData.append('card_expiry', parsedData.card_expiry);
+            if (parsedData.card_number) formData.append('card_number', parsedData.card_number);
+
+            await http.post('/verification/upload-cin', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+                timeout: 120_000,
             });
-            if (photo && isMountedRef.current) {
-                setPreviewUri(photo.uri);
-                setScreenMode('preview');
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            navigation.navigate('FaceCapture');
+        } catch (err: any) {
+            console.error('[Upload] CIN error:', err.message);
+            Alert.alert('Erreur', "Impossible d'envoyer la pièce d'identité. Réessayez.");
+            // Allow retry
+            setDetectionStatus('scanning');
+            setStep('front');
+            setFrontUri(null);
+            setBackUri(null);
+            confirmCountRef.current = 0;
+        } finally {
+            setIsUploading(false);
+        }
+    };
+
+    // ── Manual fallback capture ──
+    const manualCapture = useCallback(async () => {
+        if (!cameraRef.current) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        try {
+            const photo = await cameraRef.current.takePictureAsync({ quality: 0.9 });
+            if (!photo || !isMountedRef.current) return;
+
+            setDetectionStatus('captured');
+            if (step === 'front') {
+                setFrontUri(photo.uri);
+                setStatusText('✓ Recto capturé');
+                setTimeout(() => {
+                    if (isMountedRef.current) {
+                        setDetectionStatus('transitioning');
+                        setShowFallback(false);
+                        setTimeout(() => {
+                            if (isMountedRef.current) {
+                                setStep('back');
+                                setDetectionStatus('scanning');
+                                setStatusText('Placez le VERSO de votre CIN dans le cadre');
+                                confirmCountRef.current = 0;
+                            }
+                        }, 2500);
+                    }
+                }, 800);
+            } else {
+                setBackUri(photo.uri);
+                setStatusText('✓ Verso capturé');
+                setTimeout(() => {
+                    if (isMountedRef.current) {
+                        uploadBothSides(frontUri!, photo.uri);
+                    }
+                }, 800);
             }
         } catch {
-            Alert.alert('Erreur', 'Impossible de capturer la photo. Réessayez.');
-        } finally {
-            if (isMountedRef.current) setIsCapturing(false);
+            Alert.alert('Erreur', 'Capture échouée. Réessayez.');
         }
-    }, [isCapturing, status, step]);
+    }, [step, frontUri]);
 
-    const retake = useCallback(() => {
-        setPreviewUri(null);
-        setScreenMode('capture');
-        prevStatus.current = 'idle';
-        setStatus('idle');
-    }, []);
-
-    const confirm = useCallback(() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        if (step === 'front') {
-            const rectoUri = previewUri!;
-            setFrontUri(rectoUri);
-            setPreviewUri(null);
-
-            if (role === 'driver') {
-                setStep('back');
-                setScreenMode('capture');
-                prevStatus.current = 'idle';
-                setStatus('idle');
-            } else {
-                navigation.navigate('LivenessCapture', {
-                    cinRectoUri: rectoUri,
-                    cinVersoUri: null,
-                    role,
-                });
-            }
-        } else {
-            navigation.navigate('LivenessCapture', {
-                cinRectoUri: frontUri!,
-                cinVersoUri: previewUri,
-                role,
-            });
+    // ── Derived values ──
+    const frameColor = useMemo(() => {
+        switch (detectionStatus) {
+            case 'detected': return '#22c55e';
+            case 'captured': return '#22c55e';
+            case 'transitioning': return '#22c55e';
+            default: return '#FFFFFF';
         }
-    }, [step, previewUri, frontUri, navigation, role]);
+    }, [detectionStatus]);
 
-    const cfg = STATUS_CFG[status];
-    const frameColor = status === 'idle'
-        ? (step === 'front' ? '#FFF' : C.success)
-        : cfg.color;
-    
-    const statusMsg = status === 'idle'
-        ? (step === 'front'
-            ? 'Placez le RECTO de la CIN dans le cadre'
-            : 'Placez le VERSO de la CIN dans le cadre')
-        : cfg.msg;
+    const statusColor = useMemo(() => {
+        switch (detectionStatus) {
+            case 'detected': return '#22c55e';
+            case 'captured': return '#22c55e';
+            case 'scanning': return '#FFFFFF';
+            case 'transitioning': return '#FACC15';
+            default: return '#FFFFFF';
+        }
+    }, [detectionStatus]);
 
-    const canCapture = (step === 'back' || status === 'good') && !isCapturing;
-    const stepLabel = step === 'front' ? 'Recto CIN' : 'Verso CIN';
-    const stepNumber = step === 'front' ? `1 / ${totalSteps}` : `2 / ${totalSteps}`;
-
+    // ── Permission screen ──
     if (!permission?.granted) {
         return (
             <View style={[styles.center, { backgroundColor: C.background }]}>
@@ -219,55 +466,34 @@ export const IDCardCaptureScreen = () => {
         );
     }
 
-    if (screenMode === 'preview' && previewUri) {
+    // ── Flip transition overlay ──
+    if (detectionStatus === 'transitioning') {
         return (
-            <View style={[styles.root, { backgroundColor: C.background }]}>
-                <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-                <View style={[styles.previewHeader, { paddingTop: insets.top + 10 }]}>
-                    <TouchableOpacity onPress={retake} style={styles.iconBtn}>
-                        <ChevronLeft color={C.textPrimary} size={26} />
-                    </TouchableOpacity>
-                    <Typography variant="h4" style={{ color: C.textPrimary }}>{stepLabel}</Typography>
-                    <Badge label={stepNumber} variant="primary" />
-                </View>
-
-                <View style={styles.previewContainer}>
-                    <Image
-                        source={{ uri: previewUri }}
-                        style={[styles.previewImage, { backgroundColor: C.surface }]}
-                        resizeMode="contain"
-                    />
-                </View>
-
-                <Card style={styles.checklistBox}>
-                    <Typography variant="h4" style={{ color: C.textPrimary, marginBottom: 15, textAlign: 'center' }}>
-                        Photo claire et lisible ?
-                    </Typography>
-                    <View style={styles.checklistRow}>
-                        <CheckItem label="Entièrement visible" done />
-                        <CheckItem label="Visage détecté" done />
-                        <CheckItem label="Texte lisible" done />
-                        <CheckItem label="Sans reflets" done />
+            <View style={[styles.root, { backgroundColor: '#0A0A0A' }]}>
+                <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+                <View style={styles.transitionOverlay}>
+                    <View style={styles.flipIconContainer}>
+                        <Animated.View style={[styles.flipCard, {
+                            transform: [{ rotateY: flipProgress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }]
+                        }]}>
+                            <View style={styles.flipCardInner}>
+                                <Text style={styles.flipEmoji}>🪪</Text>
+                            </View>
+                        </Animated.View>
                     </View>
-                </Card>
-
-                <View style={[styles.previewActions, { paddingBottom: insets.bottom + 20, borderTopColor: C.border }]}>
-                    <Button
-                        label="Reprendre"
-                        variant="ghost"
-                        onPress={retake}
-                        style={{ flex: 1 }}
-                    />
-                    <Button
-                        label="Confirmer"
-                        onPress={confirm}
-                        style={{ flex: 1.5 }}
-                    />
+                    <Typography variant="h3" style={{ color: '#FFF', marginTop: 30, textAlign: 'center' }}>
+                        Retournez votre carte
+                    </Typography>
+                    <Typography variant="body" style={{ color: 'rgba(255,255,255,0.6)', marginTop: 10, textAlign: 'center' }}>
+                        Présentez le verso de votre CIN
+                    </Typography>
+                    <ProgressBar step="back" />
                 </View>
             </View>
         );
     }
 
+    // ── Camera screen ──
     return (
         <View style={styles.root}>
             <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
@@ -275,165 +501,187 @@ export const IDCardCaptureScreen = () => {
                 ref={cameraRef}
                 style={StyleSheet.absoluteFill}
                 facing="back"
+                enableTorch={torchOn}
             />
 
-            {/* Overlay Layers */}
+            {/* Dark overlay bands */}
             <View style={[styles.band, { top: 0, height: FRAME_TOP }]} />
             <View style={[styles.band, { top: FRAME_TOP + FRAME_H, bottom: 0 }]} />
             <View style={[styles.band, { top: FRAME_TOP, height: FRAME_H, left: 0, width: FRAME_LEFT }]} />
             <View style={[styles.band, { top: FRAME_TOP, height: FRAME_H, right: 0, width: FRAME_LEFT }]} />
 
-            {/* Frame */}
-            <View style={[styles.frame, {
+            {/* Card frame guide */}
+            <Animated.View style={[styles.frame, {
                 width: FRAME_W, height: FRAME_H,
                 top: FRAME_TOP, left: FRAME_LEFT,
                 borderColor: frameColor,
+                transform: [{ scale: pulseAnim }],
             }]}>
-                <Corner pos="TL" color={frameColor} />
-                <Corner pos="TR" color={frameColor} />
-                <Corner pos="BL" color={frameColor} />
-                <Corner pos="BR" color={frameColor} />
+                <AnimatedCorner pos="TL" color={frameColor} />
+                <AnimatedCorner pos="TR" color={frameColor} />
+                <AnimatedCorner pos="BL" color={frameColor} />
+                <AnimatedCorner pos="BR" color={frameColor} />
 
-                {step === 'front' && (
-                    <View style={[styles.faceHint, { borderColor: frameColor + '40' }]}>
-                        <Typography variant="micro" style={{ color: frameColor + '80', fontWeight: '800' }}>
-                            PHOTO
+                {detectionStatus === 'captured' && (
+                    <View style={styles.checkOverlay}>
+                        <Text style={styles.bigCheck}>✓</Text>
+                    </View>
+                )}
+            </Animated.View>
+
+            {/* Header */}
+            <View style={[styles.header, { paddingTop: Math.max(insets.top, 50) + 15 }]}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
+                    <ChevronLeft color="#FFF" size={26} />
+                </TouchableOpacity>
+
+                <ProgressBar step={step} />
+
+                <TouchableOpacity onPress={() => setTorchOn(t => !t)} style={styles.headerBtn}>
+                    {torchOn ? <Zap color="#FACC15" size={22} /> : <ZapOff color="#FFF" size={22} />}
+                </TouchableOpacity>
+            </View>
+
+            {/* Status indicator */}
+            <View style={styles.statusContainer}>
+                <View style={[styles.statusPill, { borderColor: statusColor + '40' }]}>
+                    {detectionStatus === 'scanning' && (
+                        <View style={[styles.scanDot, { backgroundColor: statusColor }]} />
+                    )}
+                    {detectionStatus === 'detected' && (
+                        <Text style={{ color: statusColor, fontSize: 14, marginRight: 8 }}>⬤</Text>
+                    )}
+                    {detectionStatus === 'captured' && (
+                        <Text style={{ color: statusColor, fontSize: 16, marginRight: 8 }}>✓</Text>
+                    )}
+                    <Typography variant="bodyMedium" style={{ color: statusColor }}>
+                        {statusText}
+                    </Typography>
+                </View>
+            </View>
+
+            {/* Footer — only shows fallback button or uploading state */}
+            <View style={[styles.footer, { paddingBottom: insets.bottom + 30 }]}>
+                {isUploading && (
+                    <View style={styles.uploadingPill}>
+                        <Typography variant="bodyMedium" style={{ color: '#FFF' }}>
+                            Envoi en cours...
+                        </Typography>
+                    </View>
+                )}
+
+                {showFallback && !isUploading && detectionStatus === 'scanning' && (
+                    <View>
+                        <Typography variant="caption" style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'center', marginBottom: 12 }}>
+                            Détection automatique impossible
+                        </Typography>
+                        <Button
+                            label="Capturer manuellement"
+                            onPress={manualCapture}
+                            fullWidth
+                            size="lg"
+                            leftIcon={<CameraIcon size={20} color="#FFF" />}
+                        />
+                    </View>
+                )}
+
+                {!showFallback && !isUploading && detectionStatus === 'scanning' && (
+                    <View style={styles.tipsRow}>
+                        <Typography variant="caption" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                            Capture automatique • Fond uni • Bonne lumière
                         </Typography>
                     </View>
                 )}
             </View>
-
-            {/* Header Overlay */}
-            <View style={[styles.cameraHeader, { paddingTop: insets.top + 10 }]}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.cameraIconBtn}>
-                    <ChevronLeft color="#FFF" size={28} />
-                </TouchableOpacity>
-                <Typography variant="h4" style={{ color: '#FFF' }}>{stepLabel}</Typography>
-                <View style={styles.stepBadge}>
-                    <Typography variant="captionBold" style={{ color: '#FFF' }}>{stepNumber}</Typography>
-                </View>
-            </View>
-
-            {/* Status Indicator */}
-            <View style={styles.statusContainer}>
-                <View style={[styles.statusBar, { borderColor: frameColor + '40', backgroundColor: 'rgba(0,0,0,0.6)' }]}>
-                    <View style={[styles.statusDot, { backgroundColor: frameColor }]} />
-                    <Typography variant="bodyMedium" style={{ color: frameColor }}>{statusMsg}</Typography>
-                </View>
-            </View>
-
-            {/* Footer Control */}
-            <View style={[styles.cameraFooter, { paddingBottom: insets.bottom + 30 }]}>
-                <View style={styles.tipsRow}>
-                    <Info size={16} color="#FFF" />
-                    <Typography variant="caption" style={{ color: '#FFF', marginLeft: 8 }}>
-                        Fond uni • Bonne lumière • Carte bien à plat
-                    </Typography>
-                </View>
-                <Button
-                    label={isCapturing ? 'Capture...' : 'Prendre la photo'}
-                    onPress={capture}
-                    disabled={!canCapture}
-                    fullWidth
-                    size="lg"
-                    leftIcon={<CameraIcon size={20} color="#FFF" />}
-                />
-            </View>
         </View>
     );
 };
 
-const Corner = ({ pos, color }: { pos: 'TL' | 'TR' | 'BL' | 'BR'; color: string }) => {
-    const SZ = 24; const T = 4;
-    const posStyles: any = {
-        TL: { top: -T, left: -T, borderTopWidth: T, borderLeftWidth: T, borderTopLeftRadius: 12 },
-        TR: { top: -T, right: -T, borderTopWidth: T, borderRightWidth: T, borderTopRightRadius: 12 },
-        BL: { bottom: -T, left: -T, borderBottomWidth: T, borderLeftWidth: T, borderBottomLeftRadius: 12 },
-        BR: { bottom: -T, right: -T, borderBottomWidth: T, borderRightWidth: T, borderBottomRightRadius: 12 },
-    };
-    return <View style={[styles.corner, posStyles[pos], { borderColor: color, width: SZ, height: SZ }]} />;
-};
-
-const CheckItem = ({ label, done }: { label: string, done: boolean }) => {
-    const { colors: C } = useTheme();
-    return (
-        <View style={styles.checkItem}>
-            <View style={[styles.checkCircle, { backgroundColor: done ? C.success : C.border }]}>
-                <Typography variant="captionBold" style={{ color: '#FFF' }}>✓</Typography>
-            </View>
-            <Typography variant="micro" style={{ color: C.textSecondary, textAlign: 'center', marginTop: 6 }} numberOfLines={2}>
-                {label}
-            </Typography>
-        </View>
-    );
-};
-
-const Badge = ({ label, variant }: { label: string, variant: string }) => {
-    const { colors: C } = useTheme();
-    return (
-        <View style={[styles.badge, { backgroundColor: variant === 'primary' ? C.primary : C.surfaceElevated }]}>
-            <Typography variant="captionBold" style={{ color: '#FFF' }}>{label}</Typography>
-        </View>
-    );
-};
-
-const styles = StyleSheet.create({
-    root: { flex: 1 },
-    center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xxl },
-    iconBox: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-    
-    // Camera View Overlay
-    band: { position: 'absolute', left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.7)' },
-    frame: { position: 'absolute', borderWidth: 1, borderRadius: 16 },
-    corner: { position: 'absolute' },
-    faceHint: {
-        position: 'absolute', left: 15, top: '15%', bottom: '15%', width: 60,
-        borderWidth: 1, borderStyle: 'dashed', borderRadius: 8,
+// ─── Styles ───────────────────────────────────────────────────
+const progressStyles = StyleSheet.create({
+    container: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flex: 1,
+        marginHorizontal: 10,
+    },
+    stepRow: { flexDirection: 'row', alignItems: 'center' },
+    dot: {
+        width: 22, height: 22, borderRadius: 11,
         alignItems: 'center', justifyContent: 'center',
     },
+    check: { color: '#FFF', fontSize: 11, fontWeight: '700' },
+    label: { fontSize: 11, fontWeight: '600', marginLeft: 4, marginRight: 4 },
+    line: { width: 20, height: 2, borderRadius: 1, marginHorizontal: 2 },
+});
 
-    cameraHeader: {
+const styles = StyleSheet.create({
+    root: { flex: 1, backgroundColor: '#000' },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: spacing.xxl },
+    iconBox: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+
+    band: { position: 'absolute', left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.65)' },
+    frame: { position: 'absolute', borderWidth: 1.5, borderRadius: 16 },
+
+    checkOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        alignItems: 'center', justifyContent: 'center',
+        backgroundColor: 'rgba(34,197,94,0.15)', borderRadius: 14,
+    },
+    bigCheck: { fontSize: 60, color: '#22c55e' },
+
+    header: {
         position: 'absolute', top: 0, left: 0, right: 0,
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingHorizontal: spacing.xl,
+        paddingHorizontal: spacing.lg,
     },
-    cameraIconBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-    stepBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.2)' },
+    headerBtn: {
+        width: 44, height: 44, borderRadius: 14,
+        backgroundColor: 'rgba(255,255,255,0.15)',
+        alignItems: 'center', justifyContent: 'center',
+    },
 
     statusContainer: {
         position: 'absolute', bottom: 180, left: 0, right: 0,
         alignItems: 'center',
     },
-    statusBar: {
-        flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10,
+    statusPill: {
+        flexDirection: 'row', alignItems: 'center',
+        paddingHorizontal: 20, paddingVertical: 10,
         borderRadius: 30, borderWidth: 1,
+        backgroundColor: 'rgba(0,0,0,0.55)',
     },
-    statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
+    scanDot: {
+        width: 8, height: 8, borderRadius: 4, marginRight: 10,
+    },
 
-    cameraFooter: {
+    footer: {
         position: 'absolute', bottom: 0, left: 0, right: 0,
         paddingHorizontal: spacing.xl,
     },
-    tipsRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', marginBottom: 20 },
-
-    // Preview Mode
-    previewHeader: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingHorizontal: spacing.xl, paddingBottom: 15,
+    tipsRow: { alignItems: 'center', marginBottom: 10 },
+    uploadingPill: {
+        alignSelf: 'center',
+        paddingHorizontal: 24, paddingVertical: 12,
+        borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.15)',
+        marginBottom: 10,
     },
-    iconBtn: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-    badge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
-    
-    previewContainer: { flex: 1, padding: spacing.md },
-    previewImage: { flex: 1, borderRadius: 20 },
-    
-    checklistBox: { margin: spacing.xl, padding: spacing.lg, borderRadius: 24, ...shadows.md },
-    checklistRow: { flexDirection: 'row', justifyContent: 'space-around' },
-    checkItem: { alignItems: 'center', width: 70 },
-    checkCircle: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 
-    previewActions: {
-        flexDirection: 'row', gap: 12, borderTopWidth: 1,
-        paddingHorizontal: spacing.xl, paddingTop: 20,
+    // Transition screen
+    transitionOverlay: {
+        flex: 1, alignItems: 'center', justifyContent: 'center',
+        paddingHorizontal: 40,
     },
+    flipIconContainer: { width: 120, height: 80, perspective: 1000 as any },
+    flipCard: { width: 120, height: 80 },
+    flipCardInner: {
+        width: 120, height: 80, borderRadius: 12,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        alignItems: 'center', justifyContent: 'center',
+        borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+    },
+    flipEmoji: { fontSize: 40 },
 });
+
+export default IDCardCaptureScreen;

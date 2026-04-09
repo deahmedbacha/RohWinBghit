@@ -99,14 +99,24 @@ export const useAuthStore = create<AuthState>()(
         try {
           const secureAccessToken = await SecureStore.getItemAsync('accessToken')
           const secureRefreshToken = await SecureStore.getItemAsync('refreshToken')
+          const biometricEnabled = await SecureStore.getItemAsync('biometricEnabled')
 
           if (secureAccessToken && secureRefreshToken) {
-            set({
-              accessToken: secureAccessToken,
-              refreshToken: secureRefreshToken,
-              isAuthenticated: true,
-              isLoading: false
-            })
+             if (biometricEnabled === 'true') {
+                 set({
+                     accessToken: secureAccessToken,
+                     refreshToken: secureRefreshToken,
+                     isAuthenticated: false, // Force login screen
+                     isLoading: false
+                 })
+             } else {
+                 set({
+                     accessToken: secureAccessToken,
+                     refreshToken: secureRefreshToken,
+                     isAuthenticated: true,
+                     isLoading: false
+                 })
+             }
           } else {
             set({ isLoading: false, isAuthenticated: false })
           }

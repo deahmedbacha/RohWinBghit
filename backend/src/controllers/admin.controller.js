@@ -770,6 +770,139 @@ class AdminController {
             ResponseUtil.error(res, 'Failed to get bookings: ' + error.message);
         }
     };
+    /* ════════════════════════════════════════════════════════════
+     *  KYC SYSTEM (Manual Verification)
+     * ════════════════════════════════════════════════════════════ */
+
+    getPendingKYC = async (req, res) => {
+        try {
+            const pendingUsers = await this.db('users as u')
+                .where({ 'u.verification_status': 'pending' })
+                .leftJoin('identity_verifications as iv', function () {
+                    this.on('iv.user_id', 'u.id')
+                        .andOn('iv.id', '=', this.client.raw(
+                            '(SELECT id FROM identity_verifications WHERE user_id = u.id ORDER BY created_at DESC LIMIT 1)'
+                        ));
+                })
+                .select(
+                    'u.id', 'u.first_name', 'u.last_name', 'u.phone', 'u.email',
+                    'u.identity_card_front_url as cin_recto_url',
+                    'u.identity_card_back_url as cin_verso_url',
+                    'u.portrait_photo_url as selfie_url',
+                    'u.verification_status', 'u.created_at',
+                    'iv.face_match_score', 'iv.liveness_score',
+                    'iv.antispoof_score', 'iv.ai_score',
+                    'iv.id as verification_id'
+                )
+                .orderBy('u.updated_at', 'asc');
+
+            ResponseUtil.success(res, pendingUsers, 'Pending KYC users retrieved');
+        } catch (error) {
+            console.error('getPendingKYC error:', error);
+            ResponseUtil.error(res, 'Failed to get pending KYC users: ' + error.message);
+        }
+    };
+
+    approveKYC = async (req, res) => {
+        try {
+            const { userId } = req.params;
+
+            const result = await this.db.transaction(async trx => {
+                const [updated] = await trx('users')
+                    .where({ id: userId })
+                    .update({
+                        verification_status: 'approved',
+                        identity_status: 'verified',
+                        is_verified: true,
+                        verification_notes: null,
+                        identity_rejection_reason: null,
+                        verified_at: new Date(),
+                        identity_verified_at: new Date(),
+                        updated_at: new Date()
+                    })
+                    .returning(['id', 'first_name', 'last_name', 'verification_status']);
+
+                if (!updated) throw new Error('User not found');
+
+                // Also update the latest identity_verifications row
+                const latestVerif = await trx('identity_verifications')
+                    .where({ user_id: userId })
+                    .whereIn('status', ['pending', 'pending_review', 'processing'])
+                    .orderBy('created_at', 'desc')
+                    .first();
+
+                if (latestVerif) {
+                    await trx('identity_verifications')
+                        .where({ id: latestVerif.id })
+                        .update({
+                            status: 'verified',
+                            reviewed_by: req.user.userId,
+                            reviewed_at: new Date(),
+                            updated_at: new Date(),
+                        });
+                }
+
+                return updated;
+            });
+
+            ResponseUtil.success(res, result, 'KYC Approved');
+        } catch (error) {
+            if (error.message === 'User not found') return ResponseUtil.notFound(res, error.message);
+            console.error('approveKYC error:', error);
+            ResponseUtil.error(res, 'Failed to approve KYC: ' + error.message);
+        }
+    };
+
+    rejectKYC = async (req, res) => {
+        try {
+            const { userId } = req.params;
+            const { reason } = req.body;
+            const rejectionReason = reason || 'Non conforme';
+
+            const result = await this.db.transaction(async trx => {
+                const [updated] = await trx('users')
+                    .where({ id: userId })
+                    .update({
+                        verification_status: 'rejected',
+                        identity_status: 'rejected',
+                        is_verified: false,
+                        verification_notes: rejectionReason,
+                        identity_rejection_reason: rejectionReason,
+                        updated_at: new Date()
+                    })
+                    .returning(['id', 'first_name', 'last_name', 'verification_status', 'verification_notes as rejection_reason']);
+
+                if (!updated) throw new Error('User not found');
+
+                // Also update the latest identity_verifications row
+                const latestVerif = await trx('identity_verifications')
+                    .where({ user_id: userId })
+                    .whereIn('status', ['pending', 'pending_review', 'processing'])
+                    .orderBy('created_at', 'desc')
+                    .first();
+
+                if (latestVerif) {
+                    await trx('identity_verifications')
+                        .where({ id: latestVerif.id })
+                        .update({
+                            status: 'rejected',
+                            rejection_reason: rejectionReason,
+                            reviewed_by: req.user.userId,
+                            reviewed_at: new Date(),
+                            updated_at: new Date(),
+                        });
+                }
+
+                return updated;
+            });
+
+            ResponseUtil.success(res, result, 'KYC Rejected');
+        } catch (error) {
+            if (error.message === 'User not found') return ResponseUtil.notFound(res, error.message);
+            console.error('rejectKYC error:', error);
+            ResponseUtil.error(res, 'Failed to reject KYC: ' + error.message);
+        }
+    };
 }
 
 module.exports = AdminController;
