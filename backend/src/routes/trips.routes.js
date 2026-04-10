@@ -4,10 +4,11 @@
 const { Router } = require('express');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate, optionalAuth, checkRole } = require('../middlewares/auth.middleware');
-const requireVerified = require('../middlewares/verification.middleware');
+const createRequireVerified = require('../middlewares/verification.middleware');
 const { createTripSchema, updateTripSchema, cancelTripSchema } = require('../validators/trip.validator');
 
-module.exports = (controller) => {
+module.exports = (controller, db) => {
+    const requireVerified = createRequireVerified(db);
     const router = Router();
 
     router.get('/search', optionalAuth, controller.search);

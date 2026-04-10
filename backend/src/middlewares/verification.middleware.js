@@ -1,24 +1,26 @@
-const knex = require('knex')(require('../config/database'));
 const ResponseUtil = require('../utils/response.util');
 
-const requireVerified = async (req, res, next) => {
-    try {
-        const user = await knex('users').where({ id: req.user.userId }).first('identity_status');
+const createRequireVerified = (db) => async (req, res, next) => {
+  // Guard: authenticate middleware must run before this
+  if (!req.user?.userId) {
+    return ResponseUtil.error(res, 'Authentication required.', 401);
+  }
+  try {
+    const user = await db('users')
+      .where({ id: req.user.userId })
+      .first('identity_status');
 
-        if (!user || user.identity_status !== 'verified') {
-            return res.status(403).json({
-                success: false,
-                code: 'IDENTITY_NOT_VERIFIED',
-                message: 'Identity verification required to perform this action.',
-                identityStatus: user ? user.identity_status : 'unverified'
-            });
-        }
-
-        next();
-    } catch (error) {
-        console.error('requireVerified error:', error);
-        return ResponseUtil.error(res, 'Verification check failed', 500);
+    if (!user || user.identity_status !== 'verified') {
+      return ResponseUtil.error(res, 'Identity verification required.', 403, {
+        code: 'IDENTITY_NOT_VERIFIED',
+        identityStatus: user ? user.identity_status : 'unverified',
+      });
     }
+    next();
+  } catch (error) {
+    console.error('requireVerified error:', error);
+    return ResponseUtil.error(res, 'Verification check failed', 500);
+  }
 };
 
-module.exports = requireVerified;
+module.exports = createRequireVerified;

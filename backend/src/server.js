@@ -52,6 +52,7 @@ const HeatmapService = require('./services/heatmap.service');
 const dbConfig = require('./config/database');
 const ResponseUtil = require('./utils/response.util');
 const { notFoundHandler, globalErrorHandler } = require('./middlewares/error.middleware');
+const { authenticate } = require('./middlewares/auth.middleware');
 
 // ---------------------------------------------
 // Models
@@ -132,7 +133,7 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-            "frame-ancestors": ["'self'", "*"], // Allow iframe embedding in admin panel
+            "frame-ancestors": ["'none'"],
         },
     },
 }));
@@ -169,20 +170,43 @@ app.use(compression());
 // Logging
 app.use(morgan(isProduction ? 'combined' : 'dev'));
 
-// Rate limiting
+// General API limiter (applies to ALL /api routes, no exceptions)
 const limiter = rateLimit({
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
     max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
+    standardHeaders: true,
+    legacyHeaders: false,
     message: { success: false, message: 'Too many requests, please try again later.' },
-    skip: (req) => req.originalUrl.includes('/api/chats') || req.originalUrl.includes('/api/bookings'),
 });
 app.use('/api/', limiter);
 
-// Static files — served with cross-origin policy so frontend (port 3000) can load images from backend (port 5001)
-app.use('/uploads', (req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    next();
-}, express.static(path.join(__dirname, '../uploads')));
+// Stricter limiter for write-heavy endpoints
+const writeLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many requests, please slow down.' },
+});
+app.use('/api/bookings', writeLimiter);
+app.use('/api/chats', writeLimiter);
+
+// Static files — public uploads (avatars, chats, audio, vehicles) served cross-origin
+app.use('/uploads/avatars',  express.static(path.join(__dirname, '../uploads/avatars')));
+app.use('/uploads/chats',    express.static(path.join(__dirname, '../uploads/chats')));
+app.use('/uploads/audio',    express.static(path.join(__dirname, '../uploads/audio')));
+app.use('/uploads/vehicles', express.static(path.join(__dirname, '../uploads/vehicles')));
+
+// Sensitive uploads — KYC/CNI/liveness docs require authentication
+app.use(
+    '/uploads/verifications',
+    (_req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        next();
+    },
+    authenticate,
+    express.static(path.join(__dirname, '../uploads/verifications'))
+);
 
 // =============================================
 // Multer Configuration
@@ -273,8 +297,8 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 // Mount routes
 app.use(`${apiPrefix}/auth`, authRoutes(authController));
-app.use(`${apiPrefix}/trips`, tripsRoutes(tripsController));
-app.use(`${apiPrefix}/bookings`, bookingsRoutes(bookingsController));
+app.use(`${apiPrefix}/trips`, tripsRoutes(tripsController, db));
+app.use(`${apiPrefix}/bookings`, bookingsRoutes(bookingsController, db));
 app.use(`${apiPrefix}/vehicles`, vehiclesRoutes(vehiclesController, { upload }));
 app.use(`${apiPrefix}/vehicles`, vehicleMediaRoutes(vehicleMediaController, { upload }));
 app.use(`${apiPrefix}/reviews`, reviewsRoutes(reviewsController));

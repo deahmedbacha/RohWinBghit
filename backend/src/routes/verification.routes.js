@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { authenticate } = require('../middlewares/auth.middleware');
+const { authenticate, checkRole } = require('../middlewares/auth.middleware');
 
 module.exports = (controller, { upload }) => {
     const router = Router();
@@ -34,9 +34,10 @@ module.exports = (controller, { upload }) => {
     router.get('/status/:id', authenticate, controller.getStatus);
 
     // ── Admin endpoints ─────────────────────────────────────────
-    router.get('/admin/queue', authenticate, controller.adminGetQueue);
-    router.post('/admin/:id/approve', authenticate, controller.adminApprove);
-    router.post('/admin/:id/reject', authenticate, controller.adminReject);
+    const adminOnly = [authenticate, checkRole(['admin'])];
+    router.get('/admin/queue', ...adminOnly, controller.adminGetQueue);
+    router.post('/admin/:id/approve', ...adminOnly, controller.adminApprove);
+    router.post('/admin/:id/reject', ...adminOnly, controller.adminReject);
 
     return router;
 };

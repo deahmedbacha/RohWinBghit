@@ -4,7 +4,7 @@
  * because the backend serves files on its own port (5001),
  * not on Vite's dev port (3000).
  */
-const API_BASE = (import.meta.env.VITE_API_URL as string)?.replace('/api', '') || 'http://localhost:5001';
+const API_BASE = (import.meta.env.VITE_API_URL as string)?.replace('/api', '') || 'http://localhost:8080';
 
 export const resolveMediaUrl = (url?: string | null): string | undefined => {
     if (!url) return undefined;

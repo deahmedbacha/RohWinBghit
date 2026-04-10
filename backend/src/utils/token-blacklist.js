@@ -12,6 +12,7 @@
 class TokenBlacklist {
     constructor() {
         this.redis = null;
+        this._failClosed = false;
         this.fallbackSet = new Set();
         this.fallbackTimers = new Map();
         this._initRedis();
@@ -47,11 +48,24 @@ class TokenBlacklist {
 
             this.redis.connect().catch((err) => {
                 console.error('[TokenBlacklist] Redis connection failed:', err.message);
-                this.redis = null;
+                if (process.env.NODE_ENV === 'production') {
+                    console.error('[TokenBlacklist] Redis unavailable — FAIL CLOSED');
+                    this._failClosed = true;
+                } else {
+                    console.warn('[TokenBlacklist] Redis unavailable — in-memory fallback (dev only)');
+                    this.redis = null;
+                }
             });
 
             this.redis.on('error', (err) => {
                 console.error('[TokenBlacklist] Redis error:', err.message);
+                if (process.env.NODE_ENV === 'production') {
+                    console.error('[TokenBlacklist] Redis unavailable — FAIL CLOSED');
+                    this._failClosed = true;
+                } else {
+                    console.warn('[TokenBlacklist] Redis unavailable — in-memory fallback (dev only)');
+                    this.redis = null;
+                }
             });
 
             this.redis.on('connect', () => {
@@ -97,15 +111,16 @@ class TokenBlacklist {
      * @returns {boolean}
      */
     async has(token) {
+        if (this._failClosed) return true; // treat all tokens as blacklisted — fail closed
         if (this.redis) {
             try {
                 const exists = await this.redis.exists(`bl:${token}`);
                 return exists === 1;
             } catch {
-                // fall through
+                if (process.env.NODE_ENV === 'production') return true; // fail closed on Redis error
             }
         }
-        return this.fallbackSet.has(token);
+        return this.fallbackSet ? this.fallbackSet.has(token) : false;
     }
 
     /** Number of blacklisted tokens (monitoring). */
