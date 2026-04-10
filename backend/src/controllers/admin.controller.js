@@ -903,6 +903,36 @@ class AdminController {
             ResponseUtil.error(res, 'Failed to reject KYC: ' + error.message);
         }
     };
+
+    getSettings = async (_req, res) => {
+        try {
+            const settings = await this.db('platform_settings').first() || {};
+            return ResponseUtil.success(res, settings, 'Settings retrieved');
+        } catch (error) {
+            return ResponseUtil.error(res, 'Failed to retrieve settings', 500);
+        }
+    };
+
+    updateSettings = async (req, res) => {
+        try {
+            const allowed = ['platformName', 'language', 'commission', 'minPrice', 'maxPrice',
+                'mandatoryVerification', 'rateLimiting', 'admin2fa',
+                'welcomeEmail', 'bookingNotifications'];
+            const data = {};
+            allowed.forEach(k => { if (req.body[k] !== undefined) data[k] = req.body[k]; });
+            data.updated_at = new Date();
+
+            const existing = await this.db('platform_settings').first();
+            if (existing) {
+                await this.db('platform_settings').where({ id: existing.id }).update(data);
+            } else {
+                await this.db('platform_settings').insert(data);
+            }
+            return ResponseUtil.success(res, data, 'Settings saved');
+        } catch (error) {
+            return ResponseUtil.error(res, 'Failed to save settings', 500);
+        }
+    };
 }
 
 module.exports = AdminController;
