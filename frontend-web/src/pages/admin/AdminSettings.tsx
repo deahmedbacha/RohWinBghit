@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
+import { adminApi } from '../../../services/api'
 
 const AdminSettings = () => {
     const [activeSection, setActiveSection] = useState('general')
@@ -17,12 +18,50 @@ const AdminSettings = () => {
         bookingNotifications: true,
     })
 
+    useEffect(() => {
+        adminApi.getSettings()
+            .then((res) => {
+                const s = res.data?.data
+                if (!s) return
+                if (s.platformName !== undefined) setPlatformName(s.platformName)
+                if (s.language !== undefined) setLanguage(s.language)
+                if (s.commission !== undefined) setCommission(s.commission)
+                if (s.minPrice !== undefined) setMinPrice(s.minPrice)
+                if (s.maxPrice !== undefined) setMaxPrice(s.maxPrice)
+                setToggles(prev => ({
+                    ...prev,
+                    ...(s.mandatoryVerification !== undefined && { mandatoryVerification: s.mandatoryVerification }),
+                    ...(s.rateLimiting !== undefined && { rateLimiting: s.rateLimiting }),
+                    ...(s.admin2fa !== undefined && { admin2fa: s.admin2fa }),
+                    ...(s.welcomeEmail !== undefined && { welcomeEmail: s.welcomeEmail }),
+                    ...(s.bookingNotifications !== undefined && { bookingNotifications: s.bookingNotifications }),
+                }))
+            })
+            .catch(() => {})
+    }, [])
+
     const toggle = (key: string) => {
         setToggles(prev => ({ ...prev, [key]: !prev[key] }))
     }
 
-    const handleSave = () => {
-        toast.success('Paramètres enregistrés ✓')
+    const handleSave = async () => {
+        try {
+            await adminApi.updateSettings({
+                platformName,
+                language,
+                commission,
+                minPrice,
+                maxPrice,
+                mandatoryVerification: toggles.mandatoryVerification,
+                rateLimiting: toggles.rateLimiting,
+                admin2fa: toggles.admin2fa,
+                welcomeEmail: toggles.welcomeEmail,
+                bookingNotifications: toggles.bookingNotifications,
+            })
+            toast.success('Paramètres enregistrés ✓')
+        } catch {
+            toast.error('Erreur lors de la sauvegarde')
+        }
     }
 
     const sections = [
