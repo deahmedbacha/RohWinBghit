@@ -37,7 +37,9 @@ const AdminSettings = () => {
                     ...(s.bookingNotifications !== undefined && { bookingNotifications: s.bookingNotifications }),
                 }))
             })
-            .catch(() => {})
+            .catch(() => {
+              toast.error('Impossible de charger les paramètres');
+            })
     }, [])
 
     const toggle = (key: string) => {
