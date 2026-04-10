@@ -52,6 +52,7 @@ const HeatmapService = require('./services/heatmap.service');
 const dbConfig = require('./config/database');
 const ResponseUtil = require('./utils/response.util');
 const { notFoundHandler, globalErrorHandler } = require('./middlewares/error.middleware');
+const { authenticate } = require('./middlewares/auth.middleware');
 
 // ---------------------------------------------
 // Models
@@ -176,11 +177,22 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
-// Static files — served with cross-origin policy so frontend (port 3000) can load images from backend (port 5001)
-app.use('/uploads', (req, res, next) => {
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    next();
-}, express.static(path.join(__dirname, '../uploads')));
+// Static files — public uploads (avatars, chats, audio, vehicles) served cross-origin
+app.use('/uploads/avatars',  express.static(path.join(__dirname, '../uploads/avatars')));
+app.use('/uploads/chats',    express.static(path.join(__dirname, '../uploads/chats')));
+app.use('/uploads/audio',    express.static(path.join(__dirname, '../uploads/audio')));
+app.use('/uploads/vehicles', express.static(path.join(__dirname, '../uploads/vehicles')));
+
+// Sensitive uploads — KYC/CNI/liveness docs require authentication
+app.use(
+    '/uploads/verifications',
+    (_req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        next();
+    },
+    authenticate,
+    express.static(path.join(__dirname, '../uploads/verifications'))
+);
 
 // =============================================
 // Multer Configuration
