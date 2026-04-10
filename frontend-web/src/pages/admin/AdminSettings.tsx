@@ -230,6 +230,13 @@ const AdminSettings = () => {
                                     <ToggleSwitch enabled={toggles.admin2fa} onToggle={() => toggle('admin2fa')} />
                                 </div>
                             </div>
+
+                            <button
+                                onClick={handleSave}
+                                className="px-6 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+                            >
+                                Enregistrer
+                            </button>
                         </div>
                     )}
 
@@ -254,6 +261,13 @@ const AdminSettings = () => {
                                     <ToggleSwitch enabled={toggles.bookingNotifications} onToggle={() => toggle('bookingNotifications')} />
                                 </div>
                             </div>
+
+                            <button
+                                onClick={handleSave}
+                                className="px-6 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"
+                            >
+                                Enregistrer
+                            </button>
                         </div>
                     )}
                 </div>
