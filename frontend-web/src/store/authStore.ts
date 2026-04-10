@@ -1,24 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-
-export interface User {
-  id: string
-  email: string
-  firstName: string
-  lastName: string
-  fullName: string
-  phone: string
-  avatarUrl?: string
-  role: 'passenger' | 'driver' | 'admin'
-  isVerified: boolean
-  verificationStatus?: 'not_started' | 'pending' | 'verified' | 'rejected'
-  identityCardFrontUrl?: string
-  identityCardBackUrl?: string
-  licenseFrontUrl?: string
-  licenseBackUrl?: string
-  bio?: string
-  walletBalance?: number
-}
+import type { User } from '../types'
 
 export interface AuthState {
   user: User | null

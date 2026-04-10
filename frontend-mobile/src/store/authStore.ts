@@ -2,23 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
-
-
-export interface User {
-  id: string
-  email: string
-  firstName: string
-  lastName: string
-  fullName: string
-  phone: string
-  avatarUrl?: string
-  role: 'passenger' | 'driver' | 'admin'
-  isVerified: boolean
-  identityStatus?: 'unverified' | 'pending' | 'verified' | 'rejected'
-  identityRejectionReason?: string | null
-  verificationStatus?: 'pending' | 'approved' | 'rejected'
-  vehicleId?: string
-}
+import type { User } from '../types'
 
 interface AuthState {
   user: User | null
