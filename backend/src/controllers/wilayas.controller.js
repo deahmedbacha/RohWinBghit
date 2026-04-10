@@ -38,16 +38,14 @@ class WilayasController {
         }
     };
 
-    popular = async (req, res) => {
-        try {
-            const wilayas = await this.db('wilayas')
-                .orderBy('code', 'asc')
-                .limit(10);
-
-            ResponseUtil.success(res, wilayas, 'Popular wilayas');
-        } catch (error) {
-            ResponseUtil.error(res, 'Failed to get popular wilayas');
-        }
+    getPopular = async (req, res) => {
+      try {
+        const POPULAR_CODES = [16, 31, 25, 9, 23, 15, 19, 34]; // Alger, Oran, Constantine, Blida, Annaba, Tizi Ouzou, Sétif, Bordj Bou Arréridj
+        const wilayas = await this.db('wilayas').whereIn('code', POPULAR_CODES);
+        return ResponseUtil.success(res, wilayas, 'Popular wilayas retrieved');
+      } catch (error) {
+        return ResponseUtil.error(res, 'Failed to retrieve popular wilayas', 500);
+      }
     };
 
     getByCode = async (req, res) => {

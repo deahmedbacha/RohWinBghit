@@ -17,6 +17,7 @@ const AppNavigator = () => {
     }
 
     // Role-based navigation
+    if (user?.role === 'admin') return <PassengerStack />; // admin uses passenger UI on mobile (explicit)
     if (user?.role === 'driver') {
         return <DriverStack />;
     }

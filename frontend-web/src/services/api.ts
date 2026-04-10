@@ -366,6 +366,10 @@ export const adminApi = {
   getPendingKYC: () => api.get('/admin/kyc/pending'),
   approveKYC: (id: string) => api.patch(`/admin/kyc/${id}/approve`),
   rejectKYC: (id: string, reason: string) => api.patch(`/admin/kyc/${id}/reject`, { reason }),
+
+  // Platform settings
+  getSettings: () => api.get('/admin/settings'),
+  updateSettings: (data: Record<string, unknown>) => api.patch('/admin/settings', data),
 }
 
 export default api

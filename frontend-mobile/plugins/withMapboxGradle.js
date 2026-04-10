@@ -6,8 +6,10 @@ const { withSettingsGradle } = require("@expo/config-plugins");
  */
 
 const MAPBOX_URL = "https://api.mapbox.com/downloads/v2/releases/maven";
-const MAPBOX_TOKEN =
-  "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tcXVlc3RuMTR5ZjJyczJmcHB3NW8xaiJ9.3KHT7u5uJAKbgA8HcyXqNg";
+const MAPBOX_TOKEN = process.env.MAPBOX_DOWNLOADS_TOKEN;
+if (!MAPBOX_TOKEN) {
+  throw new Error('[withMapboxGradle] MAPBOX_DOWNLOADS_TOKEN env var is not set');
+}
 
 const withMapboxSettingsGradle = (config) => {
   return withSettingsGradle(config, (config) => {

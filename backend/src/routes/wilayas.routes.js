@@ -8,7 +8,7 @@ module.exports = (controller) => {
 
     router.get('/', controller.list);
     router.get('/search', controller.search);
-    router.get('/popular', controller.popular);
+    router.get('/popular', controller.getPopular);
     router.get('/:code', controller.getByCode);
 
     return router;

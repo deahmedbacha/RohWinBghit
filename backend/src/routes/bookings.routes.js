@@ -4,10 +4,11 @@
 const { Router } = require('express');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate } = require('../middlewares/auth.middleware');
-const requireVerified = require('../middlewares/verification.middleware');
+const createRequireVerified = require('../middlewares/verification.middleware');
 const { createBookingSchema, updateBookingStatusSchema, cancelBookingSchema } = require('../validators/booking.validator');
 
-module.exports = (controller) => {
+module.exports = (controller, db) => {
+    const requireVerified = createRequireVerified(db);
     const router = Router();
 
     router.post('/', authenticate, requireVerified, validate(createBookingSchema), controller.create);

@@ -9,6 +9,11 @@ export interface User {
   avatarUrl?: string
   role: 'passenger' | 'driver' | 'admin'
   isVerified: boolean
+  identityStatus: 'unverified' | 'pending' | 'verified' | 'rejected'
+  identityRejectionReason?: string | null
+  verificationStatus?: string
+  vehicleId?: string
+  walletBalance?: number
 }
 
 // Wilaya types

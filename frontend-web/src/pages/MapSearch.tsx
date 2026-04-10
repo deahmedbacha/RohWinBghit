@@ -429,34 +429,42 @@ const MapSearch = () => {
       const fgColor = isSelected ? '#ffffff' : (isDark ? '#f8fafc' : '#0f172a');
       const borderColor = isSelected ? brandGreen : (isDark ? '#334155' : '#e2e8f0');
       
-      el.innerHTML = `
-        <div style="
-          background:${bgColor};
-          color:${fgColor};
-          border:1px solid ${borderColor};
-          border-radius:12px;
-          padding:6px 10px;
-          font-size:12px;
-          font-weight:800;
-          font-family: 'Inter', sans-serif;
-          box-shadow:0 4px 12px rgba(0,0,0,0.25);
-          white-space:nowrap;
-          position:relative;
-          transform:${isSelected ? 'scale(1.1)' : 'scale(1)'};
-          transition:all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-        ">
-          ${trip.price_per_seat} DA
-          <div style="
-            position:absolute; bottom:-4px; left:50%;
-            transform:translateX(-50%) rotate(45deg);
-            width:8px; height:8px;
-            background:${bgColor};
-            border-right:1px solid ${borderColor};
-            border-bottom:1px solid ${borderColor};
-            z-index:-1;
-          "></div>
-        </div>
-      `;
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = [
+        `background:${bgColor}`,
+        `color:${fgColor}`,
+        `border:1px solid ${borderColor}`,
+        'border-radius:12px',
+        'padding:6px 10px',
+        'font-size:12px',
+        'font-weight:800',
+        "font-family:'Inter',sans-serif",
+        'box-shadow:0 4px 12px rgba(0,0,0,0.25)',
+        'white-space:nowrap',
+        'position:relative',
+        `transform:${isSelected ? 'scale(1.1)' : 'scale(1)'}`,
+        'transition:all 0.2s cubic-bezier(0.34,1.56,0.64,1)',
+      ].join(';');
+
+      // Safe — uses textContent, no HTML injection possible
+      wrapper.textContent = `${Number(trip.price_per_seat)} DA`;
+
+      const caret = document.createElement('div');
+      caret.style.cssText = [
+        'position:absolute',
+        'bottom:-4px',
+        'left:50%',
+        'transform:translateX(-50%) rotate(45deg)',
+        'width:8px',
+        'height:8px',
+        `background:${bgColor}`,
+        `border-right:1px solid ${borderColor}`,
+        `border-bottom:1px solid ${borderColor}`,
+        'z-index:-1',
+      ].join(';');
+
+      wrapper.appendChild(caret);
+      el.appendChild(wrapper);
       el.addEventListener('click', e => { e.stopPropagation(); setSelectedTrip(trip); });
 
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })

@@ -54,5 +54,9 @@ module.exports = (controller, vehicleMediaController) => {
         router.patch('/documents/:id/review', vehicleMediaController.reviewDocument);
     }
 
+    // Platform settings
+    router.get('/settings', controller.getSettings);
+    router.patch('/settings', controller.updateSettings);
+
     return router;
 };

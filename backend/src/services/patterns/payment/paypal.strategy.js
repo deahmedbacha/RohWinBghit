@@ -2,6 +2,7 @@
  * PayPal Payment Strategy
  * PayPal integration for international payments
  */
+// TODO: migrate to @paypal/paypal-server-sdk (paypal-rest-sdk is deprecated by maintainer)
 
 class PayPalStrategy {
   constructor(config = {}) {
