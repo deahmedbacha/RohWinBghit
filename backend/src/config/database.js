@@ -40,7 +40,9 @@ const config = {
       database: process.env.DB_NAME,
       user: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
-      ssl: { rejectUnauthorized: false }
+      ssl: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
+        ? { rejectUnauthorized: false }  // explicit opt-out for managed DBs (Railway, Render)
+        : { rejectUnauthorized: true }   // default: verify certificates
     },
     pool: {
       min: 2,
