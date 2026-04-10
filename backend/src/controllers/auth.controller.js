@@ -193,8 +193,8 @@ class AuthController {
         try {
             const { phone, firstName, lastName, role } = req.body;
 
-            // 1. Generate OTP (Fixed to 000000 for development/testing)
-            const otpCode = '000000'; // crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+            // 1. Generate OTP
+            const otpCode = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
             const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
             const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 60 minutes
 
@@ -208,10 +208,10 @@ class AuthController {
                 role: effectiveRole,
                 expires_at: expiresAt
             });
-            console.log(`[DEBUG] OTP stored in DB for ${phone} (Hash: ${otpHash})`);
-
             // 3. Send SMS (Simulated)
-            console.log(`[SMS SIMULATION] To: ${phone} | Code: ${otpCode}`);
+            if (process.env.NODE_ENV === 'development') {
+              console.debug(`[DEV] OTP for ${phone}: ${otpCode}`);
+            }
 
             ResponseUtil.success(res, null, 'OTP sent successfully');
         } catch (error) {
@@ -226,9 +226,6 @@ class AuthController {
      */
     verifyOtp = async (req, res) => {
         try {
-            console.log(`\n[DEBUG] --- MANUALLY TRIGGERING VERIFY ---`);
-            console.log(`[DEBUG] Received phone: "${req.body.phone}" | code: "${req.body.code}"`);
-
             const phone = req.body.phone?.toString().trim();
             const code = req.body.code?.toString().trim();
 
@@ -236,35 +233,8 @@ class AuthController {
                 return ResponseUtil.badRequest(res, 'Phone and code are required');
             }
 
-            // TOTAL BYPASS FOR DEVELOPMENT (GATED)
-            // Any code starting with 000 or matches 0000000
-            if (process.env.NODE_ENV !== 'production' && (code === '000000' || code.startsWith('000'))) {
-                console.log(`[DEBUG] BYPASS SUCCESS for phone: ${phone}`);
-                const user = await this.userModel.findByPhone(phone);
-
-                // Try to find if any record exists just to get the role
-                const anyRecord = await this.db('otp_verifications').where({ phone }).first();
-                const role = anyRecord ? anyRecord.role : 'passenger';
-
-                if (user) {
-                    const tokens = JWTUtil.generateTokenPair(user);
-                    return ResponseUtil.success(res, { user: this.userModel.sanitize(user), ...tokens }, 'OTP verified (Bypass)');
-                } else {
-                    const registrationToken = JWTUtil.generateRegistrationToken({ phone, role });
-                    return ResponseUtil.success(res, { needsRegistration: true, phone, role, registrationToken }, 'OTP verified (New User Bypass)');
-                }
-            }
-
             // 1. Hash the incoming code to compare against the stored hash
             const otpHash = crypto.createHash('sha256').update(code).digest('hex');
-            console.log(`[DEBUG] Computed hash for incoming code: ${otpHash}`);
-
-            // Check if ANY otp exists for this phone (debug only)
-            const allForPhone = await this.db('otp_verifications').where({ phone }).select('*');
-            console.log(`[DEBUG] Found ${allForPhone.length} entries for this phone in DB.`);
-            if (allForPhone.length > 0) {
-                console.log(`[DEBUG] First entry hash: ${allForPhone[0].otp_hash}`);
-            }
 
             // 2. Look up OTP entry using computed hash
             const otpEntry = await this.db('otp_verifications')
@@ -272,12 +242,10 @@ class AuthController {
                 .first();
 
             if (!otpEntry) {
-                console.log(`[DEBUG] Mismatch or not found. Checked phone="${phone}" and hash="${otpHash}"`);
                 return ResponseUtil.unauthorized(res, 'Code OTP incorrect. Veuillez vérifier le code reçu.');
             }
 
             if (new Date(otpEntry.expires_at) < new Date()) {
-                console.log(`[DEBUG] OTP expired. Expired at: ${otpEntry.expires_at} | Now: ${new Date().toISOString()}`);
                 return ResponseUtil.unauthorized(res, 'OTP expiré');
             }
 
