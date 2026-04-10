@@ -1,6 +1,12 @@
 /**
+ * CLIENT-SIDE DISPLAY HELPER — for trip publishing UI suggestions only.
+ * Authoritative fare calculation lives in: backend/src/services/fare.service.js
+ * Keep these two files in sync when modifying fare logic.
+ * TODO: expose /api/fare/estimate endpoint and remove this client-side copy.
+ */
+/**
  * Fare Calculation Service for Algeria (Simplified Carpooling Model)
- * 
+ *
  * Logic: (Base + (Km * 5)) / 4 seats + Optional Tip (0-10%)
  */
 
