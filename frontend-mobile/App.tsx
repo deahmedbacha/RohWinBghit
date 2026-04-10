@@ -15,6 +15,7 @@ import { ErrorBoundary } from './src/components/common/ErrorBoundary'
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
 import * as Sentry from '@sentry/react-native'
 import { ThemeProvider, useTheme } from './src/context/ThemeContext'
+import { initI18n } from './src/i18n'
 
 const SENTRY_DSN = ''; // Add your Sentry DSN here for production
 
@@ -55,6 +56,9 @@ function App() {
           'Inter-Bold': require('./assets/fonts/Inter-Bold.ttf'),
         })
         */
+
+        // Initialize i18n before any UI renders
+        await initI18n()
 
         // Initialize auth state
         await initializeAuth()

@@ -25,6 +25,7 @@ module.exports = (controller) => {
     router.post('/forgot-password', validate(forgotPasswordSchema), controller.forgotPassword);
     router.post('/reset-password', validate(resetPasswordSchema), controller.resetPassword);
     router.post('/logout', authenticate, controller.logout);
+    router.post('/sessions/logout-all', authenticate, controller.logoutAllDevices);
 
     // OTP auth routes
     router.post('/send-otp', otpLimiter, validate(sendOtpSchema), controller.sendOtp);

@@ -83,6 +83,7 @@ const RatingsController = require('./controllers/ratings.controller');
 const RidesController = require('./controllers/rides.controller');
 const VerificationController = require('./controllers/verification.controller');
 const VehicleMediaController = require('./controllers/vehicle-media.controller');
+const SupportController = require('./controllers/support.controller');
 
 // ---------------------------------------------
 // Route Factories
@@ -103,6 +104,7 @@ const ratingsRoutes = require('./routes/ratings.routes');
 const ridesRoutes = require('./routes/rides.routes');
 const verificationRoutes = require('./routes/verification.routes');
 const vehicleMediaRoutes = require('./routes/vehicle-media.routes');
+const supportRoutes = require('./routes/support.routes');
 
 // =============================================
 // App Setup
@@ -248,6 +250,7 @@ const ratingsController = new RatingsController(deps);
 const ridesController = new RidesController(deps);
 const verificationController = new VerificationController(deps);
 const vehicleMediaController = new VehicleMediaController(deps);
+const supportController = new SupportController(deps);
 
 // =============================================
 // Routes
@@ -285,6 +288,7 @@ app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));
 app.use(`${apiPrefix}/ratings`, ratingsRoutes(ratingsController));
 app.use(`${apiPrefix}/rides`, ridesRoutes(ridesController));
 app.use(`${apiPrefix}/verification`, verificationRoutes(verificationController, { upload }));
+app.use(`${apiPrefix}/support`, supportRoutes(supportController));
 
 // Error handling
 app.use(notFoundHandler);

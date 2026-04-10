@@ -8,6 +8,20 @@ import TicketScreen from '../screens/passenger/TicketScreen';
 import CreateTripRequestScreen from '../screens/passenger/CreateTripRequestScreen';
 import VerificationStack from './VerificationStack';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
+import TripsScreen from '../screens/passenger/TripsScreen';
+
+// Profile sub-screens
+import EditProfileScreen from '../screens/passenger/profile/EditProfileScreen';
+import PaymentMethodsScreen from '../screens/passenger/profile/PaymentMethodsScreen';
+import AddCardScreen from '../screens/passenger/profile/AddCardScreen';
+import WalletRechargeScreen from '../screens/passenger/profile/WalletRechargeScreen';
+import SecurityPhoneScreen from '../screens/passenger/profile/SecurityPhoneScreen';
+import ChangePhoneOtpScreen from '../screens/passenger/profile/ChangePhoneOtpScreen';
+import LanguageSelectScreen from '../screens/passenger/profile/LanguageSelectScreen';
+import HelpCenterScreen from '../screens/passenger/profile/HelpCenterScreen';
+import ContactSupportScreen from '../screens/passenger/profile/ContactSupportScreen';
+import TermsLegalScreen from '../screens/passenger/profile/TermsLegalScreen';
+import ReferralScreen from '../screens/passenger/profile/ReferralScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -22,6 +36,33 @@ const PassengerStack = () => {
             <Stack.Screen name="CreateTripRequest" component={CreateTripRequestScreen} />
             <Stack.Screen name="Verification" component={VerificationStack} />
             <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
+
+            {/* Profile: activity */}
+            <Stack.Screen
+                name="MyBookings"
+                component={TripsScreen}
+                initialParams={{ initialTab: 'upcoming' }}
+            />
+            <Stack.Screen
+                name="TripHistory"
+                component={TripsScreen}
+                initialParams={{ initialTab: 'past' }}
+            />
+
+            {/* Profile: account & preferences */}
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+            <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
+            <Stack.Screen name="AddCard" component={AddCardScreen} />
+            <Stack.Screen name="WalletRecharge" component={WalletRechargeScreen} />
+            <Stack.Screen name="SecurityPhone" component={SecurityPhoneScreen} />
+            <Stack.Screen name="ChangePhoneOtp" component={ChangePhoneOtpScreen} />
+            <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />
+            <Stack.Screen name="Referral" component={ReferralScreen} />
+
+            {/* Profile: support & legal */}
+            <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+            <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+            <Stack.Screen name="TermsLegal" component={TermsLegalScreen} />
         </Stack.Navigator>
     );
 };
