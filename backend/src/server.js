@@ -131,7 +131,7 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-            "frame-ancestors": ["'self'", "*"], // Allow iframe embedding in admin panel
+            "frame-ancestors": ["'none'"],
         },
     },
 }));
@@ -168,14 +168,26 @@ app.use(compression());
 // Logging
 app.use(morgan(isProduction ? 'combined' : 'dev'));
 
-// Rate limiting
+// General API limiter (applies to ALL /api routes, no exceptions)
 const limiter = rateLimit({
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
     max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
+    standardHeaders: true,
+    legacyHeaders: false,
     message: { success: false, message: 'Too many requests, please try again later.' },
-    skip: (req) => req.originalUrl.includes('/api/chats') || req.originalUrl.includes('/api/bookings'),
 });
 app.use('/api/', limiter);
+
+// Stricter limiter for write-heavy endpoints
+const writeLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many requests, please slow down.' },
+});
+app.use('/api/bookings', writeLimiter);
+app.use('/api/chats', writeLimiter);
 
 // Static files — public uploads (avatars, chats, audio, vehicles) served cross-origin
 app.use('/uploads/avatars',  express.static(path.join(__dirname, '../uploads/avatars')));
