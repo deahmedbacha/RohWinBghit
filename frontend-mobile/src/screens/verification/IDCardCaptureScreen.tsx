@@ -15,7 +15,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { Typography, Button, Card } from '../../components/index';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import * as ImageManipulator from 'expo-image-manipulator';
+// NOTE: expo-image-manipulator@55 is incompatible with expo SDK 54.
+// We skip the resize step — ML Kit handles low-quality frames fine.
 // ML Kit is a native module — unavailable in Expo Go.
 // We lazy-load it so the app degrades to manual capture instead of crashing.
 let mlkitScan: ((uri: string) => Promise<any[]>) | null = null;
@@ -42,55 +43,153 @@ interface ParsedCardData {
 }
 
 // ─── MRZ / CIN Detection Helpers ──────────────────────────────
-const MRZ_LINE_RE = /^[A-Z0-9<]{30}$/;
+// Flexible MRZ: 20-36 alphanumeric+chevron chars (tolerates OCR noise)
+const MRZ_LINE_RE = /^[A-Z0-9O<]{20,36}$/;
+// Also match MRZ-like lines with minor OCR errors (spaces, lowercase)
+const MRZ_FUZZY_RE = /[A-Z0-9O<]{15,}/i;
 const CIN_NUMBER_RE = /\b\d{9}\b/;
-const KEYWORDS_LATIN = ['REPUBLIQUE', 'ALGERIENNE', 'CARTE NATIONALE', 'IDENTITE', 'DEMOCRATIQUE'];
-const KEYWORDS_ARABIC = ['بطاقة', 'التعريف', 'الوطنية', 'الجمهورية', 'الجزائرية'];
+// Also match 8-10 digit sequences (OCR might add/miss a digit)
+const CIN_NUMBER_FUZZY_RE = /\b\d{8,10}\b/;
+
+// Comprehensive French keywords found on Algerian CIN
+const KEYWORDS_LATIN = [
+    'REPUBLIQUE', 'ALGERIENNE', 'DEMOCRATIQUE', 'POPULAIRE',
+    'CARTE', 'NATIONALE', 'IDENTITE',
+    'NOM', 'PRENOM', 'PRENOMS', 'NEE', 'LE',
+    'DATE', 'NAISSANCE', 'LIEU',
+    'SEXE', 'MASCULIN', 'FEMININ',
+    'DELIVRE', 'WILAYA', 'DAIRA', 'COMMUNE',
+    'VALIDITE', 'EXPIRATION',
+    'IDZZA', 'IDDZA', 'DZA',  // MRZ country codes
+];
+
+// Arabic keywords found on Algerian CIN
+const KEYWORDS_ARABIC = [
+    'بطاقة', 'التعريف', 'الوطنية',             // carte d'identité nationale
+    'الجمهورية', 'الجزائرية', 'الديمقراطية', 'الشعبية', // RADP
+    'اللقب', 'الاسم',                          // nom, prénom
+    'تاريخ', 'الميلاد', 'مكان',                  // date, naissance, lieu
+    'الجنس', 'ذكر', 'أنثى',                      // sexe
+    'ولاية', 'دائرة', 'بلدية',                    // wilaya, daïra, commune
+    'صالحة', 'إلى',                              // validité
+];
+
+// Date patterns: DD/MM/YYYY, DD.MM.YYYY, DD-MM-YYYY
+const DATE_RE = /\b\d{2}[.\/-]\d{2}[.\/-]\d{4}\b/;
 
 function detectCIN(fullText: string): { detected: boolean; confidence: number } {
-    const lines = fullText.split('\n').map(l => l.trim().replace(/\s/g, ''));
+    const rawLines = fullText.split('\n');
+    // Stripped lines for MRZ detection (no spaces)
+    const strippedLines = rawLines.map(l => l.trim().replace(/\s/g, ''));
     let score = 0;
 
-    // Check MRZ lines (strongest signal)
-    const mrzLines = lines.filter(l => MRZ_LINE_RE.test(l));
-    if (mrzLines.length >= 2) score += 3;
-    else if (mrzLines.length === 1) score += 1.5;
+    // ── 1. MRZ detection (strongest signal — unique to ID documents) ──
+    const strictMRZ = strippedLines.filter(l => MRZ_LINE_RE.test(l));
+    const fuzzyMRZ = strippedLines.filter(l => MRZ_FUZZY_RE.test(l) && l.includes('<'));
+    if (strictMRZ.length >= 2) score += 4;       // Two clean MRZ lines = almost certain
+    else if (strictMRZ.length === 1) score += 2.5;
+    else if (fuzzyMRZ.length >= 2) score += 2;   // Noisy but chevrons present
+    else if (fuzzyMRZ.length === 1) score += 1;
 
-    // Check Latin keywords
+    // ── 2. French keywords (printed on every Algerian CIN) ──
     const upperText = fullText.toUpperCase();
     const latinHits = KEYWORDS_LATIN.filter(kw => upperText.includes(kw)).length;
-    if (latinHits >= 2) score += 2;
-    else if (latinHits === 1) score += 1;
+    if (latinHits >= 4) score += 3;       // Very strong: 4+ keywords
+    else if (latinHits >= 2) score += 2;
+    else if (latinHits === 1) score += 0.5;
 
-    // Check Arabic keywords
+    // ── 3. Arabic keywords ──
     const arabicHits = KEYWORDS_ARABIC.filter(kw => fullText.includes(kw)).length;
-    if (arabicHits >= 2) score += 2;
+    if (arabicHits >= 3) score += 3;
+    else if (arabicHits >= 2) score += 2;
     else if (arabicHits === 1) score += 1;
 
-    // Check 9-digit CIN number
-    if (CIN_NUMBER_RE.test(fullText)) score += 1.5;
+    // ── 4. CIN number (9-digit national ID number) ──
+    if (CIN_NUMBER_RE.test(fullText)) score += 2;
+    else if (CIN_NUMBER_FUZZY_RE.test(fullText)) score += 1;  // Close match
 
-    // Normalize to 0-1 confidence
-    const confidence = Math.min(score / 5, 1);
-    return { detected: confidence >= 0.4, confidence };
+    // ── 5. Date patterns (DOB, expiry — always present on CIN) ──
+    const dates = fullText.match(new RegExp(DATE_RE.source, 'g'));
+    if (dates && dates.length >= 2) score += 1.5;  // DOB + expiry
+    else if (dates && dates.length === 1) score += 0.5;
+
+    // ── 6. DZA country code (appears in MRZ and sometimes printed) ──
+    if (upperText.includes('DZA') || upperText.includes('IDZZA')) score += 1;
+
+    // Normalize: max possible ~14, threshold at 3/10 = 0.3
+    const confidence = Math.min(score / 10, 1);
+    const detected = confidence >= 0.30; // Lower threshold — we need 2 consecutive hits anyway
+
+    if (score > 0) {
+        console.log(`[CIN] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} MRZ=${strictMRZ.length}/${fuzzyMRZ.length} latin=${latinHits} arabic=${arabicHits} dates=${dates?.length || 0}`);
+    }
+
+    return { detected, confidence };
+}
+
+// Verso (back) of Algerian CIN has different content: address, barcode, QR, etc.
+function detectVerso(fullText: string): { detected: boolean; confidence: number } {
+    const upperText = fullText.toUpperCase();
+    let score = 0;
+
+    // Back-side specific French keywords
+    const backKeywords = ['ADRESSE', 'DOMICILE', 'WILAYA', 'DAIRA', 'COMMUNE', 'DELIVRE', 'VALIDITE', 'EXPIRATION'];
+    const backHits = backKeywords.filter(kw => upperText.includes(kw)).length;
+    if (backHits >= 3) score += 4;
+    else if (backHits >= 2) score += 3;
+    else if (backHits === 1) score += 1.5;
+
+    // Back-side Arabic keywords
+    const backArabic = ['العنوان', 'السكن', 'ولاية', 'دائرة', 'بلدية', 'صالحة', 'إلى', 'صادرة'];
+    const arabicHits = backArabic.filter(kw => fullText.includes(kw)).length;
+    if (arabicHits >= 3) score += 3;
+    else if (arabicHits >= 2) score += 2;
+    else if (arabicHits === 1) score += 1;
+
+    // Same CIN number / date patterns also appear on back
+    if (CIN_NUMBER_RE.test(fullText) || CIN_NUMBER_FUZZY_RE.test(fullText)) score += 1.5;
+    const dates = fullText.match(new RegExp(DATE_RE.source, 'g'));
+    if (dates && dates.length >= 1) score += 1;
+
+    // MRZ can also appear on the back
+    const strippedLines = fullText.split('\n').map(l => l.trim().replace(/\s/g, ''));
+    const mrzLike = strippedLines.filter(l => MRZ_LINE_RE.test(l) || (MRZ_FUZZY_RE.test(l) && l.includes('<')));
+    if (mrzLike.length >= 1) score += 2;
+
+    // Also accept if the front-side detection passes (card might be angled showing both sides)
+    const frontResult = detectCIN(fullText);
+    if (frontResult.detected) score += 2;
+
+    // Any substantial text on the back is still an ID card
+    if (fullText.length > 80) score += 0.5;
+
+    const confidence = Math.min(score / 8, 1);
+    const detected = confidence >= 0.25; // Lower threshold for verso — it has less distinctive text
+
+    if (score > 0) {
+        console.log(`[VERSO] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} backHits=${backHits} arabic=${arabicHits} mrz=${mrzLike.length}`);
+    }
+
+    return { detected, confidence };
 }
 
 function parseMRZ(fullText: string): ParsedCardData {
-    const lines = fullText.split('\n').map(l => l.trim().replace(/\s/g, ''));
-    const mrzLines = lines.filter(l => MRZ_LINE_RE.test(l));
+    const strippedLines = fullText.split('\n').map(l => l.trim().replace(/\s/g, ''));
+    const rawLines = fullText.split('\n').map(l => l.trim());
+    const mrzLines = strippedLines.filter(l => MRZ_LINE_RE.test(l));
     const data: ParsedCardData = {};
 
-    // Try to extract 9-digit ID
+    // ── Extract 9-digit CIN number ──
     const idMatch = fullText.match(CIN_NUMBER_RE);
     if (idMatch) data.card_number = idMatch[0];
 
+    // ── Strategy 1: Parse MRZ lines (if available) ──
     if (mrzLines.length >= 2) {
-        // Algerian CIN MRZ: Line 1 = ID type + country + name, Line 2 = doc number + DOB + expiry
         const line1 = mrzLines[0];
         const line2 = mrzLines[1];
 
         // Line 1: ID[country]<<[SURNAME]<<[GIVEN]<<<...
-        const nameSection = line1.substring(5); // skip IDZZA or similar
+        const nameSection = line1.substring(5);
         const nameParts = nameSection.split('<<').filter(Boolean);
         if (nameParts.length >= 1) {
             data.card_last_name = nameParts[0].replace(/</g, ' ').trim();
@@ -101,21 +200,61 @@ function parseMRZ(fullText: string): ParsedCardData {
 
         // Line 2: [doc_number][check]DZA[DOB][check][sex][expiry][check]...
         if (line2.length >= 20) {
-            const dobStr = line2.substring(13, 19); // YYMMDD
-            const expiryStr = line2.substring(21, 27); // YYMMDD
+            const dobStr = line2.substring(13, 19);
+            const expiryStr = line2.substring(21, 27);
             if (/^\d{6}$/.test(dobStr)) {
                 data.card_dob = `${dobStr.substring(0, 2)}/${dobStr.substring(2, 4)}/${dobStr.substring(4, 6)}`;
             }
             if (/^\d{6}$/.test(expiryStr)) {
                 data.card_expiry = `${expiryStr.substring(0, 2)}/${expiryStr.substring(2, 4)}/${expiryStr.substring(4, 6)}`;
             }
-            // Doc number is typically first 9 chars
             if (!data.card_number) {
                 data.card_number = line2.substring(0, 9).replace(/</g, '');
             }
         }
     }
 
+    // ── Strategy 2: Parse human-readable fields (ML Kit reads these better than MRZ) ──
+    for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i];
+        const upper = line.toUpperCase();
+
+        // "NOM: LASTNAME" or "NOM LASTNAME" or line after "NOM"
+        if (!data.card_last_name && (upper.includes('NOM') || line.includes('اللقب'))) {
+            const afterColon = line.split(/[:;]/)[1]?.trim();
+            if (afterColon && afterColon.length >= 2) {
+                data.card_last_name = afterColon;
+            } else if (i + 1 < rawLines.length && rawLines[i + 1].length >= 2) {
+                data.card_last_name = rawLines[i + 1].trim();
+            }
+        }
+
+        // "PRENOM: FIRSTNAME"
+        if (!data.card_first_name && (upper.includes('PRENOM') || line.includes('الاسم'))) {
+            const afterColon = line.split(/[:;]/)[1]?.trim();
+            if (afterColon && afterColon.length >= 2) {
+                data.card_first_name = afterColon;
+            } else if (i + 1 < rawLines.length && rawLines[i + 1].length >= 2) {
+                data.card_first_name = rawLines[i + 1].trim();
+            }
+        }
+
+        // Extract dates from visible text
+        const dateMatch = line.match(/\d{2}[.\/-]\d{2}[.\/-]\d{4}/);
+        if (dateMatch) {
+            if (!data.card_dob && (upper.includes('NAISSANCE') || upper.includes('NEE') || line.includes('الميلاد'))) {
+                data.card_dob = dateMatch[0];
+            } else if (!data.card_expiry && (upper.includes('VALID') || upper.includes('EXPIR') || line.includes('صالحة'))) {
+                data.card_expiry = dateMatch[0];
+            } else if (!data.card_dob) {
+                data.card_dob = dateMatch[0]; // First date = likely DOB
+            } else if (!data.card_expiry) {
+                data.card_expiry = dateMatch[0]; // Second date = likely expiry
+            }
+        }
+    }
+
+    console.log('[CIN Parse]', JSON.stringify(data));
     return data;
 }
 
@@ -194,6 +333,7 @@ export const IDCardCaptureScreen = () => {
     const cameraRef = useRef<CameraView>(null);
     const isMountedRef = useRef(true);
     const isProcessingRef = useRef(false);
+    const capturedRef = useRef(false); // hard stop flag — once true, scan loop dies
     const confirmCountRef = useRef(0); // require 2 consecutive detections before capture
 
     // ── Animations ──
@@ -235,11 +375,16 @@ export const IDCardCaptureScreen = () => {
             if (isMountedRef.current && detectionStatus === 'scanning') {
                 setShowFallback(true);
             }
-        }, 45000);
+        }, 15000); // Show manual button after 15s if auto-detect fails
         return () => clearTimeout(timer);
     }, [step, detectionStatus]);
 
-    // ── Main scan loop (600ms) — only runs when ML Kit is available ──
+    // Reset capturedRef when step changes (e.g. moving from front → back)
+    useEffect(() => {
+        capturedRef.current = false;
+    }, [step]);
+
+    // ── Main scan loop (800ms) — only runs when ML Kit is available ──
     useEffect(() => {
         if (!ML_KIT_AVAILABLE) return; // no native module → manual capture only
         if (detectionStatus === 'captured' || detectionStatus === 'transitioning' || isUploading) return;
@@ -247,33 +392,34 @@ export const IDCardCaptureScreen = () => {
         let active = true;
 
         const scanFrame = async () => {
+            // Hard stop: if we already captured, never scan again
+            if (capturedRef.current) return;
             if (!active || isProcessingRef.current || !cameraRef.current || !isMountedRef.current) return;
-            if (detectionStatus === 'captured' || detectionStatus === 'transitioning') return;
 
             isProcessingRef.current = true;
             try {
+                // Take a medium-quality photo for ML Kit OCR
+                // (0.4 = readable text, fast enough for 800ms loop)
+                // NOTE: expo-image-manipulator@55 is incompatible with SDK 54,
+                // so we control size via quality only — no resize step.
                 const photo = await cameraRef.current.takePictureAsync({
-                    quality: 0.3,
+                    quality: 0.4,
                     skipProcessing: true,
                 });
-                if (!photo || !active || !isMountedRef.current) return;
+                if (!photo || !active || !isMountedRef.current || capturedRef.current) return;
 
-                // Resize for fast ML Kit processing
-                const resized = await ImageManipulator.manipulateAsync(
-                    photo.uri,
-                    [{ resize: { width: 640 } }],
-                    { compress: 0.4, format: ImageManipulator.SaveFormat.JPEG }
-                );
-
-                // Run ML Kit text recognition on-device
-                const results = await mlkitScan!(resized.uri);
-                if (!active || !isMountedRef.current) return;
+                // Run ML Kit text recognition directly on the photo
+                const results = await mlkitScan!(photo.uri);
+                if (!active || !isMountedRef.current || capturedRef.current) return;
 
                 // Combine all recognized text
                 const fullText = results.map((block: any) => block.text || '').join('\n');
                 console.log(`[MLKit] Recognized ${fullText.length} chars`);
 
-                const { detected, confidence } = detectCIN(fullText);
+                // Use front detector for recto, verso detector for back
+                const { detected, confidence } = step === 'front'
+                    ? detectCIN(fullText)
+                    : detectVerso(fullText);
 
                 if (detected) {
                     confirmCountRef.current += 1;
@@ -282,6 +428,10 @@ export const IDCardCaptureScreen = () => {
 
                     // Require 2 consecutive positive detections to auto-capture
                     if (confirmCountRef.current >= 2) {
+                        // ── HARD STOP: set capturedRef immediately so no more scans fire ──
+                        capturedRef.current = true;
+                        active = false;
+
                         console.log(`[MLKit] Auto-capture! confidence=${confidence.toFixed(2)}`);
                         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                         setDetectionStatus('captured');
@@ -292,7 +442,7 @@ export const IDCardCaptureScreen = () => {
                             setParsedData(prev => ({ ...prev, ...card }));
                         }
 
-                        // Take a high-quality capture for upload
+                        // Take a HIGH-quality final capture for upload
                         const finalPhoto = await cameraRef.current!.takePictureAsync({
                             quality: 0.9,
                             skipProcessing: false,
@@ -312,6 +462,7 @@ export const IDCardCaptureScreen = () => {
                                                 setDetectionStatus('scanning');
                                                 setStatusText('Placez le VERSO de votre CIN dans le cadre');
                                                 confirmCountRef.current = 0;
+                                                // capturedRef will be reset by the step useEffect
                                             }
                                         }, 2500);
                                     }
@@ -330,7 +481,7 @@ export const IDCardCaptureScreen = () => {
                     }
                 } else {
                     confirmCountRef.current = 0;
-                    if (detectionStatus !== 'captured' && detectionStatus !== 'transitioning') {
+                    if (!capturedRef.current && detectionStatus !== 'captured' && detectionStatus !== 'transitioning') {
                         setDetectionStatus('scanning');
                         setStatusText(step === 'front'
                             ? 'Placez le RECTO de votre CIN dans le cadre'
@@ -345,13 +496,14 @@ export const IDCardCaptureScreen = () => {
             }
         };
 
-        const interval = setInterval(scanFrame, 600);
-        // Kick off one immediately
-        setTimeout(scanFrame, 300);
+        const interval = setInterval(scanFrame, 800);
+        // Kick off one after a short delay
+        const kickoff = setTimeout(scanFrame, 500);
 
         return () => {
             active = false;
             clearInterval(interval);
+            clearTimeout(kickoff);
         };
     }, [step, detectionStatus, isUploading, frontUri]);
 
@@ -402,6 +554,8 @@ export const IDCardCaptureScreen = () => {
     // ── Manual fallback capture ──
     const manualCapture = useCallback(async () => {
         if (!cameraRef.current) return;
+        // Stop ML Kit scan loop immediately to prevent race condition
+        capturedRef.current = true;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         try {
             const photo = await cameraRef.current.takePictureAsync({ quality: 0.9 });
