@@ -1,16 +1,18 @@
 const ResponseUtil = require('../utils/response.util');
 
 const createRequireVerified = (db) => async (req, res, next) => {
+  // Guard: authenticate middleware must run before this
+  if (!req.user?.userId) {
+    return ResponseUtil.error(res, 'Authentication required.', 401);
+  }
   try {
     const user = await db('users')
       .where({ id: req.user.userId })
       .first('identity_status');
 
     if (!user || user.identity_status !== 'verified') {
-      return res.status(403).json({
-        success: false,
+      return ResponseUtil.error(res, 'Identity verification required.', 403, {
         code: 'IDENTITY_NOT_VERIFIED',
-        message: 'Identity verification required.',
         identityStatus: user ? user.identity_status : 'unverified',
       });
     }
