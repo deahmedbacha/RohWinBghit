@@ -294,8 +294,8 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 // Mount routes
 app.use(`${apiPrefix}/auth`, authRoutes(authController));
-app.use(`${apiPrefix}/trips`, tripsRoutes(tripsController));
-app.use(`${apiPrefix}/bookings`, bookingsRoutes(bookingsController));
+app.use(`${apiPrefix}/trips`, tripsRoutes(tripsController, db));
+app.use(`${apiPrefix}/bookings`, bookingsRoutes(bookingsController, db));
 app.use(`${apiPrefix}/vehicles`, vehiclesRoutes(vehiclesController, { upload }));
 app.use(`${apiPrefix}/vehicles`, vehicleMediaRoutes(vehicleMediaController, { upload }));
 app.use(`${apiPrefix}/reviews`, reviewsRoutes(reviewsController));
