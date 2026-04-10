@@ -1,14 +1,26 @@
 /**
  * Users Controller
  */
+const crypto = require('crypto');
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const NotificationService = require('../services/notification.service');
+const JWTUtil = require('../utils/jwt.util');
+const { computeMembership } = require('../utils/membership.util');
+const redis = require('../config/redis');
 
 const PROFILE_UPDATE_FIELDS = [
     'first_name', 'last_name', 'phone', 'date_of_birth', 'gender', 'role',
-    'wilaya_code', 'city', 'has_car', 'has_license_two_years'
+    'wilaya_code', 'city', 'bio', 'has_car', 'has_license_two_years'
 ];
+
+async function ensureWallet(db, userId) {
+    let wallet = await db('wallets').where({ user_id: userId }).first();
+    if (!wallet) {
+        [wallet] = await db('wallets').insert({ user_id: userId }).returning('*');
+    }
+    return wallet;
+}
 
 class UsersController {
     constructor({ db, userModel }) {
@@ -23,6 +35,8 @@ class UsersController {
             if (req.body.firstName !== undefined) mapped.first_name = req.body.firstName;
             if (req.body.lastName !== undefined) mapped.last_name = req.body.lastName;
             if (req.body.phone !== undefined) mapped.phone = req.body.phone;
+            if (req.body.bio !== undefined) mapped.bio = req.body.bio;
+            if (req.body.city !== undefined) mapped.city = req.body.city;
             if (req.body.dateOfBirth !== undefined) {
                 const dob = req.body.dateOfBirth;
                 // Si le format est DD/MM/YYYY, on convertit en YYYY-MM-DD
@@ -196,6 +210,267 @@ class UsersController {
         } catch (error) {
             console.error('Upload passenger docs error:', error);
             ResponseUtil.error(res, 'Failed to upload documents: ' + error.message);
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // GET /users/me — full profile + derived stats + wallet summary
+    // ─────────────────────────────────────────────────────────────────
+    getMe = async (req, res) => {
+        try {
+            const userId = req.user.userId;
+            const user = await this.userModel.findById(userId);
+            if (!user) return ResponseUtil.notFound(res, 'User not found');
+
+            const stats = await this._buildProfileStats(userId);
+            const wallet = await ensureWallet(this.db, userId);
+
+            ResponseUtil.success(res, {
+                user: {
+                    ...user,
+                    ...stats,
+                    wallet: {
+                        balance: parseFloat(wallet.balance),
+                        currency: wallet.currency,
+                    },
+                },
+            }, 'Profile retrieved');
+        } catch (error) {
+            console.error('getMe error:', error);
+            ResponseUtil.error(res, 'Failed to fetch profile');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // GET /users/profile/stats — derived fields only
+    // ─────────────────────────────────────────────────────────────────
+    getProfileStats = async (req, res) => {
+        try {
+            const stats = await this._buildProfileStats(req.user.userId);
+            ResponseUtil.success(res, stats, 'Profile stats retrieved');
+        } catch (error) {
+            console.error('getProfileStats error:', error);
+            ResponseUtil.error(res, 'Failed to fetch profile stats');
+        }
+    };
+
+    _buildProfileStats = async (userId) => {
+        // Count completed bookings (passenger) and completed rides (driver)
+        const [{ count: completedBookings }] = await this.db('bookings')
+            .where({ passenger_id: userId, status: 'completed' })
+            .count('* as count');
+
+        const [{ count: completedRides }] = await this.db('bookings')
+            .join('trips', 'bookings.trip_id', 'trips.id')
+            .where('trips.driver_id', userId)
+            .where('bookings.status', 'completed')
+            .count('* as count');
+
+        // Ratings received
+        const ratingAgg = await this.db('reviews')
+            .where({ reviewee_id: userId })
+            .select(
+                this.db.raw('COALESCE(AVG(rating), 0) as avg'),
+                this.db.raw('COUNT(*) as count'),
+            )
+            .first();
+
+        const completedForMembership = parseInt(completedBookings) + parseInt(completedRides);
+        const membership = computeMembership(completedForMembership);
+
+        // Identity verification status
+        const identityRow = await this.db('users')
+            .where({ id: userId })
+            .first('identity_status', 'verification_status');
+        const identityStatus = identityRow?.identity_status || identityRow?.verification_status || null;
+
+        return {
+            ratingAvg: parseFloat(parseFloat(ratingAgg.avg).toFixed(2)),
+            ratingCount: parseInt(ratingAgg.count),
+            completedBookingsCount: parseInt(completedBookings),
+            completedRidesCount: parseInt(completedRides),
+            membershipLevel: membership.level,
+            nextLevel: membership.next,
+            tripsToNext: membership.tripsToNext,
+            membershipProgress: membership.progress,
+            hasVerifiedIdentity: identityStatus === 'verified',
+            identityStatus,
+        };
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // PUT /users/preferences — notifications / language / theme
+    // ─────────────────────────────────────────────────────────────────
+    updatePreferences = async (req, res) => {
+        try {
+            const { notificationsEnabled, language, theme } = req.body;
+            const updates = {};
+            if (notificationsEnabled !== undefined) updates.notifications_enabled = !!notificationsEnabled;
+            if (language !== undefined) updates.language = language;
+            if (theme !== undefined) updates.theme = theme;
+
+            if (Object.keys(updates).length === 0) {
+                return ResponseUtil.badRequest(res, 'No preference provided');
+            }
+
+            updates.updated_at = new Date();
+            await this.db('users').where({ id: req.user.userId }).update(updates);
+
+            const user = await this.userModel.findById(req.user.userId);
+            ResponseUtil.success(res, { user }, 'Preferences updated');
+        } catch (error) {
+            console.error('updatePreferences error:', error);
+            ResponseUtil.error(res, 'Failed to update preferences');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // POST /users/phone/request-change — sends OTP to new phone
+    // ─────────────────────────────────────────────────────────────────
+    requestPhoneChange = async (req, res) => {
+        try {
+            const { newPhone } = req.body;
+
+            const taken = await this.db('users').where({ phone: newPhone }).first();
+            if (taken && taken.id !== req.user.userId) {
+                return ResponseUtil.conflict(res, 'This phone number is already in use');
+            }
+
+            const otpCode = '000000';
+            const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
+            const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+            await this.db('otp_verifications').where({ phone: newPhone }).del();
+            await this.db('otp_verifications').insert({
+                phone: newPhone,
+                otp_hash: otpHash,
+                role: req.user.role || 'passenger',
+                expires_at: expiresAt,
+            });
+
+            console.log(`[SMS SIMULATION] Phone change → ${newPhone} | Code: ${otpCode}`);
+            ResponseUtil.success(res, { expiresAt }, 'OTP sent to new phone');
+        } catch (error) {
+            console.error('requestPhoneChange error:', error);
+            ResponseUtil.error(res, 'Failed to send OTP');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // POST /users/phone/confirm-change — validates OTP and updates phone
+    // ─────────────────────────────────────────────────────────────────
+    confirmPhoneChange = async (req, res) => {
+        try {
+            const { newPhone, otp } = req.body;
+
+            const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+            const entry = await this.db('otp_verifications')
+                .where({ phone: newPhone, otp_hash: otpHash })
+                .first();
+
+            const bypass = process.env.NODE_ENV !== 'production' && otp.startsWith('000');
+            if (!entry && !bypass) {
+                return ResponseUtil.unauthorized(res, 'Invalid OTP');
+            }
+            if (entry && new Date(entry.expires_at) < new Date()) {
+                return ResponseUtil.unauthorized(res, 'OTP expired');
+            }
+
+            const taken = await this.db('users').where({ phone: newPhone }).first();
+            if (taken && taken.id !== req.user.userId) {
+                return ResponseUtil.conflict(res, 'This phone number is already in use');
+            }
+
+            await this.db('users')
+                .where({ id: req.user.userId })
+                .update({ phone: newPhone, updated_at: new Date() });
+
+            if (entry) await this.db('otp_verifications').where({ id: entry.id }).del();
+
+            const user = await this.userModel.findById(req.user.userId);
+            ResponseUtil.success(res, { user }, 'Phone number updated');
+        } catch (error) {
+            console.error('confirmPhoneChange error:', error);
+            ResponseUtil.error(res, 'Failed to update phone');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // POST /auth/sessions/logout-all — invalidate all JWTs for user
+    // ─────────────────────────────────────────────────────────────────
+    logoutAllDevices = async (req, res) => {
+        try {
+            const userId = req.user.userId;
+            const now = new Date();
+
+            await this.db('users')
+                .where({ id: userId })
+                .update({ last_logout_all_at: now, updated_at: now });
+
+            // Bust the logout-all cache immediately
+            try {
+                await redis.del(`user:logout_all:${userId}`);
+            } catch (e) { /* best-effort */ }
+
+            // Also blacklist the caller's current token so the request's
+            // next call (on the same token) is rejected without waiting
+            // for the middleware's cache to expire.
+            if (req.token) {
+                try { await JWTUtil.blacklist(req.token); } catch (e) { /* ignore */ }
+            }
+
+            ResponseUtil.success(res, { loggedOutAt: now }, 'All sessions terminated');
+        } catch (error) {
+            console.error('logoutAllDevices error:', error);
+            ResponseUtil.error(res, 'Failed to log out all devices');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
+    // GET /users/referral — referral code + total rewards earned
+    // ─────────────────────────────────────────────────────────────────
+    getReferralInfo = async (req, res) => {
+        try {
+            const userId = req.user.userId;
+
+            const user = await this.db('users')
+                .where({ id: userId })
+                .first('referral_code');
+
+            const wallet = await ensureWallet(this.db, userId);
+
+            const rewardsAgg = await this.db('wallet_transactions')
+                .where({ wallet_id: wallet.id, type: 'referral_bonus' })
+                .select(
+                    this.db.raw('COALESCE(SUM(amount), 0) as total'),
+                    this.db.raw('COUNT(*) as count'),
+                )
+                .first();
+
+            const referrals = await this.db('users')
+                .where({ referred_by: userId })
+                .select('id', 'first_name', 'last_name', 'created_at')
+                .orderBy('created_at', 'desc')
+                .limit(50);
+
+            const deepLinkBase = process.env.FRONTEND_URL || 'https://rohwinbghit.dz';
+            const shareUrl = `${deepLinkBase}/r/${user?.referral_code || ''}`;
+
+            ResponseUtil.success(res, {
+                code: user?.referral_code || null,
+                shareUrl,
+                rewardsEarned: parseFloat(rewardsAgg.total),
+                rewardsCount: parseInt(rewardsAgg.count),
+                referrals: referrals.map(r => ({
+                    id: r.id,
+                    firstName: r.first_name,
+                    lastName: r.last_name,
+                    joinedAt: r.created_at,
+                })),
+            }, 'Referral info retrieved');
+        } catch (error) {
+            console.error('getReferralInfo error:', error);
+            ResponseUtil.error(res, 'Failed to fetch referral info');
         }
     };
 }

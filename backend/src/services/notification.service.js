@@ -63,6 +63,13 @@ class NotificationService {
     static async create(db, { userId, type = 'system', title, message, data = {}, actionUrl = null, icon, color }) {
         const template = NOTIFICATION_TEMPLATES[type] || NOTIFICATION_TEMPLATES.system;
 
+        const recipient = await db('users')
+            .where({ id: userId })
+            .first('notifications_enabled');
+        if (recipient && recipient.notifications_enabled === false) {
+            return null;
+        }
+
         const [notification] = await db('notifications')
             .insert({
                 user_id: userId,

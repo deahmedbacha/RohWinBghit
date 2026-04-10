@@ -1,19 +1,22 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
     StyleSheet,
     View,
     TouchableOpacity,
     ScrollView,
     Switch,
-    Alert,
     Platform,
     Dimensions,
+    ActivityIndicator,
+    RefreshControl,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
+import { useTranslation } from 'react-i18next';
 import {
     User,
     Lock,
@@ -25,7 +28,6 @@ import {
     ChevronRight,
     FileText,
     ShieldCheck,
-    Settings,
     History,
     Languages,
     Wallet,
@@ -33,92 +35,158 @@ import {
     Award,
     TrendingUp,
     MapPin,
+    Camera,
+    Gift,
+    LifeBuoy,
 } from 'lucide-react-native';
-import { colors as defaultColors, spacing, radius, shadows } from '../../constants/theme';
+
+import { spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
+import { Avatar, Modal, Button } from '../../components/index';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../context/ThemeContext';
-import { Card, Button, Avatar, Badge, ListItem, Section } from '../../components/index';
+import { userApi } from '../../services/user.service';
+import { SupportedLanguage } from '../../i18n';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const PROGRESS_PERCENT = 85;
+
+const LANGUAGE_LABEL: Record<SupportedLanguage, string> = {
+    fr: 'Français',
+    ar: 'العربية',
+    en: 'English',
+};
+
+const MEMBER_I18N_KEY: Record<NonNullable<ReturnType<typeof useAuthStore.getState>['user']>['membershipLevel'] & string, string> = {
+    nouveau: 'profile.memberNew',
+    privilege: 'profile.memberPrivilege',
+    or: 'profile.memberGold',
+    platine: 'profile.memberPlatine',
+} as const;
 
 const ProfileScreen = () => {
-    const { user, logout } = useAuthStore();
-    const { colors, isDark, toggleTheme } = useTheme();
+    const { t, i18n } = useTranslation();
+    const { user, logout, updateUser, refreshMe } = useAuthStore();
+    const { colors, isDark, themeMode, setThemeMode } = useTheme();
     const navigation = useNavigation<any>();
-    const [notifications, setNotifications] = useState(true);
 
-    const handleLogout = () => {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        if (Platform.OS === 'web') {
-            logout();
-        } else {
-            Alert.alert(
-                'Deconnexion',
-                'Voulez-vous vraiment vous deconnecter ?',
-                [
-                    { text: 'Annuler', style: 'cancel' },
-                    { text: 'Deconnexion', style: 'destructive', onPress: () => logout() }
-                ]
-            );
+    const [firstLoad, setFirstLoad] = useState(!user?.membershipLevel);
+    const [refreshing, setRefreshing] = useState(false);
+    const [uploading, setUploading] = useState(false);
+    const [notifPending, setNotifPending] = useState(false);
+    const [logoutOpen, setLogoutOpen] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
+
+    useFocusEffect(
+        useCallback(() => {
+            (async () => {
+                await refreshMe();
+                setFirstLoad(false);
+            })();
+        }, [refreshMe]),
+    );
+
+    const onRefresh = async () => {
+        setRefreshing(true);
+        await refreshMe();
+        setRefreshing(false);
+    };
+
+    const handlePickAvatar = async () => {
+        Haptics.selectionAsync();
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) return;
+        const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.85,
+        });
+        if (result.canceled || !result.assets?.[0]) return;
+        const asset = result.assets[0];
+        setUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('avatar', {
+                uri: asset.uri,
+                name: `avatar-${Date.now()}.jpg`,
+                type: 'image/jpeg',
+            } as any);
+            const res = await userApi.uploadAvatar(formData);
+            const newUrl = res.data?.data?.avatarUrl || res.data?.avatarUrl;
+            if (newUrl) updateUser({ avatarUrl: newUrl });
+            await refreshMe();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        } finally {
+            setUploading(false);
         }
     };
 
-    const displayName = user?.firstName ? `${user.firstName} ${user.lastName}` : 'Passager';
-
-    const menuSections = [
-        {
-            title: 'Mon Activite',
-            items: [
-                { id: 'bookings', label: 'Mes Reservations', icon: Wallet, color: colors.primary },
-                { id: 'history', label: 'Historique des trajets', icon: History, color: colors.info },
-            ]
-        },
-        {
-            title: 'Compte & Securite',
-            items: [
-                { id: 'edit', label: 'Modifier le profil', icon: User, color: colors.primary },
-                { id: 'payments', label: 'Moyens de paiement', icon: CreditCard, color: colors.warning },
-                { id: 'security', label: 'Securite & Mot de passe', icon: Lock, color: colors.success },
-            ]
-        },
-        {
-            title: 'Preferences',
-            items: [
-                { id: 'notifs', label: 'Notifications', icon: Bell, type: 'switch' as const, value: notifications, onToggle: setNotifications, color: colors.primary },
-                { id: 'lang', label: 'Langue (Francais)', icon: Languages, color: colors.primary },
-                { id: 'theme', label: 'Mode sombre', icon: Moon, type: 'switch' as const, value: isDark, onToggle: toggleTheme, color: '#1E293B' },
-            ]
-        },
-        {
-            title: 'Assistance',
-            items: [
-                { id: 'help', label: 'Centre d\'aide', icon: HelpCircle, color: colors.textSecondary },
-                { id: 'terms', label: 'Conditions & Legal', icon: FileText, color: colors.textSecondary },
-            ]
+    const handleToggleNotifications = async (value: boolean) => {
+        if (notifPending) return;
+        setNotifPending(true);
+        updateUser({ notificationsEnabled: value });
+        try {
+            await userApi.updatePreferences({ notificationsEnabled: value });
+        } catch {
+            updateUser({ notificationsEnabled: !value });
+        } finally {
+            setNotifPending(false);
         }
-    ];
+    };
 
-    const handleMenuPress = (itemId: string) => {
+    const handleToggleTheme = async (value: boolean) => {
+        await setThemeMode(value ? 'dark' : 'light');
+    };
+
+    const handleMenuPress = (screen: string) => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        switch (itemId) {
-            case 'bookings': navigation.navigate('MyBookings'); break;
-            case 'history': navigation.navigate('TripHistory'); break;
-            case 'edit': navigation.navigate('EditProfile'); break;
-            default: console.log('Press:', itemId);
+        navigation.navigate(screen);
+    };
+
+    const handleConfirmLogout = async () => {
+        setLoggingOut(true);
+        try {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            await logout();
+        } finally {
+            setLoggingOut(false);
+            setLogoutOpen(false);
         }
     };
 
-    const stats = [
-        { value: '4.8', label: 'Note', icon: Star, iconColor: '#FBBF24' },
-        { value: '32', label: 'Voyages', icon: MapPin, iconColor: colors.primary },
-        { value: 'Or', label: 'Niveau', icon: Award, iconColor: '#F59E0B' },
-    ];
+    // ─── Derived data ────────────────────────────────────────────
+    const displayName = user?.firstName
+        ? `${user.firstName} ${user.lastName || ''}`.trim()
+        : t('tabs.profile');
+    const avatarUri = user?.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}`;
+    const membershipKey = user?.membershipLevel || 'nouveau';
+    const memberLabel = t(MEMBER_I18N_KEY[membershipKey] || 'profile.memberNew');
+    const ratingLabel = !user?.ratingCount
+        ? t('profile.stats.noRating')
+        : (user.ratingAvg ?? 0).toFixed(1);
+    const tripsCount = user?.completedBookingsCount ?? 0;
+    const progress = Math.max(0, Math.min(1, user?.membershipProgress ?? 0));
+    const progressPct = Math.round(progress * 100);
+    const tripsToNext = user?.tripsToNext ?? null;
+    const nextLevelKey = user?.nextLevel;
+    const nextLevelLabel = nextLevelKey ? t(MEMBER_I18N_KEY[nextLevelKey]) : null;
+    const langCode = (i18n.language?.split('-')[0] || 'fr') as SupportedLanguage;
+    const langLabel = LANGUAGE_LABEL[langCode] || 'Français';
+    const notificationsEnabled = user?.notificationsEnabled ?? true;
+
+    // ─── Loading state ───────────────────────────────────────────
+    if (firstLoad && !user) {
+        return (
+            <View style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
+                <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+        );
+    }
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
-            {/* Subtle background pattern */}
             <Image
                 source={require('../../Image/background.png')}
                 style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.15 : 0.08 }]}
@@ -128,6 +196,13 @@ const ProfileScreen = () => {
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scrollContent}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        tintColor={colors.primary}
+                    />
+                }
             >
                 {/* ── Header ────────────────────────────────────── */}
                 <View style={styles.headerContainer}>
@@ -142,52 +217,66 @@ const ProfileScreen = () => {
                         style={StyleSheet.absoluteFill}
                     />
 
-                    {/* Top bar */}
                     <View style={styles.headerTop}>
                         <Typography variant="h3" color="white" style={{ fontWeight: '800' }}>
-                            Mon Profil
+                            {t('profile.title')}
                         </Typography>
-                        <TouchableOpacity
-                            style={styles.settingsBtn}
-                            activeOpacity={0.7}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                            <Settings size={20} color="white" />
-                        </TouchableOpacity>
                     </View>
 
-                    {/* Centered avatar + name */}
                     <View style={styles.profileHero}>
-                        <View style={styles.avatarWrapper}>
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={handlePickAvatar}
+                            disabled={uploading}
+                            style={styles.avatarWrapper}
+                        >
                             <View style={[styles.avatarGlow, { backgroundColor: colors.primary + '40' }]} />
                             <View style={styles.avatarRing}>
-                                <Avatar
-                                    uri={user?.avatarUrl || `https://ui-avatars.com/api/?name=${displayName}`}
-                                    size="xl"
-                                />
+                                <Avatar uri={avatarUri} size="xl" />
+                                {uploading && (
+                                    <View style={styles.avatarLoading}>
+                                        <ActivityIndicator color="white" />
+                                    </View>
+                                )}
                             </View>
+                            <View style={[styles.cameraBadge, { backgroundColor: colors.primary, borderColor: 'white' }]}>
+                                <Camera size={12} color="white" />
+                            </View>
+                        </TouchableOpacity>
+
+                        <View style={styles.nameRow}>
+                            <Typography
+                                variant="h3"
+                                color="white"
+                                align="center"
+                                style={styles.displayName}
+                                numberOfLines={2}
+                            >
+                                {displayName}
+                            </Typography>
+                            {user?.hasVerifiedIdentity && (
+                                <View style={styles.verifiedBadge}>
+                                    <ShieldCheck size={14} color="#34D399" fill="rgba(52,211,153,0.18)" />
+                                </View>
+                            )}
                         </View>
 
-                        <Typography
-                            variant="h3"
-                            color="white"
-                            align="center"
-                            style={styles.displayName}
-                            numberOfLines={2}
-                        >
-                            {displayName}
-                        </Typography>
+                        {user?.hasVerifiedIdentity && (
+                            <Typography variant="micro" color="white" style={{ opacity: 0.85, marginTop: 4 }}>
+                                {t('profile.verifiedAccount')}
+                            </Typography>
+                        )}
 
                         <View style={styles.memberBadge}>
                             <Star size={11} color="#FBBF24" fill="#FBBF24" />
                             <Typography variant="micro" color="white" style={styles.memberText}>
-                                Membre Privilege
+                                {memberLabel}
                             </Typography>
                         </View>
                     </View>
                 </View>
 
-                {/* ── Stats Card (Glassmorphic) ──────────────────── */}
+                {/* ── Stats Card ─────────────────────────────────── */}
                 <View style={styles.statsCardOuter}>
                     <BlurBox
                         intensity={40}
@@ -195,44 +284,53 @@ const ProfileScreen = () => {
                         fallbackColor={isDark ? 'rgba(39,39,42,0.95)' : 'rgba(255,255,255,0.95)'}
                         style={[
                             styles.statsCard,
-                            {
-                                borderColor: isDark ? colors.border : 'rgba(255,255,255,0.6)',
-                            },
+                            { borderColor: isDark ? colors.border : 'rgba(255,255,255,0.6)' },
                         ]}
                     >
                         <View style={styles.statsRow}>
-                            {stats.map((stat, i) => (
-                                <React.Fragment key={stat.label}>
-                                    {i > 0 && (
-                                        <View style={[styles.statDivider, { backgroundColor: colors.border + '60' }]} />
-                                    )}
-                                    <View style={styles.statItem}>
-                                        <View style={[styles.statIconBg, { backgroundColor: stat.iconColor + '18' }]}>
-                                            <stat.icon size={14} color={stat.iconColor} fill={stat.label === 'Note' ? stat.iconColor : undefined} />
-                                        </View>
-                                        <Typography variant="h3" style={{ color: colors.textPrimary, fontWeight: '800' }}>
-                                            {stat.value}
-                                        </Typography>
-                                        <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 2 }}>
-                                            {stat.label}
-                                        </Typography>
-                                    </View>
-                                </React.Fragment>
-                            ))}
+                            <StatItem
+                                icon={Star}
+                                iconColor="#FBBF24"
+                                value={String(ratingLabel)}
+                                label={t('profile.stats.rating')}
+                                colors={colors}
+                                fillIcon
+                            />
+                            <View style={[styles.statDivider, { backgroundColor: colors.border + '60' }]} />
+                            <StatItem
+                                icon={MapPin}
+                                iconColor={colors.primary}
+                                value={String(tripsCount)}
+                                label={t('profile.stats.trips')}
+                                colors={colors}
+                            />
+                            <View style={[styles.statDivider, { backgroundColor: colors.border + '60' }]} />
+                            <StatItem
+                                icon={Award}
+                                iconColor="#F59E0B"
+                                value={memberLabel}
+                                label={t('profile.stats.level')}
+                                colors={colors}
+                                compact
+                            />
                         </View>
 
-                        {/* Progress section */}
                         <View style={[styles.progressSection, { borderTopColor: colors.border + '40' }]}>
                             <View style={styles.progressHeader}>
                                 <View style={styles.progressLeft}>
                                     <TrendingUp size={14} color={colors.primary} />
-                                    <Typography variant="caption" style={{ color: colors.textPrimary, fontWeight: '700', marginLeft: 6 }}>
-                                        Progression
+                                    <Typography
+                                        variant="caption"
+                                        style={{ color: colors.textPrimary, fontWeight: '700', marginLeft: 6 }}
+                                    >
+                                        {nextLevelKey
+                                            ? t(MEMBER_I18N_KEY[nextLevelKey]).toUpperCase()
+                                            : memberLabel.toUpperCase()}
                                     </Typography>
                                 </View>
                                 <View style={[styles.progressBadge, { backgroundColor: colors.primary + '15' }]}>
                                     <Typography variant="micro" color={colors.primary} style={{ fontWeight: '800' }}>
-                                        PLATINE {PROGRESS_PERCENT}%
+                                        {progressPct}%
                                     </Typography>
                                 </View>
                             </View>
@@ -242,85 +340,240 @@ const ProfileScreen = () => {
                                     colors={[colors.primary, '#34D399']}
                                     start={{ x: 0, y: 0 }}
                                     end={{ x: 1, y: 0 }}
-                                    style={[styles.progressBarFill, { width: `${PROGRESS_PERCENT}%` }]}
+                                    style={[styles.progressBarFill, { width: `${progressPct}%` }]}
                                 />
-                                {/* Glow dot at the end */}
-                                <View style={[styles.progressDot, { left: `${PROGRESS_PERCENT - 1}%`, backgroundColor: '#34D399' }]}>
-                                    <View style={[styles.progressDotInner, { backgroundColor: '#34D399' }]} />
-                                </View>
                             </View>
 
                             <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 10 }}>
-                                Encore 5 voyages pour le statut Platine
+                                {tripsToNext === null || !nextLevelKey
+                                    ? t('profile.progress.maxReached')
+                                    : t('profile.progress.toNext', {
+                                          count: tripsToNext,
+                                          level: nextLevelLabel,
+                                      })}
                             </Typography>
                         </View>
                     </BlurBox>
                 </View>
 
+                {/* ── Referral Card ──────────────────────────────── */}
+                <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => handleMenuPress('Referral')}
+                    style={[
+                        styles.referralCard,
+                        { backgroundColor: colors.primary + '12', borderColor: colors.primary + '30' },
+                    ]}
+                >
+                    <View style={[styles.referralIconBg, { backgroundColor: colors.primary + '20' }]}>
+                        <Gift size={20} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Typography variant="body" color={colors.textPrimary} style={{ fontWeight: '800' }}>
+                            {t('profile.menu.referral')}
+                        </Typography>
+                        <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: 2 }}>
+                            {user?.referralCode
+                                ? `${t('referral.yourCode')}: ${user.referralCode}`
+                                : t('profile.menu.referralDesc')}
+                        </Typography>
+                    </View>
+                    <ChevronRight size={18} color={colors.primary} />
+                </TouchableOpacity>
+
                 {/* ── Menu Sections ──────────────────────────────── */}
                 <View style={styles.menuContainer}>
-                    {menuSections.map((section, idx) => (
-                        <View key={idx} style={styles.sectionBlock}>
-                            <Typography
-                                variant="caption"
-                                style={[styles.sectionTitle, { color: colors.textMuted }]}
-                            >
-                                {section.title.toUpperCase()}
-                            </Typography>
+                    <MenuSection
+                        title={t('profile.sections.activity')}
+                        items={[
+                            {
+                                id: 'MyBookings',
+                                label: t('profile.menu.bookings'),
+                                desc: t('profile.menu.bookingsDesc'),
+                                icon: Wallet,
+                                color: colors.primary,
+                            },
+                            {
+                                id: 'TripHistory',
+                                label: t('profile.menu.history'),
+                                desc: t('profile.menu.historyDesc'),
+                                icon: History,
+                                color: colors.info,
+                            },
+                        ]}
+                        onPress={handleMenuPress}
+                        colors={colors}
+                    />
 
-                            <View style={[
+                    <MenuSection
+                        title={t('profile.sections.account')}
+                        items={[
+                            {
+                                id: 'EditProfile',
+                                label: t('profile.menu.edit'),
+                                desc: t('profile.menu.editDesc'),
+                                icon: User,
+                                color: colors.primary,
+                            },
+                            {
+                                id: 'PaymentMethods',
+                                label: t('profile.menu.paymentMethods'),
+                                desc: t('profile.menu.paymentMethodsDesc'),
+                                icon: CreditCard,
+                                color: colors.warning,
+                            },
+                            {
+                                id: 'SecurityPhone',
+                                label: t('profile.menu.security'),
+                                desc: t('profile.menu.securityDesc'),
+                                icon: Lock,
+                                color: colors.success,
+                            },
+                        ]}
+                        onPress={handleMenuPress}
+                        colors={colors}
+                    />
+
+                    {/* Préférences */}
+                    <View style={styles.sectionBlock}>
+                        <Typography
+                            variant="caption"
+                            style={[styles.sectionTitle, { color: colors.textMuted }]}
+                        >
+                            {t('profile.sections.preferences').toUpperCase()}
+                        </Typography>
+                        <View
+                            style={[
                                 styles.sectionCard,
                                 {
                                     backgroundColor: colors.card,
                                     borderColor: isDark ? colors.border + '40' : colors.border,
                                 },
-                            ]}>
-                                {section.items.map((item, iidx) => (
-                                    <TouchableOpacity
-                                        key={item.id}
-                                        activeOpacity={item.type === 'switch' ? 1 : 0.6}
-                                        onPress={() => item.type !== 'switch' && handleMenuPress(item.id)}
-                                        style={[
-                                            styles.menuItem,
-                                            iidx < section.items.length - 1 && {
-                                                borderBottomWidth: StyleSheet.hairlineWidth,
-                                                borderBottomColor: colors.border + '50',
-                                            },
-                                        ]}
+                            ]}
+                        >
+                            {/* Notifications */}
+                            <View
+                                style={[
+                                    styles.menuItem,
+                                    {
+                                        borderBottomWidth: StyleSheet.hairlineWidth,
+                                        borderBottomColor: colors.border + '50',
+                                    },
+                                ]}
+                            >
+                                <View style={[styles.menuIconBg, { backgroundColor: colors.primary + '12' }]}>
+                                    <Bell size={18} color={colors.primary} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Typography
+                                        variant="body"
+                                        style={{ color: colors.textPrimary, fontWeight: '600' }}
                                     >
-                                        <View style={[styles.menuIconBg, { backgroundColor: item.color + '12' }]}>
-                                            <item.icon size={18} color={item.color} />
-                                        </View>
+                                        {t('profile.menu.notifications')}
+                                    </Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>
+                                        {t('profile.menu.notificationsDesc')}
+                                    </Typography>
+                                </View>
+                                <Switch
+                                    value={notificationsEnabled}
+                                    onValueChange={handleToggleNotifications}
+                                    disabled={notifPending}
+                                    trackColor={{ false: colors.border, true: colors.primary }}
+                                    thumbColor="white"
+                                />
+                            </View>
 
-                                        <Typography
-                                            variant="body"
-                                            style={{ flex: 1, color: colors.textPrimary, fontWeight: '600' }}
-                                        >
-                                            {item.label}
-                                        </Typography>
+                            {/* Language */}
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => handleMenuPress('LanguageSelect')}
+                                style={[
+                                    styles.menuItem,
+                                    {
+                                        borderBottomWidth: StyleSheet.hairlineWidth,
+                                        borderBottomColor: colors.border + '50',
+                                    },
+                                ]}
+                            >
+                                <View style={[styles.menuIconBg, { backgroundColor: colors.primary + '12' }]}>
+                                    <Languages size={18} color={colors.primary} />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Typography
+                                        variant="body"
+                                        style={{ color: colors.textPrimary, fontWeight: '600' }}
+                                    >
+                                        {t('profile.menu.language')}
+                                    </Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>
+                                        {langLabel}
+                                    </Typography>
+                                </View>
+                                <ChevronRight size={16} color={colors.textMuted} />
+                            </TouchableOpacity>
 
-                                        {item.type === 'switch' ? (
-                                            <Switch
-                                                value={item.value}
-                                                onValueChange={item.onToggle}
-                                                trackColor={{ false: colors.border, true: colors.primary }}
-                                                thumbColor="white"
-                                            />
-                                        ) : (
-                                            <ChevronRight size={16} color={colors.textMuted} />
-                                        )}
-                                    </TouchableOpacity>
-                                ))}
+                            {/* Dark mode */}
+                            <View style={styles.menuItem}>
+                                <View style={[styles.menuIconBg, { backgroundColor: '#1E293B' + '12' }]}>
+                                    <Moon size={18} color="#1E293B" />
+                                </View>
+                                <View style={{ flex: 1 }}>
+                                    <Typography
+                                        variant="body"
+                                        style={{ color: colors.textPrimary, fontWeight: '600' }}
+                                    >
+                                        {t('profile.menu.theme')}
+                                    </Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>
+                                        {t('profile.menu.themeDesc')}
+                                    </Typography>
+                                </View>
+                                <Switch
+                                    value={themeMode === 'dark' || (themeMode === 'system' && isDark)}
+                                    onValueChange={handleToggleTheme}
+                                    trackColor={{ false: colors.border, true: colors.primary }}
+                                    thumbColor="white"
+                                />
                             </View>
                         </View>
-                    ))}
+                    </View>
+
+                    <MenuSection
+                        title={t('profile.sections.support')}
+                        items={[
+                            {
+                                id: 'HelpCenter',
+                                label: t('profile.menu.help'),
+                                desc: t('profile.menu.helpDesc'),
+                                icon: HelpCircle,
+                                color: colors.textSecondary,
+                            },
+                            {
+                                id: 'ContactSupport',
+                                label: t('profile.menu.contactSupport'),
+                                desc: t('profile.menu.contactSupportDesc'),
+                                icon: LifeBuoy,
+                                color: colors.info,
+                            },
+                            {
+                                id: 'TermsLegal',
+                                label: t('profile.menu.terms'),
+                                desc: t('profile.menu.termsDesc'),
+                                icon: FileText,
+                                color: colors.textSecondary,
+                            },
+                        ]}
+                        onPress={handleMenuPress}
+                        colors={colors}
+                    />
                 </View>
 
                 {/* ── Logout ─────────────────────────────────────── */}
                 <View style={styles.logoutContainer}>
                     <TouchableOpacity
                         activeOpacity={0.7}
-                        onPress={handleLogout}
+                        onPress={() => setLogoutOpen(true)}
                         style={[styles.logoutBtn, { borderColor: colors.danger + '30' }]}
                     >
                         <LogOut size={18} color={colors.danger} />
@@ -328,37 +581,162 @@ const ProfileScreen = () => {
                             variant="body"
                             style={{ color: colors.danger, fontWeight: '700', marginLeft: 10 }}
                         >
-                            Deconnexion
+                            {t('profile.logout')}
                         </Typography>
                     </TouchableOpacity>
                 </View>
 
-                {/* ── Footer ─────────────────────────────────────── */}
                 <View style={styles.footer}>
-                    <View style={styles.trustBadge}>
-                        <ShieldCheck size={14} color={colors.success} />
-                        <Typography variant="micro" color={colors.textMuted} style={{ marginLeft: 6 }}>
-                            Compte verifie & securise par RohWinBghit
-                        </Typography>
-                    </View>
-                    <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 12, opacity: 0.6 }}>
-                        Version 2.4.0
+                    <Typography variant="micro" color={colors.textMuted} align="center" style={{ opacity: 0.6 }}>
+                        RohWinBghit • v2.4.0
                     </Typography>
                 </View>
             </ScrollView>
+
+            {/* Logout confirmation modal */}
+            <Modal
+                visible={logoutOpen}
+                onClose={() => setLogoutOpen(false)}
+                title={t('profile.logoutConfirmTitle')}
+                variant="dialog"
+            >
+                <View style={{ paddingVertical: spacing.md, alignItems: 'center' }}>
+                    <View style={[styles.logoutIconBg, { backgroundColor: colors.danger + '15' }]}>
+                        <LogOut size={28} color={colors.danger} />
+                    </View>
+                    <Typography
+                        variant="body"
+                        color={colors.textSecondary}
+                        align="center"
+                        style={{ marginTop: spacing.lg, marginBottom: spacing.xl }}
+                    >
+                        {t('profile.logoutConfirmMessage')}
+                    </Typography>
+                    <Button
+                        title={t('profile.logout')}
+                        onPress={handleConfirmLogout}
+                        loading={loggingOut}
+                        variant="danger"
+                        fullWidth
+                    />
+                </View>
+            </Modal>
         </View>
     );
 };
 
-const styles = StyleSheet.create({
-    container: {
+// ─── Sub components ──────────────────────────────────────────
+interface StatItemProps {
+    icon: React.ComponentType<{ size?: number; color?: string; fill?: string }>;
+    iconColor: string;
+    value: string;
+    label: string;
+    colors: any;
+    fillIcon?: boolean;
+    compact?: boolean;
+}
+
+const StatItem: React.FC<StatItemProps> = ({ icon: Icon, iconColor, value, label, colors, fillIcon, compact }) => (
+    <View style={[localStyles.statItem, compact && { flex: 1.2 }]}>
+        <View style={[localStyles.statIconBg, { backgroundColor: iconColor + '18' }]}>
+            <Icon size={14} color={iconColor} fill={fillIcon ? iconColor : undefined} />
+        </View>
+        <Typography
+            variant="h3"
+            style={{ color: colors.textPrimary, fontWeight: '800' }}
+            numberOfLines={1}
+        >
+            {value}
+        </Typography>
+        <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 2 }}>
+            {label}
+        </Typography>
+    </View>
+);
+
+interface MenuItemDef {
+    id: string;
+    label: string;
+    desc: string;
+    icon: React.ComponentType<{ size?: number; color?: string }>;
+    color: string;
+}
+interface MenuSectionProps {
+    title: string;
+    items: MenuItemDef[];
+    onPress: (id: string) => void;
+    colors: any;
+}
+
+const MenuSection: React.FC<MenuSectionProps> = ({ title, items, onPress, colors }) => (
+    <View style={styles.sectionBlock}>
+        <Typography
+            variant="caption"
+            style={[styles.sectionTitle, { color: colors.textMuted }]}
+        >
+            {title.toUpperCase()}
+        </Typography>
+        <View
+            style={[
+                styles.sectionCard,
+                { backgroundColor: colors.card, borderColor: colors.border + '60' },
+            ]}
+        >
+            {items.map((item, iidx) => (
+                <TouchableOpacity
+                    key={item.id}
+                    activeOpacity={0.6}
+                    onPress={() => onPress(item.id)}
+                    style={[
+                        styles.menuItem,
+                        iidx < items.length - 1 && {
+                            borderBottomWidth: StyleSheet.hairlineWidth,
+                            borderBottomColor: colors.border + '50',
+                        },
+                    ]}
+                >
+                    <View style={[styles.menuIconBg, { backgroundColor: item.color + '12' }]}>
+                        <item.icon size={18} color={item.color} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Typography
+                            variant="body"
+                            style={{ color: colors.textPrimary, fontWeight: '600' }}
+                        >
+                            {item.label}
+                        </Typography>
+                        <Typography variant="micro" color={colors.textMuted}>
+                            {item.desc}
+                        </Typography>
+                    </View>
+                    <ChevronRight size={16} color={colors.textMuted} />
+                </TouchableOpacity>
+            ))}
+        </View>
+    </View>
+);
+
+const localStyles = StyleSheet.create({
+    statItem: {
+        alignItems: 'center',
         flex: 1,
     },
-    scrollContent: {
-        paddingBottom: 100,
+    statIconBg: {
+        width: 28,
+        height: 28,
+        borderRadius: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 6,
     },
+});
 
-    // ── Header ──────────────────────────────────
+const styles = StyleSheet.create({
+    container: { flex: 1 },
+    centered: { justifyContent: 'center', alignItems: 'center' },
+    scrollContent: { paddingBottom: 100 },
+
+    // Header
     headerContainer: {
         paddingTop: Platform.OS === 'ios' ? 60 : 44,
         paddingBottom: 60,
@@ -372,14 +750,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: spacing.xl,
         marginBottom: spacing.xxl,
-    },
-    settingsBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 12,
-        backgroundColor: 'rgba(255,255,255,0.15)',
-        justifyContent: 'center',
-        alignItems: 'center',
     },
     profileHero: {
         alignItems: 'center',
@@ -403,15 +773,47 @@ const styles = StyleSheet.create({
         borderRadius: 999,
         padding: 3,
     },
+    avatarLoading: {
+        ...StyleSheet.absoluteFillObject,
+        borderRadius: 999,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    cameraBadge: {
+        position: 'absolute',
+        bottom: 4,
+        right: 4,
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 2,
+    },
+    nameRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    verifiedBadge: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'rgba(255,255,255,0.18)',
+    },
     displayName: {
         fontWeight: '800',
-        maxWidth: SCREEN_WIDTH - 80,
+        maxWidth: SCREEN_WIDTH - 120,
     },
     memberBadge: {
         flexDirection: 'row',
         alignItems: 'center',
         marginTop: 8,
-        backgroundColor: 'rgba(255,255,255,0.12)',
+        backgroundColor: 'rgba(255,255,255,0.15)',
         paddingHorizontal: 12,
         paddingVertical: 5,
         borderRadius: 20,
@@ -422,7 +824,7 @@ const styles = StyleSheet.create({
         letterSpacing: 0.5,
     },
 
-    // ── Stats Card ──────────────────────────────
+    // Stats
     statsCardOuter: {
         marginHorizontal: spacing.xl,
         marginTop: -36,
@@ -440,25 +842,11 @@ const styles = StyleSheet.create({
         justifyContent: 'space-around',
         marginBottom: spacing.lg,
     },
-    statItem: {
-        alignItems: 'center',
-        flex: 1,
-    },
-    statIconBg: {
-        width: 28,
-        height: 28,
-        borderRadius: 8,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: 6,
-    },
     statDivider: {
         width: 1,
         height: 40,
         borderRadius: 1,
     },
-
-    // ── Progress ────────────────────────────────
     progressSection: {
         borderTopWidth: 1,
         paddingTop: spacing.lg,
@@ -481,34 +869,38 @@ const styles = StyleSheet.create({
     progressBarBg: {
         height: 6,
         borderRadius: 3,
-        overflow: 'visible',
+        overflow: 'hidden',
         position: 'relative',
     },
     progressBarFill: {
         height: '100%',
         borderRadius: 3,
     },
-    progressDot: {
-        position: 'absolute',
-        top: -4,
-        width: 14,
-        height: 14,
-        borderRadius: 7,
-        opacity: 0.3,
+
+    // Referral
+    referralCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginHorizontal: spacing.xl,
+        marginTop: spacing.xl,
+        padding: spacing.lg,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        ...shadows.sm,
+    },
+    referralIconBg: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    progressDotInner: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        opacity: 1,
+        marginRight: spacing.md,
     },
 
-    // ── Menu ────────────────────────────────────
+    // Menu
     menuContainer: {
         paddingHorizontal: spacing.xl,
-        marginTop: spacing.xxl,
+        marginTop: spacing.xl,
     },
     sectionBlock: {
         marginBottom: spacing.xl,
@@ -539,7 +931,7 @@ const styles = StyleSheet.create({
         marginRight: 14,
     },
 
-    // ── Logout ──────────────────────────────────
+    // Logout
     logoutContainer: {
         paddingHorizontal: spacing.xl,
         marginTop: spacing.sm,
@@ -552,17 +944,18 @@ const styles = StyleSheet.create({
         borderRadius: radius.lg,
         borderWidth: 1,
     },
+    logoutIconBg: {
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
 
-    // ── Footer ──────────────────────────────────
     footer: {
         alignItems: 'center',
         marginTop: spacing.xxxl,
         paddingBottom: spacing.xl,
-    },
-    trustBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        opacity: 0.6,
     },
 });
 

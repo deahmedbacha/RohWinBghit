@@ -12,6 +12,19 @@ import DriverVehiclesScreen from '../screens/driver/DriverVehiclesScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import VerificationStack from './VerificationStack';
 
+// Shared profile sub-screens (drivers reuse passenger screens)
+import EditProfileScreen from '../screens/passenger/profile/EditProfileScreen';
+import PaymentMethodsScreen from '../screens/passenger/profile/PaymentMethodsScreen';
+import AddCardScreen from '../screens/passenger/profile/AddCardScreen';
+import WalletRechargeScreen from '../screens/passenger/profile/WalletRechargeScreen';
+import SecurityPhoneScreen from '../screens/passenger/profile/SecurityPhoneScreen';
+import ChangePhoneOtpScreen from '../screens/passenger/profile/ChangePhoneOtpScreen';
+import LanguageSelectScreen from '../screens/passenger/profile/LanguageSelectScreen';
+import HelpCenterScreen from '../screens/passenger/profile/HelpCenterScreen';
+import ContactSupportScreen from '../screens/passenger/profile/ContactSupportScreen';
+import TermsLegalScreen from '../screens/passenger/profile/TermsLegalScreen';
+import ReferralScreen from '../screens/passenger/profile/ReferralScreen';
+
 const Stack = createNativeStackNavigator();
 
 const DriverStack = () => {
@@ -28,6 +41,19 @@ const DriverStack = () => {
             <Stack.Screen name="Verification" component={VerificationStack} />
             <Stack.Screen name="DriverVehicles" component={DriverVehiclesScreen} />
             <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
+
+            {/* Shared profile sub-screens */}
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+            <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
+            <Stack.Screen name="AddCard" component={AddCardScreen} />
+            <Stack.Screen name="WalletRecharge" component={WalletRechargeScreen} />
+            <Stack.Screen name="SecurityPhone" component={SecurityPhoneScreen} />
+            <Stack.Screen name="ChangePhoneOtp" component={ChangePhoneOtpScreen} />
+            <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />
+            <Stack.Screen name="Referral" component={ReferralScreen} />
+            <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+            <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+            <Stack.Screen name="TermsLegal" component={TermsLegalScreen} />
         </Stack.Navigator>
     );
 };
