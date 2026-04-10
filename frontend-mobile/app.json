@@ -60,7 +60,8 @@
           "recordAudioAndroid": true
         }
       ],
-      "./plugins/withMapboxGradle"
+      "./plugins/withMapboxGradle",
+      "expo-localization"
     ],
     "extra": {
       "eas": {

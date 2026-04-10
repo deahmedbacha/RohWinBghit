@@ -16,7 +16,17 @@ import { Typography, Button, Card } from '../../components/index';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { scan } from '@infinitered/react-native-mlkit-text-recognition';
+// ML Kit is a native module — unavailable in Expo Go.
+// We lazy-load it so the app degrades to manual capture instead of crashing.
+let mlkitScan: ((uri: string) => Promise<any[]>) | null = null;
+let ML_KIT_AVAILABLE = false;
+try {
+    const mlkit = require('@infinitered/react-native-mlkit-text-recognition');
+    mlkitScan = mlkit.scan;
+    ML_KIT_AVAILABLE = true;
+} catch {
+    console.warn('[IDCard] ML Kit not available — falling back to manual capture');
+}
 import http from '../../services/http';
 
 type NavProp = NativeStackNavigationProp<any>;
@@ -212,9 +222,14 @@ export const IDCardCaptureScreen = () => {
         }
     }, [detectionStatus]);
 
-    // ── 45-second fallback timeout ──
+    // ── Fallback timeout (or immediate if no ML Kit) ──
     useEffect(() => {
         if (detectionStatus === 'captured' || detectionStatus === 'transitioning') return;
+        if (!ML_KIT_AVAILABLE) {
+            // No native module → show manual capture button immediately
+            setShowFallback(true);
+            return;
+        }
         setShowFallback(false);
         const timer = setTimeout(() => {
             if (isMountedRef.current && detectionStatus === 'scanning') {
@@ -224,8 +239,9 @@ export const IDCardCaptureScreen = () => {
         return () => clearTimeout(timer);
     }, [step, detectionStatus]);
 
-    // ── Main scan loop (600ms) ──
+    // ── Main scan loop (600ms) — only runs when ML Kit is available ──
     useEffect(() => {
+        if (!ML_KIT_AVAILABLE) return; // no native module → manual capture only
         if (detectionStatus === 'captured' || detectionStatus === 'transitioning' || isUploading) return;
 
         let active = true;
@@ -250,7 +266,7 @@ export const IDCardCaptureScreen = () => {
                 );
 
                 // Run ML Kit text recognition on-device
-                const results = await scan(resized.uri);
+                const results = await mlkitScan!(resized.uri);
                 if (!active || !isMountedRef.current) return;
 
                 // Combine all recognized text

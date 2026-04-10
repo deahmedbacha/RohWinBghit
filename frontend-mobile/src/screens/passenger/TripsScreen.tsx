@@ -15,7 +15,7 @@ import { BlurView } from 'expo-blur';
 import BlurBox from '../../components/common/BlurBox';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useRoute, RouteProp } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import {
   Calendar,
@@ -46,9 +46,18 @@ import { Card, Button as DSButton, Avatar, Badge, ListItem } from '../../compone
 const { width } = Dimensions.get('window');
 const TABS = ['À venir', 'Passés', 'Annulés'];
 
+type TripsRouteParams = { initialTab?: 'upcoming' | 'past' | 'cancelled' };
+const TAB_INDEX: Record<NonNullable<TripsRouteParams['initialTab']>, number> = {
+  upcoming: 0,
+  past: 1,
+  cancelled: 2,
+};
+
 const TripsScreen = () => {
   const { colors, isDark } = useTheme();
-  const [activeTab, setActiveTab] = useState(0);
+  const route = useRoute<RouteProp<Record<string, TripsRouteParams>, string>>();
+  const initialTab = route.params?.initialTab ? TAB_INDEX[route.params.initialTab] : 0;
+  const [activeTab, setActiveTab] = useState(initialTab);
   const navigation = useNavigation<any>();
   const { user } = useAuthStore();
 
