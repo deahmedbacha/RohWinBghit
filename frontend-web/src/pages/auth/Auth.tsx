@@ -46,7 +46,7 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
     };
 
     const formatPhoneForApi = (p: string) => {
-        let cleaned = p.replace(/\s+/g, '');
+        const cleaned = p.replace(/\s+/g, '');
         return cleaned;
     };
 

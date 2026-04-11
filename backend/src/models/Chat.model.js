@@ -171,7 +171,7 @@ class ChatModel {
 
         // Parse metadata back for response
         if (message.metadata && typeof message.metadata === 'string') {
-            try { message.metadata = JSON.parse(message.metadata); } catch {}
+            try { message.metadata = JSON.parse(message.metadata); } catch (e) { /* ignore */ }
         }
 
         return message;

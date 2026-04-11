@@ -128,16 +128,6 @@ const MyVehicles = () => {
         enabled: !!selectedVehicle?.id,
     })
 
-    // Pre-fetch photos for each vehicle (for card carousels)
-    const getPhotosForVehicle = (vehicleId: string) => {
-        const { data } = useQuery({
-            queryKey: ['vehicle-photos', vehicleId],
-            queryFn: async () => { const r = await vehiclesApi.getPhotos(vehicleId); return r.data.data },
-            enabled: !!vehicleId,
-        })
-        return data || []
-    }
-
     /* ── Mutations ────────────────────────────────────────────── */
     const createMutation = useMutation({
         mutationFn: async (data: VehicleFormData) => {
@@ -296,7 +286,6 @@ const MyVehicles = () => {
                                         onToggleExpand={() => setExpandedVehicle(expandedVehicle === vehicle.id ? null : vehicle.id)}
                                         onSetPrimary={() => setPrimaryMutation.mutate(vehicle.id)}
                                         onDelete={() => { if (window.confirm('Retirer ce véhicule ?')) deleteMutation.mutate(vehicle.id) }}
-                                        getPhotosForVehicle={getPhotosForVehicle}
                                     />
                                 ))}
                             </AnimatePresence>
@@ -614,12 +603,20 @@ const MyVehicles = () => {
 /* ═══════════════════════════════════════════════════════════════ */
 /*                     VEHICLE CARD COMPONENT                    */
 /* ═══════════════════════════════════════════════════════════════ */
+const usePhotosForVehicle = (vehicleId: string) => {
+    const { data } = useQuery({
+        queryKey: ['vehicle-photos', vehicleId],
+        queryFn: async () => { const r = await vehiclesApi.getPhotos(vehicleId); return r.data.data },
+        enabled: !!vehicleId,
+    })
+    return data || []
+}
+
 const VehicleCard: React.FC<{
     vehicle: any; index: number; isExpanded: boolean; isSelected: boolean
     onSelect: () => void; onToggleExpand: () => void; onDelete: () => void; onSetPrimary: () => void
-    getPhotosForVehicle: (id: string) => any[]
-}> = ({ vehicle, index, isExpanded, isSelected, onSelect, onToggleExpand, onDelete, onSetPrimary, getPhotosForVehicle }) => {
-    const photos = getPhotosForVehicle(vehicle.id)
+}> = ({ vehicle, index, isExpanded, isSelected, onSelect, onToggleExpand, onDelete, onSetPrimary }) => {
+    const photos = usePhotosForVehicle(vehicle.id)
     const cond = CONDITION[vehicle.condition] || CONDITION.good
     const plate = vehicle.licensePlate || '—'
 

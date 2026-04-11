@@ -678,7 +678,7 @@ function initWebSocketServer(httpServer, db) {
                         try {
                             const LocationService = require('./location.service');
                             await LocationService.setOffline(userId);
-                        } catch (e) {}
+                        } catch (e) { /* ignore */ }
                         await redisClient.del(`rwb:driver:${userId}:active_ride`);
                     }
                 }, 30_000); // 30s grace period

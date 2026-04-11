@@ -34,7 +34,7 @@ class FareService {
             try {
                 const weatherInfo = await PublicApiService.getWeather(lat, lon);
                 weatherCondition = weatherInfo.condition;
-            } catch (e) {}
+            } catch (e) { /* ignore */ }
         }
 
         try {
@@ -42,7 +42,7 @@ class FareService {
             const holidays = await PublicApiService.getHolidays(currentYear);
             const todayStr = new Date().toISOString().split('T')[0];
             isHoliday = holidays.includes(todayStr);
-        } catch (e) {}
+        } catch (e) { /* ignore */ }
 
         const pricingStrategy = new DynamicPricingStrategy();
         

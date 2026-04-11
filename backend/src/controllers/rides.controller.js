@@ -276,7 +276,7 @@ class RidesController {
                             }
                         });
                     }
-                } catch (e) {}
+                } catch (e) { /* ignore */ }
             }
             
             pts.push(`${parseFloat(dropoffLng)},${parseFloat(dropoffLat)}`);

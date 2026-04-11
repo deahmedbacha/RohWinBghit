@@ -50,7 +50,7 @@ async function cleanupOrphanedRides() {
                     try {
                         await LocationService.setAvailable(ride.driver_id);
                         console.log(`[RideCleanup] Driver ${ride.driver_id} freed from 'busy' → 'online'`);
-                    } catch (e) {}
+                    } catch (e) { /* ignore */ }
                 }
             }
         }
@@ -69,7 +69,7 @@ async function cleanupOrphanedRides() {
                     await LocationService.setAvailable(row.driver_id);
                     console.log(`[RideCleanup] Freed stuck busy driver: ${row.driver_id}`);
                 }
-            } catch (e) {}
+            } catch (e) { /* ignore */ }
         }
 
         // ── Stale searching rides (no match after 3 min) ──

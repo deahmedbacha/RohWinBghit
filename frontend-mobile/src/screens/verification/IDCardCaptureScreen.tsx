@@ -481,7 +481,7 @@ export const IDCardCaptureScreen = () => {
                     }
                 } else {
                     confirmCountRef.current = 0;
-                    if (!capturedRef.current && detectionStatus !== 'captured' && detectionStatus !== 'transitioning') {
+                    if (!capturedRef.current) {
                         setDetectionStatus('scanning');
                         setStatusText(step === 'front'
                             ? 'Placez le RECTO de votre CIN dans le cadre'
@@ -644,7 +644,10 @@ export const IDCardCaptureScreen = () => {
                 <View style={styles.transitionOverlay}>
                     <View style={styles.flipIconContainer}>
                         <Animated.View style={[styles.flipCard, {
-                            transform: [{ rotateY: flipProgress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }]
+                            transform: [
+                                { perspective: 1000 },
+                                { rotateY: flipProgress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }
+                            ]
                         }]}>
                             <View style={styles.flipCardInner}>
                                 <Text style={styles.flipEmoji}>🪪</Text>
@@ -843,7 +846,7 @@ const styles = StyleSheet.create({
         flex: 1, alignItems: 'center', justifyContent: 'center',
         paddingHorizontal: 40,
     },
-    flipIconContainer: { width: 120, height: 80, perspective: 1000 as any },
+    flipIconContainer: { width: 120, height: 80 },
     flipCard: { width: 120, height: 80 },
     flipCardInner: {
         width: 120, height: 80, borderRadius: 12,
