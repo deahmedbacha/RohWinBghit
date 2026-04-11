@@ -62,13 +62,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: async () => {
-        try {
-          await http.post('/auth/logout')
-        } catch {
-          // Network / 401 / etc. — we still clear locally
-        }
-        await SecureStore.deleteItemAsync('accessToken')
-        await SecureStore.deleteItemAsync('refreshToken')
+        // Clear UI state immediately to prevent infinite loops
         set({
           user: null,
           isAuthenticated: false,
@@ -76,6 +70,19 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: null,
           isLoading: false,
         })
+
+        try {
+          await http.post('/auth/logout')
+        } catch {
+          // Network / 401 / etc. — we still clear locally
+        }
+
+        try {
+          await SecureStore.deleteItemAsync('accessToken')
+          await SecureStore.deleteItemAsync('refreshToken')
+        } catch (e) {
+          console.error('Failed to clear SecureStore on logout:', e)
+        }
       },
 
       updateUser: (updates) => set((state) => ({

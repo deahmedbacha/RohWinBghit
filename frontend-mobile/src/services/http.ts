@@ -1,5 +1,4 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
-import { useAuthStore } from '../store/authStore'
 import { API_URL } from '../constants/config'
 
 const API_BASE_URL = API_URL
@@ -31,7 +30,7 @@ const http: AxiosInstance = axios.create({
 // Request interceptor
 http.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {
-        const token = useAuthStore.getState().accessToken
+        const token = require('../store/authStore').useAuthStore.getState().accessToken
         if (token && config.headers) {
             config.headers.Authorization = `Bearer ${token}`
         }
@@ -52,7 +51,9 @@ http.interceptors.response.use(
         const isAuthRoute = originalRequest.url?.includes('/auth/login') ||
             originalRequest.url?.includes('/auth/verify-otp') ||
             originalRequest.url?.includes('/auth/send-otp') ||
-            originalRequest.url?.includes('/auth/complete-registration');
+            originalRequest.url?.includes('/auth/complete-registration') ||
+            originalRequest.url?.includes('/auth/logout') ||
+            originalRequest.url?.includes('/auth/refresh');
 
         if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
 
@@ -73,10 +74,11 @@ http.interceptors.response.use(
             originalRequest._retry = true
             isRefreshing = true
 
-            const { refreshToken, logout, setTokens } = useAuthStore.getState()
+            const { refreshToken, logout, setTokens } = require('../store/authStore').useAuthStore.getState()
 
             if (refreshToken) {
                 try {
+                    console.log('[http] Attempting to refresh token');
                     // Try to refresh token
                     const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
                         refreshToken,
@@ -94,19 +96,29 @@ http.interceptors.response.use(
                         originalRequest.headers.Authorization = `Bearer ${accessToken}`
                     }
 
+                    console.log('[http] Token refreshed successfully');
                     return http(originalRequest)
                 } catch (refreshError) {
+                    console.log('[http] Refresh failed, calling logout()... type of logout:', typeof logout);
                     // Refresh failed, logout user and empty queue
                     processQueue(refreshError, null)
-                    logout()
+                    if (typeof logout === 'function') {
+                        logout()
+                        console.log('[http] logout() execution completed');
+                    } else {
+                        console.error('[http] logout is not a function! Circular dependency issue?');
+                    }
                     return Promise.reject(refreshError)
                 } finally {
                     isRefreshing = false
                 }
             } else {
+                console.log('[http] No refresh token, calling logout()... type of logout:', typeof logout);
                 // No refresh token available, logout user
                 isRefreshing = false
-                logout()
+                if (typeof logout === 'function') {
+                    logout()
+                }
                 return Promise.reject(error)
             }
         }

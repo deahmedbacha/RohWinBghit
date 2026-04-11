@@ -58,6 +58,7 @@ const authenticate = async (req, res, next) => {
         const decoded = JWTUtil.verifyAccessToken(token);
 
         if (await isTokenPreLogoutAll(decoded.userId, decoded.iat)) {
+            console.error('[auth.middleware] Session revoked for user:', decoded.userId);
             return ResponseUtil.unauthorized(res, 'Session revoked — please log in again');
         }
 
@@ -65,6 +66,7 @@ const authenticate = async (req, res, next) => {
         req.token = token;
         next();
     } catch (error) {
+        console.error('[auth.middleware] Token validation failed:', error.message);
         return ResponseUtil.unauthorized(res, 'Invalid or expired token');
     }
 };
