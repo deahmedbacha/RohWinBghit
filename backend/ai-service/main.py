@@ -8,6 +8,7 @@ import os
 from services.face_analyzer import FaceAnalyzer
 from services.liveness_detector import LivenessDetector
 from services.antispoof import AntiSpoofDetector
+from services.card_validator import CardValidator
 import uvicorn
 
 app = FastAPI(title="RohWinBghit AI Verification v2")
@@ -38,6 +39,7 @@ async def verify_internal_secret(request: Request, call_next):
 analyzer = FaceAnalyzer()
 liveness = LivenessDetector()
 antispoof = AntiSpoofDetector()
+card_validator = CardValidator()
 
 # --- Thresholds per role ---
 THRESHOLDS = {
@@ -230,6 +232,74 @@ async def detect_face(image: UploadFile = File(...)):
         "isCloseEnough": bool(to_val(res["is_close_enough"])),
         "boundingBox":   res["bbox"],
         "landmarks":     res["landmarks"]
+    }
+
+
+# ============================================================
+# ID Card frame validation (real-time, pre-capture)
+# ============================================================
+
+@app.post("/validate-card-frame")
+async def validate_card_frame(image: UploadFile = File(...)):
+    """Check if camera frame contains a valid ID card."""
+    img_bytes = await image.read()
+    print(f"\n{'='*60}")
+    print(f"[/validate-card-frame] Received image: {len(img_bytes)} bytes, filename={image.filename}")
+    result = card_validator.validate_frame(img_bytes)
+    print(f"[/validate-card-frame] Result: valid={result['valid']}, confidence={result['confidence']}")
+    print(f"[/validate-card-frame] Details: {result['details']}")
+    print(f"{'='*60}\n")
+    return result
+
+
+# ============================================================
+# Single-frame liveness + antispoof check (real-time, pre-capture)
+# ============================================================
+
+@app.post("/check-liveness")
+async def check_liveness(image: UploadFile = File(...)):
+    """
+    Real-time liveness check on a single selfie frame.
+    Returns live/not-live decision, score, and optionally the face embedding.
+    """
+    img_bytes = await image.read()
+
+    # Liveness analysis
+    liveness_score, liveness_details = liveness.check_image(img_bytes)
+
+    # Anti-spoof analysis
+    antispoof_score, antispoof_details = antispoof.analyze_single_frame(img_bytes)
+
+    # Face detection + embedding extraction
+    embedding = analyzer.extract_embedding(img_bytes, label="liveness_frame")
+    face_detected = embedding is not None
+
+    # Combined score
+    face_bonus = 1.0 if face_detected else 0.0
+    combined = liveness_score * 0.50 + antispoof_score * 0.30 + face_bonus * 0.20
+
+    # Convert embedding to list for JSON serialization
+    embedding_list = embedding.tolist() if embedding is not None else None
+
+    def to_python(v):
+        if hasattr(v, "item"):
+            return v.item()
+        return v
+
+    def convert_dict(d):
+        return {k: to_python(v) for k, v in d.items()}
+
+    return {
+        "live": bool(combined >= 0.65),
+        "score": round(float(combined), 4),
+        "face_detected": face_detected,
+        "embedding": embedding_list,
+        "details": {
+            "liveness_score": round(float(liveness_score), 4),
+            "antispoof_score": round(float(antispoof_score), 4),
+            "liveness": convert_dict(liveness_details),
+            "antispoof": convert_dict(antispoof_details),
+        },
     }
 
 

@@ -1,19 +1,29 @@
-import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, View, Platform } from 'react-native';
+import React, { useEffect } from 'react';
+import { TouchableOpacity, StyleSheet, View, Platform } from 'react-native';
 import { Shield, ChevronRight } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuthStore } from '../../store/authStore';
 import { useUserStore } from '../../store/userStore';
-import { colors, shadows } from '../../constants/theme';
+import { spacing, radius, fontFamilies, fontWeights, typography } from '../../constants/theme';
+import { Typography } from '../common/Typography';
+import { useTheme } from '../../context/ThemeContext';
+import BlurBox from '../common/BlurBox';
 
 export const VerificationBanner = () => {
     const navigation = useNavigation<any>();
     const user = useAuthStore(state => state.user);
-    const { identityStatus } = useUserStore();
+    const { identityStatus, refreshVerificationStatus } = useUserStore();
+    const { colors, isDark } = useTheme();
 
-    // Only show if user is logged in and not verified (e.g. 'unverified' or 'rejected')
-    // We hide it if it's 'pending' as they are already waiting for approval.
-    if (!user || identityStatus === 'verified' || identityStatus === 'pending') return null;
+    // Refresh verification status from server every time this component mounts
+    useEffect(() => {
+        if (user) {
+            refreshVerificationStatus();
+        }
+    }, [user]);
+
+    // Hide banner if verified, approved, or pending
+    if (!user || identityStatus === 'verified' || identityStatus === 'approved' || identityStatus === 'pending') return null;
 
     const handlePress = () => {
         navigation.navigate('Verification', { screen: 'VerificationIntro' });
@@ -21,47 +31,99 @@ export const VerificationBanner = () => {
 
     return (
         <TouchableOpacity
-            style={styles.container}
             onPress={handlePress}
-            activeOpacity={0.9}
+            activeOpacity={0.85}
+            style={styles.wrapper}
         >
-            <View style={styles.iconContainer}>
-                <Shield size={18} color="#92400E" />
-            </View>
-            <Text style={styles.text}>
-                Vérifiez votre compte pour débloquer toutes les fonctionnalités !
-            </Text>
-            <ChevronRight size={18} color="#92400E" />
+            <BlurBox
+                intensity={40}
+                tint={isDark ? 'dark' : 'light'}
+                fallbackColor={isDark ? 'rgba(30, 20, 8, 0.85)' : 'rgba(255, 243, 224, 0.92)'}
+                style={styles.container}
+            >
+                {/* Amber left accent stripe */}
+                <View style={styles.accentStripe} />
+
+                <View style={styles.content}>
+                    <View style={styles.iconWrap}>
+                        <Shield size={18} color="#F59E0B" />
+                    </View>
+                    <Typography
+                        variant="label"
+                        style={[styles.text, { color: isDark ? '#FDE68A' : '#92400E' }]}
+                        numberOfLines={2}
+                    >
+                        Vérifiez votre compte pour débloquer toutes les fonctionnalités !
+                    </Typography>
+                    <View style={[styles.arrowBtn, { backgroundColor: isDark ? 'rgba(245,158,11,0.15)' : 'rgba(245,158,11,0.12)' }]}>
+                        <ChevronRight size={16} color="#F59E0B" />
+                    </View>
+                </View>
+            </BlurBox>
         </TouchableOpacity>
     );
 };
 
 const styles = StyleSheet.create({
+    wrapper: {
+        marginHorizontal: spacing.sp5,
+        marginTop: spacing.sp3,
+        marginBottom: spacing.sp2,
+    },
     container: {
-        backgroundColor: '#B45309', // Dark Amber/Gold
-        marginHorizontal: 20,
-        marginTop: 10,
-        marginBottom: 5,
-        borderRadius: 12,
-        padding: 14,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(245, 158, 11, 0.25)',
+        overflow: 'hidden',
+        ...Platform.select({
+            ios: {
+                shadowColor: '#F59E0B',
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.12,
+                shadowRadius: 8,
+            },
+            android: { elevation: 3 },
+        }),
+    },
+    accentStripe: {
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: 3,
+        backgroundColor: '#F59E0B',
+        borderTopLeftRadius: radius.lg,
+        borderBottomLeftRadius: radius.lg,
+    },
+    content: {
         flexDirection: 'row',
         alignItems: 'center',
-        ...shadows.md,
+        paddingVertical: spacing.sp3,
+        paddingHorizontal: spacing.sp4,
+        paddingLeft: spacing.sp5,
     },
-    iconContainer: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    iconWrap: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: 'rgba(245, 158, 11, 0.12)',
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 12,
+        marginRight: spacing.sp3,
     },
     text: {
         flex: 1,
-        color: '#FFFFFF',
+        fontFamily: fontFamilies.primary,
         fontSize: 13,
-        fontWeight: '700',
+        fontWeight: fontWeights.bold,
         lineHeight: 18,
-    }
+    },
+    arrowBtn: {
+        width: 30,
+        height: 30,
+        borderRadius: 15,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginLeft: spacing.sp2,
+    },
 });

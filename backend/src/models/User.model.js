@@ -275,9 +275,14 @@ class UserModel {
       isActive: sanitized.is_active,
       emailVerifiedAt: sanitized.email_verified_at,
       lastLoginAt: sanitized.last_login_at,
+      bio: sanitized.bio,
+      language: sanitized.language,
+      theme: sanitized.theme,
+      notificationsEnabled: sanitized.notifications_enabled !== false,
+      referralCode: sanitized.referral_code,
+      referredBy: sanitized.referred_by,
       createdAt: sanitized.created_at,
       updatedAt: sanitized.updated_at,
-      walletBalance: parseFloat(sanitized.wallet_balance || 0),
     };
   }
 }

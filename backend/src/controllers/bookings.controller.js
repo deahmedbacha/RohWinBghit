@@ -124,25 +124,35 @@ class BookingsController {
                 let bookingStatus = 'pending';
                 let paymentStatus = 'unpaid';
 
-                // If paying with wallet, deduct balance atomically
+                // If paying with wallet, deduct balance atomically via the wallets table
                 if (safeData.payment_method === 'wallet') {
-                    const user = await trx('users')
-                        .where({ id: req.user.userId })
+                    let wallet = await trx('wallets')
+                        .where({ user_id: req.user.userId })
                         .forUpdate()
                         .first();
 
-                    const currentBalance = parseFloat(user.wallet_balance || 0);
+                    if (!wallet) {
+                        [wallet] = await trx('wallets')
+                            .insert({ user_id: req.user.userId })
+                            .returning('*');
+                    }
+
+                    const currentBalance = parseFloat(wallet.balance || 0);
                     if (currentBalance < total_price) {
                         throw new Error('INSUFFICIENT_BALANCE');
                     }
 
-                    await trx('users')
-                        .where({ id: req.user.userId })
-                        .decrement('wallet_balance', total_price);
+                    const newBalance = currentBalance - total_price;
+                    await trx('wallets')
+                        .where({ id: wallet.id })
+                        .update({ balance: newBalance, updated_at: new Date() });
 
                     // Wallet payments are instant — mark as confirmed and paid
                     bookingStatus = 'confirmed';
                     paymentStatus = 'paid';
+
+                    // Defer the transaction log until after we know the booking id
+                    safeData.__walletDebit = { walletId: wallet.id, amount: total_price, newBalance };
                 }
 
                 // Insert booking with all fields
@@ -160,6 +170,19 @@ class BookingsController {
                         updated_at: new Date(),
                     })
                     .returning('*');
+
+                // Record the wallet transaction now that we have a booking id
+                if (safeData.__walletDebit) {
+                    await trx('wallet_transactions').insert({
+                        wallet_id: safeData.__walletDebit.walletId,
+                        type: 'booking_debit',
+                        amount: -safeData.__walletDebit.amount,
+                        balance_after: safeData.__walletDebit.newBalance,
+                        description: `Réservation ${trip.from_city} → ${trip.to_city}`,
+                        reference_id: booking.id,
+                        reference_type: 'booking',
+                    });
+                }
 
                 return booking;
             });

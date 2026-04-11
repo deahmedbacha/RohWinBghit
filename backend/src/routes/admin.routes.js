@@ -25,6 +25,11 @@ module.exports = (controller, vehicleMediaController) => {
     router.patch('/users/:id/toggle-active', controller.toggleUserActive);
     router.delete('/users/:id', controller.softDeleteUser);
 
+    // KYC System endpoints
+    router.get('/kyc/pending', controller.getPendingKYC);
+    router.patch('/kyc/:userId/approve', controller.approveKYC);
+    router.patch('/kyc/:userId/reject', controller.rejectKYC);
+
     // Drivers (dedicated)
     router.get('/drivers', controller.getDrivers);
     router.get('/drivers/:id', controller.getDriverDetail);
@@ -48,6 +53,10 @@ module.exports = (controller, vehicleMediaController) => {
         router.get('/documents', vehicleMediaController.getAllDocuments);
         router.patch('/documents/:id/review', vehicleMediaController.reviewDocument);
     }
+
+    // Platform settings
+    router.get('/settings', controller.getSettings);
+    router.patch('/settings', controller.updateSettings);
 
     return router;
 };

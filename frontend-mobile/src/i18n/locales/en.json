@@ -1,0 +1,242 @@
+{
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "edit": "Edit",
+    "loading": "Loading...",
+    "retry": "Retry",
+    "back": "Back",
+    "continue": "Continue",
+    "error": "Error",
+    "success": "Success",
+    "yes": "Yes",
+    "no": "No",
+    "close": "Close",
+    "add": "Add",
+    "remove": "Remove",
+    "send": "Send",
+    "search": "Search",
+    "share": "Share",
+    "copy": "Copy",
+    "copied": "Copied!"
+  },
+  "states": {
+    "loading": "Loading...",
+    "empty": "No results",
+    "error": "Something went wrong",
+    "retryPrompt": "Couldn't load the data"
+  },
+  "tabs": {
+    "home": "Home",
+    "trips": "My Trips",
+    "chat": "Messages",
+    "profile": "Profile"
+  },
+  "home": {
+    "searchTitle": "Where are you going?",
+    "from": "From",
+    "to": "To",
+    "date": "Date",
+    "seats": "Seats",
+    "searchButton": "Search"
+  },
+  "profile": {
+    "title": "Profile",
+    "verifiedAccount": "Verified account",
+    "memberNew": "New",
+    "memberPrivilege": "Privilege Member",
+    "memberGold": "Gold",
+    "memberPlatine": "Platinum",
+    "stats": {
+      "rating": "Rating",
+      "trips": "Trips",
+      "level": "Level",
+      "noRating": "No rating yet"
+    },
+    "progress": {
+      "toNext": "{{count}} more trips to reach {{level}}",
+      "toNext_one": "{{count}} more trip to reach {{level}}",
+      "maxReached": "Maximum level reached"
+    },
+    "sections": {
+      "activity": "My Activity",
+      "account": "Account & Security",
+      "preferences": "Preferences",
+      "payments": "Payment Methods",
+      "support": "Support"
+    },
+    "menu": {
+      "bookings": "My Bookings",
+      "bookingsDesc": "Manage your active bookings",
+      "history": "Trip History",
+      "historyDesc": "See your past trips",
+      "edit": "Edit Profile",
+      "editDesc": "Name, photo, information",
+      "security": "Security & Phone",
+      "securityDesc": "Phone number and sessions",
+      "notifications": "Notifications",
+      "notificationsDesc": "Receive alerts",
+      "language": "Language",
+      "languageDesc": "Français, العربية, English",
+      "theme": "Dark mode",
+      "themeDesc": "App appearance",
+      "paymentMethods": "Payment methods",
+      "paymentMethodsDesc": "CIB, Edahabia, Wallet",
+      "referral": "Referral program",
+      "referralDesc": "Invite friends and earn 200 DZD",
+      "help": "Help Center",
+      "helpDesc": "FAQ and common questions",
+      "contactSupport": "Contact support",
+      "contactSupportDesc": "Send a message to the team",
+      "terms": "Terms & Policy",
+      "termsDesc": "ToS, privacy, law 18-07"
+    },
+    "logout": "Log out",
+    "logoutConfirmTitle": "Log out?",
+    "logoutConfirmMessage": "You'll need to sign in again to access your account."
+  },
+  "edit": {
+    "title": "Edit profile",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "bio": "Bio",
+    "bioPlaceholder": "Tell us a bit about yourself...",
+    "wilaya": "Wilaya",
+    "city": "City",
+    "saveSuccess": "Profile updated",
+    "changeAvatar": "Change photo"
+  },
+  "payments": {
+    "title": "Payment Methods",
+    "segments": {
+      "cib": "CIB",
+      "edahabia": "Edahabia",
+      "wallet": "Wallet"
+    },
+    "noCards": "No saved cards",
+    "addCib": "Add a CIB card",
+    "addEdahabia": "Add an Edahabia card",
+    "deleteCard": "Remove this card",
+    "deleteConfirm": "Are you sure you want to remove this card?",
+    "cardAdded": "Card added",
+    "cardRemoved": "Card removed",
+    "defaultCard": "Default",
+    "walletBalance": "Balance",
+    "walletHistory": "Transaction history",
+    "noTransactions": "No transactions yet",
+    "rechargeCard": "Top up by card",
+    "rechargeGift": "Gift card",
+    "enterGiftCode": "Enter your gift card code",
+    "giftSuccess": "{{amount}} DZD added to your balance"
+  },
+  "addCard": {
+    "titleCib": "Add a CIB card",
+    "titleEdahabia": "Add an Edahabia card",
+    "cardNumber": "Card number",
+    "cardholderName": "Cardholder name",
+    "expiry": "Expiration date",
+    "month": "MM",
+    "year": "YY",
+    "saveCard": "Save card",
+    "invalidNumber": "Invalid card number",
+    "invalidExpiry": "Invalid expiration date"
+  },
+  "recharge": {
+    "title": "Top up wallet",
+    "amount": "Amount",
+    "amountPlaceholder": "0 DZD",
+    "selectCard": "Card to charge",
+    "rechargeButton": "Top up",
+    "success": "Top-up successful — balance: {{balance}} DZD"
+  },
+  "security": {
+    "title": "Security & Phone",
+    "currentPhone": "Current number",
+    "changePhone": "Change phone number",
+    "sessions": "Active sessions",
+    "currentDevice": "This device",
+    "logoutAll": "Log out of all devices",
+    "logoutAllConfirm": "This will sign you out of every device. You'll need to sign in again.",
+    "newPhone": "New phone number",
+    "sendOtp": "Send code",
+    "otpTitle": "Verification",
+    "otpSubtitle": "Enter the 6-digit code sent to {{phone}}",
+    "otpConfirm": "Confirm",
+    "phoneUpdated": "Phone number updated"
+  },
+  "language": {
+    "title": "Language",
+    "fr": "Français",
+    "ar": "العربية",
+    "en": "English",
+    "restart": "The app will restart to apply the change."
+  },
+  "referral": {
+    "title": "Referral program",
+    "yourCode": "Your code",
+    "shareMessage": "Join me on RohWinBghit! Use my code {{code}} and earn rewards. Download the app: https://rohwinbghit.dz",
+    "shareButton": "Invite friends",
+    "earned": "Total earned",
+    "invitedFriends": "Invited friends",
+    "noInvites": "No invitations yet",
+    "reward": "Earn 200 DZD for every friend who signs up"
+  },
+  "help": {
+    "title": "Help Center",
+    "categories": {
+      "bookings": "Bookings",
+      "payments": "Payments",
+      "verification": "Verification",
+      "security": "Security"
+    },
+    "contactCta": "Didn't find an answer?",
+    "contactButton": "Contact support",
+    "faq": {
+      "q1": "How do I book a trip?",
+      "a1": "Enter your departure and destination on the home screen, pick the trip that suits you and confirm. You'll get an instant confirmation if the driver has enabled instant booking.",
+      "q2": "How do I cancel a booking?",
+      "a2": "Open My Bookings, select the trip, and tap Cancel. An automatic refund is issued if the trip policy allows it.",
+      "q3": "Which payment methods are accepted?",
+      "a3": "You can pay in cash to the driver, with your CIB or Edahabia card, via the RohWinBghit Wallet, or with a gift card.",
+      "q4": "How do I top up my Wallet?",
+      "a4": "Open Payment methods → Wallet → Top up by card. Pick a saved card and an amount, then confirm.",
+      "q5": "I didn't receive my top-up, what should I do?",
+      "a5": "First check the Wallet history. If the transaction doesn't appear within 2 minutes, contact support with the reference number of your payment.",
+      "q6": "How do I become a verified driver?",
+      "a6": "Open Profile → Security → Verification. Upload your ID, your driver's license and a selfie. The team reviews your file within 48 hours.",
+      "q7": "My verification was rejected, why?",
+      "a7": "Common reasons are: blurry documents, inconsistent information, licenses less than 2 years old. The rejection message always states the exact reason.",
+      "q8": "How do I change my phone number?",
+      "a8": "Open Profile → Security & Phone → Change phone number. You'll receive an SMS code on the new number to confirm the change.",
+      "q9": "How do I log out of all my devices?",
+      "a9": "In Security & Phone, tap Log out of all devices. Every session is closed immediately and you'll have to sign in again.",
+      "q10": "Is my data protected?",
+      "a10": "Yes. RohWinBghit complies with Algerian law 18-07 on personal data protection. Your documents are encrypted and never shared without your consent."
+    }
+  },
+  "contact": {
+    "title": "Contact support",
+    "subject": "Subject",
+    "message": "Your message",
+    "messagePlaceholder": "Describe your issue in detail...",
+    "submit": "Send",
+    "success": "Message sent. We'll get back to you shortly."
+  },
+  "terms": {
+    "title": "Terms & Policy",
+    "tabs": {
+      "cgu": "Terms",
+      "privacy": "Privacy"
+    },
+    "cgu": {
+      "title": "Terms of Service",
+      "body": "Welcome to RohWinBghit. By using the app you accept the following terms.\n\n1. Purpose\nRohWinBghit is a ride-sharing platform connecting drivers and passengers in Algeria.\n\n2. User account\nYou are responsible for the confidentiality of your credentials and the accuracy of the information provided at registration.\n\n3. Bookings\nEach booking is a contract between the passenger and the driver. RohWinBghit acts as an intermediary and cannot be held liable for the actual trips.\n\n4. Payments\nPayments made through the app (CIB, Edahabia, Wallet) are secured. Refunds follow each trip's policy.\n\n5. Responsibilities\nDrivers commit to respecting traffic laws and keeping their vehicle in good condition. Passengers commit to respecting the driver and other passengers.\n\n6. Termination\nRohWinBghit reserves the right to suspend an account in case of fraud, inappropriate behavior or non-compliance with these terms.\n\n7. Governing law\nThese terms are governed by Algerian law. Any dispute shall be brought before the competent courts."
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "body": "RohWinBghit treats the protection of your personal data as a priority, in accordance with Algerian law no. 18-07 of June 10, 2018 on the protection of individuals with regard to personal data processing.\n\n1. Data collected\nWe only collect information required to deliver the service: name, phone, wilaya, profile picture, identity documents (for verification), trip history and payment history.\n\n2. Use\nYour data is used to manage your account, process bookings, handle payments and improve the service. It is never sold to third parties.\n\n3. Retention\nData is kept as long as your account is active. If the account is deleted, data is removed or anonymized within 30 days.\n\n4. Security\nSensitive documents (ID, card numbers) are encrypted using AES-256-GCM. Communications happen over HTTPS.\n\n5. Your rights\nUnder law 18-07 you have rights of access, rectification, deletion and objection. To exercise them, contact us through in-app support.\n\n6. Cookies & trackers\nThe mobile app does not use advertising cookies.\n\n7. Updates\nThis policy may evolve; any update will be notified before it takes effect."
+    }
+  }
+}

@@ -1,14 +1,47 @@
 // User types
+export interface WalletSummary {
+  balance: number
+  currency: string
+}
+
 export interface User {
-    id: string
-    email: string
-    firstName: string
-    lastName: string
-    fullName: string
-    phone: string
-    avatarUrl?: string
-    role: 'passenger' | 'driver' | 'admin'
-    isVerified: boolean
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  fullName: string
+  phone: string
+  avatarUrl?: string
+  role: 'passenger' | 'driver' | 'admin'
+  isVerified: boolean
+  identityStatus: 'unverified' | 'pending' | 'verified' | 'rejected'
+  identityRejectionReason?: string | null
+  verificationStatus?: string
+  vehicleId?: string
+  walletBalance?: number
+
+  // Profile extensions
+  bio?: string | null
+  city?: string | null
+  wilayaCode?: string | null
+  language?: 'fr' | 'ar' | 'en'
+  theme?: 'light' | 'dark' | 'system'
+  notificationsEnabled?: boolean
+  referralCode?: string | null
+  referredBy?: string | null
+
+  // Derived stats (from /users/me)
+  ratingAvg?: number
+  ratingCount?: number
+  completedBookingsCount?: number
+  completedRidesCount?: number
+  membershipLevel?: 'nouveau' | 'privilege' | 'or' | 'platine'
+  nextLevel?: 'privilege' | 'or' | 'platine' | null
+  tripsToNext?: number | null
+  membershipProgress?: number
+  hasVerifiedIdentity?: boolean
+
+  wallet?: WalletSummary
 }
 
 // Wilaya types

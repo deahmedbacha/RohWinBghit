@@ -16,7 +16,7 @@ import type {
   UpdateProfileRequest,
 } from '../types'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api'
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
 // Create axios instance
 const api: AxiosInstance = axios.create({
@@ -361,6 +361,15 @@ export const adminApi = {
 
   deleteDriver: (id: string) =>
     api.delete(`/admin/drivers/${id}`),
+
+  // KYC
+  getPendingKYC: () => api.get('/admin/kyc/pending'),
+  approveKYC: (id: string) => api.patch(`/admin/kyc/${id}/approve`),
+  rejectKYC: (id: string, reason: string) => api.patch(`/admin/kyc/${id}/reject`, { reason }),
+
+  // Platform settings
+  getSettings: () => api.get('/admin/settings'),
+  updateSettings: (data: Record<string, unknown>) => api.patch('/admin/settings', data),
 }
 
 export default api

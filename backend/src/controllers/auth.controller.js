@@ -2,11 +2,25 @@
  * Auth Controller
  */
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const ResponseUtil = require('../utils/response.util');
 const JWTUtil = require('../utils/jwt.util');
 const emailService = require('../services/email.service');
+const redis = require('../config/redis');
 
 const RESET_TOKEN_EXPIRY_MINUTES = 60; // 1 hour
+const REFERRAL_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const REFERRAL_LEN = 8;
+const REFERRAL_BONUS_DZD = 200;
+
+function genReferralCode() {
+    const bytes = crypto.randomBytes(REFERRAL_LEN);
+    let out = '';
+    for (let i = 0; i < REFERRAL_LEN; i++) {
+        out += REFERRAL_CHARS[bytes[i] % REFERRAL_CHARS.length];
+    }
+    return out;
+}
 
 class AuthController {
     constructor({ userModel, db }) {
@@ -28,6 +42,19 @@ class AuthController {
                 firstName, lastName, email, phone, password,
                 role: role || 'passenger',
             });
+
+            // Generate a unique referral_code and provision a wallet
+            let referralCode = null;
+            for (let attempt = 0; attempt < 10; attempt++) {
+                const candidate = genReferralCode();
+                const exists = await this.db('users').where({ referral_code: candidate }).first('id');
+                if (!exists) { referralCode = candidate; break; }
+            }
+            if (referralCode) {
+                await this.db('users').where({ id: user.id }).update({ referral_code: referralCode });
+                user.referralCode = referralCode;
+            }
+            await this.db('wallets').insert({ user_id: user.id }).onConflict('user_id').ignore();
 
             const tokens = JWTUtil.generateTokenPair(user);
             ResponseUtil.created(res, { user, ...tokens }, 'Registration successful');
@@ -193,8 +220,8 @@ class AuthController {
         try {
             const { phone, firstName, lastName, role } = req.body;
 
-            // 1. Generate OTP (Fixed to 000000 for development/testing)
-            const otpCode = '000000'; // crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+            // 1. Generate OTP
+            const otpCode = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
             const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
             const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 60 minutes
 
@@ -208,10 +235,10 @@ class AuthController {
                 role: effectiveRole,
                 expires_at: expiresAt
             });
-            console.log(`[DEBUG] OTP stored in DB for ${phone} (Hash: ${otpHash})`);
-
             // 3. Send SMS (Simulated)
-            console.log(`[SMS SIMULATION] To: ${phone} | Code: ${otpCode}`);
+            if (process.env.NODE_ENV === 'development') {
+              console.debug(`[DEV] OTP for ${phone}: ${otpCode}`);
+            }
 
             ResponseUtil.success(res, null, 'OTP sent successfully');
         } catch (error) {
@@ -226,9 +253,6 @@ class AuthController {
      */
     verifyOtp = async (req, res) => {
         try {
-            console.log(`\n[DEBUG] --- MANUALLY TRIGGERING VERIFY ---`);
-            console.log(`[DEBUG] Received phone: "${req.body.phone}" | code: "${req.body.code}"`);
-
             const phone = req.body.phone?.toString().trim();
             const code = req.body.code?.toString().trim();
 
@@ -236,35 +260,8 @@ class AuthController {
                 return ResponseUtil.badRequest(res, 'Phone and code are required');
             }
 
-            // TOTAL BYPASS FOR DEVELOPMENT (GATED)
-            // Any code starting with 000 or matches 0000000
-            if (process.env.NODE_ENV !== 'production' && (code === '000000' || code.startsWith('000'))) {
-                console.log(`[DEBUG] BYPASS SUCCESS for phone: ${phone}`);
-                const user = await this.userModel.findByPhone(phone);
-
-                // Try to find if any record exists just to get the role
-                const anyRecord = await this.db('otp_verifications').where({ phone }).first();
-                const role = anyRecord ? anyRecord.role : 'passenger';
-
-                if (user) {
-                    const tokens = JWTUtil.generateTokenPair(user);
-                    return ResponseUtil.success(res, { user: this.userModel.sanitize(user), ...tokens }, 'OTP verified (Bypass)');
-                } else {
-                    const registrationToken = JWTUtil.generateRegistrationToken({ phone, role });
-                    return ResponseUtil.success(res, { needsRegistration: true, phone, role, registrationToken }, 'OTP verified (New User Bypass)');
-                }
-            }
-
             // 1. Hash the incoming code to compare against the stored hash
             const otpHash = crypto.createHash('sha256').update(code).digest('hex');
-            console.log(`[DEBUG] Computed hash for incoming code: ${otpHash}`);
-
-            // Check if ANY otp exists for this phone (debug only)
-            const allForPhone = await this.db('otp_verifications').where({ phone }).select('*');
-            console.log(`[DEBUG] Found ${allForPhone.length} entries for this phone in DB.`);
-            if (allForPhone.length > 0) {
-                console.log(`[DEBUG] First entry hash: ${allForPhone[0].otp_hash}`);
-            }
 
             // 2. Look up OTP entry using computed hash
             const otpEntry = await this.db('otp_verifications')
@@ -272,12 +269,10 @@ class AuthController {
                 .first();
 
             if (!otpEntry) {
-                console.log(`[DEBUG] Mismatch or not found. Checked phone="${phone}" and hash="${otpHash}"`);
                 return ResponseUtil.unauthorized(res, 'Code OTP incorrect. Veuillez vérifier le code reçu.');
             }
 
             if (new Date(otpEntry.expires_at) < new Date()) {
-                console.log(`[DEBUG] OTP expired. Expired at: ${otpEntry.expires_at} | Now: ${new Date().toISOString()}`);
                 return ResponseUtil.unauthorized(res, 'OTP expiré');
             }
 
@@ -318,7 +313,7 @@ class AuthController {
      */
     completeRegistration = async (req, res) => {
         try {
-            const { registrationToken, firstName, lastName, wilayaCode, hasCar, hasLicenseTwoYears, gender, dateOfBirth } = req.body;
+            const { registrationToken, firstName, lastName, wilayaCode, hasCar, hasLicenseTwoYears, gender, dateOfBirth, referredByCode } = req.body;
 
             // 1. Verify token safely to avoid uncaught jwt malformed errors
             let decoded;
@@ -350,19 +345,79 @@ class AuthController {
                 if (parts.length === 3) formattedDob = `${parts[2]}-${parts[1]}-${parts[0]}`;
             }
 
-            const user = await this.userModel.create({
-                phone,
-                firstName,
-                lastName,
-                role,
-                gender,
-                dateOfBirth: formattedDob,
-                email: placeholderEmail,
-                password: crypto.randomBytes(32).toString('hex'),
-                wilayaCode: parseInt(wilayaCode, 10) || null,
-                hasCar: !!hasCar,
-                hasLicenseTwoYears: !!hasLicenseTwoYears,
-                isVerified: true
+            // 3a. Look up referrer
+            let referrer = null;
+            if (referredByCode) {
+                referrer = await this.db('users')
+                    .where({ referral_code: referredByCode.toUpperCase() })
+                    .first('id');
+            }
+
+            // 3b. Generate a unique referral_code for the new user
+            let referralCode = null;
+            for (let attempt = 0; attempt < 10; attempt++) {
+                const candidate = genReferralCode();
+                const exists = await this.db('users').where({ referral_code: candidate }).first('id');
+                if (!exists) { referralCode = candidate; break; }
+            }
+            if (!referralCode) {
+                throw new Error('Failed to generate a unique referral code');
+            }
+
+            // 3c. Transactional insert: user + wallet + optional referral bonus
+            const hashedPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+
+            const user = await this.db.transaction(async (trx) => {
+                const [createdRow] = await trx('users')
+                    .insert({
+                        email: placeholderEmail.toLowerCase(),
+                        password: hashedPassword,
+                        phone,
+                        first_name: firstName,
+                        last_name: lastName,
+                        date_of_birth: formattedDob,
+                        gender,
+                        role,
+                        wilaya_code: parseInt(wilayaCode, 10) || null,
+                        has_car: !!hasCar,
+                        has_license_two_years: !!hasLicenseTwoYears,
+                        is_verified: true,
+                        is_active: true,
+                        referral_code: referralCode,
+                        referred_by: referrer ? referrer.id : null,
+                        created_at: new Date(),
+                        updated_at: new Date(),
+                    })
+                    .returning('*');
+
+                // Provision a wallet for the new user
+                await trx('wallets').insert({ user_id: createdRow.id });
+
+                // Credit the referrer
+                if (referrer) {
+                    let wallet = await trx('wallets')
+                        .where({ user_id: referrer.id })
+                        .forUpdate()
+                        .first();
+                    if (!wallet) {
+                        [wallet] = await trx('wallets').insert({ user_id: referrer.id }).returning('*');
+                    }
+                    const newBalance = parseFloat(wallet.balance) + REFERRAL_BONUS_DZD;
+                    await trx('wallets')
+                        .where({ id: wallet.id })
+                        .update({ balance: newBalance, updated_at: new Date() });
+                    await trx('wallet_transactions').insert({
+                        wallet_id: wallet.id,
+                        type: 'referral_bonus',
+                        amount: REFERRAL_BONUS_DZD,
+                        balance_after: newBalance,
+                        description: `Parrainage — +${REFERRAL_BONUS_DZD} DZD`,
+                        reference_id: createdRow.id,
+                        reference_type: 'user',
+                    });
+                }
+
+                return this.userModel.sanitize(createdRow);
             });
 
             // 4. Generate Tokens
@@ -371,6 +426,32 @@ class AuthController {
         } catch (error) {
             console.error('Complete registration error:', error);
             ResponseUtil.error(res, 'Échec de l\'inscription: ' + error.message);
+        }
+    };
+
+    /**
+     * POST /auth/sessions/logout-all
+     * Invalidates every outstanding JWT for the current user by bumping last_logout_all_at.
+     */
+    logoutAllDevices = async (req, res) => {
+        try {
+            const userId = req.user.userId;
+            const now = new Date();
+
+            await this.db('users')
+                .where({ id: userId })
+                .update({ last_logout_all_at: now, updated_at: now });
+
+            try { await redis.del(`user:logout_all:${userId}`); } catch (e) { /* best-effort */ }
+
+            if (req.token) {
+                try { await JWTUtil.blacklist(req.token); } catch (e) { /* ignore */ }
+            }
+
+            ResponseUtil.success(res, { loggedOutAt: now }, 'All sessions terminated');
+        } catch (error) {
+            console.error('logoutAllDevices error:', error);
+            ResponseUtil.error(res, 'Failed to log out all devices');
         }
     };
 

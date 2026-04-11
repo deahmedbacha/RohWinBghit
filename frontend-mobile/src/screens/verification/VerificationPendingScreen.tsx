@@ -10,6 +10,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Typography, Button, Card } from '../../components/index';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import http from '../../services/http';
 
 type NavProp = NativeStackNavigationProp<any>;
 
@@ -18,6 +19,15 @@ export const VerificationPendingScreen = () => {
     const insets = useSafeAreaInsets();
     const { triggerSuccess } = useHaptics();
     const { colors: C, isDark } = useTheme();
+
+    // Theme overrides
+    const BG_COLOR = '#0A0A0A';
+    const PRIMARY_COLOR = '#22c55e';
+    const TEXT_PRIMARY = '#F8FAFC';
+    const TEXT_SECONDARY = '#94A3B8';
+    const SUCCESS_COLOR = '#10B981';
+    const WARNING_COLOR = '#F59E0B';
+    const SURFACE_COLOR = '#161616';
 
     const opacity = useSharedValue(0);
     const scale = useSharedValue(0.8);
@@ -32,7 +42,27 @@ export const VerificationPendingScreen = () => {
         contentTranslateY.value = withDelay(400, withSpring(0, { damping: 12 }));
 
         triggerSuccess();
-    }, []);
+        
+        let active = true;
+        const checkStatus = async () => {
+            if (!active) return;
+            try {
+                const res = await http.get('/verification/status');
+                const data = res.data?.data;
+                if (data?.identityStatus === 'rejected') {
+                    navigation.navigate('VerificationRejected', { reason: data.rejectionReason });
+                    return; // Stop polling
+                }
+            } catch (err) {
+                console.error('Error checking verification status:', err);
+            }
+            if (active) setTimeout(checkStatus, 5000);
+        };
+        
+        setTimeout(checkStatus, 3000);
+        
+        return () => { active = false; };
+    }, [navigation]);
 
     const animatedHeaderStyle = useAnimatedStyle(() => ({
         opacity: opacity.value,

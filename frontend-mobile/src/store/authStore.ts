@@ -2,23 +2,10 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
+import http from '../services/http'
+import type { User, WalletSummary } from '../types'
 
-
-export interface User {
-  id: string
-  email: string
-  firstName: string
-  lastName: string
-  fullName: string
-  phone: string
-  avatarUrl?: string
-  role: 'passenger' | 'driver' | 'admin'
-  isVerified: boolean
-  identityStatus?: 'unverified' | 'pending' | 'verified' | 'rejected'
-  identityRejectionReason?: string | null
-  verificationStatus?: 'pending' | 'approved' | 'rejected'
-  vehicleId?: string
-}
+export type { User, WalletSummary }
 
 interface AuthState {
   user: User | null
@@ -33,13 +20,14 @@ interface AuthState {
   setUser: (user: User | null) => void
   setTokens: (accessToken: string, refreshToken: string) => void
   login: (user: User, accessToken: string, refreshToken: string) => void
-  logout: () => void
+  logout: () => Promise<void>
   updateUser: (updates: Partial<User>) => void
   setLoading: (loading: boolean) => void
   setHasSeenOnboarding: (value: boolean) => void
   setHasSkippedVerification: () => void
   initializeAuth: () => Promise<void>
   checkAuth: () => Promise<void>
+  refreshMe: () => Promise<User | null>
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -74,8 +62,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: async () => {
-        await SecureStore.deleteItemAsync('accessToken')
-        await SecureStore.deleteItemAsync('refreshToken')
+        // Clear UI state immediately to prevent infinite loops
         set({
           user: null,
           isAuthenticated: false,
@@ -83,6 +70,19 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: null,
           isLoading: false,
         })
+
+        try {
+          await http.post('/auth/logout')
+        } catch {
+          // Network / 401 / etc. — we still clear locally
+        }
+
+        try {
+          await SecureStore.deleteItemAsync('accessToken')
+          await SecureStore.deleteItemAsync('refreshToken')
+        } catch (e) {
+          console.error('Failed to clear SecureStore on logout:', e)
+        }
       },
 
       updateUser: (updates) => set((state) => ({
@@ -99,14 +99,24 @@ export const useAuthStore = create<AuthState>()(
         try {
           const secureAccessToken = await SecureStore.getItemAsync('accessToken')
           const secureRefreshToken = await SecureStore.getItemAsync('refreshToken')
+          const biometricEnabled = await SecureStore.getItemAsync('biometricEnabled')
 
           if (secureAccessToken && secureRefreshToken) {
-            set({
-              accessToken: secureAccessToken,
-              refreshToken: secureRefreshToken,
-              isAuthenticated: true,
-              isLoading: false
-            })
+            if (biometricEnabled === 'true') {
+              set({
+                accessToken: secureAccessToken,
+                refreshToken: secureRefreshToken,
+                isAuthenticated: false, // Force login screen
+                isLoading: false
+              })
+            } else {
+              set({
+                accessToken: secureAccessToken,
+                refreshToken: secureRefreshToken,
+                isAuthenticated: true,
+                isLoading: false
+              })
+            }
           } else {
             set({ isLoading: false, isAuthenticated: false })
           }
@@ -119,6 +129,22 @@ export const useAuthStore = create<AuthState>()(
       checkAuth: async () => {
         const state = get()
         await state.initializeAuth()
+      },
+
+      refreshMe: async () => {
+        try {
+          const response = await http.get('/users/me')
+          const fetched = response.data?.data?.user as User | undefined
+          if (!fetched) return null
+          set((state) => ({
+            user: state.user ? { ...state.user, ...fetched } : fetched,
+            isAuthenticated: true,
+          }))
+          return fetched
+        } catch (error) {
+          console.error('refreshMe error:', error)
+          return null
+        }
       },
 
     }),

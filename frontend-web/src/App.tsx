@@ -50,6 +50,7 @@ const BookingsManagement = lazy(() => import('./pages/admin/BookingsManagement')
 const PaymentsManagement = lazy(() => import('./pages/admin/PaymentsManagement'))
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'))
 const DocumentsReview = lazy(() => import('./pages/admin/DocumentsReview'))
+const KYCVerification = lazy(() => import('./pages/admin/KYCVerification'))
 
 // ─── Redirect helpers ────────────────────────────────────────
 // These are separate components so they call useLocation/useNavigate locally,
@@ -209,6 +210,7 @@ function App() {
               <Route path="payments" element={<PaymentsManagement />} />
               <Route path="settings" element={<AdminSettings />} />
               <Route path="documents" element={<DocumentsReview />} />
+              <Route path="kyc" element={<KYCVerification />} />
             </Route>
           </Route>
 

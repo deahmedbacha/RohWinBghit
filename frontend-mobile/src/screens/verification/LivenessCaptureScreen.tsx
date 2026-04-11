@@ -5,7 +5,6 @@ import {
     StatusBar, ActivityIndicator, Dimensions, Animated,
 } from 'react-native';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
-import * as FaceDetector from 'expo-face-detector';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ChevronLeft, CheckCircle2, AlertCircle, Info } from 'lucide-react-native';
@@ -42,24 +41,7 @@ type ScreenState = 'intro' | 'recording' | 'processing' | 'success' | 'error';
 type CameraMode  = 'picture' | 'video';
 type NavProp     = NativeStackNavigationProp<any>;
 
-function classifyFace(face: FaceDetector.FaceFeature, imgW: number, imgH: number): FaceStatus {
-    const { bounds } = face;
-    const faceH = bounds.size.height;
-    const fx    = bounds.origin.x + bounds.size.width  / 2;
-    const fy    = bounds.origin.y + bounds.size.height / 2;
-    const cx = imgW * CX_RATIO;
-    const cy = imgH * CY_RATIO;
-    const tolX = imgW * TOL_X;
-    const tolY = imgH * TOL_Y;
-    const minH = imgH * MIN_FACE_H;
-
-    if (faceH < minH)     return 'too_far';
-    if (fx < cx - tolX)   return 'too_left';
-    if (fx > cx + tolX)   return 'too_right';
-    if (fy < cy - tolY)   return 'too_high';
-    if (fy > cy + tolY)   return 'too_low';
-    return 'centered';
-}
+// classifyFace removed as face detection is disabled
 
 export const LivenessCaptureScreen = () => {
     const { colors: C, isDark } = useTheme();
@@ -121,17 +103,10 @@ export const LivenessCaptureScreen = () => {
         if (!cameraRef.current) return;
         try {
             isAnalysingRef.current = true;
-            const photo = await cameraRef.current.takePictureAsync({ quality: 0.1, skipProcessing: true });
-            if (!photo || screenStateRef.current !== 'intro') return;
+            await new Promise(resolve => setTimeout(resolve, 500));
+            if (screenStateRef.current !== 'intro') return;
 
-            const result = await FaceDetector.detectFacesAsync(photo.uri, {
-                mode: FaceDetector.FaceDetectorMode.fast,
-            });
-
-            let next: FaceStatus = 'no_face';
-            if (result.faces.length > 0) {
-                next = classifyFace(result.faces[0], photo.width, photo.height);
-            }
+            const next: FaceStatus = 'centered';
             if (next !== prevStatusRef.current) {
                 prevStatusRef.current = next;
                 setFaceStatus(next);

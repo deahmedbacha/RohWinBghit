@@ -146,7 +146,7 @@ const ChatDetailScreen = () => {
     const [hasMore, setHasMore] = useState(true);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-    const { user: currentUser } = useAuthStore();
+    const { user: currentUser, accessToken } = useAuthStore();
     const queryClient = useQueryClient();
     const flatListRef = useRef<FlatList>(null);
     const attachAnim = useRef(new Animated.Value(0)).current;
@@ -193,7 +193,8 @@ const ChatDetailScreen = () => {
     // Initiation du chat
     // ─────────────────────────────────────────────────────────
     useEffect(() => {
-        if (isFatalError || chatId || !receiverId || initiating.current) return;
+        // Wait for accessToken to safely avoid HTTP 401 on fast mounts
+        if (!accessToken || isFatalError || chatId || !receiverId || initiating.current) return;
 
         initiating.current = true;
         chatApi.initiate(receiverId, tripId ?? null)
@@ -209,7 +210,7 @@ const ChatDetailScreen = () => {
                 console.error('[Chat] initiate error:', err.message);
                 initiating.current = false; // retry possible seulement en cas d'échec
             });
-    }, [receiverId, chatId, isFatalError]);
+    }, [receiverId, chatId, isFatalError, tripId, accessToken]);
 
     // ─────────────────────────────────────────────────────────
     // SOCKET BINDINGS

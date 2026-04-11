@@ -49,7 +49,7 @@
         "@rnmapbox/maps",
         {
           "RNMapboxMapsImpl": "mapbox",
-          "RNMapboxMapsDownloadToken": "sk.eyJ1IjoibW9oMTMiLCJhIjoiY21tcXVlc3RuMTR5ZjJyczJmcHB3NW8xaiJ9.3KHT7u5uJAKbgA8HcyXqNg"
+          "RNMapboxMapsDownloadToken": "$MAPBOX_DOWNLOADS_TOKEN"
         }
       ],
       [
@@ -60,7 +60,8 @@
           "recordAudioAndroid": true
         }
       ],
-      "./plugins/withMapboxGradle"
+      "./plugins/withMapboxGradle",
+      "expo-localization"
     ],
     "extra": {
       "eas": {

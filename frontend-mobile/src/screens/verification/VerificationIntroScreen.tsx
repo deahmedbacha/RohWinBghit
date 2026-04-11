@@ -1,30 +1,42 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, ScrollView, StatusBar, Platform } from 'react-native';
+import { View, StyleSheet, ScrollView, StatusBar } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, withSequence } from 'react-native-reanimated';
 import { IdCard, ScanFace, CheckCircle2 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useVerificationV2 } from '../../hooks/useVerificationV2';
 import { useAuthStore } from '../../store/authStore';
+import { useUserStore } from '../../store/userStore';
 import { spacing, shadows } from '../../constants/theme';
-import { useTheme } from '../../context/ThemeContext';
-import { Typography, Button, Card } from '../../components/index';
+import { Typography, Button } from '../../components/index';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-
 type NavProp = NativeStackNavigationProp<any>;
 
-const AnimatedCard = Animated.createAnimatedComponent(Card);
+// Theme overrides
+const BG_COLOR = '#0A0A0A';
+const CARD_BG = '#161616';
+const PRIMARY_COLOR = '#22c55e';
+const TEXT_PRIMARY = '#F8FAFC';
+const TEXT_SECONDARY = '#94A3B8';
 
 export const VerificationIntroScreen = () => {
     const navigation = useNavigation<NavProp>();
     const insets = useSafeAreaInsets();
-    const { startVerification } = useVerificationV2();
     const [isLoading, setIsLoading] = useState(false);
     const setHasSkippedVerification = useAuthStore(state => state.setHasSkippedVerification);
+    const { identityStatus, refreshVerificationStatus } = useUserStore();
     const { triggerLight, triggerMedium } = useHaptics();
-    const { colors: C, isDark } = useTheme();
+
+    // Guard: if already verified/approved/pending, go back to main tabs
+    useEffect(() => {
+        refreshVerificationStatus().then(() => {
+            const status = useUserStore.getState().identityStatus;
+            if (status === 'verified' || status === 'approved' || status === 'pending') {
+                navigation.goBack();
+            }
+        });
+    }, []);
 
     const InfoCard: React.FC<{ title: string; subtitle: string; icon: React.ReactNode; delay: number }> = ({ title, subtitle, icon, delay }) => {
         const opacity = useSharedValue(0);
@@ -36,7 +48,7 @@ export const VerificationIntroScreen = () => {
                 translateY.value = withSpring(0, { damping: 15, stiffness: 100 });
             }, delay * 1000);
             return () => clearTimeout(timer);
-        }, []);
+        }, [delay]);
 
         const animatedStyle = useAnimatedStyle(() => ({
             opacity: opacity.value,
@@ -44,17 +56,17 @@ export const VerificationIntroScreen = () => {
         }));
 
         return (
-            <AnimatedCard style={[styles.infoCard, { borderLeftColor: C.primary, borderLeftWidth: 4 }, animatedStyle]}>
+            <Animated.View style={[styles.infoCard, { borderLeftColor: PRIMARY_COLOR, borderLeftWidth: 4 }, animatedStyle]}>
                 <View style={styles.infoCardIconContainer}>
-                    <View style={[styles.iconCircle, { backgroundColor: C.primary + '15' }]}>
+                    <View style={[styles.iconCircle, { backgroundColor: PRIMARY_COLOR + '15' }]}>
                         {icon}
                     </View>
                 </View>
                 <View style={styles.infoCardContent}>
-                    <Typography variant="bodyBold" style={{ color: C.textPrimary, marginBottom: spacing.xs }}>{title}</Typography>
-                    <Typography variant="body" style={{ color: C.textSecondary, lineHeight: 20 }}>{subtitle}</Typography>
+                    <Typography variant="bodyBold" style={{ color: TEXT_PRIMARY, marginBottom: spacing.xs }}>{title}</Typography>
+                    <Typography variant="body" style={{ color: TEXT_SECONDARY, lineHeight: 20 }}>{subtitle}</Typography>
                 </View>
-            </AnimatedCard>
+            </Animated.View>
         );
     };
 
@@ -75,21 +87,7 @@ export const VerificationIntroScreen = () => {
     const handleContinue = async () => {
         triggerMedium();
         buttonScale.value = withSequence(withSpring(0.95), withSpring(1));
-        setIsLoading(true);
-        try {
-            await startVerification();
-            navigation.navigate('IDCardCapture');
-        } catch (e: any) {
-            if (e.message && (e.message.includes('already verified') || e.message.includes('déjà vérifié'))) {
-                handleSkip(); // Bypass the UI seamlessly
-            } else {
-                import('react-native').then(({ Alert }) => {
-                    Alert.alert("Erreur", e.message || "Impossible de démarrer la vérification");
-                });
-            }
-        } finally {
-            setIsLoading(false);
-        }
+        navigation.navigate('IDCardCapture');
     };
 
     const user = useAuthStore(state => state.user);
@@ -104,8 +102,8 @@ export const VerificationIntroScreen = () => {
     };
 
     return (
-        <View style={[styles.safeArea, { backgroundColor: C.background }]}>
-            <StatusBar barStyle={isDark ? "light-content" : "dark-content"} translucent backgroundColor="transparent" />
+        <View style={styles.safeArea}>
+            <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
             
             <ScrollView 
                 showsVerticalScrollIndicator={false} 
@@ -113,16 +111,16 @@ export const VerificationIntroScreen = () => {
             >
                 {/* Header */}
                 <Animated.View style={[styles.header, headerStyle]}>
-                    <View style={[styles.stepBadge, { backgroundColor: C.primary, ...shadows.sm }]}>
-                        <Typography variant="h3" style={{ color: '#FFF' }}>5</Typography>
+                    <View style={[styles.stepBadge, { backgroundColor: PRIMARY_COLOR, ...shadows.sm }]}>
+                        <Typography variant="h3" style={{ color: '#0A0A0A' }}>5</Typography>
                     </View>
-                    <Typography variant="h2" style={{ color: C.textPrimary, flex: 1 }}>Vérification d'identité</Typography>
+                    <Typography variant="h2" style={{ color: TEXT_PRIMARY, flex: 1 }}>Vérification d'identité</Typography>
                 </Animated.View>
 
                 {/* Subtitle Section */}
                 <Animated.View style={[styles.sectionHeader, headerStyle]}>
-                    <Typography variant="h3" style={{ color: C.textPrimary, marginBottom: spacing.sm }}>Détails à fournir</Typography>
-                    <Typography variant="body" style={{ color: C.textSecondary, lineHeight: 22 }}>
+                    <Typography variant="h3" style={{ color: TEXT_PRIMARY, marginBottom: spacing.sm }}>Détails à fournir</Typography>
+                    <Typography variant="body" style={{ color: TEXT_SECONDARY, lineHeight: 22 }}>
                         Pour valider votre compte, nous avons besoin de deux éléments pour confirmer que vous êtes bien la personne sur votre pièce d'identité.
                     </Typography>
                 </Animated.View>
@@ -132,35 +130,36 @@ export const VerificationIntroScreen = () => {
                     <InfoCard
                         title="Vérification de la carte d'identité"
                         subtitle="Veuillez avoir votre carte d'identité (CIN ou Permis de conduire) à portée de main, vous devrez la scanner recto et verso."
-                        icon={<IdCard size={24} color={C.primary} />}
+                        icon={<IdCard size={24} color={PRIMARY_COLOR} />}
                         delay={0.1}
                     />
                     <InfoCard
                         title="Vérification du visage"
                         subtitle="Il vous sera demandé de prendre une photo selfie de votre visage en direct en suivant les instructions fournies à l'écran."
-                        icon={<ScanFace size={24} color={C.primary} />}
+                        icon={<ScanFace size={24} color={PRIMARY_COLOR} />}
                         delay={0.2}
                     />
                 </View>
 
                 {/* Consent Banner */}
-                <Animated.View style={[styles.consentBanner, { backgroundColor: C.primary + '15' }, headerStyle]}>
-                    <CheckCircle2 size={20} color={C.primary} />
-                    <Typography variant="caption" style={{ color: C.primary, flex: 1, lineHeight: 20, fontWeight: '600' }}>
+                <Animated.View style={[styles.consentBanner, { backgroundColor: PRIMARY_COLOR + '10' }, headerStyle]}>
+                    <CheckCircle2 size={20} color={PRIMARY_COLOR} />
+                    <Typography variant="caption" style={{ color: PRIMARY_COLOR, flex: 1, lineHeight: 20, fontWeight: '600' }}>
                         En cliquant sur Accepter et continuer, vous consentez à nous fournir les données demandées de manière sécurisée.
                     </Typography>
                 </Animated.View>
             </ScrollView>
 
             {/* Footer Actions */}
-            <View style={[styles.actionsContainer, { backgroundColor: C.surface, borderTopColor: C.border, paddingBottom: insets.bottom + 20 }]}>
+            <View style={[styles.actionsContainer, { paddingBottom: insets.bottom || 20 }]}>
                 <Button
-                    label={isLoading ? "Chargement..." : "Accepter et continuer"}
+                    label="Accepter et continuer"
                     onPress={handleContinue}
                     loading={isLoading}
                     fullWidth
                     size="lg"
-                    style={{ marginBottom: spacing.sm }}
+                    style={{ marginBottom: spacing.sm, backgroundColor: PRIMARY_COLOR }}
+                    textStyle={{ color: '#0A0A0A', fontWeight: 'bold' }}
                 />
 
                 <Button
@@ -169,6 +168,7 @@ export const VerificationIntroScreen = () => {
                     onPress={handleSkip}
                     disabled={isLoading}
                     fullWidth
+                    textStyle={{ color: TEXT_SECONDARY }}
                 />
             </View>
         </View>
@@ -179,6 +179,7 @@ export const VerificationIntroScreen = () => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
+        backgroundColor: BG_COLOR,
     },
     container: {
         padding: spacing.xl,
@@ -207,9 +208,7 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         padding: spacing.lg,
         borderRadius: 20,
-        borderWidth: 1,
-        borderColor: 'transparent', // Card handles border
-        ...shadows.sm,
+        backgroundColor: CARD_BG,
     },
     infoCardIconContainer: {
         marginRight: spacing.md,
@@ -229,7 +228,9 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         padding: spacing.lg,
         gap: spacing.sm,
-        marginBottom: spacing.xl
+        marginBottom: spacing.xl,
+        borderWidth: 1,
+        borderColor: PRIMARY_COLOR + '20',
     },
     actionsContainer: {
         position: 'absolute',
@@ -237,6 +238,8 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         padding: spacing.xl,
+        backgroundColor: BG_COLOR,
         borderTopWidth: 1,
+        borderTopColor: CARD_BG,
     }
 });

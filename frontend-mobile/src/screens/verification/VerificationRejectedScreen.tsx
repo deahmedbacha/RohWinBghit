@@ -1,15 +1,17 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet, StatusBar, Platform } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet, StatusBar, Platform, Alert } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, withDelay, withSequence } from 'react-native-reanimated';
 import { XCircle, AlertCircle, Info } from 'lucide-react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '../../store/authStore';
+import { useUserStore } from '../../store/userStore';
 import { spacing, shadows } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { Typography, Button, Card } from '../../components/index';
 import { useHaptics } from '../../hooks/useHaptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import http from '../../services/http';
 
 type NavProp = NativeStackNavigationProp<any>;
 
@@ -63,6 +65,22 @@ export const VerificationRejectedScreen = () => {
     }));
 
     const user = useAuthStore(state => state.user);
+    const { refreshVerificationStatus } = useUserStore();
+    const [isResetting, setIsResetting] = useState(false);
+
+    const handleRetry = async () => {
+        setIsResetting(true);
+        try {
+            await http.post('/verification/reset');
+            await refreshVerificationStatus();
+            navigation.navigate('Verification', { screen: 'VerificationIntro' });
+        } catch (e: any) {
+            console.error('Reset error:', e);
+            Alert.alert('Erreur', 'Impossible de réinitialiser la vérification. Réessayez.');
+        } finally {
+            setIsResetting(false);
+        }
+    };
 
     return (
         <View style={[styles.container, { backgroundColor: C.background }]}>
@@ -107,8 +125,9 @@ export const VerificationRejectedScreen = () => {
 
             <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
                 <Button
-                    label="Réessayer"
-                    onPress={() => navigation.navigate('Verification', { screen: 'VerificationIntro' })}
+                    label={isResetting ? "Réinitialisation..." : "Réessayer"}
+                    onPress={handleRetry}
+                    loading={isResetting}
                     fullWidth
                     size="lg"
                     style={{ marginBottom: spacing.sm }}

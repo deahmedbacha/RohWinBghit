@@ -1,0 +1,242 @@
+{
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "loading": "Chargement...",
+    "retry": "Réessayer",
+    "back": "Retour",
+    "continue": "Continuer",
+    "error": "Erreur",
+    "success": "Succès",
+    "yes": "Oui",
+    "no": "Non",
+    "close": "Fermer",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "send": "Envoyer",
+    "search": "Rechercher",
+    "share": "Partager",
+    "copy": "Copier",
+    "copied": "Copié !"
+  },
+  "states": {
+    "loading": "Chargement en cours...",
+    "empty": "Aucun résultat",
+    "error": "Une erreur est survenue",
+    "retryPrompt": "Impossible de charger les données"
+  },
+  "tabs": {
+    "home": "Accueil",
+    "trips": "Mes Trajets",
+    "chat": "Messages",
+    "profile": "Profil"
+  },
+  "home": {
+    "searchTitle": "Où allez-vous ?",
+    "from": "Départ",
+    "to": "Arrivée",
+    "date": "Date",
+    "seats": "Places",
+    "searchButton": "Rechercher"
+  },
+  "profile": {
+    "title": "Profil",
+    "verifiedAccount": "Compte vérifié",
+    "memberNew": "Nouveau",
+    "memberPrivilege": "Membre Privilège",
+    "memberGold": "Or",
+    "memberPlatine": "Platine",
+    "stats": {
+      "rating": "Note",
+      "trips": "Voyages",
+      "level": "Niveau",
+      "noRating": "Aucune note"
+    },
+    "progress": {
+      "toNext": "Encore {{count}} voyages pour le statut {{level}}",
+      "toNext_one": "Encore {{count}} voyage pour le statut {{level}}",
+      "maxReached": "Niveau maximum atteint"
+    },
+    "sections": {
+      "activity": "Mon Activité",
+      "account": "Compte & Sécurité",
+      "preferences": "Préférences",
+      "payments": "Moyens de Paiement",
+      "support": "Assistance"
+    },
+    "menu": {
+      "bookings": "Mes Réservations",
+      "bookingsDesc": "Gérez vos réservations actives",
+      "history": "Historique des trajets",
+      "historyDesc": "Consultez vos trajets passés",
+      "edit": "Modifier le profil",
+      "editDesc": "Nom, photo, informations",
+      "security": "Sécurité & Téléphone",
+      "securityDesc": "Numéro et sessions",
+      "notifications": "Notifications",
+      "notificationsDesc": "Recevoir les alertes",
+      "language": "Langue",
+      "languageDesc": "Français, العربية, English",
+      "theme": "Mode sombre",
+      "themeDesc": "Apparence de l'application",
+      "paymentMethods": "Moyens de paiement",
+      "paymentMethodsDesc": "CIB, Edahabia, Wallet",
+      "referral": "Parrainage",
+      "referralDesc": "Invitez vos amis, gagnez 200 DZD",
+      "help": "Centre d'aide",
+      "helpDesc": "FAQ et questions fréquentes",
+      "contactSupport": "Contacter le support",
+      "contactSupportDesc": "Envoyer un message à l'équipe",
+      "terms": "Conditions & Politique",
+      "termsDesc": "CGU, confidentialité, loi 18-07"
+    },
+    "logout": "Déconnexion",
+    "logoutConfirmTitle": "Se déconnecter ?",
+    "logoutConfirmMessage": "Vous devrez vous reconnecter pour accéder à votre compte."
+  },
+  "edit": {
+    "title": "Modifier le profil",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "bio": "Bio",
+    "bioPlaceholder": "Parlez un peu de vous...",
+    "wilaya": "Wilaya",
+    "city": "Ville",
+    "saveSuccess": "Profil mis à jour",
+    "changeAvatar": "Changer la photo"
+  },
+  "payments": {
+    "title": "Moyens de Paiement",
+    "segments": {
+      "cib": "CIB",
+      "edahabia": "Edahabia",
+      "wallet": "Wallet"
+    },
+    "noCards": "Aucune carte enregistrée",
+    "addCib": "Ajouter une carte CIB",
+    "addEdahabia": "Ajouter une carte Edahabia",
+    "deleteCard": "Supprimer cette carte",
+    "deleteConfirm": "Voulez-vous vraiment supprimer cette carte ?",
+    "cardAdded": "Carte ajoutée",
+    "cardRemoved": "Carte supprimée",
+    "defaultCard": "Par défaut",
+    "walletBalance": "Solde",
+    "walletHistory": "Historique des transactions",
+    "noTransactions": "Aucune transaction",
+    "rechargeCard": "Recharger par carte",
+    "rechargeGift": "Carte cadeau",
+    "enterGiftCode": "Entrez le code de la carte cadeau",
+    "giftSuccess": "{{amount}} DZD ajoutés à votre solde"
+  },
+  "addCard": {
+    "titleCib": "Ajouter une carte CIB",
+    "titleEdahabia": "Ajouter une carte Edahabia",
+    "cardNumber": "Numéro de carte",
+    "cardholderName": "Titulaire de la carte",
+    "expiry": "Date d'expiration",
+    "month": "MM",
+    "year": "AA",
+    "saveCard": "Enregistrer la carte",
+    "invalidNumber": "Numéro de carte invalide",
+    "invalidExpiry": "Date d'expiration invalide"
+  },
+  "recharge": {
+    "title": "Recharger le wallet",
+    "amount": "Montant",
+    "amountPlaceholder": "0 DZD",
+    "selectCard": "Carte à débiter",
+    "rechargeButton": "Recharger",
+    "success": "Recharge réussie — solde : {{balance}} DZD"
+  },
+  "security": {
+    "title": "Sécurité & Téléphone",
+    "currentPhone": "Numéro actuel",
+    "changePhone": "Changer de numéro",
+    "sessions": "Sessions actives",
+    "currentDevice": "Cet appareil",
+    "logoutAll": "Déconnecter tous les appareils",
+    "logoutAllConfirm": "Cette action vous déconnectera de tous vos appareils. Vous devrez vous reconnecter.",
+    "newPhone": "Nouveau numéro",
+    "sendOtp": "Envoyer le code",
+    "otpTitle": "Vérification",
+    "otpSubtitle": "Entrez le code à 6 chiffres envoyé au {{phone}}",
+    "otpConfirm": "Confirmer",
+    "phoneUpdated": "Numéro mis à jour"
+  },
+  "language": {
+    "title": "Langue",
+    "fr": "Français",
+    "ar": "العربية",
+    "en": "English",
+    "restart": "L'application va redémarrer pour appliquer le changement."
+  },
+  "referral": {
+    "title": "Parrainage",
+    "yourCode": "Votre code",
+    "shareMessage": "Rejoins-moi sur RohWinBghit ! Utilise mon code {{code}} et gagne des avantages. Télécharge l'app : https://rohwinbghit.dz",
+    "shareButton": "Inviter des amis",
+    "earned": "Gains totaux",
+    "invitedFriends": "Amis invités",
+    "noInvites": "Aucune invitation pour le moment",
+    "reward": "Gagnez 200 DZD pour chaque ami inscrit"
+  },
+  "help": {
+    "title": "Centre d'aide",
+    "categories": {
+      "bookings": "Réservations",
+      "payments": "Paiements",
+      "verification": "Vérification",
+      "security": "Sécurité"
+    },
+    "contactCta": "Vous n'avez pas trouvé de réponse ?",
+    "contactButton": "Contacter le support",
+    "faq": {
+      "q1": "Comment réserver un trajet ?",
+      "a1": "Entrez votre départ et votre destination sur l'accueil, choisissez le trajet qui vous convient et validez. Vous recevez une confirmation instantanée si le conducteur autorise la réservation immédiate.",
+      "q2": "Comment annuler une réservation ?",
+      "a2": "Ouvrez Mes Réservations, sélectionnez le trajet concerné et appuyez sur Annuler. Un remboursement automatique sera effectué si la politique du trajet le permet.",
+      "q3": "Quels moyens de paiement sont acceptés ?",
+      "a3": "Vous pouvez payer en espèces au conducteur, avec votre carte CIB ou Edahabia, via le Wallet RohWinBghit ou à l'aide d'une carte cadeau.",
+      "q4": "Comment recharger mon Wallet ?",
+      "a4": "Ouvrez Moyens de paiement → Wallet → Recharger par carte. Choisissez une carte enregistrée et le montant, puis validez.",
+      "q5": "Je n'ai pas reçu de recharge, que faire ?",
+      "a5": "Vérifiez d'abord l'historique dans le Wallet. Si la transaction n'apparaît pas sous 2 minutes, contactez le support avec le numéro de référence de votre paiement.",
+      "q6": "Comment devenir chauffeur vérifié ?",
+      "a6": "Ouvrez Profil → Sécurité → Vérification. Envoyez votre pièce d'identité, votre permis de conduire et un selfie. L'équipe vérifie votre dossier sous 48h.",
+      "q7": "Ma vérification a été refusée, pourquoi ?",
+      "a7": "Les motifs fréquents sont : documents flous, informations incohérentes, permis de moins de 2 ans. Le message de refus précise toujours la raison exacte.",
+      "q8": "Comment changer mon numéro de téléphone ?",
+      "a8": "Ouvrez Profil → Sécurité & Téléphone → Changer de numéro. Vous recevez un code par SMS sur le nouveau numéro pour confirmer la modification.",
+      "q9": "Comment me déconnecter de tous mes appareils ?",
+      "a9": "Dans Sécurité & Téléphone, appuyez sur Déconnecter tous les appareils. Toutes les sessions sont fermées immédiatement et vous devrez vous reconnecter.",
+      "q10": "Mes données sont-elles protégées ?",
+      "a10": "Oui. RohWinBghit respecte la loi algérienne 18-07 sur la protection des données personnelles. Vos documents sont chiffrés et ne sont jamais partagés sans votre consentement."
+    }
+  },
+  "contact": {
+    "title": "Contacter le support",
+    "subject": "Sujet",
+    "message": "Votre message",
+    "messagePlaceholder": "Décrivez votre problème en détail...",
+    "submit": "Envoyer",
+    "success": "Message envoyé. Nous vous répondrons rapidement."
+  },
+  "terms": {
+    "title": "Conditions & Politique",
+    "tabs": {
+      "cgu": "CGU",
+      "privacy": "Confidentialité"
+    },
+    "cgu": {
+      "title": "Conditions Générales d'Utilisation",
+      "body": "Bienvenue sur RohWinBghit. En utilisant l'application, vous acceptez les conditions suivantes.\n\n1. Objet\nRohWinBghit est une plateforme de covoiturage mettant en relation des conducteurs et passagers en Algérie.\n\n2. Compte utilisateur\nVous êtes responsable de la confidentialité de vos identifiants et de l'exactitude des informations fournies lors de votre inscription.\n\n3. Réservations\nChaque réservation constitue un contrat entre le passager et le conducteur. RohWinBghit agit en tant qu'intermédiaire et ne peut être tenu responsable des trajets réels.\n\n4. Paiements\nLes paiements effectués via l'application (carte CIB, Edahabia, Wallet) sont sécurisés. Les remboursements suivent la politique de chaque trajet.\n\n5. Responsabilités\nLes conducteurs s'engagent à respecter le code de la route et à maintenir leur véhicule en bon état. Les passagers s'engagent à respecter le conducteur et les autres passagers.\n\n6. Résiliation\nRohWinBghit se réserve le droit de suspendre un compte en cas de fraude, de comportement inapproprié ou de non-respect de ces conditions.\n\n7. Droit applicable\nCes conditions sont régies par le droit algérien. Tout litige sera soumis aux tribunaux compétents."
+    },
+    "privacy": {
+      "title": "Politique de Confidentialité",
+      "body": "RohWinBghit accorde une importance primordiale à la protection de vos données personnelles, conformément à la loi n° 18-07 du 10 juin 2018 relative à la protection des personnes physiques dans le traitement des données à caractère personnel.\n\n1. Données collectées\nNous collectons uniquement les informations nécessaires à la prestation du service : nom, téléphone, wilaya, photo de profil, documents d'identité (pour vérification), historique des trajets et des paiements.\n\n2. Utilisation\nVos données servent à gérer votre compte, effectuer les réservations, traiter les paiements et améliorer le service. Elles ne sont jamais vendues à des tiers.\n\n3. Conservation\nLes données sont conservées tant que votre compte est actif. En cas de suppression de compte, les données sont supprimées ou anonymisées sous 30 jours.\n\n4. Sécurité\nLes documents sensibles (pièce d'identité, numéros de carte) sont chiffrés via AES-256-GCM. Les communications se font en HTTPS.\n\n5. Vos droits\nConformément à la loi 18-07, vous disposez d'un droit d'accès, de rectification, de suppression et d'opposition. Pour les exercer, contactez-nous via le support intégré.\n\n6. Cookies & traceurs\nL'application mobile n'utilise pas de cookies publicitaires.\n\n7. Mise à jour\nCette politique peut évoluer ; toute mise à jour vous sera notifiée avant application."
+    }
+  }
+}

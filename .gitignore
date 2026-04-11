@@ -36,6 +36,9 @@ coverage/
 backend/logs/
 backend/debug.log
 
+# --- Git Worktrees ---
+.worktrees/
+
 # --- Fichiers temporaires générés ---
 backend/output.txt
 frontend-mobile/tmp_tsc.txt

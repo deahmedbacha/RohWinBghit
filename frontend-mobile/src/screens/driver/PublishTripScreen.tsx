@@ -226,7 +226,9 @@ const PublishTripScreen = () => {
         queryFn: async () => { const res = await vehiclesApi.getMyVehicles(); return res.data; },
     });
     
-    const vehicles = vehiclesResponse?.data || [];
+    const vehicles = Array.isArray(vehiclesResponse?.data)
+        ? vehiclesResponse.data
+        : (Array.isArray(vehiclesResponse) ? vehiclesResponse : []);
 
     useEffect(() => {
         if (!formData.vehicleId && vehicles && vehicles.length === 1) {

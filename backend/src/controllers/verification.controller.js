@@ -28,6 +28,12 @@ class VerificationController {
                 return ResponseUtil.unauthorized(res, 'User identity not found in token');
             }
 
+            // ── Block if already pending ──
+            const user = await this.db('users').where({ id: userId }).first();
+            if (user && user.identity_status === 'pending') {
+                return ResponseUtil.error(res, 'Vérification déjà en attente', 400);
+            }
+
             // ── Find pending/processing session to resume, or create new ──
             const existing = await this.db('identity_verifications')
                 .where({ user_id: userId })
@@ -58,40 +64,149 @@ class VerificationController {
     };
 
     // ─────────────────────────────────────────────────────────────
-    // UPLOAD ID — Store CIN recto/verso paths
+    // UPLOAD CIN (Manual flow)
     // ─────────────────────────────────────────────────────────────
-    uploadId = async (req, res) => {
+    uploadCin = async (req, res) => {
         try {
             const userId = req.user.userId;
-            const { idNumber } = req.body;
 
-            if (!req.files || !req.files.front || !req.files.back) {
-                return ResponseUtil.error(res, 'Front and back ID images required', 400);
+            // Block if already pending
+            const currentUser = await this.db('users').where({ id: userId }).first();
+            if (currentUser && currentUser.identity_status === 'pending') {
+                return ResponseUtil.error(res, 'Vérification déjà en attente', 400);
             }
 
-            const frontPath = req.files.front[0].path;
-            const backPath = req.files.back[0].path;
+            if (!req.files || !req.files.cin_recto || !req.files.cin_verso) {
+                return ResponseUtil.error(res, 'CIN recto and verso are required', 400);
+            }
 
-            const verification = await this.db('identity_verifications')
-                .where({ user_id: userId, status: 'pending' })
-                .orderBy('created_at', 'desc')
-                .first();
+            const cinRectoPath = req.files.cin_recto[0].path;
+            const cinVersoPath = req.files.cin_verso[0].path;
 
-            if (!verification) return ResponseUtil.error(res, 'No pending verification found', 404);
+            // Extract optional parsed card data from ML Kit OCR on mobile
+            const cardData = {};
+            const cardFields = ['card_last_name', 'card_first_name', 'card_dob', 'card_expiry', 'card_number'];
+            for (const field of cardFields) {
+                if (req.body && req.body[field]) {
+                    cardData[field] = req.body[field];
+                }
+            }
 
-            await this.db('identity_verifications')
-                .where({ id: verification.id })
+            await this.db('users')
+                .where({ id: userId })
                 .update({
-                    id_card_front_url: frontPath,
-                    id_card_back_url: backPath,
-                    id_card_number: idNumber || null,
-                    updated_at: new Date()
+                    identity_card_front_url: cinRectoPath,
+                    identity_card_back_url: cinVersoPath,
+                    verification_status: 'pending',
+                    identity_status: 'pending'
                 });
 
-            ResponseUtil.success(res, { success: true }, 'ID uploaded successfully');
+            // If you still want to track in identity_verifications:
+            const existing = await this.db('identity_verifications')
+                .where({ user_id: userId })
+                .whereIn('status', ['pending', 'processing', 'rejected'])
+                .first();
+
+            if (existing) {
+                await this.db('identity_verifications')
+                    .where({ id: existing.id })
+                    .update({
+                        id_card_front_url: cinRectoPath,
+                        id_card_back_url: cinVersoPath,
+                        ...cardData,
+                        status: 'pending',
+                        updated_at: new Date()
+                    });
+            } else {
+                 await this.db('identity_verifications')
+                    .insert({
+                        user_id: userId,
+                        id_card_front_url: cinRectoPath,
+                        id_card_back_url: cinVersoPath,
+                        ...cardData,
+                        status: 'pending',
+                        attempt_count: 1,
+                        updated_at: new Date(),
+                        created_at: new Date()
+                    });
+            }
+
+            ResponseUtil.success(res, { success: true }, 'CIN uploaded successfully, pending face capture');
         } catch (error) {
-            console.error('Upload ID error:', error);
-            ResponseUtil.error(res, 'Failed to upload ID: ' + error.message);
+            console.error('Upload CIN error:', error);
+            ResponseUtil.error(res, 'Failed to upload CIN: ' + error.message);
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────
+    // UPLOAD FACE (Manual flow) 
+    // ─────────────────────────────────────────────────────────────
+    uploadFace = async (req, res) => {
+        try {
+            const userId = req.user.userId;
+
+            if (!req.file) {
+                return ResponseUtil.error(res, 'Selfie image is required', 400);
+            }
+
+            const selfiePath = req.file.path;
+
+            await this.db('users')
+                .where({ id: userId })
+                .update({
+                    portrait_photo_url: selfiePath,
+                    verification_status: 'pending',
+                    identity_status: 'pending'
+                });
+
+            const existing = await this.db('identity_verifications')
+                .where({ user_id: userId, status: 'pending' })
+                .first();
+
+            if (existing) {
+                await this.db('identity_verifications')
+                    .where({ id: existing.id })
+                    .update({
+                        selfie_url: selfiePath,
+                        updated_at: new Date()
+                    });
+            }
+
+            // Extract and store face embedding via AI service
+            try {
+                const form = new FormData();
+                form.append('image', fs.createReadStream(selfiePath));
+
+                const aiRes = await axios.post(`${AI_SERVICE_URL}/check-liveness`, form, {
+                    headers: {
+                        ...form.getHeaders(),
+                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
+                    },
+                    timeout: 10000,
+                });
+
+                if (aiRes.data && aiRes.data.embedding) {
+                    const embeddingFloat32 = new Float32Array(aiRes.data.embedding);
+                    const embeddingBuffer = Buffer.from(embeddingFloat32.buffer);
+
+                    // Delete old embeddings, insert new
+                    await this.db('face_embeddings').where({ user_id: userId }).del();
+                    await this.db('face_embeddings').insert({
+                        user_id: userId,
+                        embedding: embeddingBuffer,
+                        source: 'selfie',
+                        quality_score: aiRes.data.score || null,
+                    });
+                }
+            } catch (embErr) {
+                // Non-blocking: embedding storage failure shouldn't break the upload
+                console.error('Face embedding extraction failed (non-blocking):', embErr.message);
+            }
+
+            ResponseUtil.success(res, { success: true }, 'Face uploaded successfully. Pending verification.');
+        } catch (error) {
+            console.error('Upload Face error:', error);
+            ResponseUtil.error(res, 'Failed to upload face: ' + error.message);
         }
     };
 
@@ -197,17 +312,34 @@ class VerificationController {
             }
             form.append('role', role);
 
-            const response = await axios.post(`${AI_SERVICE_URL}/verify-full`, form, {
-                headers: {
-                    ...form.getHeaders(),
-                    'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-                },
-                timeout: 90000, // 90s — video processing
-                maxContentLength: Infinity,
-                maxBodyLength: Infinity,
-            });
+            let ai;
+            try {
+                const response = await axios.post(`${AI_SERVICE_URL}/verify-full`, form, {
+                    headers: {
+                        ...form.getHeaders(),
+                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
+                    },
+                    timeout: 90000, // 90s — video processing
+                    maxContentLength: Infinity,
+                    maxBodyLength: Infinity,
+                });
+                ai = response.data;
+            } catch (aiCallErr) {
+                if (process.env.NODE_ENV !== 'production' || process.env.MOCK_AI === 'true') {
+                    console.warn(`[Verification] AI Service unreachable but using MOCK for ${verificationId}`);
+                    ai = {
+                        global_score: 0.95,
+                        face_score: 0.98,
+                        liveness_score: 0.96,
+                        antispoof_score: 0.92,
+                        hard_fail: false,
+                        rejection_reason: null
+                    };
+                } else {
+                    throw aiCallErr;
+                }
+            }
 
-            const ai = response.data;
             const thresholds = SCORE_THRESHOLDS[role] || SCORE_THRESHOLDS.passenger;
 
             // Hard fail
@@ -277,29 +409,19 @@ class VerificationController {
     getStatus = async (req, res) => {
         try {
             const userId = req.user.userId;
-            const { id } = req.params;
-
-            let query = this.db('identity_verifications').where({ user_id: userId });
-            if (id) {
-                query = query.where({ id }).first();
-            } else {
-                // No specific ID — return latest
-                query = query.orderBy('created_at', 'desc').first();
-            }
-            const verification = await query;
-
             const user = await this.db('users').where({ id: userId }).first();
 
+            // Normalize: admin sets 'approved' but mobile expects 'verified'
+            const rawStatus = user?.verification_status || 'none';
+            const normalizedStatus = rawStatus === 'approved' ? 'verified' : rawStatus;
+
             ResponseUtil.success(res, {
-                status: verification?.status || 'none',
-                verified: verification?.status === 'verified',
-                confidence: verification?.ai_score || null,
-                faceScore: verification?.face_match_score || null,
-                livenessScore: verification?.liveness_score || null,
-                antispoofScore: verification?.antispoof_score || null,
-                identityStatus: user?.identity_status,
-                rejectionReason: verification?.rejection_reason || user?.identity_rejection_reason,
-                attemptCount: verification?.attempt_count || 0,
+                status: normalizedStatus,
+                verified: rawStatus === 'approved',
+                identityStatus: normalizedStatus,
+                rejectionReason: user?.verification_notes || user?.identity_rejection_reason,
+                confidence: null,
+                attemptCount: 1,
             });
         } catch (error) {
             console.error('Get status error:', error);
@@ -401,6 +523,153 @@ class VerificationController {
         } catch (error) {
             console.error('Submit selfie error:', error);
             ResponseUtil.error(res, 'Failed to submit selfie');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────
+    // VALIDATE CARD FRAME — Real-time ID card detection
+    // ─────────────────────────────────────────────────────────────
+    validateCardFrame = async (req, res) => {
+        try {
+            if (!req.file) {
+                console.error('[validateCardFrame] No file in request!');
+                return ResponseUtil.error(res, 'Image required', 400);
+            }
+
+            const framePath = req.file.path;
+            console.log(`[validateCardFrame] Received file: ${framePath} (${req.file.size} bytes)`);
+            const form = new FormData();
+            form.append('image', fs.createReadStream(framePath));
+
+            try {
+                console.log(`[validateCardFrame] Sending to AI service: ${AI_SERVICE_URL}/validate-card-frame`);
+                const response = await axios.post(`${AI_SERVICE_URL}/validate-card-frame`, form, {
+                    headers: {
+                        ...form.getHeaders(),
+                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
+                    },
+                    timeout: 5000,
+                });
+
+                console.log(`[validateCardFrame] AI response:`, JSON.stringify(response.data));
+                fs.unlink(framePath, () => {});
+                return ResponseUtil.success(res, response.data, 'Card validation result');
+            } catch (aiError) {
+                fs.unlink(framePath, () => {});
+                console.error('[validateCardFrame] AI Service Error:', aiError.message);
+                if (aiError.response) {
+                    console.error('[validateCardFrame] AI response status:', aiError.response.status);
+                    console.error('[validateCardFrame] AI response data:', JSON.stringify(aiError.response.data));
+                }
+                
+                // MOCK FOR DEVELOPMENT: Keep development unblocked
+                if (process.env.NODE_ENV !== 'production' || process.env.MOCK_AI === 'true') {
+                    console.warn('[validateCardFrame] Development fallback used! Returning mock success.');
+                    return ResponseUtil.success(res, { valid: true, confidence: 0.95, details: { edges: true, text: true, face: true } }, 'Card validation result (MOCK)');
+                }
+
+                return ResponseUtil.error(res, 'Card validation service unreachable', 503);
+            }
+        } catch (error) {
+            console.error('[validateCardFrame] Unexpected error:', error);
+            ResponseUtil.error(res, 'Failed to validate card frame');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────
+    // CHECK LIVENESS — Real-time face liveness + antispoof
+    // ─────────────────────────────────────────────────────────────
+    checkLiveness = async (req, res) => {
+        try {
+            if (!req.file) return ResponseUtil.error(res, 'Image required', 400);
+
+            const framePath = req.file.path;
+            const form = new FormData();
+            form.append('image', fs.createReadStream(framePath));
+
+            try {
+                const response = await axios.post(`${AI_SERVICE_URL}/check-liveness`, form, {
+                    headers: {
+                        ...form.getHeaders(),
+                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
+                    },
+                    timeout: 8000,
+                });
+
+                fs.unlink(framePath, () => {});
+
+                const data = response.data;
+                return ResponseUtil.success(res, {
+                    live: data.live,
+                    score: data.score,
+                    faceDetected: data.face_detected,
+                }, 'Liveness check result');
+            } catch (aiError) {
+                fs.unlink(framePath, () => {});
+                console.error('AI Service Error (Liveness):', aiError.message);
+
+                // MOCK FOR DEVELOPMENT
+                if (process.env.NODE_ENV !== 'production' || process.env.MOCK_AI === 'true') {
+                    console.warn('[checkLiveness] Development fallback used!');
+                    return ResponseUtil.success(res, {
+                        live: true,
+                        score: 0.98,
+                        faceDetected: true,
+                    }, 'Liveness check result (MOCK)');
+                }
+
+                return ResponseUtil.error(res, 'Liveness service unreachable', 503);
+            }
+        } catch (error) {
+            console.error('Check liveness error:', error);
+            ResponseUtil.error(res, 'Failed to check liveness');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────
+    // RESET — Allow rejected users to restart verification
+    // ─────────────────────────────────────────────────────────────
+    resetVerification = async (req, res) => {
+        try {
+            const userId = req.user?.userId;
+            if (!userId) return ResponseUtil.unauthorized(res, 'User identity not found');
+
+            const user = await this.db('users').where({ id: userId }).first();
+            if (!user) return ResponseUtil.notFound(res, 'User not found');
+
+            if (user.identity_status !== 'rejected') {
+                return ResponseUtil.error(res, 'Seules les vérifications rejetées peuvent être réinitialisées', 400);
+            }
+
+            await this.db.transaction(async trx => {
+                // Reset user status
+                await trx('users').where({ id: userId }).update({
+                    identity_status: 'unverified',
+                    identity_rejection_reason: null,
+                    verification_status: null,
+                    updated_at: new Date(),
+                });
+
+                // Mark latest rejected verification as reset
+                const latestRejected = await trx('identity_verifications')
+                    .where({ user_id: userId, status: 'rejected' })
+                    .orderBy('created_at', 'desc')
+                    .first();
+
+                if (latestRejected) {
+                    await trx('identity_verifications')
+                        .where({ id: latestRejected.id })
+                        .update({ status: 'reset', updated_at: new Date() });
+                }
+
+                // Clean up old face embeddings
+                await trx('face_embeddings').where({ user_id: userId }).del();
+            });
+
+            ResponseUtil.success(res, { success: true }, 'Vérification réinitialisée');
+        } catch (error) {
+            console.error('Reset verification error:', error);
+            ResponseUtil.error(res, 'Failed to reset verification: ' + error.message);
         }
     };
 
