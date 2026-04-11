@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/deahmedbacha/.claude/plugins/marketplaces/ui-ux-pro-max-skill/.claude/skills/ui-ux-pro-max/**)",
+      "Bash(python3 scripts/search.py \"transport ride-sharing covoiturage premium dark mode\" --design-system -p \"RohWinBghit\")",
+      "Bash(npx tsc:*)",
+      "Bash(grep -r \"payment_methods\\\\|wallet_transactions\\\\|wallet\" /Users/deahmedbacha/Documents/GitHub/RohWinBghit/backend/migrations/*.js)",
+      "Bash(grep -r \"sessions\\\\|logout\\\\|blacklist\\\\|revoke\" /Users/deahmedbacha/Documents/GitHub/RohWinBghit/backend/src/routes/*.js)",
+      "Bash(npx knex:*)",
+      "Bash(node -e \"const knex=require\\('knex'\\)\\(require\\('./knexfile'\\).development\\); \\(async\\(\\)=>{const c=await knex.raw\\(\\\\\"SELECT column_name FROM information_schema.columns WHERE table_name='users' AND column_name IN \\('bio','language','theme','notifications_enabled','referral_code','referred_by','last_logout_all_at','wallet_balance'\\) ORDER BY column_name\\\\\"\\); console.log\\('users cols:', c.rows.map\\(r=>r.column_name\\)\\); const t=await knex.raw\\(\\\\\"SELECT table_name FROM information_schema.tables WHERE table_name IN \\('wallets','wallet_transactions','payment_methods','support_tickets'\\) ORDER BY table_name\\\\\"\\); console.log\\('tables:', t.rows.map\\(r=>r.table_name\\)\\); const rc=await knex\\('users'\\).whereNotNull\\('referral_code'\\).count\\('* as c'\\); console.log\\('users with referral_code:', rc[0].c\\); await knex.destroy\\(\\);}\\)\\(\\);\")",
+      "Bash(node -e \"require\\('dotenv'\\).config\\(\\); const cfg=require\\('./knexfile'\\); const knex=require\\('knex'\\)\\({...cfg.development, debug: false}\\); \\(async\\(\\)=>{const c=await knex.raw\\(\\\\\"SELECT column_name FROM information_schema.columns WHERE table_name='users' AND column_name IN \\('bio','language','theme','notifications_enabled','referral_code','referred_by','last_logout_all_at','wallet_balance'\\) ORDER BY column_name\\\\\"\\); console.log\\('users cols:', c.rows.map\\(r=>r.column_name\\)\\); const t=await knex.raw\\(\\\\\"SELECT table_name FROM information_schema.tables WHERE table_name IN \\('wallets','wallet_transactions','payment_methods','support_tickets'\\) ORDER BY table_name\\\\\"\\); console.log\\('tables:', t.rows.map\\(r=>r.table_name\\)\\); const [{count:uc}]=await knex\\('users'\\).count\\('* as count'\\); const [{count:wc}]=await knex\\('wallets'\\).count\\('* as count'\\); const [{count:rc}]=await knex\\('users'\\).whereNotNull\\('referral_code'\\).count\\('* as count'\\); console.log\\('users:', uc, '| wallets:', wc, '| referral_codes:', rc\\); await knex.destroy\\(\\);}\\)\\(\\);\")",
+      "Bash(node -e \"require\\('./src/controllers/users.controller'\\); require\\('./src/controllers/auth.controller'\\); require\\('./src/controllers/payments.controller'\\); require\\('./src/controllers/support.controller'\\); require\\('./src/controllers/bookings.controller'\\); require\\('./src/routes/users.routes'\\); require\\('./src/routes/auth.routes'\\); require\\('./src/routes/payments.routes'\\); require\\('./src/routes/support.routes'\\); require\\('./src/validators/user.validator'\\); require\\('./src/validators/payment.validator'\\); require\\('./src/validators/support.validator'\\); require\\('./src/utils/membership.util'\\); require\\('./src/middlewares/auth.middleware'\\); require\\('./src/services/notification.service'\\); console.log\\('OK'\\);\")",
+      "Bash(node -r dotenv/config -e \"require\\('./src/controllers/users.controller'\\); require\\('./src/controllers/auth.controller'\\); require\\('./src/controllers/payments.controller'\\); require\\('./src/controllers/support.controller'\\); require\\('./src/controllers/bookings.controller'\\); require\\('./src/routes/users.routes'\\); require\\('./src/routes/auth.routes'\\); require\\('./src/routes/payments.routes'\\); require\\('./src/routes/support.routes'\\); require\\('./src/validators/user.validator'\\); require\\('./src/validators/payment.validator'\\); require\\('./src/validators/support.validator'\\); require\\('./src/utils/membership.util'\\); require\\('./src/middlewares/auth.middleware'\\); require\\('./src/services/notification.service'\\); require\\('./src/server'\\); console.log\\('ALL_OK'\\);\")",
+      "Bash(npm install:*)",
+      "Bash(npx expo:*)",
+      "Bash(ls /Users/deahmedbacha/Documents/GitHub/RohWinBghit/backend/migrations/20260410*)",
+      "Bash(node -c src/server.js)",
+      "Bash(node -c src/controllers/users.controller.js)",
+      "Bash(node -c src/controllers/payments.controller.js)",
+      "Bash(node -c src/controllers/support.controller.js)"
+    ]
+  }
+}
