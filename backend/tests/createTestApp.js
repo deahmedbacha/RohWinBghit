@@ -93,6 +93,14 @@ async function createTestApp() {
     // Run migrations so test DB is always in sync
     await db.migrate.latest();
 
+    // Ensure core reference data is seeded
+    await db('wilayas').insert([
+        { code: 1, name: 'Adrar', name_ar: 'أدرار', name_fr: 'Adrar' },
+        { code: 2, name: 'Chlef', name_ar: 'الشلف', name_fr: 'Chlef' },
+        { code: 16, name: 'Algiers', name_ar: 'الجزائر', name_fr: 'Algiers' },
+        { code: 31, name: 'Oran', name_ar: 'وهران', name_fr: 'Oran' }
+    ]).onConflict('code').ignore();
+
     const userModel = new UserModel(db);
     const chatModel = new ChatModel(db);
     const tripModel = new TripModel(db);
@@ -141,8 +149,8 @@ async function createTestApp() {
     app.use('/api/rides', ridesRoutes(ridesController));
     app.use('/api/verification', verificationRoutes(verificationController, { upload }));
     app.use('/api/admin', adminRoutes(adminController));
-    app.use('/api/trips', tripsRoutes(tripsController));
-    app.use('/api/bookings', bookingsRoutes(bookingsController));
+    app.use('/api/trips', tripsRoutes(tripsController, db));
+    app.use('/api/bookings', bookingsRoutes(bookingsController, db));
 
     app.use(notFoundHandler);
     app.use(globalErrorHandler);

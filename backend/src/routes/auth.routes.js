@@ -11,7 +11,7 @@ const { registerSchema, loginSchema, refreshSchema, forgotPasswordSchema, resetP
 // Dev: très permissif (tests locaux), Prod: strict
 const otpLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,
-    max: process.env.NODE_ENV === 'production' ? 5 : 1000,
+    max: process.env.NODE_ENV === 'test' ? 3 : (process.env.NODE_ENV === 'production' ? 5 : 1000),
     message: { success: false, message: 'Trop de tentatives OTP. Veuillez réessayer plus tard.' },
     keyGenerator: (req) => req.body.phone || req.ip,
     skip: () => process.env.NODE_ENV === 'development', // ← désactive complètement en dev

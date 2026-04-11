@@ -14,6 +14,7 @@ process.env.JWT_SECRET = 'test-jwt-secret-rohwinbghit';
 process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-rohwinbghit';
 process.env.JWT_EXPIRES_IN = '15m';
 process.env.API_PREFIX = '/api';
+process.env.ENCRYPTION_KEY = 'test-encryption-key-must-be-32-chars!!';
 
 // ── Suppress noisy console output in tests ─────────────────────────────────
 // Comment these out if you need to debug a specific test.

@@ -276,7 +276,7 @@ describe('GET /api/users/notifications', () => {
             .set('Authorization', `Bearer ${accessToken}`);
 
         expect(res.status).toBe(200);
-        expect(Array.isArray(res.body.data)).toBe(true);
+        expect(Array.isArray(res.body.data.notifications)).toBe(true);
     });
 });
 

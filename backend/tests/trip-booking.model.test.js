@@ -17,6 +17,14 @@ describe('Trip & Booking Models', () => {
         tripModel = new TripModel(db);
         bookingModel = new BookingModel(db);
         userModel = new UserModel(db);
+
+        // Seed necessary wilayas for foreign key constraints
+        await db('wilayas').insert([
+            { code: 1, name: 'Adrar', name_ar: 'أدرار', name_fr: 'Adrar' },
+            { code: 2, name: 'Chlef', name_ar: 'الشلف', name_fr: 'Chlef' },
+            { code: 16, name: 'Algiers', name_ar: 'الجزائر', name_fr: 'Algiers' },
+            { code: 31, name: 'Oran', name_ar: 'وهران', name_fr: 'Oran' }
+        ]).onConflict('code').ignore();
     });
 
     afterAll(async () => {

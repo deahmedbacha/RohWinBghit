@@ -81,6 +81,14 @@ async function createTestApp() {
     await db.migrate.latest();
     // await db.seed.run(); // Disabled to avoid unique constraint conflicts between tests
 
+    // Insert required wilayas
+    await db('wilayas').insert([
+        { code: 1, name: 'Adrar', name_ar: 'أدرار', name_fr: 'Adrar' },
+        { code: 2, name: 'Chlef', name_ar: 'الشلف', name_fr: 'Chlef' },
+        { code: 16, name: 'Algiers', name_ar: 'الجزائر', name_fr: 'Algiers' },
+        { code: 31, name: 'Oran', name_ar: 'وهران', name_fr: 'Oran' }
+    ]).onConflict('code').ignore();
+
     const userModel = new UserModel(db);
     const chatModel = new ChatModel(db);
     const tripModel = new TripModel(db);
