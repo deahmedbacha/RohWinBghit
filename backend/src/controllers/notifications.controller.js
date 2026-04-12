@@ -1,0 +1,135 @@
+/**
+ * Notifications Controller
+ * Handles CRUD for user notifications and FCM push token registration.
+ *
+ * Routes (all authenticated):
+ *   GET    /api/notifications            — paginated list + unread count
+ *   GET    /api/notifications/unread     — badge count only
+ *   PATCH  /api/notifications/read-all  — mark all as read
+ *   PATCH  /api/notifications/:id/read  — mark one as read
+ *   POST   /api/notifications/token     — register / refresh FCM device token
+ */
+
+const NotificationService = require('../services/notification.service');
+const ResponseUtil = require('../utils/response.util');
+
+class NotificationsController {
+    constructor({ db }) {
+        this.db = db;
+
+        // Bind methods so they can be used directly as Express handlers
+        this.list          = this.list.bind(this);
+        this.unreadCount   = this.unreadCount.bind(this);
+        this.markRead      = this.markRead.bind(this);
+        this.markAllRead   = this.markAllRead.bind(this);
+        this.registerToken = this.registerToken.bind(this);
+    }
+
+    /**
+     * GET /api/notifications
+     * Returns paginated notifications + total unread count.
+     */
+    async list(req, res) {
+        try {
+            const page  = Math.max(1, parseInt(req.query.page)  || 1);
+            const limit = Math.min(50, parseInt(req.query.limit) || 30);
+
+            const result = await NotificationService.getForUser(
+                this.db,
+                req.user.userId,
+                { page, limit }
+            );
+
+            ResponseUtil.success(res, result, 'Notifications retrieved');
+        } catch (err) {
+            console.error('[NotificationsController] list error:', err);
+            ResponseUtil.error(res, 'Failed to retrieve notifications');
+        }
+    }
+
+    /**
+     * GET /api/notifications/unread
+     * Returns only the unread badge count — lightweight for polling.
+     */
+    async unreadCount(req, res) {
+        try {
+            const count = await NotificationService.getUnreadCount(this.db, req.user.userId);
+            ResponseUtil.success(res, { count }, 'Unread count retrieved');
+        } catch (err) {
+            console.error('[NotificationsController] unreadCount error:', err);
+            ResponseUtil.error(res, 'Failed to get unread count');
+        }
+    }
+
+    /**
+     * PATCH /api/notifications/:id/read
+     * Marks a single notification as read.
+     * Only the owning user can mark their own notifications.
+     */
+    async markRead(req, res) {
+        try {
+            const { id } = req.params;
+            if (!id) return ResponseUtil.badRequest(res, 'Notification ID is required');
+
+            const notification = await NotificationService.markAsRead(this.db, id, req.user.userId);
+            if (!notification) {
+                return ResponseUtil.notFound(res, 'Notification not found');
+            }
+
+            ResponseUtil.success(res, notification, 'Notification marked as read');
+        } catch (err) {
+            console.error('[NotificationsController] markRead error:', err);
+            ResponseUtil.error(res, 'Failed to mark notification as read');
+        }
+    }
+
+    /**
+     * PATCH /api/notifications/read-all
+     * Marks ALL unread notifications for the user as read.
+     */
+    async markAllRead(req, res) {
+        try {
+            const count = await NotificationService.markAllAsRead(this.db, req.user.userId);
+            ResponseUtil.success(res, { markedCount: count }, 'All notifications marked as read');
+        } catch (err) {
+            console.error('[NotificationsController] markAllRead error:', err);
+            ResponseUtil.error(res, 'Failed to mark notifications as read');
+        }
+    }
+
+    /**
+     * POST /api/notifications/token
+     * Registers or refreshes the user's FCM push token.
+     * Called by mobile app after login and whenever Expo issues a new token.
+     *
+     * Body: { token: string, platform: 'ios' | 'android' }
+     */
+    async registerToken(req, res) {
+        try {
+            const { token, platform } = req.body;
+
+            if (!token || typeof token !== 'string') {
+                return ResponseUtil.badRequest(res, 'A valid push token string is required');
+            }
+
+            const allowedPlatforms = ['ios', 'android'];
+            const sanitizedPlatform = allowedPlatforms.includes(platform) ? platform : null;
+
+            await this.db('users')
+                .where({ id: req.user.userId })
+                .update({
+                    fcm_token: token.trim(),
+                    push_platform: sanitizedPlatform,
+                    fcm_token_updated_at: new Date(),
+                    updated_at: new Date(),
+                });
+
+            ResponseUtil.success(res, null, 'Push token registered successfully');
+        } catch (err) {
+            console.error('[NotificationsController] registerToken error:', err);
+            ResponseUtil.error(res, 'Failed to register push token');
+        }
+    }
+}
+
+module.exports = NotificationsController;

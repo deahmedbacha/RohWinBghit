@@ -9,6 +9,7 @@ import CreateTripRequestScreen from '../screens/passenger/CreateTripRequestScree
 import VerificationStack from './VerificationStack';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import TripsScreen from '../screens/passenger/TripsScreen';
+import NotificationsScreen from '../screens/passenger/NotificationsScreen';
 
 // Profile sub-screens
 import EditProfileScreen from '../screens/passenger/profile/EditProfileScreen';
@@ -63,6 +64,7 @@ const PassengerStack = () => {
             <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
             <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
             <Stack.Screen name="TermsLegal" component={TermsLegalScreen} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
         </Stack.Navigator>
     );
 };

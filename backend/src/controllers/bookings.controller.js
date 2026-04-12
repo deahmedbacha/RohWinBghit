@@ -206,7 +206,7 @@ class BookingsController {
                     });
 
                     // Persist notification for the driver
-                    await NotificationService.create(this.db, {
+                    await NotificationService.dispatch(this.db, {
                         userId: trip.driver_id,
                         type: 'booking_new',
                         title: 'Nouvelle réservation',
@@ -216,7 +216,7 @@ class BookingsController {
                     });
 
                     // Persist notification for the passenger (confirmation)
-                    await NotificationService.create(this.db, {
+                    await NotificationService.dispatch(this.db, {
                         userId: req.user.userId,
                         type: 'booking_confirmed',
                         title: 'Réservation confirmée',
@@ -476,7 +476,7 @@ class BookingsController {
                             ? `Votre réservation pour ${trip?.from_city || ''} → ${trip?.to_city || ''} a été annulée.`
                             : `Votre réservation a été mise à jour (${status}).`;
 
-                    await NotificationService.create(this.db, {
+                    await NotificationService.dispatch(this.db, {
                         userId: pId,
                         type: notifType,
                         title: notifTitle,

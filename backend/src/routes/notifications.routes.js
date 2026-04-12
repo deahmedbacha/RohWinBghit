@@ -1,0 +1,32 @@
+/**
+ * Notifications Routes
+ * All routes require authentication (JWT Bearer token).
+ *
+ * GET    /api/notifications            — paginated list + unread count
+ * GET    /api/notifications/unread     — badge count only (lightweight)
+ * PATCH  /api/notifications/read-all  — mark all as read
+ * PATCH  /api/notifications/:id/read  — mark one as read
+ * POST   /api/notifications/token     — register / refresh FCM device token
+ */
+
+const express = require('express');
+const { authenticate } = require('../middlewares/auth.middleware');
+
+module.exports = (notificationsController) => {
+    const router = express.Router();
+
+    // All notifications routes require a valid JWT
+    router.use(authenticate);
+
+    // Static routes must be declared before parameterised routes
+    // to avoid ":id" capturing "unread" or "read-all"
+    router.get('/unread',      notificationsController.unreadCount);
+    router.patch('/read-all',  notificationsController.markAllRead);
+    router.post('/token',      notificationsController.registerToken);
+
+    // Parameterised routes
+    router.get('/',            notificationsController.list);
+    router.patch('/:id/read',  notificationsController.markRead);
+
+    return router;
+};

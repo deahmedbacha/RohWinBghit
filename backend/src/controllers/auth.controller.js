@@ -432,6 +432,20 @@ class AuthController {
 
             // 4. Generate Tokens
             const tokens = JWTUtil.generateTokenPair(user);
+            
+            // 5. Welcome Notification
+            const NotificationService = require('../services/notification.service');
+            try {
+                await NotificationService.create(this.db, {
+                    userId: user.id,
+                    type: 'welcome',
+                    title: 'Bienvenue sur RohWinBghit ! 🚀',
+                    message: 'Nous sommes ravis de t\'avoir parmi nous. Ton compte a été créé avec succès.',
+                    actionUrl: '/',
+                    channel: 'in_app' // Since they don't have an FCM token at this exact millisecond
+                });
+            } catch (ignore) {}
+
             ResponseUtil.created(res, { user, ...tokens }, 'Bienvenue ! Inscription terminée.');
         } catch (error) {
             console.error('Complete registration error:', error);

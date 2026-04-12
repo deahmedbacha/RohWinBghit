@@ -383,14 +383,29 @@ class TripsController {
 
             // 3. Notify passengers outside of transaction
             const { emit } = require('../services/matching.service');
+            const NotificationService = require('../services/notification.service');
+            
             if (result.affectedBookings && result.affectedBookings.length > 0) {
-                result.affectedBookings.forEach(booking => {
+                result.affectedBookings.forEach(async (booking) => {
                     emit(booking.passenger_id, 'booking:cancelled', {
                         bookingId: booking.id,
                         tripId: tripId,
                         by: 'driver',
                         reason: req.body.reason
                     });
+                    
+                    try {
+                        await NotificationService.dispatch(this.db, {
+                            userId: booking.passenger_id,
+                            type: 'trip_cancelled',
+                            title: 'Trajet Annulé 🚘❌',
+                            message: `Le chauffeur a annulé le trajet. Motif: ${req.body.reason || 'Pas de motif'}`,
+                            data: { tripId: tripId },
+                            actionUrl: `/passenger/bookings`,
+                        });
+                    } catch (e) {
+                         console.error('Failed to dispatch cancellation notification:', e);
+                    }
                 });
             }
 

@@ -11,6 +11,7 @@ import TripRequestsScreen from '../screens/driver/TripRequestsScreen';
 import DriverVehiclesScreen from '../screens/driver/DriverVehiclesScreen';
 import ChatDetailScreen from '../screens/ChatDetailScreen';
 import VerificationStack from './VerificationStack';
+import NotificationsScreen from '../screens/passenger/NotificationsScreen';
 
 // Shared profile sub-screens (drivers reuse passenger screens)
 import EditProfileScreen from '../screens/passenger/profile/EditProfileScreen';
@@ -54,6 +55,7 @@ const DriverStack = () => {
             <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
             <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
             <Stack.Screen name="TermsLegal" component={TermsLegalScreen} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
         </Stack.Navigator>
     );
 };

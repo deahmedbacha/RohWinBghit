@@ -1,27 +1,29 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import type { NavigationContainerRef } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
 import AuthStack from './AuthStack';
 import PassengerStack from './PassengerStack';
 import DriverStack from './DriverStack';
-import VerificationStack from './VerificationStack';
 import { useSocket } from '../hooks/useSocket';
+import { useNotificationListeners } from '../hooks/useNotificationListeners';
 
 const AppNavigator = () => {
-    const { isAuthenticated, user, hasSkippedVerification } = useAuthStore();
-    
+    const { isAuthenticated, user } = useAuthStore();
+    const navigationRef = useRef<NavigationContainerRef<any>>(null);
+
     // 🔥 Establish global singleton Socket.io connection (auto-connects if token exists)
     useSocket();
+
+    // 🔔 Register push notification listeners (foreground display + tap navigation)
+    useNotificationListeners(navigationRef);
 
     if (!isAuthenticated) {
         return <AuthStack />;
     }
 
     // Role-based navigation
-    if (user?.role === 'admin') return <PassengerStack />; // admin uses passenger UI on mobile (explicit)
-    if (user?.role === 'driver') {
-        return <DriverStack />;
-    }
-
+    if (user?.role === 'admin') return <PassengerStack />;
+    if (user?.role === 'driver') return <DriverStack />;
     return <PassengerStack />;
 };
 

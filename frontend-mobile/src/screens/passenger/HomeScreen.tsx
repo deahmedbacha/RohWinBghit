@@ -33,6 +33,7 @@ import {
   ArrowRight,
   Minus,
   Plus,
+  Bell,
 } from 'lucide-react-native';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -178,7 +179,7 @@ const HomeScreen = () => {
               </View>
             </View>
 
-            {/* Right: Theme toggle + Profile */}
+            {/* Right: Theme toggle, Notifications + Profile */}
             <View style={styles.headerRight}>
               <TouchableOpacity
                 style={styles.glassCircle}
@@ -186,6 +187,15 @@ const HomeScreen = () => {
                 activeOpacity={0.7}
               >
                 {isDark ? <Sun size={18} color="#F59E0B" /> : <Moon size={18} color={colors.primary} />}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.glassCircle}
+                onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); navigation.navigate('Notifications'); }}
+                activeOpacity={0.7}
+              >
+                <Bell size={18} color={isDark ? '#FFF' : colors.primary} />
+                {/* Une simple pastille rouge statique pour attirer l'oeil (Optionnelle, ou brancher au count réel) */}
+                <View style={{ position: 'absolute', top: 10, right: 10, width: 6, height: 6, borderRadius: 3, backgroundColor: 'red' }} />
               </TouchableOpacity>
               <TouchableOpacity onPress={() => navigation.navigate('Profile')} activeOpacity={0.8}>
                 <Avatar uri={user?.avatarUrl} name={user?.firstName} size="md" showRing />

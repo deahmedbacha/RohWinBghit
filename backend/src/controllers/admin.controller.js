@@ -845,6 +845,19 @@ class AdminController {
                 return updated;
             });
 
+            const NotificationService = require('../services/notification.service');
+            try {
+                 await NotificationService.dispatch(this.db, {
+                      userId: userId,
+                      type: 'system',
+                      title: 'Profil Vérifié ✅',
+                      message: `Félicitations, vos documents ont été validés !`,
+                      actionUrl: '/passenger/profile',
+                  });
+            } catch (notifyErr) {
+                 console.error('Failed to dispatch KYC approval:', notifyErr);
+            }
+
             ResponseUtil.success(res, result, 'KYC Approved');
         } catch (error) {
             if (error.message === 'User not found') return ResponseUtil.notFound(res, error.message);
@@ -895,6 +908,20 @@ class AdminController {
 
                 return updated;
             });
+
+            // Notify user
+            const NotificationService = require('../services/notification.service');
+            try {
+                 await NotificationService.dispatch(this.db, {
+                      userId: userId,
+                      type: 'system',
+                      title: 'Vérification Rejetée ⚠️',
+                      message: `Vos documents ont été refusés. Motif : ${rejectionReason}`,
+                      actionUrl: '/passenger/profile',
+                  });
+            } catch (notifyErr) {
+                 console.error('Failed to dispatch KYC rejection:', notifyErr);
+            }
 
             ResponseUtil.success(res, result, 'KYC Rejected');
         } catch (error) {

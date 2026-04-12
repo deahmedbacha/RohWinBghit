@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as SecureStore from 'expo-secure-store'
 import http from '../services/http'
 import type { User, WalletSummary } from '../types'
+import { NotificationsService } from '../services/notifications.service'
 
 export type { User, WalletSummary }
 
@@ -59,6 +60,11 @@ export const useAuthStore = create<AuthState>()(
           refreshToken,
           isLoading: false,
         })
+
+        // Register push token asynchronously — must not block the login flow
+        NotificationsService.registerForPushNotifications().catch((err) =>
+          console.warn('[AuthStore] Push token registration failed:', err)
+        )
       },
 
       logout: async () => {
@@ -70,6 +76,15 @@ export const useAuthStore = create<AuthState>()(
           refreshToken: null,
           isLoading: false,
         })
+
+        // Reset notifications store so stale data doesn't leak to next session
+        try {
+          const { useNotificationsStore } = require('./notificationsStore')
+          useNotificationsStore.getState().reset()
+          await NotificationsService.clearBadge()
+        } catch {
+          // Non-fatal
+        }
 
         try {
           await http.post('/auth/logout')

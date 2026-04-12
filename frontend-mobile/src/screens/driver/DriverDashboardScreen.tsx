@@ -9,7 +9,7 @@ import {
     Switch, Animated, ActivityIndicator, StatusBar,
     Platform,
 } from 'react-native'
-import { Map as MapIcon, Megaphone } from 'lucide-react-native'
+import { Map as MapIcon, Megaphone, Bell } from 'lucide-react-native'
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
 import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
@@ -461,6 +461,16 @@ const DriverDashboardScreen = () => {
                         </View>
                     </View>
                     <View style={s.toggleContainer}>
+                        <TouchableOpacity
+                            style={{ marginRight: 12 }}
+                            onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                                navigation.navigate('Notifications')
+                            }}
+                        >
+                            <Bell size={22} color={colors.primary} />
+                            <View style={{ position: 'absolute', top: -2, right: -2, width: 8, height: 8, borderRadius: 4, backgroundColor: 'red' }} />
+                        </TouchableOpacity>
                         <Switch
                             value={isOnline || isBusy}
                             onValueChange={handleToggle}
@@ -566,7 +576,7 @@ const getStyles = (colors: any, isDark: boolean, insets: any) => StyleSheet.crea
     headerLeft: { flex: 1 },
     statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
     statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
-    toggleContainer: { paddingLeft: 12 },
+    toggleContainer: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12 },
     topWidgets: { marginTop: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
     heatmapToggleWrap: { 
         backgroundColor: colors.card,
