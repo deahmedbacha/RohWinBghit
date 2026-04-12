@@ -13,6 +13,8 @@ import ChatDetailScreen from '../screens/ChatDetailScreen';
 import VerificationStack from './VerificationStack';
 import NotificationsScreen from '../screens/passenger/NotificationsScreen';
 
+import PublicProfileScreen from '../screens/PublicProfileScreen';
+
 // Shared profile sub-screens (drivers reuse passenger screens)
 import EditProfileScreen from '../screens/passenger/profile/EditProfileScreen';
 import PaymentMethodsScreen from '../screens/passenger/profile/PaymentMethodsScreen';
@@ -42,6 +44,7 @@ const DriverStack = () => {
             <Stack.Screen name="Verification" component={VerificationStack} />
             <Stack.Screen name="DriverVehicles" component={DriverVehiclesScreen} />
             <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
+            <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
 
             {/* Shared profile sub-screens */}
             <Stack.Screen name="EditProfile" component={EditProfileScreen} />

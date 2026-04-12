@@ -18,8 +18,15 @@ export const userApi = {
         hasLicenseTwoYears?: boolean
     }) => http.put('/users/profile', data),
 
-    uploadAvatar: (formData: FormData) => {
-        return http.post('/users/avatar', formData)
+    uploadAvatar: async (formData: FormData) => {
+        const token = useAuthStore.getState().accessToken;
+        const res = await fetch(`${API_URL}/users/avatar`, {
+            method: 'POST',
+            body: formData,
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Upload failed');
+        return { data: await res.json() };
     },
 
     // ─── Preferences ────────────────────────────────────────
@@ -59,10 +66,18 @@ export const userApi = {
         licenseBackUrl?: string
     }) => http.post('/users/verification/submit', data),
 
-    uploadVerificationDocs: (formData: FormData) =>
-        http.post('/users/upload-docs', formData),
+    uploadVerificationDocs: async (formData: FormData) => {
+        const token = useAuthStore.getState().accessToken;
+        const res = await fetch(`${API_URL}/users/upload-docs`, {
+            method: 'POST',
+            body: formData,
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Upload failed');
+        return { data: await res.json() };
+    },
 
-    getPublicProfile: (id: string) => http.get(`/users/${id}`),
+    getPublicProfile: (id: string) => http.get(`/users/public/${id}`),
 }
 
 export const reviewsApi = {

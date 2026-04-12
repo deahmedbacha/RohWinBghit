@@ -244,6 +244,41 @@ class UsersController {
     };
 
     // ─────────────────────────────────────────────────────────────────
+    // GET /users/public/:id — public profile
+    // ─────────────────────────────────────────────────────────────────
+    getPublicProfile = async (req, res) => {
+        try {
+            const targetUserId = req.params.id;
+            const user = await this.userModel.findById(targetUserId);
+            
+            if (!user) return ResponseUtil.notFound(res, 'User not found');
+
+            const stats = await this._buildProfileStats(targetUserId);
+
+            ResponseUtil.success(res, {
+                user: {
+                    id: user.id,
+                    firstName: user.firstName,
+                    lastName: user.lastName,
+                    avatarUrl: user.avatarUrl,
+                    bio: user.bio,
+                    role: user.role,
+                    city: user.city,
+                    isVerified: user.isVerified,
+                    joinedAt: user.createdAt,
+                    avgRating: stats.avgRating,
+                    totalRatings: stats.totalRatings,
+                    totalBookingsAsPassenger: stats.totalBookingsAsPassenger,
+                    totalTripsAsDriver: stats.totalTripsAsDriver,
+                }
+            }, 'Public profile retrieved');
+        } catch (error) {
+            console.error('getPublicProfile error:', error);
+            ResponseUtil.error(res, 'Failed to fetch public profile');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
     // GET /users/profile/stats — derived fields only
     // ─────────────────────────────────────────────────────────────────
     getProfileStats = async (req, res) => {

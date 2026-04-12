@@ -18,6 +18,8 @@ import {
     Animated,
     Vibration,
     Text,
+    Modal,
+    Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
@@ -35,6 +37,9 @@ import {
     RefreshCw,
     Mic,
     MicOff,
+    Trash2,
+    User,
+    Flag
 } from 'lucide-react-native';
 import { ChatBubble } from '../components/ChatBubble';
 import { spacing, shadows } from '../constants/theme';
@@ -151,6 +156,7 @@ const ChatDetailScreen = () => {
     const [page, setPage] = useState(1);
     const [hasMore, setHasMore] = useState(true);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [showMenuModal, setShowMenuModal] = useState(false);
 
     const { colors: C, isDark } = useTheme();
     const { user: currentUser, accessToken } = useAuthStore();
@@ -509,11 +515,11 @@ const ChatDetailScreen = () => {
         const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== 'granted') return;
 
-        const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        let result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            allowsEditing: true,
             quality: 0.7,
         });
-
         if (!result.canceled && result.assets?.[0]) {
             setShowAttach(false);
             uploadAndSendImage(result.assets[0].uri);
@@ -877,7 +883,10 @@ const ChatDetailScreen = () => {
                             <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}>
                                 <Phone size={20} color={C.textPrimary} />
                             </TouchableOpacity>
-                            <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}>
+                            <TouchableOpacity 
+                                onPress={() => setShowMenuModal(true)}
+                                style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}
+                            >
                                 <MoreVertical size={20} color={C.textPrimary} />
                             </TouchableOpacity>
                         </View>
@@ -1027,6 +1036,38 @@ const ChatDetailScreen = () => {
                     </View>
                 </View>
             </KeyboardAvoidingView>
+
+            {/* THREE DOTS MENU MODAL */}
+            <Modal visible={showMenuModal} transparent animationType="fade" onRequestClose={() => setShowMenuModal(false)}>
+                <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setShowMenuModal(false)}>
+                    <View style={[styles.menuSheet, { backgroundColor: isDark ? '#1e293b' : '#ffffff', borderColor: isDark ? '#334155' : '#e2e8f0' }]}>
+                        <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenuModal(false); navigation.navigate('PublicProfile', { userId: otherUser.id }); }}>
+                            <View style={[styles.menuIconBox, { backgroundColor: 'rgba(56, 189, 248, 0.1)' }]}>
+                                <User size={20} color="#0ea5e9" />
+                            </View>
+                            <Typography variant="bodyMedium" style={{ marginLeft: 16, color: C.textPrimary }}>Voir le profil de {displayName}</Typography>
+                        </TouchableOpacity>
+
+                        <View style={[styles.divider, { backgroundColor: isDark ? '#334155' : '#f1f5f9' }]} />
+
+                        <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenuModal(false); Alert.alert('Supprimer', 'Voulez-vous vraiment supprimer cette conversation ? (Cette action est irréversible)', [{ text: 'Annuler', style: 'cancel' }, { text: 'Supprimer', style: 'destructive' }]); }}>
+                            <View style={[styles.menuIconBox, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
+                                <Trash2 size={20} color="#ef4444" />
+                            </View>
+                            <Typography variant="bodyMedium" style={{ marginLeft: 16, color: '#ef4444' }}>Supprimer la conversation</Typography>
+                        </TouchableOpacity>
+
+                        <View style={[styles.divider, { backgroundColor: isDark ? '#334155' : '#f1f5f9' }]} />
+
+                        <TouchableOpacity style={styles.menuItem} onPress={() => { setShowMenuModal(false); Alert.alert('Signaler', 'Voulez-vous signaler cet utilisateur ?', [{ text: 'Annuler', style: 'cancel' }, { text: 'Signaler', style: 'destructive' }]); }}>
+                            <View style={[styles.menuIconBox, { backgroundColor: 'rgba(245, 158, 11, 0.1)' }]}>
+                                <Flag size={20} color="#f59e0b" />
+                            </View>
+                            <Typography variant="bodyMedium" style={{ marginLeft: 16, color: C.textPrimary }}>Signaler ce membre</Typography>
+                        </TouchableOpacity>
+                    </View>
+                </TouchableOpacity>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -1133,6 +1174,38 @@ const styles = StyleSheet.create({
     },
     recordingText: {
         flex: 1, color: '#ef4444', fontSize: 14, fontWeight: '600',
+    },
+    // Modal Styles
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+        justifyContent: 'flex-end',
+    },
+    menuSheet: {
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        paddingTop: 24,
+        paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+        paddingHorizontal: 20,
+        borderWidth: 1,
+        borderBottomWidth: 0,
+    },
+    menuItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 14,
+    },
+    menuIconBox: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    divider: {
+        height: 1,
+        width: '100%',
+        marginVertical: 4,
     },
 });
 

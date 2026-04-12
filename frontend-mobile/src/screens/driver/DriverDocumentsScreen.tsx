@@ -42,10 +42,10 @@ const DriverDocumentsScreen = () => {
 
     const pickImage = async (key: string) => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        let result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
             allowsEditing: true,
-            quality: 0.7,
+            quality: 0.8,
         });
 
         if (!result.canceled) {

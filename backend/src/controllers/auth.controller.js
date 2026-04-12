@@ -289,28 +289,38 @@ class AuthController {
                 await this.db('otp_verifications').where({ id: otpEntry.id }).del();
             }
 
-            // 4. Check if user already exists
-            const user = await this.userModel.findByPhone(phone);
+            let user = await this.userModel.findByPhone(phone);
 
-            if (user) {
-                // LOGIN: Generate normal tokens
-                const tokens = JWTUtil.generateTokenPair(user);
-                return ResponseUtil.success(res, { user: this.userModel.sanitize(user), ...tokens }, 'OTP verified successfully');
-            } else {
-                // REGISTRATION: No user yet
-                // Generate a temporary registration token
-                const registrationToken = JWTUtil.generateRegistrationToken({
-                    phone,
-                    role: otpEntry.role
+            if (!user) {
+                // REGISTRATION: Create placeholder user immediately to persist account
+                const placeholderEmail = `user_${crypto.randomBytes(8).toString('hex')}@rohwinbghit.local`;
+                let role = otpEntry.role || 'passenger';
+                
+                user = await this.db.transaction(async (trx) => {
+                    const [createdRow] = await trx('users')
+                        .insert({
+                            email: placeholderEmail.toLowerCase(),
+                            phone,
+                            first_name: 'Utilisateur',
+                            last_name: '',
+                            role: role,
+                            is_verified: true,
+                            is_active: true,
+                            created_at: new Date(),
+                            updated_at: new Date(),
+                        })
+                        .returning('*');
+
+                    // Provision a wallet for the new user
+                    await trx('wallets').insert({ user_id: createdRow.id });
+                    
+                    return this.userModel.sanitize(createdRow);
                 });
-
-                return ResponseUtil.success(res, {
-                    needsRegistration: true,
-                    phone,
-                    role: otpEntry.role,
-                    registrationToken
-                }, 'OTP verified. Please complete your registration.');
             }
+
+            // Generate normal tokens for both cases
+            const tokens = JWTUtil.generateTokenPair(user);
+            return ResponseUtil.success(res, { user: this.userModel.sanitize(user), ...tokens }, 'OTP verified successfully');
         } catch (error) {
             console.error('Verify OTP error:', error);
             ResponseUtil.error(res, 'Failed to verify OTP');

@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, StyleSheet, StatusBar, SafeAreaView, BackHandler, Alert, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, StatusBar, BackHandler, Alert, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Animated, Easing } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -143,17 +144,16 @@ const AuthFlowScreen: React.FC = () => {
             const response = await authApi.verifyOtp(cleanedPhone, otp);
             const data = response.data.data;
 
-            if (data.needsRegistration) {
-                setRegistrationToken(data.registrationToken);
-                transitionTo('profile');
-            } else {
-                const { user: dbUser, accessToken, refreshToken } = data;
-                if (selectedRole && dbUser.role !== selectedRole) {
-                    Alert.alert('Accès refusé', `Ce numéro appartient à un compte ${dbUser.role === 'driver' ? 'Chauffeur' : 'Passager'}.`);
-                    return;
-                }
-                login(dbUser, accessToken, refreshToken);
+            const { user: dbUser, accessToken, refreshToken } = data;
+            if (selectedRole && dbUser.role !== selectedRole && dbUser.firstName !== 'Utilisateur') {
+                Alert.alert('Accès refusé', `Ce numéro appartient à un compte ${dbUser.role === 'driver' ? 'Chauffeur' : 'Passager'}.`);
+                return;
             }
+            
+            // Login immediately. New accounts will have firstName='Utilisateur', which AppNavigator catches, forcing AuthStack Profile Step.
+            login(dbUser, accessToken, refreshToken);
+        } catch (e: any) {
+            Alert.alert('Erreur', e.message || 'OTP Invalide');
         } finally {
             setIsLoading(false);
         }
@@ -162,30 +162,16 @@ const AuthFlowScreen: React.FC = () => {
     const handleProfileNext = async () => {
         setIsLoading(true);
         try {
-            if (registrationToken) {
-                const { data } = await authApi.completeRegistration({
-                    registrationToken,
-                    firstName: profile.firstName.trim(),
-                    lastName: profile.lastName.trim(),
-                    gender: profile.gender || undefined,
-                    wilayaCode: profile.wilayaCode.trim() || undefined,
-                    hasCar: profile.hasCar,
-                    hasLicenseTwoYears: profile.hasLicenseTwoYears,
-                });
-                const { user: newUser, accessToken, refreshToken } = data.data;
-                login(newUser, accessToken, refreshToken);
-            } else {
-                const { data } = await userApi.updateProfile({
-                    firstName: profile.firstName.trim(),
-                    lastName: profile.lastName.trim(),
-                    gender: profile.gender || undefined,
-                    role: selectedRole || 'passenger',
-                    wilayaCode: profile.wilayaCode.trim() || undefined,
-                    hasCar: profile.hasCar,
-                    hasLicenseTwoYears: profile.hasLicenseTwoYears,
-                });
-                updateUser(data.data.user);
-            }
+            const { data } = await userApi.updateProfile({
+                firstName: profile.firstName.trim(),
+                lastName: profile.lastName.trim(),
+                gender: profile.gender || undefined,
+                role: selectedRole || 'passenger',
+                wilayaCode: profile.wilayaCode.trim() || undefined,
+                hasCar: profile.hasCar,
+                hasLicenseTwoYears: profile.hasLicenseTwoYears,
+            });
+            updateUser(data.data.user);
         } catch (e: any) {
             Alert.alert('Erreur', e.message || 'Une erreur est survenue');
         } finally {

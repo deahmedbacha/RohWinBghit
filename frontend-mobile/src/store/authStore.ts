@@ -156,8 +156,11 @@ export const useAuthStore = create<AuthState>()(
             isAuthenticated: true,
           }))
           return fetched
-        } catch (error) {
+        } catch (error: any) {
           console.error('refreshMe error:', error)
+          if (error?.response?.status === 404 || error?.response?.status === 401) {
+            get().logout()
+          }
           return null
         }
       },

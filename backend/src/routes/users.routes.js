@@ -17,6 +17,7 @@ module.exports = (controller, { upload }) => {
 
     // Profile
     router.get('/me', authenticate, controller.getMe);
+    router.get('/public/:id', authenticate, controller.getPublicProfile);
     router.get('/profile/stats', authenticate, controller.getProfileStats);
     router.put('/profile', authenticate, validate(updateProfileSchema), controller.updateProfile);
     router.post('/avatar', authenticate, upload.single('avatar'), controller.uploadAvatar);

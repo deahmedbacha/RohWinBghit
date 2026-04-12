@@ -12,6 +12,8 @@ import TripsScreen from '../screens/passenger/TripsScreen';
 import NotificationsScreen from '../screens/passenger/NotificationsScreen';
 import LiveTrackingScreen from '../screens/passenger/LiveTrackingScreen';
 
+import PublicProfileScreen from '../screens/PublicProfileScreen';
+
 // Profile sub-screens
 import EditProfileScreen from '../screens/passenger/profile/EditProfileScreen';
 import PaymentMethodsScreen from '../screens/passenger/profile/PaymentMethodsScreen';
@@ -38,6 +40,7 @@ const PassengerStack = () => {
             <Stack.Screen name="CreateTripRequest" component={CreateTripRequestScreen} />
             <Stack.Screen name="Verification" component={VerificationStack} />
             <Stack.Screen name="ChatDetail" component={ChatDetailScreen} />
+            <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
 
             {/* Profile: activity */}
             <Stack.Screen

@@ -89,6 +89,7 @@ class WilayaModel {
       code: w.code,
       name: w.name,
       name_ar: w.nameAr,
+      name_fr: w.name,
       latitude: w.latitude,
       longitude: w.longitude,
       is_active: true,

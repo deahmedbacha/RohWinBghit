@@ -1,169 +1,283 @@
 const bcrypt = require('bcryptjs');
 
 /**
- * @param { import("knex").Knex } knex
- * @returns { Promise<void> } 
+ * Core test data seed — creates users, vehicles, trips, bookings, reviews
+ * All IDs are dynamic (no hardcoded UUIDs).
  */
 exports.seed = async function (knex) {
-  // Deleting existing entries
+  // ── Clean slate (reverse FK order) ────────────────────────────────────
+  await knex('reviews').del();
   await knex('bookings').del();
+  await knex('trip_waypoints').del();
   await knex('trips').del();
   await knex('vehicles').del();
-  await knex('users').whereIn('email', [
-    'admin@rohwinbghit.com',
-    'driver@rohwinbghit.com',
-    'passenger@rohwinbghit.com',
-    'mobile@rohwinbghit.com'
-  ]).del();
+  await knex('wallets').del();
+  await knex('users').del();
 
-  const salt = await bcrypt.genSalt(10);
-  const password = await bcrypt.hash('password123', salt);
+  const password = await bcrypt.hash('password123', 10);
 
-  // 1. Insert Users
-  const [admin, driver, passenger] = await knex('users').insert([
-    {
-      first_name: 'Admin',
-      last_name: 'System',
-      email: 'admin@rohwinbghit.com',
-      phone: '0000000001',
-      password: password,
-      role: 'admin',
-      is_verified: true,
-      is_active: true
-    },
-    {
-      first_name: 'Ahmed',
-      last_name: 'Driver',
-      email: 'driver@rohwinbghit.com',
-      phone: '0000000002',
-      password: password,
-      role: 'driver',
-      is_verified: true,
-      is_active: true
-    },
-    {
-      first_name: 'Sarah',
-      last_name: 'Passenger',
-      email: 'passenger@rohwinbghit.com',
-      phone: '0000000003',
-      password: password,
-      role: 'passenger',
-      is_verified: true,
-      is_active: true
-    },
-    {
-      first_name: 'Mobile',
-      last_name: 'Tester',
-      email: 'mobile@rohwinbghit.com',
-      phone: '0000000004',
-      password: password,
-      role: 'passenger',
-      is_verified: true,
-      is_active: true
-    }
-  ]).returning('*');
-
-  // 2. Insert Vehicle for Driver
-  const [vehicle] = await knex('vehicles').insert([
-    {
-      owner_id: driver.id,
-      make: 'Dacia',
-      model: 'Logan',
-      year: 2022,
-      color: 'Gris',
-      license_plate_encrypted: 'XYZ-123',
-      is_verified: true
-    }
-  ]).returning('*');
-
-  // 3. Insert 20 Trips across Algeria
-  const today = new Date();
-  const getFutureDate = (days, hours, minutes) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + days);
-    d.setHours(hours, minutes, 0, 0);
-    return d;
-  };
-
-  const tripsData = [
-    // === ALGER origin ===
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger Centre', to_wilaya_id: 31, to_city: 'Oran', departure_time: getFutureDate(1, 7, 30), duration_minutes: 270, available_seats: 3, price_per_seat: 1200.00, description: 'Trajet matinal, départ à l\'heure.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 25, to_city: 'Constantine', departure_time: getFutureDate(1, 9, 0), duration_minutes: 300, available_seats: 2, price_per_seat: 1500.00, description: 'Voyage direct vers Constantine.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 6, to_city: 'Béjaïa Ville', departure_time: getFutureDate(1, 14, 15), duration_minutes: 180, available_seats: 4, price_per_seat: 800.00, description: 'Trajet rapide par l\'autoroute.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 15, to_city: 'Tizi Ouzou', departure_time: getFutureDate(2, 6, 45), duration_minutes: 90, available_seats: 4, price_per_seat: 350.00, description: 'Navette quotidienne.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 9, to_city: 'Blida', departure_time: getFutureDate(1, 8, 30), duration_minutes: 45, available_seats: 4, price_per_seat: 200.00, description: 'Petit trajet, départ matin.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 23, to_city: 'Annaba', departure_time: getFutureDate(4, 5, 0), duration_minutes: 420, available_seats: 3, price_per_seat: 2000.00, description: 'Long trajet vers l\'est.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 19, to_city: 'Sétif Centre', departure_time: getFutureDate(2, 6, 0), duration_minutes: 210, available_seats: 3, price_per_seat: 1100.00, description: 'Départ 6h du matin, arrivée en matinée.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 13, to_city: 'Tlemcen', departure_time: getFutureDate(3, 10, 30), duration_minutes: 360, available_seats: 2, price_per_seat: 1800.00, description: 'Trajet Alger–Tlemcen, véhicule climatisé.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 43, to_city: 'Mila', departure_time: getFutureDate(5, 7, 0), duration_minutes: 270, available_seats: 4, price_per_seat: 1300.00, description: 'Confortable, climatisé.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 16, from_city: 'Alger', to_wilaya_id: 35, to_city: 'Boumerdès', departure_time: getFutureDate(1, 16, 45), duration_minutes: 40, available_seats: 4, price_per_seat: 250.00, description: 'Petit trajet côtier.', status: 'active' },
-
-    // === Return trips ===
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 31, from_city: 'Oran', to_wilaya_id: 16, to_city: 'Alger', departure_time: getFutureDate(2, 13, 0), duration_minutes: 270, available_seats: 4, price_per_seat: 1100.00, description: 'Retour sur Alger.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 25, from_city: 'Constantine', to_wilaya_id: 16, to_city: 'Alger', departure_time: getFutureDate(3, 15, 30), duration_minutes: 300, available_seats: 3, price_per_seat: 1400.00, description: 'Départ l\'après-midi.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 6, from_city: 'Béjaïa', to_wilaya_id: 16, to_city: 'Alger', departure_time: getFutureDate(4, 9, 15), duration_minutes: 180, available_seats: 2, price_per_seat: 750.00, description: 'Retour Béjaïa–Alger.', status: 'active' },
-
-    // === Other regional routes ===
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 31, from_city: 'Oran', to_wilaya_id: 13, to_city: 'Tlemcen', departure_time: getFutureDate(2, 11, 0), duration_minutes: 120, available_seats: 3, price_per_seat: 500.00, description: 'Trajet rapide ouest.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 25, from_city: 'Constantine', to_wilaya_id: 23, to_city: 'Annaba', departure_time: getFutureDate(2, 14, 0), duration_minutes: 150, available_seats: 4, price_per_seat: 600.00, description: 'Trajet est–est.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 19, from_city: 'Sétif', to_wilaya_id: 25, to_city: 'Constantine', departure_time: getFutureDate(3, 8, 45), duration_minutes: 120, available_seats: 3, price_per_seat: 700.00, description: 'Traversée des hauts plateaux.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 9, from_city: 'Blida', to_wilaya_id: 16, to_city: 'Alger', departure_time: getFutureDate(1, 18, 0), duration_minutes: 45, available_seats: 4, price_per_seat: 180.00, description: 'Navette Blida–Alger.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 23, from_city: 'Annaba', to_wilaya_id: 25, to_city: 'Constantine', departure_time: getFutureDate(5, 10, 15), duration_minutes: 150, available_seats: 3, price_per_seat: 550.00, description: 'Trajet côtier est.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 13, from_city: 'Tlemcen', to_wilaya_id: 31, to_city: 'Oran', departure_time: getFutureDate(4, 16, 30), duration_minutes: 120, available_seats: 4, price_per_seat: 480.00, description: 'Liaison Tlemcen–Oran.', status: 'active' },
-    { driver_id: driver.id, vehicle_id: vehicle.id, from_wilaya_id: 6, from_city: 'Béjaïa', to_wilaya_id: 15, to_city: 'Tizi Ouzou', departure_time: getFutureDate(3, 7, 0), duration_minutes: 90, available_seats: 3, price_per_seat: 400.00, description: 'Route de mer en Kabylie.', status: 'active' },
+  // ════════════════════════════════════════════════════════════════════════
+  // 1. USERS — 1 admin + 5 drivers + 4 passengers = 10 users
+  // ════════════════════════════════════════════════════════════════════════
+  const usersData = [
+    // Admin
+    { first_name: 'Admin', last_name: 'System', email: 'admin@rohwinbghit.com', phone: '550000001', password, role: 'admin', is_verified: true, is_active: true, wilaya_code: 16, city: 'Alger Centre' },
+    // Drivers
+    { first_name: 'Karim', last_name: 'Benali', email: 'karim@rohwinbghit.com', phone: '550000002', password, role: 'driver', is_verified: true, is_active: true, wilaya_code: 16, city: 'Bab Ezzouar', rating_avg: 4.80, rating_count: 42, completed_rides: 120, driver_score: 95.50 },
+    { first_name: 'Yasmine', last_name: 'Meziane', email: 'yasmine@rohwinbghit.com', phone: '550000003', password, role: 'driver', is_verified: true, is_active: true, wilaya_code: 31, city: 'Oran Centre', rating_avg: 4.65, rating_count: 28, completed_rides: 85, driver_score: 92.00 },
+    { first_name: 'Mehdi', last_name: 'Boudiaf', email: 'mehdi@rohwinbghit.com', phone: '550000004', password, role: 'driver', is_verified: true, is_active: true, wilaya_code: 25, city: 'Constantine', rating_avg: 4.90, rating_count: 63, completed_rides: 200, driver_score: 98.00 },
+    { first_name: 'Sarah', last_name: 'Hamidi', email: 'sarah.h@rohwinbghit.com', phone: '550000005', password, role: 'driver', is_verified: true, is_active: true, wilaya_code: 19, city: 'Sétif Centre', rating_avg: 4.50, rating_count: 15, completed_rides: 45, driver_score: 88.00 },
+    { first_name: 'Rachid', last_name: 'Khelifi', email: 'rachid@rohwinbghit.com', phone: '550000006', password, role: 'driver', is_verified: true, is_active: true, wilaya_code: 6, city: 'Béjaïa', rating_avg: 4.70, rating_count: 35, completed_rides: 100, driver_score: 93.50 },
+    // Passengers
+    { first_name: 'Amina', last_name: 'Ferhat', email: 'amina@rohwinbghit.com', phone: '550000007', password, role: 'passenger', is_verified: true, is_active: true, wilaya_code: 16, city: 'Alger Centre' },
+    { first_name: 'Youcef', last_name: 'Djaballah', email: 'youcef@rohwinbghit.com', phone: '550000008', password, role: 'passenger', is_verified: true, is_active: true, wilaya_code: 9, city: 'Blida' },
+    { first_name: 'Lina', last_name: 'Bouzid', email: 'lina@rohwinbghit.com', phone: '550000009', password, role: 'passenger', is_verified: true, is_active: true, wilaya_code: 15, city: 'Tizi Ouzou' },
+    { first_name: 'Mobile', last_name: 'Tester', email: 'mobile@rohwinbghit.com', phone: '550000010', password, role: 'passenger', is_verified: true, is_active: true, wilaya_code: 16, city: 'Alger Centre' },
   ];
 
-  const tripsToInsert = tripsData.map(t => ({ ...t, total_seats: t.available_seats, price_per_seat: t.price_per_seat }));
-  const trips = await knex('trips').insert(tripsToInsert).returning('*');
+  const users = await knex('users').insert(usersData).returning('*');
+  const userMap = {};
+  users.forEach(u => { userMap[u.email] = u; });
 
-  // 4. Insert Booking for Passenger on the first trip
-  await knex('bookings').insert([
-    {
-      trip_id: trips[0].id,
+  const admin = userMap['admin@rohwinbghit.com'];
+  const drivers = [
+    userMap['karim@rohwinbghit.com'],
+    userMap['yasmine@rohwinbghit.com'],
+    userMap['mehdi@rohwinbghit.com'],
+    userMap['sarah.h@rohwinbghit.com'],
+    userMap['rachid@rohwinbghit.com'],
+  ];
+  const passengers = [
+    userMap['amina@rohwinbghit.com'],
+    userMap['youcef@rohwinbghit.com'],
+    userMap['lina@rohwinbghit.com'],
+    userMap['mobile@rohwinbghit.com'],
+  ];
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 2. WALLETS — one per user
+  // ════════════════════════════════════════════════════════════════════════
+  const walletsData = users.map(u => ({
+    user_id: u.id,
+    balance: u.role === 'passenger' ? 5000.00 : 0,
+    currency: 'DZD',
+  }));
+  await knex('wallets').insert(walletsData);
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 3. VEHICLES — one per driver (some have 2)
+  // ════════════════════════════════════════════════════════════════════════
+  const vehiclesData = [
+    { owner_id: drivers[0].id, make: 'Dacia', model: 'Logan', year: 2023, color: 'Gris', license_plate_encrypted: 'ENC-00216-01234', vehicle_type: 'standard', seats: 4, has_ac: true, is_verified: true, is_active: true },
+    { owner_id: drivers[0].id, make: 'Renault', model: 'Clio 5', year: 2024, color: 'Blanc', license_plate_encrypted: 'ENC-00216-05678', vehicle_type: 'comfort', seats: 4, has_ac: true, has_wifi: true, is_verified: true, is_active: true },
+    { owner_id: drivers[1].id, make: 'Peugeot', model: '308', year: 2022, color: 'Noir', license_plate_encrypted: 'ENC-00231-01234', vehicle_type: 'comfort', seats: 4, has_ac: true, is_verified: true, is_active: true },
+    { owner_id: drivers[2].id, make: 'Hyundai', model: 'Tucson', year: 2024, color: 'Bleu', license_plate_encrypted: 'ENC-00225-01234', vehicle_type: 'premium', seats: 5, has_ac: true, has_wifi: true, is_verified: true, is_active: true },
+    { owner_id: drivers[3].id, make: 'Volkswagen', model: 'Golf 8', year: 2023, color: 'Rouge', license_plate_encrypted: 'ENC-00219-01234', vehicle_type: 'comfort', seats: 4, has_ac: true, is_verified: true, is_active: true },
+    { owner_id: drivers[4].id, make: 'Toyota', model: 'Corolla', year: 2022, color: 'Blanc', license_plate_encrypted: 'ENC-00206-01234', vehicle_type: 'standard', seats: 5, has_ac: true, is_verified: true, is_active: true },
+  ];
+
+  const vehicles = await knex('vehicles').insert(vehiclesData).returning('*');
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 4. TRIPS — 55 trips across popular routes for the next 2 weeks
+  // ════════════════════════════════════════════════════════════════════════
+  const popularRoutes = [
+    { fw: 16, fc: 'Alger Centre',  tw: 31, tc: 'Oran Centre',       price: 2500, dist: 430, dur: 270 },
+    { fw: 31, fc: 'Oran Centre',   tw: 16, tc: 'Alger Centre',       price: 2500, dist: 430, dur: 270 },
+    { fw: 16, fc: 'Bab Ezzouar',   tw: 25, tc: 'Constantine Centre', price: 3000, dist: 430, dur: 300 },
+    { fw: 25, fc: 'Constantine',    tw: 16, tc: 'Alger Centre',       price: 3000, dist: 430, dur: 300 },
+    { fw: 16, fc: 'Alger Centre',  tw: 23, tc: 'Annaba Centre',      price: 3500, dist: 600, dur: 420 },
+    { fw: 23, fc: 'Annaba Centre',  tw: 16, tc: 'Alger Centre',       price: 3500, dist: 600, dur: 420 },
+    { fw: 16, fc: 'Alger Centre',  tw: 9,  tc: 'Blida Centre',       price: 500,  dist: 50,  dur: 45  },
+    { fw: 9,  fc: 'Blida Centre',  tw: 16, tc: 'Alger Centre',       price: 500,  dist: 50,  dur: 45  },
+    { fw: 16, fc: 'Alger Centre',  tw: 15, tc: 'Tizi Ouzou Centre',  price: 800,  dist: 105, dur: 90  },
+    { fw: 15, fc: 'Tizi Ouzou',    tw: 16, tc: 'Alger Centre',       price: 800,  dist: 105, dur: 90  },
+    { fw: 16, fc: 'Alger Centre',  tw: 6,  tc: 'Béjaïa Centre',      price: 1500, dist: 260, dur: 180 },
+    { fw: 6,  fc: 'Béjaïa Centre', tw: 16, tc: 'Alger Centre',       price: 1500, dist: 260, dur: 180 },
+    { fw: 31, fc: 'Oran Centre',   tw: 13, tc: 'Tlemcen Centre',     price: 1000, dist: 140, dur: 120 },
+    { fw: 25, fc: 'Constantine',    tw: 19, tc: 'Sétif Centre',       price: 800,  dist: 130, dur: 100 },
+    { fw: 19, fc: 'Sétif Centre',  tw: 16, tc: 'Alger Centre',       price: 2000, dist: 300, dur: 210 },
+    { fw: 16, fc: 'Alger Centre',  tw: 35, tc: 'Boumerdès Centre',   price: 400,  dist: 45,  dur: 40  },
+    { fw: 9,  fc: 'Blida Centre',  tw: 42, tc: 'Tipaza Centre',      price: 600,  dist: 70,  dur: 60  },
+    { fw: 16, fc: 'Bab El Oued',   tw: 2,  tc: 'Chlef Centre',       price: 1200, dist: 200, dur: 150 },
+    { fw: 25, fc: 'Constantine',    tw: 23, tc: 'Annaba Centre',      price: 1200, dist: 160, dur: 120 },
+    { fw: 31, fc: 'Oran Centre',   tw: 29, tc: 'Mascara Centre',     price: 700,  dist: 100, dur: 80  },
+  ];
+
+  const hours = [6, 7, 8, 9, 10, 12, 14, 16, 17, 18, 20];
+  const descriptions = [
+    'Trajet direct, départ à l\'heure. Climatisation.',
+    'Véhicule confortable, musique ou calme au choix.',
+    'Navette quotidienne, bagages acceptés.',
+    'Départ matinal, arrivée garantie avant midi.',
+    'Climatisé, non-fumeur, pas d\'animaux.',
+    'Voyage agréable sur autoroute, pauses prévues.',
+    'Place arrière large, idéal familles.',
+    null,
+    'Conducteur expérimenté, 5 étoiles.',
+    null,
+  ];
+
+  const today = new Date();
+  const tripsData = [];
+  let idx = 0;
+
+  for (let dayOffset = 1; dayOffset <= 14; dayOffset++) {
+    const tripsPerDay = 3 + Math.floor(Math.random() * 3); // 3-5 per day
+    for (let i = 0; i < tripsPerDay; i++) {
+      const route = popularRoutes[idx % popularRoutes.length];
+      const driverIdx = idx % drivers.length;
+      const vehicleIdx = driverIdx === 0 ? (idx % 2) : (driverIdx + 1); // driver 0 has 2 vehicles
+      const hour = hours[idx % hours.length];
+      const d = new Date(today);
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(hour, 0, 0, 0);
+      const seats = 2 + Math.floor(Math.random() * 3);
+
+      tripsData.push({
+        driver_id: drivers[driverIdx].id,
+        vehicle_id: vehicles[Math.min(vehicleIdx, vehicles.length - 1)].id,
+        from_wilaya_id: route.fw,
+        from_city: route.fc,
+        to_wilaya_id: route.tw,
+        to_city: route.tc,
+        departure_date: d.toISOString().split('T')[0],
+        departure_time: d.toISOString(),
+        distance_km: route.dist,
+        duration_minutes: route.dur,
+        available_seats: seats,
+        total_seats: seats,
+        price_per_seat: route.price,
+        total_price: route.price * seats,
+        luggage_allowed: Math.random() > 0.15,
+        smoking_allowed: Math.random() > 0.75,
+        pets_allowed: Math.random() > 0.65,
+        instant_booking: Math.random() > 0.4,
+        description: descriptions[idx % descriptions.length],
+        status: 'active',
+      });
+      idx++;
+    }
+  }
+
+  const trips = await knex('trips').insert(tripsData).returning('*');
+  console.log(`  -> ${trips.length} trips created`);
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 5. TRIP_WAYPOINTS — add waypoints to some long-distance trips
+  // ════════════════════════════════════════════════════════════════════════
+  const longTrips = trips.filter(t =>
+    (t.from_wilaya_id === 16 && t.to_wilaya_id === 31) ||
+    (t.from_wilaya_id === 16 && t.to_wilaya_id === 25)
+  ).slice(0, 6);
+
+  const waypointsData = [];
+  for (const trip of longTrips) {
+    if (trip.to_wilaya_id === 31) {
+      // Alger -> Oran : stop at Chlef
+      waypointsData.push({
+        trip_id: trip.id, city_name: 'Chlef', wilaya_code: '2',
+        stop_order: 1, estimated_arrival: '10:30',
+        stop_duration_minutes: 10, available_seats_from_here: trip.available_seats, price_from_here: 1500,
+      });
+    } else if (trip.to_wilaya_id === 25) {
+      // Alger -> Constantine : stop at Sétif
+      waypointsData.push({
+        trip_id: trip.id, city_name: 'Sétif', wilaya_code: '19',
+        stop_order: 1, estimated_arrival: '12:00',
+        stop_duration_minutes: 15, available_seats_from_here: trip.available_seats, price_from_here: 1200,
+      });
+    }
+  }
+  if (waypointsData.length > 0) {
+    await knex('trip_waypoints').insert(waypointsData);
+    console.log(`  -> ${waypointsData.length} waypoints created`);
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 6. BOOKINGS — passengers book some trips
+  // ════════════════════════════════════════════════════════════════════════
+  const bookableTrips = trips.slice(0, 12);
+  const bookingsData = [];
+
+  bookableTrips.forEach((trip, i) => {
+    const passenger = passengers[i % passengers.length];
+    // Don't book a driver on their own trip
+    if (trip.driver_id === passenger.id) return;
+    bookingsData.push({
+      trip_id: trip.id,
       passenger_id: passenger.id,
       num_seats: 1,
-      total_price: 1200.00,
-      status: 'confirmed',
-      payment_status: 'paid',
-      payment_method: 'wallet'
-    }
-  ]);
+      total_price: trip.price_per_seat,
+      status: i < 4 ? 'confirmed' : i < 8 ? 'pending' : 'completed',
+      payment_status: i < 8 ? 'paid' : 'paid',
+      payment_method: i % 3 === 0 ? 'cash' : 'wallet',
+    });
+  });
 
-  console.log('Seeding with 20 trips completed successfully!');
+  const bookings = await knex('bookings').insert(bookingsData).returning('*');
+  console.log(`  -> ${bookings.length} bookings created`);
 
-  // 5. Insert Gift Cards
-  const now = new Date();
-  const nextMonth = new Date(now);
-  nextMonth.setMonth(now.getMonth() + 1);
-  const lastMonth = new Date(now);
-  lastMonth.setMonth(now.getMonth() - 1);
+  // Decrement available seats on booked trips
+  for (const b of bookings) {
+    await knex('trips').where('id', b.trip_id).decrement('available_seats', b.num_seats);
+  }
 
+  // ════════════════════════════════════════════════════════════════════════
+  // 7. REVIEWS — completed bookings get reviews
+  // ════════════════════════════════════════════════════════════════════════
+  const completedBookings = bookings.filter(b => b.status === 'completed');
+  const reviewsData = [];
+
+  for (const booking of completedBookings) {
+    const trip = trips.find(t => t.id === booking.trip_id);
+    if (!trip) continue;
+    reviewsData.push({
+      booking_id: booking.id,
+      trip_id: trip.id,
+      reviewer_id: booking.passenger_id,
+      reviewee_id: trip.driver_id,
+      review_type: 'passenger_to_driver',
+      rating: 4 + Math.floor(Math.random() * 2), // 4 or 5
+      punctuality_rating: 4 + Math.floor(Math.random() * 2),
+      cleanliness_rating: 4 + Math.floor(Math.random() * 2),
+      communication_rating: 5,
+      driving_rating: 4 + Math.floor(Math.random() * 2),
+      comment: ['Excellent trajet !', 'Conducteur ponctuel et sympathique.', 'Très bon voyage, je recommande.', 'Confortable, RAS.'][Math.floor(Math.random() * 4)],
+      is_anonymous: false,
+      is_active: true,
+    });
+  }
+
+  if (reviewsData.length > 0) {
+    await knex('reviews').insert(reviewsData);
+    console.log(`  -> ${reviewsData.length} reviews created`);
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 8. GIFT CARDS
+  // ════════════════════════════════════════════════════════════════════════
+  const nextMonth = new Date();
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const lastMonth = new Date();
+  lastMonth.setMonth(lastMonth.getMonth() - 1);
+
+  await knex('gift_cards').del();
   await knex('gift_cards').insert([
-    {
-      code: 'GIFT-1000DA',
-      amount: 1000.00,
-      is_used: false,
-      expires_at: nextMonth
-    },
-    {
-      code: 'PROMO-2000DA',
-      amount: 2000.00,
-      is_used: false,
-      expires_at: nextMonth
-    },
-    {
-      code: 'MEGA-5000DA',
-      amount: 5000.00,
-      is_used: false,
-      expires_at: nextMonth
-    },
-    {
-      code: 'EXPIRED-500',
-      amount: 500.00,
-      is_used: false,
-      expires_at: lastMonth // Already expired
-    }
+    { code: 'GIFT-1000',     amount: 1000,  is_used: false, expires_at: nextMonth },
+    { code: 'GIFT-2000',     amount: 2000,  is_used: false, expires_at: nextMonth },
+    { code: 'GIFT-5000',     amount: 5000,  is_used: false, expires_at: nextMonth },
+    { code: 'ROHWIN-SUPER',  amount: 10000, is_used: false, expires_at: nextMonth },
+    { code: 'WELCOME500',    amount: 500,   is_used: false, expires_at: nextMonth },
+    { code: 'PROMO-SUMMER',  amount: 1500,  is_used: false, expires_at: nextMonth },
+    { code: 'TRAVEL-DZ',     amount: 2500,  is_used: false, expires_at: nextMonth },
+    { code: 'BONUS-3000',    amount: 3000,  is_used: false, expires_at: nextMonth },
+    { code: 'VIP-PASS',      amount: 4000,  is_used: false, expires_at: nextMonth },
+    { code: 'LUCKY-777',     amount: 777,   is_used: false, expires_at: nextMonth },
+    { code: 'EXPIRED-OLD',   amount: 500,   is_used: false, expires_at: lastMonth },
+    { code: 'USED-CARD',     amount: 1000,  is_used: true, used_by: passengers[0].id, used_at: new Date() },
   ]);
+  console.log('  -> 12 gift cards created');
 
-  console.log('Seeding gift cards completed successfully!');
+  console.log('\n✅ Seed complete!');
 };

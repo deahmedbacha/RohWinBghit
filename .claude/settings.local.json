@@ -17,7 +17,16 @@
       "Bash(node -c src/server.js)",
       "Bash(node -c src/controllers/users.controller.js)",
       "Bash(node -c src/controllers/payments.controller.js)",
-      "Bash(node -c src/controllers/support.controller.js)"
+      "Bash(node -c src/controllers/support.controller.js)",
+      "Bash(PGPASSWORD=your_password psql -h 127.0.0.1 -U postgres -d rohwinbghit -c \"SELECT 1\")",
+      "Bash(ls -1 *.js)",
+      "Bash(xargs rm:*)",
+      "Bash(PGPASSWORD=your_password psql -h 127.0.0.1 -U postgres -d rohwinbghit -c \"SELECT COUNT\\(*\\) as wilayas FROM wilayas; SELECT COUNT\\(*\\) as users FROM users; SELECT COUNT\\(*\\) as trips FROM trips; SELECT COUNT\\(*\\) as vehicles FROM vehicles; SELECT COUNT\\(*\\) as bookings FROM bookings; SELECT COUNT\\(*\\) as gift_cards FROM gift_cards;\")",
+      "Bash(PGPASSWORD=your_password psql -h 127.0.0.1 -U postgres -d rohwinbghit -c \"SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename;\")",
+      "Bash(grep -v \"^$\")",
+      "Bash(PGPASSWORD=your_password psql -h 127.0.0.1 -U postgres -d rohwinbghit -c \"DROP SCHEMA public CASCADE; CREATE SCHEMA public;\")",
+      "Bash(psql -h 127.0.0.1 -U postgres -d rohwinbghit -c ':*)",
+      "Bash(node -e ':*)"
     ]
   }
 }

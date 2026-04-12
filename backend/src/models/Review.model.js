@@ -232,12 +232,14 @@ class ReviewModel {
   async canReview(bookingId, userId) {
     // Check if booking exists and is completed
     const booking = await this.knex('bookings')
-      .where({ id: bookingId })
-      .where('booking_status', 'completed')
+      .join('trips', 'bookings.trip_id', 'trips.id')
+      .where('bookings.id', bookingId)
+      .where('bookings.status', 'completed')
       .where(function() {
-        this.where('passenger_id', userId)
-          .orWhere('driver_id', userId);
+        this.where('bookings.passenger_id', userId)
+          .orWhere('trips.driver_id', userId);
       })
+      .select('bookings.*')
       .first();
 
     if (!booking) return false;

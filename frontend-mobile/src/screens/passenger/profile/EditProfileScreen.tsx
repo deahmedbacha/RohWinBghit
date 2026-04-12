@@ -77,11 +77,11 @@ const EditProfileScreen: React.FC = () => {
             Alert.alert(t('common.error'), 'Permission refusée');
             return;
         }
-        const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        let result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
             allowsEditing: true,
             aspect: [1, 1],
-            quality: 0.85,
+            quality: 0.5,
         });
         if (result.canceled || !result.assets?.[0]) return;
         const asset = result.assets[0];

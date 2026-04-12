@@ -17,7 +17,8 @@ const AppNavigator = () => {
     // 🔔 Register push notification listeners (foreground display + tap navigation)
     useNotificationListeners(navigationRef);
 
-    if (!isAuthenticated) {
+    // Force profile completion if first name is placeholder
+    if (!isAuthenticated || (user && (!user.firstName || user.firstName === 'Utilisateur'))) {
         return <AuthStack />;
     }
 

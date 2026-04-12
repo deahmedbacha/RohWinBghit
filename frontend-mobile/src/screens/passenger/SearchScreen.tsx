@@ -9,7 +9,6 @@ import {
   Animated,
   Platform,
   Keyboard,
-  SafeAreaView,
   Text,
   Alert
 } from 'react-native';
