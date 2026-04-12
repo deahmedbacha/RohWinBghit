@@ -64,7 +64,8 @@ class BookingModel {
         'driver.id as driver_id',
         'driver.first_name as driver_first_name',
         'driver.last_name as driver_last_name',
-        'driver.avatar_url as driver_avatar'
+        'driver.avatar_url as driver_avatar',
+        'driver.phone as driver_phone'
       )
       .from(this.tableName)
       .join('trips', 'bookings.trip_id', 'trips.id')
@@ -93,7 +94,8 @@ class BookingModel {
         firstName: booking.driver_first_name,
         lastName: booking.driver_last_name,
         fullName: `${booking.driver_first_name} ${booking.driver_last_name}`,
-        avatarUrl: booking.driver_avatar
+        avatarUrl: booking.driver_avatar,
+        phone: booking.driver_phone
       }
     };
 

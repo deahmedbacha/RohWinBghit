@@ -33,7 +33,7 @@ import {
   ArrowRight,
   Minus,
   Plus,
-  Bell,
+  BellRing,
 } from 'lucide-react-native';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -193,7 +193,7 @@ const HomeScreen = () => {
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); navigation.navigate('Notifications'); }}
                 activeOpacity={0.7}
               >
-                <Bell size={18} color={isDark ? '#FFF' : colors.primary} />
+                <BellRing size={18} color={isDark ? '#FFF' : colors.primary} />
                 {/* Une simple pastille rouge statique pour attirer l'oeil (Optionnelle, ou brancher au count réel) */}
                 <View style={{ position: 'absolute', top: 10, right: 10, width: 6, height: 6, borderRadius: 3, backgroundColor: 'red' }} />
               </TouchableOpacity>

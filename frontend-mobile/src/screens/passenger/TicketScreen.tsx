@@ -434,6 +434,18 @@ const TicketScreen = () => {
             </View>
 
             <Button
+              label="Suivre le chauffeur en direct"
+              variant="primary"
+              fullWidth
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                navigation.navigate('LiveTracking', { bookingId, tripId: trip.id, driverId: trip.driver?.id, driverPhone: trip.driver?.phone });
+              }}
+              leftIcon={<MapPin size={20} color="white" />}
+              style={{ marginTop: 20 }}
+            />
+
+            <Button
               label="Retour à l'Accueil"
               variant="secondary"
               fullWidth
