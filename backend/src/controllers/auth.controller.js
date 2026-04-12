@@ -444,7 +444,7 @@ class AuthController {
                     actionUrl: '/',
                     channel: 'in_app' // Since they don't have an FCM token at this exact millisecond
                 });
-            } catch (ignore) {}
+            } catch (err) { console.warn('Welcome notification skipped:', err.message); }
 
             ResponseUtil.created(res, { user, ...tokens }, 'Bienvenue ! Inscription terminée.');
         } catch (error) {

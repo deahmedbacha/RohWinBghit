@@ -107,20 +107,23 @@ const TypingBubble = React.memo(() => {
 // ─────────────────────────────────────────────────────────────
 // FAILED ROW
 // ─────────────────────────────────────────────────────────────
-const FailedMessageRow = React.memo(({ msg, onRetry }: { msg: any; onRetry: (msg: any) => void }) => (
-    <View style={styles.failedRow}>
-        <AlertCircle size={14} color={colors.danger || '#EF4444'} />
-        <Typography variant="micro" color={colors.danger || '#EF4444'} style={{ marginHorizontal: 6 }}>
-            Échec d'envoi
-        </Typography>
-        <TouchableOpacity onPress={() => onRetry(msg)} style={styles.retryBtn}>
-            <RefreshCw size={12} color={colors.primary} />
-            <Typography variant="micro" color={colors.primary} style={{ marginLeft: 4 }}>
-                Réessayer
+const FailedMessageRow = React.memo(({ msg, onRetry }: { msg: any; onRetry: (msg: any) => void }) => {
+    const { colors } = useTheme();
+    return (
+        <View style={styles.failedRow}>
+            <AlertCircle size={14} color={colors.danger || '#EF4444'} />
+            <Typography variant="micro" color={colors.danger || '#EF4444'} style={{ marginHorizontal: 6 }}>
+                Échec d'envoi
             </Typography>
-        </TouchableOpacity>
-    </View>
-));
+            <TouchableOpacity onPress={() => onRetry(msg)} style={styles.retryBtn}>
+                <RefreshCw size={12} color={colors.primary} />
+                <Typography variant="micro" color={colors.primary} style={{ marginLeft: 4 }}>
+                    Réessayer
+                </Typography>
+            </TouchableOpacity>
+        </View>
+    );
+});
 
 // ─────────────────────────────────────────────────────────────
 // MAIN SCREEN
@@ -805,7 +808,7 @@ const ChatDetailScreen = () => {
     if (isFatalError) {
         return (
             <SafeAreaView style={[styles.centered, { backgroundColor: C.background }]}>
-                <AlertCircle size={48} color={C.error || '#EF4444'} />
+                <AlertCircle size={48} color={C.danger || '#EF4444'} />
                 <Typography variant="body" style={{ marginTop: 12, color: C.textSecondary }}>
                     Erreur : destinataire requis
                 </Typography>
