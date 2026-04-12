@@ -425,7 +425,7 @@ const TicketScreen = () => {
                 activeOpacity={0.8}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  navigation.navigate('Support');
+                  navigation.navigate('ContactSupport');
                 }}
               >
                 <HelpCircle size={22} color="white" />
