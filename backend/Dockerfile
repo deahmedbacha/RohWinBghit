@@ -12,6 +12,9 @@ RUN npm ci
 # Copy source code
 COPY . .
 
+# Ensure uploads directory exists in the builder stage
+RUN mkdir -p /app/uploads
+
 # Production stage
 FROM node:18-alpine
 
@@ -26,6 +29,9 @@ RUN npm ci --only=production
 
 # Copy source from builder
 COPY --from=builder /app/src ./src
+
+# Copy uploads dir (may be empty, but must exist for the server to start)
+RUN mkdir -p /app/uploads
 COPY --from=builder /app/uploads ./uploads
 
 # Expose HTTP port

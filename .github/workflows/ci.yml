@@ -204,7 +204,10 @@ jobs:
     name: "EAS — OTA Update mobile"
     runs-on: ubuntu-latest
     needs: lint-and-test
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: |
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' &&
+      secrets.EXPO_TOKEN != ''
 
     steps:
       - name: Checkout
@@ -234,7 +237,13 @@ jobs:
 
       - name: EAS Update — push OTA sur main
         working-directory: frontend-mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "⚠️  EXPO_TOKEN not set — skipping EAS update"
+            exit 0
+          fi
           eas update \
             --branch main \
             --message "CI: ${{ github.sha }} — ${{ github.event.head_commit.message }}" \
