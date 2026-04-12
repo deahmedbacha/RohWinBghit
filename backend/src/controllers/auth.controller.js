@@ -292,33 +292,15 @@ class AuthController {
             let user = await this.userModel.findByPhone(phone);
 
             if (!user) {
-                // REGISTRATION: Create placeholder user immediately to persist account
-                const placeholderEmail = `user_${crypto.randomBytes(8).toString('hex')}@rohwinbghit.local`;
-                let role = otpEntry.role || 'passenger';
-                
-                user = await this.db.transaction(async (trx) => {
-                    const [createdRow] = await trx('users')
-                        .insert({
-                            email: placeholderEmail.toLowerCase(),
-                            phone,
-                            first_name: 'Utilisateur',
-                            last_name: '',
-                            role: role,
-                            is_verified: true,
-                            is_active: true,
-                            created_at: new Date(),
-                            updated_at: new Date(),
-                        })
-                        .returning('*');
-
-                    // Provision a wallet for the new user
-                    await trx('wallets').insert({ user_id: createdRow.id });
-                    
-                    return this.userModel.sanitize(createdRow);
-                });
+                // Return a special registration token that allows access only to complete-registration
+                const registrationToken = JWTUtil.generateRegistrationToken(phone, otpEntry.role || 'passenger');
+                return ResponseUtil.success(res, {
+                    needsRegistration: true,
+                    registrationToken
+                }, 'OTP verified. Please complete registration.');
             }
 
-            // Generate normal tokens for both cases
+            // Generate normal tokens for existing user
             const tokens = JWTUtil.generateTokenPair(user);
             return ResponseUtil.success(res, { user: this.userModel.sanitize(user), ...tokens }, 'OTP verified successfully');
         } catch (error) {

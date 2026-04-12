@@ -41,7 +41,7 @@ const PublicProfileScreen = () => {
     if (error || !profileResponse?.data?.data?.user) {
         return (
             <View style={[styles.centered, { backgroundColor: C.background }]}>
-                <AlertCircle size={48} color={C.error} />
+                <AlertCircle size={48} color={C.danger} />
                 <Typography style={{ marginTop: 12, color: C.textSecondary }}>Impossible de charger le profil.</Typography>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 24, padding: 12 }}>
                     <Typography color={C.primary} style={{ fontWeight: '600' }}>Retour</Typography>
