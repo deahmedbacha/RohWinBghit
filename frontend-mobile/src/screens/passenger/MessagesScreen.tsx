@@ -9,7 +9,6 @@ import {
   Platform,
   StatusBar,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -18,6 +17,9 @@ import {
   CheckCheck,
   Plus,
   MessageSquare,
+  Mic,
+  Camera,
+  MapPin,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
@@ -31,11 +33,23 @@ import {
     LoadingState,
     EmptyState
 } from '../../components/index';
+// Using our defined spacing and fluid styles
 import { spacing, shadows } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { chatApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
 import { socketOn, socketOff } from '../../hooks/useSocket';
+
+// Helper to translate message based on type
+const getMessagePreview = (item: any) => {
+  const type = item.lastMessage?.type || item.last_message_type || 'text';
+  const content = item.last_message_content || item.lastMessage?.content;
+  
+  if (type === 'audio') return '🎤 Message vocal';
+  if (type === 'image') return '📷 Image';
+  if (type === 'location') return '📍 Localisation saisie';
+  return content || 'Nouvelle conversation';
+};
 
 const MessagesScreen = () => {
   const currentUser = useAuthStore(state => state.user);
@@ -54,7 +68,6 @@ const MessagesScreen = () => {
 
   const queryClient = useQueryClient();
 
-  // REAL-TIME LIST UPDATES
   useEffect(() => {
     if (!currentUser?.id) return;
 
@@ -62,18 +75,17 @@ const MessagesScreen = () => {
         queryClient.setQueryData(['chats'], (old: any) => {
             if (!Array.isArray(old)) return old;
             
-            // 1. Check if chat exists in list
             const chatExists = old.find(c => String(c.id) === String(msg.chat_id || msg.chatId));
 
             if (chatExists) {
-                // Update existing chat
                 return old.map(c => 
                     String(c.id) === String(msg.chat_id || msg.chatId)
                         ? { 
                             ...c, 
                             lastMessage: msg,
                             last_message_content: msg.content,
-                            last_message_at: msg.created_at || msg.createdAt, 
+                            last_message_at: msg.created_at || msg.createdAt,
+                            last_message_type: msg.type,
                             unreadCount: (c.unreadCount || 0) + (msg.sender_id !== currentUser.id ? 1 : 0)
                           }
                         : c
@@ -81,7 +93,6 @@ const MessagesScreen = () => {
                     new Date(b.last_message_at || 0).getTime() - new Date(a.last_message_at || 0).getTime()
                 );
             } else {
-                // New chat just appeared (could happen if someone initiates)
                 queryClient.invalidateQueries({ queryKey: ['chats'] });
                 return old;
             }
@@ -125,27 +136,34 @@ const MessagesScreen = () => {
 
   const renderChatItem = ({ item }: { item: any }) => {
     const otherUser = item.otherUser || item.participants?.find((p: any) => p.id !== currentUser?.id) || {};
-    const lastMsgContent = item.last_message_content || item.lastMessage?.content;
     const lastMsgAt = item.last_message_at || item.lastMessage?.createdAt;
     const isUnread = item.unreadCount > 0;
     const displayName = otherUser.fullName || `${otherUser.firstName || ''} ${otherUser.lastName || ''}`.trim() || 'Utilisateur';
 
+    const lastMsgPreview = getMessagePreview(item);
+    const isMe = (item.lastMessage?.sender_id || item.lastMessage?.senderId) === currentUser?.id;
+
     return (
-      <Card
-        style={[styles.chatCard, { backgroundColor: C.surface }]}
+      <TouchableOpacity 
+        style={[
+          styles.chatCard, 
+          { backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : C.surface, borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }
+        ]}
         onPress={() => onChatPress(item.id, otherUser)}
+        activeOpacity={0.7}
       >
         <Avatar
-          uri={otherUser.avatarUrl}
+          uri={otherUser.avatarUrl || otherUser.avatar_url}
           name={displayName}
           size="lg"
         />
+
         <View style={styles.chatInfo}>
           <View style={styles.chatHeader}>
             <Typography variant="bodyBold" style={{ color: C.textPrimary }} numberOfLines={1}>
               {displayName}
             </Typography>
-            <Typography variant="micro" style={{ color: isUnread ? C.primary : C.textSecondary, fontWeight: isUnread ? '700' : '400' }}>
+            <Typography variant="micro" style={{ color: isUnread ? C.primary : C.textSecondary, fontWeight: isUnread ? '700' : '500' }}>
               {formatTime(lastMsgAt)}
             </Typography>
           </View>
@@ -154,18 +172,25 @@ const MessagesScreen = () => {
             <Typography
               variant="body"
               numberOfLines={1}
-              style={[styles.lastMsgText, { color: isUnread ? C.textPrimary : C.textSecondary, fontWeight: isUnread ? '600' : '400' }]}
+              style={[
+                  styles.lastMsgText, 
+                  { color: isUnread ? C.textPrimary : C.textSecondary, fontWeight: isUnread ? '600' : '400' }
+              ]}
             >
-              {(item.lastMessage?.sender_id || item.lastMessage?.senderId) === currentUser?.id ? 'Vous: ' : ''}{lastMsgContent || 'Nouvelle conversation'}
+              <Typography style={{ color: isUnread ? C.textPrimary : C.textMuted, fontSize: 14 }}>
+                 {isMe ? 'Vous: ' : ''}
+              </Typography>
+              {lastMsgPreview}
             </Typography>
+            
             {isUnread ? (
-              <Badge label={item.unreadCount.toString()} variant="primary" />
+              <Badge label={item.unreadCount.toString()} variant="primary" style={{ paddingHorizontal: 6 }} />
             ) : (
-              <CheckCheck size={16} color={C.primary} />
+                isMe && <CheckCheck size={16} color={C.primary} style={{ opacity: 0.8 }} />
             )}
           </View>
         </View>
-      </Card>
+      </TouchableOpacity>
     );
   };
 
@@ -174,33 +199,35 @@ const MessagesScreen = () => {
       {recentUsers.length > 0 && (
         <View style={styles.recentsSection}>
           <View style={styles.sectionHeader}>
-            <Typography variant="label" style={{ color: C.textSecondary, fontWeight: '700' }}>RÉCENTS</Typography>
-            <TouchableOpacity>
-                <Typography variant="micro" style={{ color: C.primary, fontWeight: '700' }}>Voir tout</Typography>
+            <Typography variant="caption" style={{ color: C.textSecondary, fontWeight: '700', letterSpacing: 0.5 }}>RÉCENTS</Typography>
+            <TouchableOpacity onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
+                <Typography variant="micro" style={{ color: C.primary, fontWeight: '700' }}>voir tout</Typography>
             </TouchableOpacity>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentsList}>
-            <TouchableOpacity style={styles.addChatBtn}>
-                <View style={[styles.addIconCircle, { backgroundColor: C.surface, borderColor: C.border }]}>
-                  <Plus size={24} color={C.primary} />
-                </View>
-              <Typography variant="micro" style={{ marginTop: 8, fontWeight: '600', color: C.textPrimary }}>Nouveau</Typography>
-            </TouchableOpacity>
-            {recentUsers?.map((u, i) => (
-              <TouchableOpacity key={i} style={styles.recentUser} onPress={() => onChatPress('', u)}>
-                <Avatar
-                  uri={u.avatarUrl}
-                  name={u.firstName}
-                  size="lg"
-                  style={{ borderWidth: 2, borderColor: C.primary }}
-                />
-                <Typography variant="micro" style={{ marginTop: 6, fontWeight: '600', color: C.textPrimary }}>{u.firstName}</Typography>
-              </TouchableOpacity>
-            ))}
+            {recentUsers?.map((u, i) => {
+              const displayName = u.firstName || u.first_name || 'Membre';
+              const avatarUri = u.avatarUrl || u.avatar_url;
+              return (
+                <TouchableOpacity key={i} style={styles.recentUser} onPress={() => onChatPress('', u)}>
+                  <View style={[styles.storyRing, { borderColor: isDark ? 'rgba(255,255,255,0.1)' : C.primary + '40' }]}>
+                    <Avatar
+                      uri={avatarUri}
+                      name={displayName}
+                      size="lg"
+                      style={styles.storyAvatar}
+                    />
+                  </View>
+                  <Typography variant="micro" numberOfLines={1} style={[styles.storyName, { color: C.textPrimary }]}>{displayName}</Typography>
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
       )}
-      <Typography variant="label" style={{ color: C.textSecondary, fontWeight: '700', marginTop: spacing.md, marginBottom: spacing.sm }}>CONVERSATIONS</Typography>
+      <Typography variant="caption" style={{ color: C.textSecondary, fontWeight: '700', letterSpacing: 0.5, marginTop: spacing.md, marginBottom: spacing.sm }}>
+        CONVERSATIONS
+      </Typography>
     </View>
   );
 
@@ -208,22 +235,23 @@ const MessagesScreen = () => {
     <View style={[styles.container, { backgroundColor: C.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
 
-      <View style={[styles.headerWrapper, { borderBottomColor: C.border }]}>
+      {/* Modern Floating Header Area */}
+      <View style={[styles.headerWrapper, { backgroundColor: C.background }]}>
         <View style={styles.header}>
           <View style={styles.headerTop}>
-            <Typography variant="h2" style={{ color: C.textPrimary }}>Messages</Typography>
+            <Typography variant="h1" style={{ color: C.textPrimary, letterSpacing: -0.5 }}>Messages</Typography>
             <TouchableOpacity 
-                style={[styles.newBtn, { backgroundColor: C.surface }]} 
+                style={[styles.newBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : C.surface, borderColor: isDark ? 'rgba(255,255,255,0.1)' : C.border }]} 
                 onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
             >
-              <SquarePen size={22} color={C.primary} />
+              <SquarePen size={20} color={C.textPrimary} />
             </TouchableOpacity>
           </View>
 
-          <View style={[styles.searchBar, { backgroundColor: C.surface, borderColor: C.border }]}>
+          <View style={[styles.searchBar, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : C.surface, borderColor: isDark ? 'rgba(255,255,255,0.08)' : C.border }]}>
             <Search size={18} color={C.textSecondary} />
             <TextInput
-              placeholder="Rechercher..."
+              placeholder="Rechercher une conversation..."
               placeholderTextColor={C.textSecondary}
               style={[styles.searchInput, { color: C.textPrimary }]}
               value={searchQuery}
@@ -247,8 +275,8 @@ const MessagesScreen = () => {
             ListEmptyComponent={
                 <EmptyState
                     title="Aucune discussion"
-                    subtitle="Vos messages s'afficheront ici."
-                    icon={<MessageSquare size={64} color={C.border} />}
+                    subtitle="Vos messages s'afficheront ici lorsque vous contacterez un membre."
+                    icon={<MessageSquare size={64} color={isDark ? '#334155' : '#CBD5E1'} />}
                 />
             }
           />
@@ -264,11 +292,11 @@ const styles = StyleSheet.create({
   },
   headerWrapper: {
     paddingTop: Platform.OS === 'ios' ? 60 : 40,
-    borderBottomWidth: 1,
+    zIndex: 10,
+    paddingBottom: spacing.sm,
   },
   header: {
     paddingHorizontal: spacing.xl,
-    paddingBottom: spacing.lg,
   },
   headerTop: {
     flexDirection: 'row',
@@ -277,19 +305,19 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
   },
   newBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     justifyContent: 'center',
     alignItems: 'center',
-    ...shadows.sm,
+    borderWidth: 1,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
+    borderRadius: 99,
     paddingHorizontal: spacing.lg,
-    height: 48,
+    height: 46,
     borderWidth: 1,
   },
   searchInput: {
@@ -301,33 +329,43 @@ const styles = StyleSheet.create({
   listHeader: {
   },
   recentsSection: {
-    paddingVertical: spacing.xl,
+    paddingVertical: spacing.lg,
+    paddingBottom: spacing.xl,
   },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   recentsList: {
     paddingBottom: spacing.md,
   },
-  addChatBtn: {
-    alignItems: 'center',
-    marginRight: spacing.xl,
-  },
-  addIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderStyle: 'dashed',
-  },
   recentUser: {
     alignItems: 'center',
-    marginRight: spacing.xl,
+    marginRight: spacing.lg,
+    width: 64,
+  },
+  storyRing: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  storyAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  storyName: {
+    fontWeight: '500',
+    textAlign: 'center',
+    fontSize: 11,
   },
   chatListSection: {
     flex: 1,
@@ -335,18 +373,19 @@ const styles = StyleSheet.create({
   list: {
     paddingHorizontal: spacing.xl,
     paddingBottom: 120,
+    paddingTop: spacing.xs,
   },
   chatCard: {
     flexDirection: 'row',
-    padding: spacing.lg,
-    marginBottom: spacing.md,
+    padding: 14,
+    marginBottom: spacing.sm,
     borderRadius: 20,
     alignItems: 'center',
-    ...shadows.sm,
+    borderWidth: 1,
   },
   chatInfo: {
     flex: 1,
-    marginLeft: spacing.lg,
+    marginLeft: 14,
     justifyContent: 'center',
   },
   chatHeader: {

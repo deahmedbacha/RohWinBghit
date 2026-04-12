@@ -13,6 +13,9 @@ import {
 } from 'react-native';
 import { CheckCheck, Play, Pause, MapPin } from 'lucide-react-native';
 import dayjs from 'dayjs';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import { useTheme } from '../context/ThemeContext';
 
 // ── Lazy load expo-av to avoid crashing on Expo Go (no native module) ──
 let Audio: any = null;
@@ -24,25 +27,26 @@ const { width: SCREEN_W } = Dimensions.get('window');
 // STATUS ICON
 // ─────────────────────────────────────────────────────────────
 const StatusIcon = ({ status, isRead }: { status?: string; isRead: boolean }) => {
-    if (status === 'sending') return <ActivityIndicator size={10} color="#9ca3af" />;
-    if (status === 'failed') return <Text style={{ color: '#ef4444', fontSize: 10 }}>!</Text>;
-    if (isRead) return <CheckCheck size={13} color="#22c55e" />;
-    return <CheckCheck size={13} color="#d1d5db" />;
+    if (status === 'sending') return <ActivityIndicator size={10} color="rgba(255,255,255,0.7)" />;
+    if (status === 'failed') return <Text style={{ color: '#ef4444', fontSize: 11, fontWeight: 'bold' }}>!</Text>;
+    if (isRead) return <CheckCheck size={14} color="#34d399" />;
+    return <CheckCheck size={14} color="rgba(255,255,255,0.6)" />;
 };
 
 // ─────────────────────────────────────────────────────────────
 // IMAGE BUBBLE
 // ─────────────────────────────────────────────────────────────
 const ImageBubble = ({ uri, isOwn }: { uri: string; isOwn: boolean }) => {
+    const { colors: C, isDark } = useTheme();
     const [fullscreen, setFullscreen] = useState(false);
     const [loaded, setLoaded] = useState(false);
 
     return (
         <>
-            <TouchableOpacity onPress={() => setFullscreen(true)} activeOpacity={0.9}>
+            <TouchableOpacity onPress={() => setFullscreen(true)} activeOpacity={0.9} style={styles.imageWrapper}>
                 {!loaded && (
-                    <View style={[styles.imgPlaceholder, { backgroundColor: isOwn ? '#16a34a' : '#f3f4f6' }]}>
-                        <ActivityIndicator color={isOwn ? '#fff' : '#22c55e'} />
+                    <View style={[styles.imgPlaceholder, { backgroundColor: isOwn ? 'rgba(0,0,0,0.2)' : (isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9') }]}>
+                        <ActivityIndicator color={isOwn ? '#fff' : C.primary} />
                     </View>
                 )}
                 <Image
@@ -54,13 +58,14 @@ const ImageBubble = ({ uri, isOwn }: { uri: string; isOwn: boolean }) => {
             </TouchableOpacity>
 
             <Modal visible={fullscreen} transparent animationType="fade" onRequestClose={() => setFullscreen(false)}>
-                <TouchableOpacity
-                    style={styles.fullscreenOverlay}
-                    activeOpacity={1}
-                    onPress={() => setFullscreen(false)}
-                >
+                <View style={styles.fullscreenOverlay}>
+                    <TouchableOpacity
+                        style={StyleSheet.absoluteFill}
+                        activeOpacity={1}
+                        onPress={() => setFullscreen(false)}
+                    />
                     <Image source={{ uri }} style={styles.fullscreenImage} resizeMode="contain" />
-                </TouchableOpacity>
+                </View>
             </Modal>
         </>
     );
@@ -70,24 +75,28 @@ const ImageBubble = ({ uri, isOwn }: { uri: string; isOwn: boolean }) => {
 // AUDIO BUBBLE
 // ─────────────────────────────────────────────────────────────
 const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number; isOwn: boolean }) => {
+    const { colors: C, isDark } = useTheme();
     const [sound, setSound] = useState<any>(null);
     const [isPlaying, setIsPlaying] = useState(false);
     const [progress, setProgress] = useState(0);
     const [durationMs, setDurationMs] = useState((duration || 0) * 1000);
     const [posMs, setPosMs] = useState(0);
-    const progressAnim = useRef(new Animated.Value(0)).current;
 
-    const fg = isOwn ? '#fff' : '#22c55e';
-    const bg = isOwn ? 'rgba(255,255,255,0.15)' : 'rgba(34,197,94,0.12)';
+    const fg = isOwn ? '#fff' : C.primary;
+    const bg = isOwn ? 'rgba(255,255,255,0.2)' : (isDark ? 'rgba(255,255,255,0.1)' : 'rgba(16,185,129,0.1)');
 
     const formatTime = (ms: number) => {
-        const s = Math.floor(ms / 1000);
+        const s = Math.max(0, Math.floor(ms / 1000));
         return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     };
 
     const toggle = useCallback(async () => {
         try {
             if (!Audio) return; // expo-av not available (Expo Go)
+            if (!uri || typeof uri !== 'string' || uri.trim() === '') {
+                console.warn('[Audio] Invalid URI:', uri);
+                return;
+            }
             if (!sound) {
                 await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: false });
                 const { sound: s, status } = await Audio.Sound.createAsync(
@@ -133,13 +142,12 @@ const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number;
             <TouchableOpacity onPress={toggle} style={[styles.audioPlayBtn, { backgroundColor: bg }]}>
                 {isPlaying
                     ? <Pause size={18} color={fg} fill={fg} />
-                    : <Play size={18} color={fg} fill={fg} />
+                    : <Play size={18} color={fg} fill={fg} style={{ marginLeft: 2 }} />
                 }
             </TouchableOpacity>
 
             <View style={styles.audioTrack}>
-                {/* Waveform bars (decorative) */}
-                <View style={styles.waveContainer}>
+                <View style={[styles.waveContainer, { opacity: isOwn ? 0.9 : 0.8 }]}>
                     {Array.from({ length: 24 }).map((_, i) => {
                         const filled = progress > i / 24;
                         const h = 4 + Math.abs(Math.sin(i * 0.8)) * 14;
@@ -150,14 +158,14 @@ const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number;
                                     width: 3,
                                     height: h,
                                     borderRadius: 2,
-                                    backgroundColor: filled ? fg : (isOwn ? 'rgba(255,255,255,0.35)' : '#d1d5db'),
+                                    backgroundColor: filled ? fg : (isOwn ? 'rgba(255,255,255,0.3)' : (isDark ? 'rgba(255,255,255,0.1)' : '#cbd5e1')),
                                     marginHorizontal: 1,
                                 }}
                             />
                         );
                     })}
                 </View>
-                <Text style={[styles.audioDuration, { color: isOwn ? 'rgba(255,255,255,0.8)' : '#6b7280' }]}>
+                <Text style={[styles.audioDuration, { color: isOwn ? 'rgba(255,255,255,0.9)' : C.textSecondary }]}>
                     {isPlaying ? formatTime(posMs) : formatTime(durationMs)}
                 </Text>
             </View>
@@ -169,11 +177,13 @@ const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number;
 // LOCATION BUBBLE
 // ─────────────────────────────────────────────────────────────
 const LocationBubble = ({ lat, lng, isOwn }: { lat: number; lng: number; isOwn: boolean }) => {
-    const mapUrl = `https://api.mapbox.com/styles/v1/mapbox/streets-v11/static/pin-s+22c55e(${lng},${lat})/${lng},${lat},13,0/240x120@2x?access_token=${process.env.EXPO_PUBLIC_MAPBOX_TOKEN}`;
+    const { colors: C, isDark } = useTheme();
+    const mapStyle = isDark ? 'dark-v11' : 'streets-v11';
+    const mapUrl = `https://api.mapbox.com/styles/v1/mapbox/${mapStyle}/static/pin-s+10b981(${lng},${lat})/${lng},${lat},14,0/240x120@2x?access_token=${process.env.EXPO_PUBLIC_MAPBOX_TOKEN}`;
     const [imgError, setImgError] = useState(false);
 
     return (
-        <View style={styles.locationBubble}>
+        <View style={[styles.locationBubble, { borderColor: isOwn ? 'transparent' : C.border, borderWidth: isOwn ? 0 : 1 }]}>
             {!imgError ? (
                 <Image
                     source={{ uri: mapUrl }}
@@ -182,15 +192,17 @@ const LocationBubble = ({ lat, lng, isOwn }: { lat: number; lng: number; isOwn: 
                     onError={() => setImgError(true)}
                 />
             ) : (
-                <View style={[styles.locationMap, styles.locationMapFallback]}>
-                    <MapPin size={32} color="#22c55e" />
-                    <Text style={styles.locationCoords}>{lat.toFixed(4)}, {lng.toFixed(4)}</Text>
+                <View style={[styles.locationMap, styles.locationMapFallback, { backgroundColor: isOwn ? 'rgba(0,0,0,0.15)' : C.surface }]}>
+                    <MapPin size={32} color={isOwn ? '#fff' : C.primary} />
+                    <Text style={[styles.locationCoords, { color: isOwn ? 'rgba(255,255,255,0.8)' : C.textSecondary }]}>
+                        {lat.toFixed(4)}, {lng.toFixed(4)}
+                    </Text>
                 </View>
             )}
-            <View style={[styles.locationFooter, { backgroundColor: isOwn ? 'rgba(0,0,0,0.25)' : '#f9fafb' }]}>
-                <MapPin size={12} color={isOwn ? '#fff' : '#22c55e'} />
-                <Text style={[styles.locationLabel, { color: isOwn ? '#fff' : '#374151' }]}>
-                    Position partagée · {lat.toFixed(4)}, {lng.toFixed(4)}
+            <View style={[styles.locationFooter, { backgroundColor: isOwn ? 'rgba(0,0,0,0.2)' : (isDark ? 'rgba(255,255,255,0.03)' : '#f8fafc') }]}>
+                <MapPin size={14} color={isOwn ? '#fff' : C.primary} />
+                <Text style={[styles.locationLabel, { color: isOwn ? '#fff' : C.textPrimary }]} numberOfLines={1}>
+                    Position partagée
                 </Text>
             </View>
         </View>
@@ -223,13 +235,14 @@ interface ChatBubbleProps {
 }
 
 export const ChatBubble = ({ message, user, isFirstInGroup = true, isLastInGroup = true }: ChatBubbleProps) => {
+    const { colors: C, isDark } = useTheme();
     const scale = useRef(new Animated.Value(0.92)).current;
 
     useEffect(() => {
         Animated.spring(scale, {
             toValue: 1,
             friction: 6,
-            tension: 120,
+            tension: 100,
             useNativeDriver: true,
         }).start();
     }, [message.id]);
@@ -239,16 +252,15 @@ export const ChatBubble = ({ message, user, isFirstInGroup = true, isLastInGroup
     const content = message.content || message.message || '';
     const timestamp = message.created_at || message.createdAt || new Date().toISOString();
     const isRead = Boolean(message.read_at || (message as any).readAt);
-    const isDelivered = Boolean(message.delivered_at || (message as any).deliveredAt);
     const msgType = message.type || 'text';
     const metadata = message.metadata || {};
 
     const isImage = msgType === 'image';
     const isAudio = msgType === 'audio';
     const isLocation = msgType === 'location';
-    const hasPadding = !isImage && !isLocation;
+    const isMedia = isImage || isLocation;
+    const hasPadding = !isMedia;
 
-    const bubbleBg = isOwn ? '#22c55e' : '#ffffff';
     const borderR = {
         borderTopLeftRadius: isOwn ? 18 : (isFirstInGroup ? 18 : 6),
         borderTopRightRadius: isOwn ? (isFirstInGroup ? 18 : 6) : 18,
@@ -256,131 +268,144 @@ export const ChatBubble = ({ message, user, isFirstInGroup = true, isLastInGroup
         borderBottomRightRadius: isOwn ? (isLastInGroup ? 18 : 6) : 18,
     };
 
+    // Styling logic
+    const wrapperBg = isOwn ? undefined : (isDark ? 'rgba(255,255,255,0.06)' : C.surface);
+    const textColor = isOwn ? '#ffffff' : C.textPrimary;
+    const timeColor = isMedia ? 'rgba(255,255,255,0.9)' : (isOwn ? 'rgba(255,255,255,0.75)' : C.textSecondary);
+
+    const OuterWrapper = isOwn ? LinearGradient : View;
+    const wrapperProps = isOwn 
+        ? { colors: ['#047857', '#059669'], start: { x: 0, y: 0 }, end: { x: 1, y: 1 } }
+        : { style: { backgroundColor: wrapperBg } };
+
     return (
-        <View style={{
-            width: '100%',
-            paddingHorizontal: 10,
-            marginTop: isFirstInGroup ? 10 : 2,
-            marginBottom: isLastInGroup ? 6 : 0,
-            alignItems: isOwn ? 'flex-end' : 'flex-start',
-        }}>
-            <Animated.View style={[{
-                backgroundColor: bubbleBg,
-                ...borderR,
-                paddingVertical: hasPadding ? 10 : (isAudio ? 8 : 4),
-                paddingHorizontal: hasPadding ? 14 : (isAudio ? 8 : 4),
-                borderWidth: isOwn ? 0 : 1,
-                borderColor: '#e5e7eb',
-                maxWidth: isImage || isLocation ? 260 : '80%',
-                alignSelf: isOwn ? 'flex-end' : 'flex-start',
-                transform: [{ scale }],
-                shadowColor: '#000',
-                shadowOpacity: 0.07,
-                shadowRadius: 4,
-                elevation: 2,
-                overflow: 'hidden',
-            }]}>
-                {/* Tail */}
-                {isLastInGroup && (
-                    <View style={{
-                        position: 'absolute',
-                        bottom: 4,
-                        right: isOwn ? -3 : undefined,
-                        left: isOwn ? undefined : -3,
-                        width: 10,
-                        height: 10,
-                        backgroundColor: isOwn ? '#22c55e' : '#fff',
-                        transform: [{ rotate: '45deg' }],
-                        zIndex: -1,
-                        borderBottomLeftRadius: 2,
-                        borderBottomWidth: isOwn ? 0 : 1,
-                        borderLeftWidth: isOwn ? 0 : 1,
-                        borderColor: '#e5e7eb',
-                    }} />
-                )}
+        <View style={[
+            styles.bubbleContainer,
+            { alignItems: isOwn ? 'flex-end' : 'flex-start', marginTop: isFirstInGroup ? 10 : 2, marginBottom: isLastInGroup ? 6 : 0 }
+        ]}>
+            <Animated.View style={[
+                styles.bubbleWrapper,
+                { transform: [{ scale }], alignSelf: isOwn ? 'flex-end' : 'flex-start', maxWidth: isMedia ? 260 : '80%' },
+                !isOwn && shadows.xs, 
+            ]}>
+                <OuterWrapper
+                    {...wrapperProps as any}
+                    style={[{
+                        ...borderR,
+                        paddingVertical: hasPadding ? 10 : (isAudio ? 8 : 4),
+                        paddingHorizontal: hasPadding ? 14 : (isAudio ? 8 : 4),
+                        borderWidth: isOwn ? 0 : 1,
+                        borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+                        overflow: 'hidden',
+                    }]}
+                >
+                    {/* Uploading indicator */}
+                    {message.status === 'uploading' && (
+                        <View style={[styles.imgPlaceholder, { backgroundColor: isOwn ? 'rgba(255,255,255,0.1)' : C.background }]}>
+                            <ActivityIndicator color={isOwn ? '#fff' : C.primary} />
+                            <Text style={{ color: isOwn ? 'rgba(255,255,255,0.8)' : C.textSecondary, fontSize: 11, marginTop: 6, fontWeight: '500' }}>
+                                Envoi...
+                            </Text>
+                        </View>
+                    )}
 
-                {/* Uploading placeholder */}
-                {message.status === 'uploading' && (
-                    <View style={styles.imgPlaceholder}>
-                        <ActivityIndicator color={isOwn ? '#fff' : '#22c55e'} />
-                        <Text style={{ color: isOwn ? 'rgba(255,255,255,0.7)' : '#9ca3af', fontSize: 11, marginTop: 4 }}>
-                            Envoi en cours...
+                    {/* MEDIA CONTENTS */}
+                    {isImage && message.status !== 'uploading' && (
+                        <ImageBubble uri={content} isOwn={isOwn} />
+                    )}
+
+                    {isAudio && message.status !== 'uploading' && (
+                        <AudioBubble uri={content} duration={metadata.duration} isOwn={isOwn} />
+                    )}
+
+                    {isLocation && (
+                        <LocationBubble
+                            lat={metadata.lat ?? parseFloat(content?.split(',')[0] ?? '0')}
+                            lng={metadata.lng ?? parseFloat(content?.split(',')[1] ?? '0')}
+                            isOwn={isOwn}
+                        />
+                    )}
+
+                    {/* TEXT */}
+                    {!isMedia && !isAudio && message.status !== 'uploading' && (
+                        <Text style={{ color: textColor, fontSize: 15, lineHeight: 22 }}>
+                            {content}
                         </Text>
-                    </View>
-                )}
+                    )}
 
-                {/* IMAGE */}
-                {isImage && message.status !== 'uploading' && (
-                    <ImageBubble uri={content} isOwn={isOwn} />
-                )}
-
-                {/* AUDIO */}
-                {isAudio && message.status !== 'uploading' && (
-                    <AudioBubble uri={content} duration={metadata.duration} isOwn={isOwn} />
-                )}
-
-                {/* LOCATION */}
-                {isLocation && (
-                    <LocationBubble
-                        lat={metadata.lat ?? parseFloat(content?.split(',')[0] ?? '0')}
-                        lng={metadata.lng ?? parseFloat(content?.split(',')[1] ?? '0')}
-                        isOwn={isOwn}
-                    />
-                )}
-
-                {/* TEXT */}
-                {!isImage && !isAudio && !isLocation && message.status !== 'uploading' && (
-                    <Text style={{ color: isOwn ? '#fff' : '#1f2937', fontSize: 15, lineHeight: 21 }}>
-                        {content}
-                    </Text>
-                )}
-
-                {/* Timestamp + status */}
-                {isLastInGroup && message.status !== 'uploading' && (
-                    <View style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        alignSelf: 'flex-end',
-                        marginTop: isImage || isLocation ? 0 : 4,
-                        paddingHorizontal: isImage || isLocation ? 8 : 0,
-                        paddingVertical: isImage || isLocation ? 4 : 0,
-                        backgroundColor: isImage || isLocation ? 'rgba(0,0,0,0.3)' : 'transparent',
-                        borderRadius: 10,
-                        position: isImage || isLocation ? 'absolute' : 'relative',
-                        bottom: isImage || isLocation ? 6 : undefined,
-                        right: isImage || isLocation ? 6 : undefined,
-                    }}>
-                        <Text style={{ fontSize: 10, color: (isOwn || isImage || isLocation) ? '#e5e5e5' : '#6b7280' }}>
-                            {dayjs(timestamp).format('HH:mm')}
-                        </Text>
-                        {isOwn && (
-                            <View style={{ marginLeft: 4 }}>
-                                <StatusIcon
-                                    status={message.status}
-                                    isRead={isRead}
-                                />
-                            </View>
-                        )}
-                    </View>
-                )}
+                    {/* METADATA: Timestamp & Status */}
+                    {isLastInGroup && message.status !== 'uploading' && (
+                        <View style={[
+                            styles.metaRow,
+                            isMedia && styles.metaRowOverlay
+                        ]}>
+                            <Text style={[{ fontSize: 10, fontWeight: '500' }, { color: timeColor }]}>
+                                {dayjs(timestamp).format('HH:mm')}
+                            </Text>
+                            {isOwn && (
+                                <View style={{ marginLeft: 5 }}>
+                                    <StatusIcon status={message.status} isRead={isRead} />
+                                </View>
+                            )}
+                        </View>
+                    )}
+                </OuterWrapper>
             </Animated.View>
         </View>
     );
 };
 
+// ─────────────────────────────────────────────────────────────
+// STYLES
+// ─────────────────────────────────────────────────────────────
+const shadows = {
+    xs: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 1,
+    }
+};
+
 const styles = StyleSheet.create({
+    bubbleContainer: {
+        width: '100%',
+        paddingHorizontal: 12,
+    },
+    bubbleWrapper: {
+        borderRadius: 18,
+    },
+    metaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-end',
+        marginTop: 4,
+    },
+    metaRowOverlay: {
+        position: 'absolute',
+        bottom: 8,
+        right: 8,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+        marginTop: 0,
+    },
     imgPlaceholder: {
         width: 200,
         height: 150,
         justifyContent: 'center',
         alignItems: 'center',
-        borderRadius: 12,
+        borderRadius: 14,
+    },
+    imageWrapper: {
+        borderRadius: 14,
+        overflow: 'hidden',
     },
     imageBubble: {
         width: 220,
         height: 160,
-        borderRadius: 14,
-        backgroundColor: '#f3f4f6',
     },
     fullscreenOverlay: {
         flex: 1,
@@ -392,16 +417,18 @@ const styles = StyleSheet.create({
         width: '100%',
         height: '85%',
     },
+    
     // Audio
     audioBubble: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 4,
+        paddingVertical: 6,
+        paddingHorizontal: 2,
     },
     audioPlayBtn: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 10,
@@ -413,12 +440,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         height: 24,
-        marginBottom: 4,
+        marginBottom: 6,
     },
     audioDuration: {
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: '600',
     },
+    
     // Location
     locationBubble: {
         width: 240,
@@ -430,24 +458,23 @@ const styles = StyleSheet.create({
         height: 120,
     },
     locationMapFallback: {
-        backgroundColor: '#f0fdf4',
         justifyContent: 'center',
         alignItems: 'center',
     },
     locationCoords: {
-        fontSize: 10,
-        color: '#6b7280',
-        marginTop: 4,
+        fontSize: 11,
+        marginTop: 6,
+        fontWeight: '500',
     },
     locationFooter: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 10,
-        paddingVertical: 6,
-        gap: 4,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        gap: 6,
     },
     locationLabel: {
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: '600',
         flex: 1,
     },

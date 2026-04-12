@@ -37,11 +37,14 @@ import {
     MicOff,
 } from 'lucide-react-native';
 import { ChatBubble } from '../components/ChatBubble';
-import { colors, spacing, shadows } from '../constants/theme';
+import { spacing, shadows } from '../constants/theme';
 import { Typography } from '../components/common/Typography';
+import { Avatar } from '../components/index';
 import { chatApi, userApi } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { socketSend, socketOn, socketOff, isSocketConnected } from '../hooks/useSocket';
+import { BlurView } from 'expo-blur';
+import { useTheme } from '../context/ThemeContext';
 
 // ─────────────────────────────────────────────────────────────
 // CONSTANTES
@@ -146,6 +149,7 @@ const ChatDetailScreen = () => {
     const [hasMore, setHasMore] = useState(true);
     const [isLoadingMore, setIsLoadingMore] = useState(false);
 
+    const { colors: C, isDark } = useTheme();
     const { user: currentUser, accessToken } = useAuthStore();
     const queryClient = useQueryClient();
     const flatListRef = useRef<FlatList>(null);
@@ -477,6 +481,7 @@ const ChatDetailScreen = () => {
             } as any);
 
             const { data } = await chatApi.uploadMedia(formData);
+            const contentUrl = data.data?.url || data.url;
 
             // Supprimer le placeholder uploading
             queryClient.setQueryData(['messages', chatId], (old: any) =>
@@ -485,7 +490,7 @@ const ChatDetailScreen = () => {
 
             // Nouveau tempId pour le message socket — distinct du placeholder
             const socketTempId = `temp-${Date.now()}`;
-            sendMessageMutation.mutate({ content: data.url, tempId: socketTempId, type: 'image' });
+            sendMessageMutation.mutate({ content: contentUrl, tempId: socketTempId, type: 'image' });
 
         } catch (error) {
             console.error('[Chat] Image upload failed:', error);
@@ -598,6 +603,7 @@ const ChatDetailScreen = () => {
             } as any);
 
             const { data } = await chatApi.uploadMedia(formData);
+            const contentUrl = data.data?.url || data.url;
 
             // Remove placeholder
             queryClient.setQueryData(['messages', chatId], (old: any) =>
@@ -609,7 +615,7 @@ const ChatDetailScreen = () => {
             socketSend('chat:send', {
                 chatId,
                 receiverId,
-                content: data.url,
+                content: contentUrl,
                 tempId: socketTempId,
                 type: 'audio',
                 metadata: { duration },
@@ -623,7 +629,7 @@ const ChatDetailScreen = () => {
                         id: socketTempId,
                         chat_id: chatId,
                         sender_id: currentUser?.id,
-                        content: data.url,
+                        content: contentUrl,
                         created_at: new Date().toISOString(),
                         status: 'sending',
                         type: 'audio',
@@ -798,13 +804,13 @@ const ChatDetailScreen = () => {
     // ─────────────────────────────────────────────────────────
     if (isFatalError) {
         return (
-            <SafeAreaView style={styles.centered}>
-                <AlertCircle size={48} color={colors.danger || '#EF4444'} />
-                <Typography variant="body" style={{ marginTop: 12, color: colors.textSecondary }}>
+            <SafeAreaView style={[styles.centered, { backgroundColor: C.background }]}>
+                <AlertCircle size={48} color={C.error || '#EF4444'} />
+                <Typography variant="body" style={{ marginTop: 12, color: C.textSecondary }}>
                     Erreur : destinataire requis
                 </Typography>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
-                    <Typography color={colors.primary}>Retour</Typography>
+                    <Typography color={C.primary}>Retour</Typography>
                 </TouchableOpacity>
             </SafeAreaView>
         );
@@ -815,9 +821,9 @@ const ChatDetailScreen = () => {
     // ─────────────────────────────────────────────────────────
     if (!chatId) {
         return (
-            <SafeAreaView style={styles.centered}>
-                <ActivityIndicator size="large" color={colors.primary} />
-                <Typography variant="body" style={{ marginTop: 12, color: colors.textSecondary }}>
+            <SafeAreaView style={[styles.centered, { backgroundColor: C.background }]}>
+                <ActivityIndicator size="large" color={C.primary} />
+                <Typography variant="body" style={{ marginTop: 12, color: C.textSecondary }}>
                     Initialisation du chat...
                 </Typography>
             </SafeAreaView>
@@ -828,46 +834,48 @@ const ChatDetailScreen = () => {
     // RENDER PRINCIPAL
     // ─────────────────────────────────────────────────────────
     return (
-        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+        <SafeAreaView style={[styles.safeArea, { backgroundColor: C.background }]} edges={['top', 'bottom']}>
             <KeyboardAvoidingView
-                style={styles.container}
+                style={[styles.container, { backgroundColor: C.background }]}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
             >
-                {/* HEADER */}
-                <View style={styles.headerWrapper}>
+                {/* BLUR HEADER */}
+                <View style={[styles.headerWrapper, { borderBottomColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)', backgroundColor: isDark ? 'rgba(15, 23, 42, 0.75)' : 'rgba(255,255,255,0.75)' }]}>
+                    <BlurView intensity={isDark ? 30 : 60} tint={isDark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
                     <View style={styles.header}>
                         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                            <ArrowLeft size={24} color={colors.textPrimary} />
+                            <ArrowLeft size={24} color={C.textPrimary} />
                         </TouchableOpacity>
 
                         <View style={styles.headerAvatarContainer}>
-                            <Image
-                                source={{ uri: otherUser?.avatarUrl ?? `https://ui-avatars.com/api/?name=${avatarFallback}&background=random` }}
-                                style={styles.headerAvatar}
+                            <Avatar
+                                uri={otherUser?.avatarUrl || otherUser?.avatar_url}
+                                name={displayName}
+                                size="md"
+                                style={[styles.headerAvatar, { borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}
                             />
-                            {isOnline && <View style={styles.onlineDot} />}
+                            {isOnline && <View style={[styles.onlineDot, { borderColor: C.surface }]} />}
                         </View>
 
                         <View style={styles.headerInfo}>
-                            <Typography variant="bodyMedium" style={{ fontWeight: '700' }}>
+                            <Typography variant="bodyMedium" style={{ fontWeight: '700', color: C.textPrimary }}>
                                 {displayName}
                             </Typography>
                             <Typography
                                 variant="micro"
-                                color={isOnline ? colors.success : colors.textSecondary}
-                                style={{ fontWeight: '600' }}
+                                style={{ fontWeight: '600', color: isOnline ? C.primary : C.textSecondary }}
                             >
                                 {isOnline ? 'En ligne' : 'Hors ligne'}
                             </Typography>
                         </View>
 
                         <View style={styles.headerActions}>
-                            <TouchableOpacity style={styles.iconBtn}>
-                                <Phone size={20} color={colors.textPrimary} />
+                            <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}>
+                                <Phone size={20} color={C.textPrimary} />
                             </TouchableOpacity>
-                            <TouchableOpacity style={styles.iconBtn}>
-                                <MoreVertical size={20} color={colors.textPrimary} />
+                            <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}>
+                                <MoreVertical size={20} color={C.textPrimary} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -877,7 +885,7 @@ const ChatDetailScreen = () => {
                 <View style={styles.chatArea}>
                     {isLoading ? (
                         <View style={styles.loadingBox}>
-                            <ActivityIndicator color={colors.primary} />
+                            <ActivityIndicator color={C.primary} />
                         </View>
                     ) : (
                         <FlatList
@@ -896,7 +904,7 @@ const ChatDetailScreen = () => {
                             maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
                             ListHeaderComponent={
                                 isLoadingMore
-                                    ? <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 8 }} />
+                                    ? <ActivityIndicator size="small" color={C.primary} style={{ marginVertical: 8 }} />
                                     : null
                             }
                             onContentSizeChange={() => {
@@ -915,20 +923,21 @@ const ChatDetailScreen = () => {
                     <Animated.View
                         style={[
                             styles.attachMenu,
+                            { backgroundColor: C.surface, borderTopColor: isDark ? 'rgba(255,255,255,0.05)' : C.border },
                             { transform: [{ translateY: attachAnim.interpolate({ inputRange: [0, 1], outputRange: [150, 0] }) }] },
                         ]}
                     >
                         <View style={styles.attachGrid}>
                             {[
-                                { icon: <Camera size={24} color="#6366F1" />, label: 'Caméra', bg: '#EEF2FF', onPress: undefined },
-                                { icon: <ImageIcon size={24} color="#10B981" />, label: 'Galerie', bg: '#F0FDF4', onPress: handlePickImage },
-                                { icon: <MapPin size={24} color="#F59E0B" />, label: 'Ma position', bg: '#FFF7ED', onPress: sendLocation },
+                                { icon: <Camera size={24} color={isDark ? "#818CF8" : "#6366F1"} />, label: 'Caméra', bg: isDark ? 'rgba(99,102,241,0.15)' : '#EEF2FF', onPress: undefined },
+                                { icon: <ImageIcon size={24} color={isDark ? "#34D399" : "#10B981"} />, label: 'Galerie', bg: isDark ? 'rgba(16,185,129,0.15)' : '#F0FDF4', onPress: handlePickImage },
+                                { icon: <MapPin size={24} color={isDark ? "#FBBF24" : "#F59E0B"} />, label: 'Ma position', bg: isDark ? 'rgba(245,158,11,0.15)' : '#FFF7ED', onPress: sendLocation },
                             ].map(({ icon, label, bg, onPress }) => (
                                 <TouchableOpacity key={label} style={styles.attachItem} onPress={onPress} disabled={!onPress}>
                                     <View style={[styles.attachIconBox, { backgroundColor: bg, opacity: onPress ? 1 : 0.5 }]}>
                                         {icon}
                                     </View>
-                                    <Typography variant="micro">{label}</Typography>
+                                    <Typography variant="micro" style={{ color: C.textPrimary }}>{label}</Typography>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -937,7 +946,7 @@ const ChatDetailScreen = () => {
 
                 {/* RECORDING INDICATOR */}
                 {isRecording && (
-                    <View style={styles.recordingBar}>
+                    <View style={[styles.recordingBar, { backgroundColor: isDark ? 'rgba(239, 68, 68, 0.1)' : '#fff1f2', borderTopColor: isDark ? 'rgba(239, 68, 68, 0.2)' : '#fecdd3' }]}>
                         <Animated.View style={[styles.recordingDot, { transform: [{ scale: recordingAnim }] }]} />
                         <Text style={styles.recordingText}>
                             {`${Math.floor(recordingDuration / 60)}:${String(recordingDuration % 60).padStart(2, '0')}`} · Enregistrement...
@@ -951,41 +960,45 @@ const ChatDetailScreen = () => {
                             setIsRecording(false);
                             setRecordingDuration(0);
                         }}>
-                            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '600' }}>Annuler</Text>
+                            <Text style={{ color: '#ef4444', fontSize: 13, fontWeight: '600' }}>Annuler</Text>
                         </TouchableOpacity>
                     </View>
                 )}
 
-                {/* INPUT BAR */}
-                <View style={styles.inputContainer}>
-                    <View style={styles.inputBar}>
+                {/* INPUT BAR (Pill shape) */}
+                <View style={[styles.inputContainer, { backgroundColor: C.background }]}>
+                    <View style={[styles.inputBar, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : C.surface, borderColor: isDark ? 'rgba(255,255,255,0.1)' : C.border }]}>
                         <TouchableOpacity style={styles.plusBtn} onPress={toggleAttach}>
-                            <Plus size={24} color={showAttach ? colors.primary : colors.textMuted} />
+                            <Plus size={24} color={showAttach ? C.primary : C.textSecondary} />
                         </TouchableOpacity>
+                        
                         <TextInput
-                            style={styles.input}
+                            style={[styles.input, { color: C.textPrimary }]}
                             placeholder={isRecording ? '' : 'Écrivez votre message...'}
-                            placeholderTextColor={colors.textMuted}
+                            placeholderTextColor={C.textSecondary}
                             value={message}
                             onChangeText={handleChangeText}
                             multiline
                             editable={!isRecording}
                         />
+                        
                         {/* MIC button — shown when no text */}
                         {!message.trim() && !isRecording && (
                             <TouchableOpacity
-                                style={[styles.sendBtn, { backgroundColor: '#6366f1' }]}
+                                style={[styles.sendBtn, { backgroundColor: C.primary }]}
                                 onPressIn={startRecording}
                                 onPressOut={stopAndSendVoice}
                                 delayLongPress={300}
+                                activeOpacity={0.8}
                             >
                                 <Mic size={20} color="#fff" />
                             </TouchableOpacity>
                         )}
+                        
                         {/* SEND button — shown when text exists */}
                         {message.trim().length > 0 && (
                             <TouchableOpacity
-                                style={[styles.sendBtn, !chatId && styles.sendBtnDisabled]}
+                                style={[styles.sendBtn, !chatId ? { backgroundColor: C.border } : { backgroundColor: C.primary }]}
                                 onPress={() => {
                                     const trimmed = message.trim();
                                     if (!trimmed) return;
@@ -993,10 +1006,12 @@ const ChatDetailScreen = () => {
                                     sendMessageMutation.mutate({ content: trimmed, tempId });
                                 }}
                                 disabled={!chatId}
+                                activeOpacity={0.8}
                             >
-                                <Send size={20} color={colors.textWhite} />
+                                <Send size={18} color="#fff" style={{ marginLeft: -2 }} />
                             </TouchableOpacity>
                         )}
+                        
                         {/* STOP recording button */}
                         {isRecording && (
                             <TouchableOpacity
@@ -1017,47 +1032,48 @@ const ChatDetailScreen = () => {
 // STYLES
 // ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: colors.backgroundLight },
-    centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.backgroundLight },
-    container: { flex: 1, backgroundColor: colors.backgroundLight },
+    safeArea: { flex: 1 },
+    centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    container: { flex: 1 },
     headerWrapper: {
-        backgroundColor: colors.backgroundCard,
-        paddingTop: Platform.OS === 'ios' ? 50 : 30,
-        ...shadows.sm,
+        position: 'absolute', top: 0, left: 0, right: 0,
         zIndex: 10,
+        paddingTop: Platform.OS === 'ios' ? 50 : 36,
+        borderBottomWidth: 0.5,
+        overflow: 'hidden',
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: spacing.xl,
-        paddingBottom: spacing.lg,
+        paddingBottom: spacing.sm,
     },
     backBtn: { padding: spacing.sm, marginLeft: -spacing.sm },
     headerAvatarContainer: { position: 'relative', marginLeft: spacing.sm },
     headerAvatar: {
         width: 44, height: 44, borderRadius: 22,
-        borderWidth: 2, borderColor: colors.primaryLight + '40',
+        borderWidth: 1.5,
     },
     onlineDot: {
         position: 'absolute', bottom: 0, right: 0,
         width: 12, height: 12, borderRadius: 6,
-        backgroundColor: colors.success,
-        borderWidth: 2, borderColor: colors.backgroundCard,
+        backgroundColor: '#10b981',
+        borderWidth: 2,
     },
     headerInfo: { flex: 1, marginLeft: spacing.md },
     headerActions: { flexDirection: 'row', gap: spacing.sm },
     iconBtn: {
         width: 40, height: 40,
         justifyContent: 'center', alignItems: 'center',
-        borderRadius: 20, backgroundColor: colors.backgroundLight,
+        borderRadius: 20,
     },
-    chatArea: { flex: 1 },
+    chatArea: { flex: 1, marginTop: Platform.OS === 'ios' ? 100 : 86 },
     loadingBox: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     listContent: { padding: 16, paddingBottom: 20 },
     typingBubble: {
-        backgroundColor: '#f1f1f1',
+        backgroundColor: 'rgba(156, 163, 175, 0.15)',
         borderRadius: 18, borderTopLeftRadius: 4,
-        paddingHorizontal: 14, paddingVertical: 10,
+        paddingHorizontal: 16, paddingVertical: 12,
         flexDirection: 'row', alignItems: 'center',
     },
     failedRow: {
@@ -1067,36 +1083,31 @@ const styles = StyleSheet.create({
     },
     retryBtn: {
         flexDirection: 'row', alignItems: 'center',
-        paddingHorizontal: 8, paddingVertical: 3,
-        borderRadius: 999, borderWidth: 1, borderColor: colors.primary,
+        paddingHorizontal: 10, paddingVertical: 4,
+        borderRadius: 999, borderWidth: 1, borderColor: '#10b981',
     },
     inputContainer: {
-        paddingHorizontal: spacing.xl, paddingVertical: 10,
-        backgroundColor: colors.backgroundCard,
-        borderTopWidth: 1, borderTopColor: colors.border,
+        paddingHorizontal: spacing.lg, paddingVertical: 12,
+        paddingBottom: Platform.OS === 'ios' ? 32 : 16,
     },
     inputBar: {
         flexDirection: 'row', alignItems: 'flex-end',
-        backgroundColor: colors.backgroundLight,
-        borderRadius: 28, paddingHorizontal: 8, paddingVertical: 8,
-        borderWidth: 1, borderColor: colors.border,
+        borderRadius: 28, paddingHorizontal: 6, paddingVertical: 6,
+        borderWidth: 1,
     },
-    plusBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 20 },
+    plusBtn: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
     input: {
-        flex: 1, paddingHorizontal: 12, paddingVertical: 8,
-        maxHeight: 100, fontSize: 16, color: colors.textPrimary,
+        flex: 1, paddingHorizontal: 12, paddingVertical: Platform.OS === 'ios' ? 12 : 8,
+        minHeight: 44, maxHeight: 120, fontSize: 16,
         textAlignVertical: 'center',
     },
     sendBtn: {
-        width: 40, height: 40, borderRadius: 20,
-        backgroundColor: colors.primary,
+        width: 44, height: 44, borderRadius: 22,
         justifyContent: 'center', alignItems: 'center',
-        ...shadows.primary,
+        ...shadows.sm,
     },
-    sendBtnDisabled: { backgroundColor: colors.border, shadowOpacity: 0 },
     attachMenu: {
-        backgroundColor: colors.backgroundCard,
-        borderTopWidth: 1, borderTopColor: colors.border,
+        borderTopWidth: 1,
         paddingTop: spacing.lg, paddingBottom: spacing.xxl,
     },
     attachGrid: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: spacing.xl },
@@ -1108,19 +1119,17 @@ const styles = StyleSheet.create({
     recordingBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#fff1f2',
         paddingHorizontal: spacing.xl,
-        paddingVertical: 10,
-        gap: 10,
+        paddingVertical: 12,
+        gap: 12,
         borderTopWidth: 1,
-        borderTopColor: '#fecdd3',
     },
     recordingDot: {
         width: 10, height: 10, borderRadius: 5,
         backgroundColor: '#ef4444',
     },
     recordingText: {
-        flex: 1, color: '#ef4444', fontSize: 13, fontWeight: '600',
+        flex: 1, color: '#ef4444', fontSize: 14, fontWeight: '600',
     },
 });
 

@@ -222,8 +222,10 @@ class UsersController {
             const user = await this.userModel.findById(userId);
             if (!user) return ResponseUtil.notFound(res, 'User not found');
 
-            const stats = await this._buildProfileStats(userId);
-            const wallet = await ensureWallet(this.db, userId);
+            const [stats, wallet] = await Promise.all([
+                this._buildProfileStats(userId),
+                ensureWallet(this.db, userId)
+            ]);
 
             ResponseUtil.success(res, {
                 user: {
@@ -255,33 +257,39 @@ class UsersController {
     };
 
     _buildProfileStats = async (userId) => {
-        // Count completed bookings (passenger) and completed rides (driver)
-        const [{ count: completedBookings }] = await this.db('bookings')
-            .where({ passenger_id: userId, status: 'completed' })
-            .count('* as count');
+        // Run all queries concurrently for better performance
+        const [
+            bookingsResult,
+            ridesResult,
+            ratingAgg,
+            identityRow
+        ] = await Promise.all([
+            this.db('bookings')
+                .where({ passenger_id: userId, status: 'completed' })
+                .count('* as count'),
+            this.db('bookings')
+                .join('trips', 'bookings.trip_id', 'trips.id')
+                .where('trips.driver_id', userId)
+                .where('bookings.status', 'completed')
+                .count('* as count'),
+            this.db('reviews')
+                .where({ reviewee_id: userId })
+                .select(
+                    this.db.raw('COALESCE(AVG(rating), 0) as avg'),
+                    this.db.raw('COUNT(*) as count')
+                )
+                .first(),
+            this.db('users')
+                .where({ id: userId })
+                .first('identity_status', 'verification_status')
+        ]);
 
-        const [{ count: completedRides }] = await this.db('bookings')
-            .join('trips', 'bookings.trip_id', 'trips.id')
-            .where('trips.driver_id', userId)
-            .where('bookings.status', 'completed')
-            .count('* as count');
-
-        // Ratings received
-        const ratingAgg = await this.db('reviews')
-            .where({ reviewee_id: userId })
-            .select(
-                this.db.raw('COALESCE(AVG(rating), 0) as avg'),
-                this.db.raw('COUNT(*) as count'),
-            )
-            .first();
+        const completedBookings = bookingsResult[0].count;
+        const completedRides = ridesResult[0].count;
 
         const completedForMembership = parseInt(completedBookings) + parseInt(completedRides);
         const membership = computeMembership(completedForMembership);
 
-        // Identity verification status
-        const identityRow = await this.db('users')
-            .where({ id: userId })
-            .first('identity_status', 'verification_status');
         const identityStatus = identityRow?.identity_status || identityRow?.verification_status || null;
 
         return {
@@ -433,11 +441,15 @@ class UsersController {
         try {
             const userId = req.user.userId;
 
-            const user = await this.db('users')
-                .where({ id: userId })
-                .first('referral_code');
-
-            const wallet = await ensureWallet(this.db, userId);
+            const [user, wallet, referrals] = await Promise.all([
+                this.db('users').where({ id: userId }).first('referral_code'),
+                ensureWallet(this.db, userId),
+                this.db('users')
+                    .where({ referred_by: userId })
+                    .select('id', 'first_name', 'last_name', 'created_at')
+                    .orderBy('created_at', 'desc')
+                    .limit(50)
+            ]);
 
             const rewardsAgg = await this.db('wallet_transactions')
                 .where({ wallet_id: wallet.id, type: 'referral_bonus' })
@@ -446,12 +458,6 @@ class UsersController {
                     this.db.raw('COUNT(*) as count'),
                 )
                 .first();
-
-            const referrals = await this.db('users')
-                .where({ referred_by: userId })
-                .select('id', 'first_name', 'last_name', 'created_at')
-                .orderBy('created_at', 'desc')
-                .limit(50);
 
             const deepLinkBase = process.env.FRONTEND_URL || 'https://rohwinbghit.dz';
             const shareUrl = `${deepLinkBase}/r/${user?.referral_code || ''}`;

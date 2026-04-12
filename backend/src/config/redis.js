@@ -29,6 +29,7 @@ function createRedisClient() {
         maxRetriesPerRequest: 3,
         enableReadyCheck: true,
         lazyConnect: false,
+        enableOfflineQueue: false,
     });
 
     client.on('connect', () => console.log('[Redis] Connected'));
