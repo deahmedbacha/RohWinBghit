@@ -158,16 +158,28 @@ jobs:
 
     environment:
       name: production
-      url: https://${{ vars.SSH_HOST }}
+      url: https://rohwinbghit.dz
 
     steps:
+      - name: Check SSH secrets
+        id: check_ssh
+        run: |
+          if [ -z "${{ secrets.SSH_KEY }}" ] || [ -z "${{ secrets.SSH_USER }}" ] || [ -z "${{ vars.SSH_HOST }}" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "⚠️  SSH secrets not configured — skipping VPS deploy"
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Deploy via SSH
+        if: steps.check_ssh.outputs.skip == 'false'
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ vars.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          connect_timeout: 30s
+          timeout: 30s
+          command_timeout: 10m
           script: |
             set -e
 
