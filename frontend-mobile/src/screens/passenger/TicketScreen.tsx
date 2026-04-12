@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Share, ActivityIndicator, View, StyleSheet, TouchableOpacity, ScrollView, Platform, Linking } from 'react-native';
+import { Share, ActivityIndicator, View, StyleSheet, TouchableOpacity, ScrollView, Platform, Linking, Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ArrowLeft, Share2, Car, MapPin, Calendar, Users, QrCode, ShieldCheck, Phone, MessageSquare, Info, Sparkles, X, HelpCircle, Clock, CreditCard, User } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -451,7 +451,7 @@ const TicketScreen = () => {
               fullWidth
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                navigation.navigate('Main');
+                navigation.navigate('MainTabs');
               }}
               style={{ marginTop: 20 }}
             />
