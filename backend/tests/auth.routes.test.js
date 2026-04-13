@@ -16,7 +16,7 @@ let app, db;
 
 beforeAll(async () => {
     ({ app, db } = await createTestApp());
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    // jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 afterEach(async () => {

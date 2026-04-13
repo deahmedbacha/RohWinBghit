@@ -38,18 +38,8 @@ class UsersController {
             if (req.body.bio !== undefined) mapped.bio = req.body.bio;
             if (req.body.city !== undefined) mapped.city = req.body.city;
             if (req.body.dateOfBirth !== undefined) {
-                const dob = req.body.dateOfBirth;
-                // Si le format est DD/MM/YYYY, on convertit en YYYY-MM-DD
-                if (dob && dob.includes('/')) {
-                    const parts = dob.split('/');
-                    if (parts.length === 3) {
-                        mapped.date_of_birth = `${parts[2]}-${parts[1]}-${parts[0]}`;
-                    } else {
-                        mapped.date_of_birth = dob;
-                    }
-                } else {
-                    mapped.date_of_birth = dob;
-                }
+                const DateUtil = require('../utils/date.util');
+                mapped.date_of_birth = DateUtil.formatForDb(req.body.dateOfBirth);
             }
             if (req.body.gender !== undefined) mapped.gender = req.body.gender;
             if (req.body.role !== undefined) mapped.role = req.body.role;

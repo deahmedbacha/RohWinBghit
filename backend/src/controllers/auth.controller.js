@@ -293,7 +293,7 @@ class AuthController {
 
             if (!user) {
                 // Return a special registration token that allows access only to complete-registration
-                const registrationToken = JWTUtil.generateRegistrationToken(phone, otpEntry.role || 'passenger');
+                const registrationToken = JWTUtil.generateRegistrationToken({ phone, role: otpEntry.role || 'passenger' });
                 return ResponseUtil.success(res, {
                     needsRegistration: true,
                     registrationToken
@@ -341,11 +341,9 @@ class AuthController {
             const placeholderEmail = `user_${crypto.randomBytes(8).toString('hex')}@rohwinbghit.local`;
 
             // Handle date format conversion if needed (similar to users.controller)
-            let formattedDob = dateOfBirth;
-            if (dateOfBirth && dateOfBirth.includes('/')) {
-                const parts = dateOfBirth.split('/');
-                if (parts.length === 3) formattedDob = `${parts[2]}-${parts[1]}-${parts[0]}`;
-            }
+            // Format date of birth correctly for PostgreSQL (YYYY-MM-DD)
+            const DateUtil = require('../utils/date.util');
+            const formattedDob = DateUtil.formatForDb(dateOfBirth);
 
             // 3a. Look up referrer
             let referrer = null;

@@ -78,8 +78,21 @@ async function createTestApp() {
     const db = knex(dbConfig);
 
     // Run migrations so test DB is always in sync
+    // Special handling for consolidated schema: 
+    // If the migration directory was consolidated, Knex might complain about missing old files.
+    // We force a clean state for tests.
+    // Force a clean state for tests by dropping and recreating the public schema.
+    // This solves issues with consolidated migrations and stale test data.
+    try {
+        await db.raw('DROP SCHEMA public CASCADE');
+        await db.raw('CREATE SCHEMA public');
+        await db.raw('GRANT ALL ON SCHEMA public TO public');
+        await db.raw('COMMENT ON SCHEMA public IS \'standard public schema\'');
+    } catch (e) {
+        console.error('Failed to reset schema:', e.message);
+    }
+
     await db.migrate.latest();
-    // await db.seed.run(); // Disabled to avoid unique constraint conflicts between tests
 
     // Insert required wilayas
     await db('wilayas').insert([

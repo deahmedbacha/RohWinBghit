@@ -243,6 +243,27 @@ class DateUtil {
     
     return slots;
   }
+
+  /**
+   * Parses a date string and returns it in YYYY-MM-DD format.
+   * Supports both DD/MM/YYYY and YYYY-MM-DD.
+   * Returns null if the input is invalid or missing.
+   * 
+   * @param {string} dateStr 
+   * @returns {string|null}
+   */
+  static formatForDb(dateStr) {
+    if (!dateStr || typeof dateStr !== 'string') return null;
+
+    // Try multiple formats
+    const m = moment(dateStr, ['DD/MM/YYYY', 'YYYY-MM-DD'], true);
+    
+    if (m.isValid()) {
+      return m.format('YYYY-MM-DD');
+    }
+
+    return null;
+  }
 }
 
 module.exports = DateUtil;
