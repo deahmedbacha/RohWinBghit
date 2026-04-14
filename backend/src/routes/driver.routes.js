@@ -9,6 +9,7 @@ module.exports = (controller) => {
 
     router.get('/stats', authenticate, controller.getStats);
     router.get('/transactions', authenticate, controller.getTransactions);
+    router.patch('/status', authenticate, controller.updateStatus);
 
     return router;
 };

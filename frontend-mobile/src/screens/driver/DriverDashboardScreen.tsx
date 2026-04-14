@@ -1,75 +1,125 @@
 /**
  * DriverDashboardScreen.tsx
- * Full driver dashboard — themed and cleaned up.
+ * Premium driver dashboard with full-screen map, glassmorphism header,
+ * animated earnings bottom sheet, quick action pills, and heatmap overlay.
+ *
+ * UI/UX Pro Max: Liquid Glass style, Reanimated animations, Lucide icons
  */
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import {
     View, StyleSheet, TouchableOpacity,
-    Switch, Animated, ActivityIndicator, StatusBar,
-    Platform,
+    Switch, ActivityIndicator, StatusBar,
+    Platform, Alert,
 } from 'react-native'
-import { Map as MapIcon, Megaphone, Bell } from 'lucide-react-native'
+import {
+    Map as MapIcon, Bell, Flame, Navigation,
+    Send, Clock, TrendingUp, ChevronUp, ChevronDown,
+    DollarSign, Zap
+} from 'lucide-react-native'
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
 import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
-import { spacing, radius, shadows, colors as DSColors } from '../../constants/theme'
+import { spacing, radius, shadows, colors as DSColors, gradients } from '../../constants/theme'
 import { useTheme } from '../../context/ThemeContext'
 import { useDriverSession } from '../../hooks/useDriverSession'
 import { useRideStore } from '../../store/rideStore'
 import { useAuthStore } from '../../store/authStore'
-import { Card, Button, Typography, Avatar, ListItem, Section, Badge } from '../../components/index'
+import { Card, Button, Typography, Avatar, ListItem, Badge } from '../../components/index'
 import BlurBox from '../../components/common/BlurBox'
 import http from '../../services/http'
+import { driverApi, earningsApi, heatmapApi } from '../../services/api'
 import { socketSend, socketOn, socketOff } from '../../hooks/useSocket'
+import { LinearGradient } from 'expo-linear-gradient'
+import Animated, {
+    useSharedValue, useAnimatedStyle, withTiming,
+    withRepeat, withSequence, Easing, interpolate,
+    withSpring, runOnJS,
+} from 'react-native-reanimated'
 
 const ALGIERS: [number, number] = [3.0865, 36.7372]
 
-const fmtDA = (da: number) => `${Math.round(da)} DA`
+const fmtDA = (da: number) => `${Math.round(da).toLocaleString('fr-DZ')} DA`
 const fmtDist = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`
-const fmtEta = (sec: number) => sec < 60 ? `${sec}s` : `${Math.round(sec / 60)} min`
 
-// ── Components ──────────────────────────────────────────────────────────────
+// ── Animated Status Dot ────────────────────────────────────────────────────────
+
+function PulsingDot({ color, isActive }: { color: string; isActive: boolean }) {
+    const pulse = useSharedValue(1)
+
+    useEffect(() => {
+        if (isActive) {
+            pulse.value = withRepeat(
+                withSequence(
+                    withTiming(1.6, { duration: 800, easing: Easing.out(Easing.ease) }),
+                    withTiming(1, { duration: 800, easing: Easing.in(Easing.ease) }),
+                ),
+                -1,
+                false,
+            )
+        } else {
+            pulse.value = withTiming(1)
+        }
+    }, [isActive])
+
+    const pulseStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: pulse.value }],
+        opacity: interpolate(pulse.value, [1, 1.6], [0.6, 0]),
+    }))
+
+    return (
+        <View style={{ width: 12, height: 12, justifyContent: 'center', alignItems: 'center' }}>
+            {isActive && (
+                <Animated.View
+                    style={[{
+                        position: 'absolute', width: 12, height: 12,
+                        borderRadius: 6, backgroundColor: color,
+                    }, pulseStyle]}
+                />
+            )}
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+        </View>
+    )
+}
+
+// ── Offer Countdown ────────────────────────────────────────────────────────────
 
 function OfferCountdown({ expiresAt }: { expiresAt: number }) {
     const { colors } = useTheme()
     const [remaining, setRemaining] = useState(
         Math.max(0, Math.round((expiresAt - Date.now()) / 1000))
     )
-    const progress = useRef(new Animated.Value(remaining / 30)).current
+    const progress = useSharedValue(remaining / 30)
 
     useEffect(() => {
         const id = setInterval(() => {
             const left = Math.max(0, Math.round((expiresAt - Date.now()) / 1000))
             setRemaining(left)
-            Animated.timing(progress, {
-                toValue: left / 30,
-                duration: 900,
-                useNativeDriver: false,
-            }).start()
+            progress.value = withTiming(left / 30, { duration: 900 })
             if (left === 0) clearInterval(id)
         }, 1000)
         return () => clearInterval(id)
     }, [expiresAt])
+
+    const barStyle = useAnimatedStyle(() => ({
+        width: `${progress.value * 100}%`,
+    }))
 
     const color = remaining > 15 ? colors.success : remaining > 7 ? colors.warning : colors.danger
 
     return (
         <View style={cd.wrap}>
             <View style={[cd.track, { backgroundColor: colors.border }]}>
-                <Animated.View
-                    style={[cd.bar, {
-                        width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-                        backgroundColor: color,
-                    }]}
-                />
+                <Animated.View style={[cd.bar, { backgroundColor: color }, barStyle]} />
             </View>
             <Typography variant="captionBold" style={{ color, minWidth: 30, textAlign: 'right' }}>{remaining}s</Typography>
         </View>
     )
 }
+
+// ── Offer Card ─────────────────────────────────────────────────────────────────
 
 function OfferCard() {
     const { colors } = useTheme()
@@ -88,7 +138,10 @@ function OfferCard() {
     return (
         <Card variant="elevated" style={[oc.card, { borderColor: colors.primary }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                <Typography variant="h3">Nouvelle course 🔔</Typography>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Zap size={20} color={colors.primary} />
+                    <Typography variant="h3">Nouvelle course</Typography>
+                </View>
                 {isSurge && (
                     <Badge label={`×${surgeMultiplier.toFixed(1)} surge`} variant="warning" />
                 )}
@@ -115,7 +168,7 @@ function OfferCard() {
             <ListItem
                 left={<Avatar name={passenger.firstName} size="sm" />}
                 title={passenger.firstName}
-                subtitle={`📍 À ${fmtDist(distanceToPickupM)} · ⭐ ${passenger.rating?.toFixed(1) ?? '5.0'}`}
+                subtitle={`À ${fmtDist(distanceToPickupM)} · ${passenger.rating?.toFixed(1) ?? '5.0'}`}
                 borderBottom={false}
                 style={{ paddingHorizontal: 0, marginBottom: 16 }}
             />
@@ -127,6 +180,8 @@ function OfferCard() {
         </Card>
     )
 }
+
+// ── Active Trip Card ───────────────────────────────────────────────────────────
 
 function ActiveTripCard() {
     const { colors } = useTheme()
@@ -148,9 +203,9 @@ function ActiveTripCard() {
     }
 
     const cfg = {
-        enroute: { label: 'En route vers le passager', btn: "J'arrive", color: colors.info, action: handleArrived, variant: 'info' },
-        arrived: { label: 'Vous êtes arrivé(e) !', btn: 'Démarrer la course', color: colors.warning, action: handleStart, variant: 'warning' },
-        inprogress: { label: 'Course en cours...', btn: 'Terminer la course', color: colors.success, action: handleComplete, variant: 'success' },
+        enroute: { label: 'En route vers le passager', btn: "J'arrive", color: colors.info, variant: 'info', action: handleArrived },
+        arrived: { label: 'Vous êtes arrivé(e) !', btn: 'Démarrer la course', color: colors.warning, variant: 'warning', action: handleStart },
+        inprogress: { label: 'Course en cours...', btn: 'Terminer la course', color: colors.success, variant: 'success', action: handleComplete },
     }[step] as any
 
     return (
@@ -162,7 +217,7 @@ function ActiveTripCard() {
             <ListItem
                 left={<Avatar name={passenger?.firstName} size="sm" />}
                 title={`${passenger?.firstName} ${passenger?.lastName}`}
-                subtitle={`⭐ ${passenger?.rating?.toFixed(1) ?? '5.0'}`}
+                subtitle={`${passenger?.rating?.toFixed(1) ?? '5.0'}`}
                 borderBottom={false}
                 style={{ paddingHorizontal: 0, marginBottom: 16 }}
             />
@@ -178,43 +233,172 @@ function ActiveTripCard() {
     )
 }
 
-function EarningsWidget() {
-    const { colors } = useTheme()
-    const [data, setData] = useState<{ netDa: number; rideCount: number } | null>(null)
+// ── Earnings Bottom Card ───────────────────────────────────────────────────────
+
+function EarningsCard() {
+    const { colors, isDark } = useTheme()
+    const [summaryData, setSummaryData] = useState<{ netDa: number; rideCount: number } | null>(null)
+    const [weeklyData, setWeeklyData] = useState<{ date: string; netDa: number }[]>([])
     const [loading, setLoading] = useState(true)
+    const [expanded, setExpanded] = useState(false)
+    const [period, setPeriod] = useState<'today' | 'week'>('today')
+    const expandAnim = useSharedValue(0)
 
     useEffect(() => {
-        http.get('/earnings/summary')
-            .then(r => {
+        Promise.all([
+            earningsApi.getSummary().then(r => {
                 const d = r.data?.data ?? r.data
-                setData({ netDa: d.netDa ?? d.netAmount / 100, rideCount: d.rideCount ?? 0 })
-            })
-            .catch(() => { })
-            .finally(() => setLoading(false))
+                setSummaryData({ netDa: d.netDa ?? 0, rideCount: d.rideCount ?? 0 })
+            }).catch(() => {}),
+            earningsApi.getWeekly().then(r => {
+                const d = r.data?.data?.data ?? r.data?.data ?? []
+                setWeeklyData(Array.isArray(d) ? d : [])
+            }).catch(() => {}),
+        ]).finally(() => setLoading(false))
     }, [])
 
+    const toggleExpand = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        const next = !expanded
+        setExpanded(next)
+        expandAnim.value = withSpring(next ? 1 : 0, { damping: 18, stiffness: 120 })
+    }
+
+    const chartStyle = useAnimatedStyle(() => ({
+        height: interpolate(expandAnim.value, [0, 1], [0, 180]),
+        opacity: expandAnim.value,
+        overflow: 'hidden' as const,
+    }))
+
+    const maxWeekly = Math.max(...weeklyData.map(d => d.netDa), 1)
+    const DAY_LABELS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
+
     return (
-        <Card variant="elevated" style={ew.card}>
-            <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>
-                GAINS AUJOURDH'HUI
-            </Typography>
-            {loading ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-                <>
-                    <Typography variant="h1" color={colors.primary} style={{ fontWeight: '900' }}>
-                        {fmtDA(data?.netDa ?? 0)}
+        <BlurBox
+            intensity={85}
+            tint={isDark ? "dark" : "light"}
+            style={[ew.card, { borderColor: isDark ? colors.border : 'rgba(255,255,255,0.6)' }]}
+        >
+            <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={toggleExpand}
+                style={ew.cardHeader}
+            >
+                <View>
+                    <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '800', letterSpacing: 1.5, textTransform: 'uppercase' }}>
+                        GAINS AUJOURD'HUI
                     </Typography>
-                    <Typography variant="micro" color={colors.textSecondary} style={{ marginTop: 4, fontWeight: '600', opacity: 0.8 }}>
-                        {data?.rideCount} courses terminées
-                    </Typography>
-                </>
-            )}
-        </Card>
+                    {loading ? (
+                        <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 8 }} />
+                    ) : (
+                        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+                            <Typography variant="h1" color={colors.primary} style={{ fontWeight: '900', fontSize: 28 }}>
+                                {fmtDA(summaryData?.netDa ?? 0)}
+                            </Typography>
+                            <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+                                {summaryData?.rideCount ?? 0} courses
+                            </Typography>
+                        </View>
+                    )}
+                </View>
+                <View style={[ew.expandBtn, { backgroundColor: colors.primaryDim }]}>
+                    {expanded
+                        ? <ChevronDown size={18} color={colors.primary} />
+                        : <ChevronUp size={18} color={colors.primary} />
+                    }
+                </View>
+            </TouchableOpacity>
+
+            {/* Weekly chart (animated expand) */}
+            <Animated.View style={chartStyle}>
+                <View style={ew.periodRow}>
+                    {(['today', 'week'] as const).map(p => (
+                        <TouchableOpacity
+                            key={p}
+                            onPress={() => setPeriod(p)}
+                            style={[
+                                ew.periodBtn,
+                                { backgroundColor: period === p ? colors.primary : 'transparent' }
+                            ]}
+                        >
+                            <Typography
+                                variant="micro"
+                                color={period === p ? '#FFF' : colors.textSecondary}
+                                style={{ fontWeight: '700' }}
+                            >
+                                {p === 'today' ? "Aujourd'hui" : 'Cette semaine'}
+                            </Typography>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+                {period === 'week' && weeklyData.length > 0 ? (
+                    <View style={ew.chartContainer}>
+                        {weeklyData.slice(-7).map((d, i) => {
+                            const h = (d.netDa / maxWeekly) * 100
+                            const dayIdx = new Date(d.date).getDay()
+                            return (
+                                <View key={i} style={ew.barCol}>
+                                    <View style={ew.barWrapper}>
+                                        <LinearGradient
+                                            colors={[colors.primary, colors.primaryDark]}
+                                            style={[ew.barFill, { height: `${Math.max(h, 4)}%` }]}
+                                        />
+                                    </View>
+                                    <Typography variant="micro" color={colors.textMuted} style={{ fontSize: 9, marginTop: 4 }}>
+                                        {DAY_LABELS[dayIdx] || ''}
+                                    </Typography>
+                                </View>
+                            )
+                        })}
+                    </View>
+                ) : (
+                    <View style={{ alignItems: 'center', paddingVertical: 20 }}>
+                        <TrendingUp size={32} color={colors.primaryLight} />
+                        <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 8 }}>
+                            {summaryData?.rideCount ? `${fmtDA(summaryData.netDa)} gagnés aujourd'hui` : 'Aucune course aujourd\'hui'}
+                        </Typography>
+                    </View>
+                )}
+            </Animated.View>
+        </BlurBox>
     )
 }
 
-// ── Main Screen ────────────────────────────────────────────────────────────
+// ── Quick Action Pills ─────────────────────────────────────────────────────────
+
+function QuickActions() {
+    const { colors, isDark } = useTheme()
+    const navigation = useNavigation<any>()
+
+    const actions = [
+        { label: 'Publier un trajet', icon: Send, color: colors.success, bg: colors.successLight, screen: 'PublishTrip' },
+        { label: 'Mes demandes', icon: Navigation, color: colors.info, bg: colors.infoLight, screen: 'TripRequests' },
+        { label: 'Historique', icon: Clock, color: colors.textSecondary, bg: isDark ? colors.surfaceElevated : colors.lightGray, screen: 'TripManage' },
+    ]
+
+    return (
+        <View style={qa.container}>
+            {actions.map((a, i) => (
+                <TouchableOpacity
+                    key={i}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                        navigation.navigate(a.screen)
+                    }}
+                    style={[qa.pill, { backgroundColor: a.bg, borderColor: a.color + '30' }]}
+                >
+                    <a.icon size={14} color={a.color} />
+                    <Typography variant="micro" color={a.color} style={{ fontWeight: '700', marginLeft: 6 }}>
+                        {a.label}
+                    </Typography>
+                </TouchableOpacity>
+            ))}
+        </View>
+    )
+}
+
+// ── Main Screen ────────────────────────────────────────────────────────────────
 
 const DriverDashboardScreen = () => {
     const navigation = useNavigation<any>()
@@ -241,41 +425,65 @@ const DriverDashboardScreen = () => {
     const [toggling, setToggling] = useState(false)
 
     // ── DEMAND HEATMAP STATE ──────────────────────────────────
-    const [heatmapZones, setHeatmapZones] = useState<any[]>([])
+    const [heatmapData, setHeatmapData] = useState<any[]>([])
     const [showHeatmap, setShowHeatmap] = useState(false)
+    const heatmapInterval = useRef<ReturnType<typeof setInterval> | null>(null)
 
+    // HTTP polling for heatmap
     useEffect(() => {
-        const handler = (zones: any[]) => setHeatmapZones(zones)
+        if (showHeatmap) {
+            const fetchHeatmap = () => {
+                heatmapApi.get()
+                    .then(r => {
+                        const data = r.data?.data ?? r.data ?? []
+                        setHeatmapData(Array.isArray(data) ? data : [])
+                    })
+                    .catch(() => {})
+            }
+            fetchHeatmap()
+            heatmapInterval.current = setInterval(fetchHeatmap, 30000)
+        } else {
+            setHeatmapData([])
+            if (heatmapInterval.current) clearInterval(heatmapInterval.current)
+        }
+        return () => {
+            if (heatmapInterval.current) clearInterval(heatmapInterval.current)
+        }
+    }, [showHeatmap])
+
+    // Also listen to socket-based heatmap pushes
+    useEffect(() => {
+        const handler = (zones: any[]) => {
+            if (showHeatmap) setHeatmapData(zones)
+        }
         socketOn('heatmap:zones', handler)
         return () => socketOff('heatmap:zones', handler)
-    }, [])
-
-    useEffect(() => {
-        if (!showHeatmap || !socketConnected) return
-        socketSend('driver:heatmap:get')
-        const interval = setInterval(() => {
-            socketSend('driver:heatmap:get')
-        }, 15000)
-        return () => clearInterval(interval)
-    }, [showHeatmap, socketConnected])
+    }, [showHeatmap])
 
     // Actively render the visual boundary clusters
     const heatmapGeoJSON = useMemo(() => ({
         type: "FeatureCollection",
-        features: heatmapZones.map(zone => ({
+        features: heatmapData.map(zone => ({
             type: "Feature",
-            properties: { heat: zone.heat_score },
+            properties: { heat: zone.intensity ?? zone.heat_score ?? 1 },
             geometry: {
                 type: "Point",
-                coordinates: [zone.lng, zone.lat]
+                coordinates: [zone.longitude ?? zone.lng, zone.latitude ?? zone.lat]
             }
         }))
-    }), [heatmapZones])
-    // ──────────────────────────────────────────────────────────
+    }), [heatmapData])
+
+    // Unread count for notification bell
+    const [unreadCount, setUnreadCount] = useState(0)
+    useEffect(() => {
+        http.get('/users/notifications/unread-count')
+            .then(r => setUnreadCount(r.data?.data?.count ?? 0))
+            .catch(() => {})
+    }, [])
 
     // Request location once
     useEffect(() => {
-        ; (async () => {
+        ;(async () => {
             const { status } = await Location.requestForegroundPermissionsAsync()
             if (status !== 'granted') return
             const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
@@ -358,15 +566,46 @@ const DriverDashboardScreen = () => {
         setToggling(true)
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
         try {
-            if (val) await goOnline(user?.vehicleId ?? '')
-            else goOffline()
+            if (val) {
+                // Check location permission first
+                const { status } = await Location.requestForegroundPermissionsAsync()
+                if (status !== 'granted') {
+                    Alert.alert(
+                        'Localisation requise',
+                        "Vous devez autoriser l'accès à votre position pour passer en ligne.",
+                        [{ text: 'OK' }]
+                    )
+                    setToggling(false)
+                    return
+                }
+                // Get current GPS
+                let loc
+                try {
+                    loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
+                } catch {
+                    Alert.alert('Erreur GPS', "Impossible d'obtenir votre position. Réessayez.")
+                    setToggling(false)
+                    return
+                }
+                // Call REST endpoint
+                await driverApi.updateStatus({
+                    online: true,
+                    latitude: loc.coords.latitude,
+                    longitude: loc.coords.longitude,
+                }).catch(() => {})
+                // Call WebSocket flow
+                await goOnline(user?.vehicleId ?? '')
+            } else {
+                await driverApi.updateStatus({ online: false }).catch(() => {})
+                goOffline()
+            }
         } finally {
             setToggling(false)
         }
     }, [toggling, goOnline, goOffline, user])
 
     const statusLabel = isBusy ? 'En course' : isOnline ? 'Disponible' : 'Hors ligne'
-    const statusColor = isBusy ? colors.warning : isOnline ? colors.primary : colors.textSecondary
+    const statusColor = isBusy ? colors.warning : isOnline ? colors.success : colors.textSecondary
 
     const s = useMemo(() => getStyles(colors, isDark, insets), [colors, isDark, insets]);
 
@@ -406,14 +645,18 @@ const DriverDashboardScreen = () => {
                     {incomingOffer && (
                         <>
                             <Mapbox.PointAnnotation id="pickup" coordinate={[incomingOffer.pickup.lng, incomingOffer.pickup.lat]}>
-                                <View style={s.marker}><Typography style={{ fontSize: 28 }}>📍</Typography></View>
+                                <View style={s.markerPickup}>
+                                    <View style={s.markerDotGreen} />
+                                </View>
                             </Mapbox.PointAnnotation>
                             <Mapbox.PointAnnotation id="dropoff" coordinate={[incomingOffer.dropoff.lng, incomingOffer.dropoff.lat]}>
-                                <View style={s.marker}><Typography style={{ fontSize: 28 }}>🏁</Typography></View>
+                                <View style={s.markerDropoff}>
+                                    <View style={s.markerDotRed} />
+                                </View>
                             </Mapbox.PointAnnotation>
                         </>
                     )}
-                    {/* 🔥 Heatmap Overlay */}
+                    {/* Heatmap Overlay */}
                     {showHeatmap && heatmapGeoJSON?.features?.length > 0 && (
                         <Mapbox.ShapeSource id="heatmapSource" shape={heatmapGeoJSON as any}>
                             <Mapbox.CircleLayer
@@ -423,20 +666,22 @@ const DriverDashboardScreen = () => {
                                         "interpolate",
                                         ["linear"],
                                         ["get", "heat"],
-                                        0, 10,
-                                        100, 40
+                                        0, 12,
+                                        5, 24,
+                                        20, 40,
+                                        100, 60
                                     ],
                                     circleColor: [
                                         "interpolate",
                                         ["linear"],
                                         ["get", "heat"],
-                                        0, "#00FF00",
-                                        50, "#FFFF00",
-                                        80, "#FF8800",
-                                        100, "#FF0000"
+                                        0, "#4ADE80",
+                                        3, "#FACC15",
+                                        8, "#F97316",
+                                        15, "#EF4444"
                                     ],
-                                    circleOpacity: 0.7,
-                                    circleBlur: 0.8
+                                    circleOpacity: 0.55,
+                                    circleBlur: 0.9
                                 }}
                             />
                         </Mapbox.ShapeSource>
@@ -451,26 +696,46 @@ const DriverDashboardScreen = () => {
                 </View>
             )}
 
-            <View style={[s.uiOverlay, { paddingTop: insets.top + 10, paddingBottom: 110 }]}>
+            {/* UI Overlay */}
+            <View style={[s.uiOverlay, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 90 }]}>
+                {/* ── Top: Glassmorphism Header ── */}
                 <BlurBox intensity={90} tint={isDark ? "dark" : "light"} style={[s.header, { borderColor: isDark ? colors.border : 'rgba(255,255,255,0.8)' }]}>
                     <View style={s.headerLeft}>
                         <Typography variant="h3" style={{ fontWeight: '800' }}>Bonjour, {user?.firstName || 'Partenaire'}</Typography>
                         <View style={s.statusRow}>
-                            <View style={[s.statusDot, { backgroundColor: statusColor }]} />
-                            <Typography variant="micro" style={{ color: statusColor, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 }}>{statusLabel}</Typography>
+                            <PulsingDot color={statusColor} isActive={isOnline || isBusy} />
+                            <Typography variant="micro" style={{ color: statusColor, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginLeft: 8 }}>{statusLabel}</Typography>
                         </View>
                     </View>
                     <View style={s.toggleContainer}>
+                        {/* Heatmap toggle */}
                         <TouchableOpacity
-                            style={{ marginRight: 12 }}
+                            style={[s.heatmapBtn, showHeatmap && { backgroundColor: colors.danger + '20', borderColor: colors.danger + '40' }]}
+                            onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                                setShowHeatmap(!showHeatmap)
+                            }}
+                        >
+                            <Flame size={16} color={showHeatmap ? colors.danger : colors.textMuted} />
+                        </TouchableOpacity>
+                        {/* Notification bell */}
+                        <TouchableOpacity
+                            style={s.bellBtn}
                             onPress={() => {
                                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
                                 navigation.navigate('Notifications')
                             }}
                         >
-                            <Bell size={22} color={colors.primary} />
-                            <View style={{ position: 'absolute', top: -2, right: -2, width: 8, height: 8, borderRadius: 4, backgroundColor: 'red' }} />
+                            <Bell size={20} color={colors.textPrimary} />
+                            {unreadCount > 0 && (
+                                <View style={s.bellBadge}>
+                                    <Typography variant="micro" color="#FFF" style={{ fontSize: 8, fontWeight: '800' }}>
+                                        {unreadCount > 9 ? '9+' : unreadCount}
+                                    </Typography>
+                                </View>
+                            )}
                         </TouchableOpacity>
+                        {/* Online/Offline switch */}
                         <Switch
                             value={isOnline || isBusy}
                             onValueChange={handleToggle}
@@ -482,52 +747,23 @@ const DriverDashboardScreen = () => {
                     </View>
                 </BlurBox>
 
-                <View style={s.topWidgets}>
-                    <EarningsWidget />
-                    <View style={s.heatmapToggleWrap}>
-                        <Typography variant="micro" color={colors.textSecondary} style={{ fontWeight: '800', textTransform: 'uppercase', marginBottom: 6 }}>
-                            Demande Live
-                        </Typography>
-                        <Switch
-                            value={showHeatmap}
-                            onValueChange={setShowHeatmap}
-                            trackColor={{ false: isDark ? '#334155' : '#CBD5E1', true: colors.danger + '80' }}
-                            thumbColor={showHeatmap ? colors.danger : (isDark ? '#475569' : '#F8FAFC')}
-                        />
-                    </View>
-                </View>
+                {/* ── Middle: Spacer to push content to edges ── */}
+                <View style={{ flex: 1 }} />
 
+                {/* ── Bottom: Offer/Trip/Idle + Quick Actions + Earnings ── */}
                 <View style={s.bottomPanel}>
                     {hasOffer && <OfferCard />}
                     {isOnActiveRide && <ActiveTripCard />}
 
-                    {!hasOffer && !isOnActiveRide && (
-                        <Card variant="elevated" style={s.idleCard}>
-                            <Typography variant="h2" style={{ marginBottom: 8, fontWeight: '900' }}>
-                                {isOnline ? 'Prêt à rouler ? 🚗' : 'Déconnecté'}
-                            </Typography>
-                            <Typography variant="body" color={colors.textSecondary} style={{ textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
-                                {isOnline ? 'Restez sur cette page pour recevoir des courses.' : 'Passez en ligne pour commencer à gagner.'}
-                            </Typography>
-                            <Button
-                                label="Voir les demandes passagers"
-                                leftIcon={<Megaphone size={18} color="#fff" />}
-                                variant="primary"
-                                onPress={() => {
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                                    navigation.navigate('TripRequests')
-                                }}
-                                style={{ width: '100%', height: 56 }}
-                            />
-                        </Card>
-                    )}
+                    {!hasOffer && !isOnActiveRide && <QuickActions />}
+                    <EarningsCard />
                 </View>
             </View>
         </View>
     )
 }
 
-// ── Styles ──────────────────────────────────────────────────────────────────
+// ── Styles ──────────────────────────────────────────────────────────────────────
 
 const cd = StyleSheet.create({
     wrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
@@ -536,63 +772,139 @@ const cd = StyleSheet.create({
 })
 
 const oc = StyleSheet.create({
-    card: { borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1 },
+    card: { borderRadius: 20, padding: 20, marginBottom: 12, borderWidth: 1 },
     fareRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
-    surgeBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
     routeWrap: { marginBottom: 10 },
     routeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     dot: { width: 10, height: 10, borderRadius: 5 },
     routeLine: { width: 2, height: 12, marginLeft: 4, marginVertical: 2 },
     btnRow: { flexDirection: 'row', gap: 10 },
-    declineBtn: { flex: 1, borderWidth: 1, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-    acceptBtn: { flex: 2, borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
 })
 
 const at = StyleSheet.create({
-    card: { borderRadius: 20, padding: 20, marginBottom: 16, borderWidth: 1 },
+    card: { borderRadius: 20, padding: 20, marginBottom: 12, borderWidth: 1 },
     header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-    dot: { width: 10, height: 10, borderRadius: 5 },
-    btn: { borderRadius: 14, paddingVertical: 15, alignItems: 'center' },
 })
 
 const ew = StyleSheet.create({
     card: {
-        borderRadius: 20,
-        padding: 16,
+        borderRadius: 24,
+        padding: 20,
         borderWidth: 1,
+        overflow: 'hidden',
+    },
+    cardHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
         alignItems: 'center',
-        minWidth: 180,
+    },
+    expandBtn: {
+        width: 36, height: 36, borderRadius: 12,
+        justifyContent: 'center', alignItems: 'center',
+    },
+    periodRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 16,
+        marginBottom: 12,
+    },
+    periodBtn: {
+        paddingHorizontal: 14,
+        paddingVertical: 6,
+        borderRadius: 20,
+    },
+    chartContainer: {
+        flexDirection: 'row',
+        alignItems: 'flex-end',
+        justifyContent: 'space-between',
+        height: 100,
+        paddingTop: 8,
+    },
+    barCol: {
+        flex: 1,
+        alignItems: 'center',
+    },
+    barWrapper: {
+        width: 18,
+        height: 80,
+        borderRadius: 9,
+        backgroundColor: 'rgba(46,139,74,0.08)',
+        justifyContent: 'flex-end',
+        overflow: 'hidden',
+    },
+    barFill: {
+        width: '100%',
+        borderRadius: 9,
+    },
+})
+
+const qa = StyleSheet.create({
+    container: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        gap: 8,
+        marginBottom: 12,
+    },
+    pill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 24,
+        borderWidth: 1,
     },
 })
 
 const getStyles = (colors: any, isDark: boolean, insets: any) => StyleSheet.create({
     root: { flex: 1 },
-    uiOverlay: { ...StyleSheet.absoluteFillObject, paddingHorizontal: 20, justifyContent: 'space-between' },
+    uiOverlay: { ...StyleSheet.absoluteFillObject, paddingHorizontal: 16, justifyContent: 'space-between' },
     header: {
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-        paddingHorizontal: 20, paddingVertical: 14, borderRadius: 24, overflow: 'hidden',
+        paddingHorizontal: 18, paddingVertical: 14, borderRadius: 22, overflow: 'hidden',
         borderWidth: 1,
     },
     headerLeft: { flex: 1 },
     statusRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-    statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
-    toggleContainer: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12 },
-    topWidgets: { marginTop: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
-    heatmapToggleWrap: { 
-        backgroundColor: colors.card,
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: isDark ? '#334155' : '#E2E8F0',
-        alignItems: 'center'
+    toggleContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    heatmapBtn: {
+        width: 36, height: 36, borderRadius: 12,
+        justifyContent: 'center', alignItems: 'center',
+        backgroundColor: isDark ? colors.surfaceElevated : 'rgba(0,0,0,0.04)',
+        borderWidth: 1, borderColor: colors.border + '40',
     },
-    bottomPanel: { marginBottom: 12 },
-    idleCard: {
-        padding: 32, borderRadius: 40,
-        alignItems: 'center',
+    bellBtn: {
+        width: 36, height: 36, borderRadius: 12,
+        justifyContent: 'center', alignItems: 'center',
+        position: 'relative',
     },
-    marker: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    bellBadge: {
+        position: 'absolute', top: 0, right: -2,
+        minWidth: 16, height: 16, borderRadius: 8,
+        backgroundColor: colors.danger,
+        justifyContent: 'center', alignItems: 'center',
+        paddingHorizontal: 3,
+    },
+    bottomPanel: { marginBottom: 4 },
+    markerPickup: {
+        width: 24, height: 24, borderRadius: 12,
+        backgroundColor: colors.success + '30',
+        justifyContent: 'center', alignItems: 'center',
+    },
+    markerDotGreen: {
+        width: 12, height: 12, borderRadius: 6,
+        backgroundColor: colors.success,
+        borderWidth: 2, borderColor: '#FFF',
+    },
+    markerDropoff: {
+        width: 24, height: 24, borderRadius: 12,
+        backgroundColor: colors.danger + '30',
+        justifyContent: 'center', alignItems: 'center',
+    },
+    markerDotRed: {
+        width: 12, height: 12, borderRadius: 6,
+        backgroundColor: colors.danger,
+        borderWidth: 2, borderColor: '#FFF',
+    },
 })
 
 export default DriverDashboardScreen;

@@ -530,6 +530,44 @@ class TripsController {
             ResponseUtil.error(res, 'Failed to create trip request: ' + error.message);
         }
     };
+    /**
+     * GET /api/trips/heatmap
+     * Returns aggregated trip-departure hotspots for the driver heatmap overlay.
+     * Uses the `trips` table (which has from_latitude / from_longitude) with a
+     * wilaya fallback for rows missing GPS coordinates.
+     */
+    getHeatmap = async (req, res) => {
+        try {
+            const rows = await this.db('trips as t')
+                .leftJoin('wilayas as w', 't.from_wilaya_id', 'w.code')
+                .where('t.status', 'active')
+                .where('t.departure_time', '>', this.db.fn.now())
+                .where('t.departure_time', '<', this.db.raw("NOW() + INTERVAL '24 hours'"))
+                .groupByRaw(`
+                    COALESCE(ROUND(CAST(t.from_latitude AS numeric), 2), ROUND(CAST(w.latitude AS numeric), 2)),
+                    COALESCE(ROUND(CAST(t.from_longitude AS numeric), 2), ROUND(CAST(w.longitude AS numeric), 2))
+                `)
+                .select(
+                    this.db.raw(`COALESCE(ROUND(CAST(t.from_latitude AS numeric), 2), ROUND(CAST(w.latitude AS numeric), 2)) as latitude`),
+                    this.db.raw(`COALESCE(ROUND(CAST(t.from_longitude AS numeric), 2), ROUND(CAST(w.longitude AS numeric), 2)) as longitude`),
+                    this.db.raw('COUNT(*)::int as intensity')
+                )
+                .havingRaw(`
+                    COALESCE(ROUND(CAST(t.from_latitude AS numeric), 2), ROUND(CAST(w.latitude AS numeric), 2)) IS NOT NULL
+                `);
+
+            const heatmap = rows.map(r => ({
+                latitude: parseFloat(r.latitude),
+                longitude: parseFloat(r.longitude),
+                intensity: r.intensity,
+            }));
+
+            ResponseUtil.success(res, heatmap, 'Heatmap data retrieved');
+        } catch (error) {
+            console.error('Heatmap error:', error);
+            ResponseUtil.error(res, 'Failed to fetch heatmap data: ' + error.message);
+        }
+    };
 }
 
 module.exports = TripsController;

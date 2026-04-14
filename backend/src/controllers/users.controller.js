@@ -287,7 +287,12 @@ class UsersController {
             bookingsResult,
             ridesResult,
             ratingAgg,
-            identityRow
+            identityRow,
+            walletRow,
+            todayEarningsRow,
+            vehicleCount,
+            docsRows,
+            acceptanceResult,
         ] = await Promise.all([
             this.db('bookings')
                 .where({ passenger_id: userId, status: 'completed' })
@@ -306,7 +311,36 @@ class UsersController {
                 .first(),
             this.db('users')
                 .where({ id: userId })
-                .first('identity_status', 'verification_status')
+                .first('identity_status', 'verification_status'),
+            // Wallet balance
+            this.db('wallets')
+                .where({ user_id: userId })
+                .first('balance'),
+            // Today's earnings (net DA)
+            this.db('earnings')
+                .where('driver_id', userId)
+                .whereRaw(`DATE(earned_at AT TIME ZONE 'Africa/Algiers') = (NOW() AT TIME ZONE 'Africa/Algiers')::date`)
+                .select(this.db.raw('COALESCE(SUM(net_amount), 0)::int as net_centimes'))
+                .first(),
+            // Vehicles count
+            this.db('vehicles')
+                .where({ owner_id: userId, is_active: true })
+                .count('* as count')
+                .first(),
+            // Verified documents
+            this.db('vehicle_documents as vd')
+                .join('vehicles as v', 'vd.vehicle_id', 'v.id')
+                .where('v.owner_id', userId)
+                .select('vd.status'),
+            // Acceptance rate (trip bookings)
+            this.db('bookings')
+                .join('trips', 'bookings.trip_id', 'trips.id')
+                .where('trips.driver_id', userId)
+                .select(
+                    this.db.raw('COUNT(*)::int as total'),
+                    this.db.raw("COUNT(CASE WHEN bookings.status IN ('confirmed', 'completed') THEN 1 END)::int as accepted")
+                )
+                .first(),
         ]);
 
         const completedBookings = bookingsResult[0].count;
@@ -316,6 +350,25 @@ class UsersController {
         const membership = computeMembership(completedForMembership);
 
         const identityStatus = identityRow?.identity_status || identityRow?.verification_status || null;
+
+        // Driver-specific derived fields
+        const walletBalance = parseFloat(walletRow?.balance || 0);
+        const todayEarnings = Math.round(parseInt(todayEarningsRow?.net_centimes || 0, 10)) / 100;
+        const vehiclesCount = parseInt(vehicleCount?.count || 0);
+        const documentsTotal = docsRows.length;
+        const documentsVerifiedCount = docsRows.filter(d => d.status === 'approved').length;
+        const totalRequests = parseInt(acceptanceResult?.total || 0);
+        const acceptedRequests = parseInt(acceptanceResult?.accepted || 0);
+        const acceptanceRate = totalRequests > 0 ? Math.round((acceptedRequests / totalRequests) * 100) : 100;
+        // Total earnings (all time)
+        let totalEarningsRow;
+        try {
+            totalEarningsRow = await this.db('earnings')
+                .where('driver_id', userId)
+                .select(this.db.raw('COALESCE(SUM(net_amount), 0)::int as net_centimes'))
+                .first();
+        } catch { totalEarningsRow = { net_centimes: 0 }; }
+        const totalEarnings = Math.round(parseInt(totalEarningsRow?.net_centimes || 0, 10)) / 100;
 
         return {
             ratingAvg: parseFloat(parseFloat(ratingAgg.avg).toFixed(2)),
@@ -328,6 +381,14 @@ class UsersController {
             membershipProgress: membership.progress,
             hasVerifiedIdentity: identityStatus === 'verified',
             identityStatus,
+            // Driver-specific
+            walletBalance,
+            todayEarnings,
+            totalEarnings,
+            vehiclesCount,
+            documentsVerifiedCount,
+            documentsTotal,
+            acceptanceRate,
         };
     };
 

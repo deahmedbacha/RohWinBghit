@@ -104,6 +104,7 @@ const DriverTabs = () => {
                 component={PublishTripScreen}
                 options={{
                     tabBarLabel: '',
+                    tabBarStyle: { display: 'none' },
                     tabBarIcon: (props) => (
                         <TabIcon
                             imageSource={require('../Image/zellige_icons/publish.png')}

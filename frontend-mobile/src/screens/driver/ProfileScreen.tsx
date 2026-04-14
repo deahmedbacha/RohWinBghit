@@ -177,6 +177,15 @@ const DriverProfileScreen = () => {
     const langLabel = LANGUAGE_LABEL[langCode] || 'Français';
     const notificationsEnabled = user?.notificationsEnabled ?? true;
 
+    // Driver-specific enriched fields from GET /users/me
+    const walletBalance = (user as any)?.walletBalance ?? (user as any)?.wallet?.balance ?? 0;
+    const todayEarnings = (user as any)?.todayEarnings ?? 0;
+    const totalEarnings = (user as any)?.totalEarnings ?? 0;
+    const vehiclesCount = (user as any)?.vehiclesCount ?? 0;
+    const docsVerified = (user as any)?.documentsVerifiedCount ?? 0;
+    const docsTotal = (user as any)?.documentsTotal ?? 0;
+    const acceptanceRate = (user as any)?.acceptanceRate ?? 100;
+
     if (firstLoad && !user) {
         return (
             <View style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
@@ -276,7 +285,7 @@ const DriverProfileScreen = () => {
                     </View>
                 </View>
 
-                {/* ── Stats Card ─────────────────────────────────── */}
+                {/* ── Stats Card — 2×2 Grid ───────────────────────── */}
                 <View style={[styles.statsCardOuter]}>
                     <View
                         style={[
@@ -287,47 +296,61 @@ const DriverProfileScreen = () => {
                             },
                         ]}
                     >
-                        <View style={styles.statsRow}>
-                            <View style={styles.statItem}>
-                                <View style={[styles.statIconBg, { backgroundColor: '#FBBF24' + '18' }]}>
-                                    <Star size={14} color="#FBBF24" fill="#FBBF24" />
+                        <View style={styles.statsGrid}>
+                            {/* Row 1 */}
+                            <View style={styles.statsGridRow}>
+                                <View style={styles.statItem}>
+                                    <View style={[styles.statIconBg, { backgroundColor: '#FBBF24' + '18' }]}>
+                                        <Star size={14} color="#FBBF24" fill="#FBBF24" />
+                                    </View>
+                                    <Typography variant="h3" style={{ color: colors.textPrimary, fontWeight: '800' }}>
+                                        {String(ratingLabel)}
+                                    </Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>
+                                        {t('profile.stats.rating')}
+                                    </Typography>
                                 </View>
-                                <Typography variant="h3" style={{ color: colors.textPrimary, fontWeight: '800' }}>
-                                    {String(ratingLabel)}
-                                </Typography>
-                                <Typography variant="micro" color={colors.textMuted}>
-                                    {t('profile.stats.rating')}
-                                </Typography>
+                                <View style={[styles.statDivider, { backgroundColor: colors.border + '60' }]} />
+                                <View style={styles.statItem}>
+                                    <View style={[styles.statIconBg, { backgroundColor: colors.primary + '18' }]}>
+                                        <MapPin size={14} color={colors.primary} />
+                                    </View>
+                                    <Typography variant="h3" style={{ color: colors.textPrimary, fontWeight: '800' }}>
+                                        {ridesCount}
+                                    </Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>
+                                        Trajets
+                                    </Typography>
+                                </View>
                             </View>
-                            <View style={[styles.statDivider, { backgroundColor: colors.border + '60' }]} />
 
-                            <View style={styles.statItem}>
-                                <View style={[styles.statIconBg, { backgroundColor: colors.primary + '18' }]}>
-                                    <MapPin size={14} color={colors.primary} />
-                                </View>
-                                <Typography variant="h3" style={{ color: colors.textPrimary, fontWeight: '800' }}>
-                                    {ridesCount}
-                                </Typography>
-                                <Typography variant="micro" color={colors.textMuted}>
-                                    Trajets
-                                </Typography>
-                            </View>
-                            <View style={[styles.statDivider, { backgroundColor: colors.border + '60' }]} />
+                            <View style={[styles.statsGridDividerH, { backgroundColor: colors.border + '40' }]} />
 
-                            <View style={[styles.statItem, { flex: 1.2 }]}>
-                                <View style={[styles.statIconBg, { backgroundColor: '#F59E0B' + '18' }]}>
-                                    <Award size={14} color="#F59E0B" />
+                            {/* Row 2 */}
+                            <View style={styles.statsGridRow}>
+                                <View style={styles.statItem}>
+                                    <View style={[styles.statIconBg, { backgroundColor: colors.success + '18' }]}>
+                                        <TrendingUp size={14} color={colors.success} />
+                                    </View>
+                                    <Typography variant="h3" style={{ color: colors.textPrimary, fontWeight: '800' }} numberOfLines={1}>
+                                        {totalEarnings > 0 ? `${Math.round(totalEarnings).toLocaleString('fr-DZ')}` : '0'}
+                                    </Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>
+                                        Gains (DA)
+                                    </Typography>
                                 </View>
-                                <Typography
-                                    variant="h3"
-                                    style={{ color: colors.textPrimary, fontWeight: '800' }}
-                                    numberOfLines={1}
-                                >
-                                    {memberLabel}
-                                </Typography>
-                                <Typography variant="micro" color={colors.textMuted}>
-                                    {t('profile.stats.level')}
-                                </Typography>
+                                <View style={[styles.statDivider, { backgroundColor: colors.border + '60' }]} />
+                                <View style={styles.statItem}>
+                                    <View style={[styles.statIconBg, { backgroundColor: colors.info + '18' }]}>
+                                        <Activity size={14} color={colors.info} />
+                                    </View>
+                                    <Typography variant="h3" style={{ color: colors.textPrimary, fontWeight: '800' }}>
+                                        {acceptanceRate}%
+                                    </Typography>
+                                    <Typography variant="micro" color={colors.textMuted}>
+                                        Acceptation
+                                    </Typography>
+                                </View>
                             </View>
                         </View>
 
@@ -397,7 +420,7 @@ const DriverProfileScreen = () => {
                     <ChevronRight size={18} color={colors.primary} />
                 </TouchableOpacity>
 
-                {/* ── Menu: Driver Management ────────────────────── */}
+                {/* ── Menu: Driver Management (live data subtitles) ── */}
                 <View style={styles.menuContainer}>
                     <MenuSection
                         title="Gestion Conducteur"
@@ -405,28 +428,28 @@ const DriverProfileScreen = () => {
                             {
                                 id: 'Wallet',
                                 label: 'Mon Portefeuille',
-                                desc: 'Solde et retraits',
+                                desc: `Solde: ${walletBalance.toLocaleString('fr-DZ')} DZD`,
                                 icon: Wallet,
                                 color: colors.success,
                             },
                             {
                                 id: 'DriverEarnings',
                                 label: 'Mes Gains',
-                                desc: 'Historique des gains',
+                                desc: todayEarnings > 0 ? `Aujourd'hui: +${todayEarnings.toLocaleString('fr-DZ')} DZD` : 'Aucun gain aujourd\'hui',
                                 icon: Activity,
                                 color: colors.primary,
                             },
                             {
                                 id: 'DriverDocuments',
                                 label: 'Documents & Assurance',
-                                desc: 'Permis, carte grise, assurance',
+                                desc: docsTotal > 0 ? `${docsVerified}/${docsTotal} documents vérifiés` : 'Aucun document',
                                 icon: FileCheck,
                                 color: colors.info || colors.primary,
                             },
                             {
                                 id: 'DriverVehicles',
                                 label: 'Mes Véhicules',
-                                desc: 'Ajouter, modifier, supprimer',
+                                desc: vehiclesCount > 0 ? `${vehiclesCount} véhicule(s) enregistré(s)` : 'Aucun véhicule',
                                 icon: Car,
                                 color: colors.primary,
                             },
@@ -816,11 +839,19 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         ...shadows.md,
     },
-    statsRow: {
+    statsGrid: {
+        marginBottom: spacing.lg,
+    },
+    statsGridRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-around',
-        marginBottom: spacing.lg,
+        paddingVertical: spacing.md,
+    },
+    statsGridDividerH: {
+        height: 1,
+        marginHorizontal: spacing.md,
+        borderRadius: 1,
     },
     statItem: {
         alignItems: 'center',

@@ -8,6 +8,50 @@ class DriverController {
         this.db = db;
     }
 
+    /**
+     * PATCH /api/driver/status
+     * Updates the driver's online status and GPS coordinates.
+     * Body: { online: boolean, latitude?: number, longitude?: number }
+     */
+    updateStatus = async (req, res) => {
+        try {
+            const driverId = req.user.userId;
+            const { online, latitude, longitude } = req.body;
+
+            if (typeof online !== 'boolean') {
+                return ResponseUtil.badRequest(res, 'Field "online" (boolean) is required');
+            }
+
+            const updates = {
+                is_online: online,
+                last_seen_at: new Date(),
+                updated_at: new Date(),
+            };
+
+            if (online && latitude != null && longitude != null) {
+                updates.current_latitude = latitude;
+                updates.current_longitude = longitude;
+            }
+
+            if (!online) {
+                updates.current_latitude = null;
+                updates.current_longitude = null;
+            }
+
+            await this.db('users')
+                .where({ id: driverId })
+                .update(updates);
+
+            ResponseUtil.success(res, {
+                isOnline: online,
+                lastSeenAt: updates.last_seen_at,
+            }, online ? 'Driver is now online' : 'Driver is now offline');
+        } catch (error) {
+            console.error('Driver updateStatus error:', error);
+            ResponseUtil.error(res, 'Failed to update driver status: ' + error.message);
+        }
+    };
+
     getStats = async (req, res) => {
         try {
             const driverId = req.user.userId;

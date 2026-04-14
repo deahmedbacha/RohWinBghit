@@ -15,7 +15,12 @@ import {
     Users,
     Tag,
     AlertCircle,
-    ChevronLeft
+    ChevronLeft,
+    Calendar,
+    ChevronUp,
+    ChevronDown,
+    Camera,
+    Check,
 } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -23,10 +28,24 @@ import { Typography, Input, Button, Card } from '../../components/index';
 import { spacing, radius, shadows } from '../../constants/theme';
 import { vehiclesApi } from '../../services/api';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../../context/ThemeContext';
 
 const { width } = Dimensions.get('window');
+
+const PRESET_COLORS = [
+    { id: 'blanc', label: 'Blanc', hex: '#FFFFFF' },
+    { id: 'noir', label: 'Noir', hex: '#1C1917' },
+    { id: 'gris', label: 'Gris', hex: '#9CA3AF' },
+    { id: 'argent', label: 'Argent', hex: '#C0C0C0' },
+    { id: 'bleu', label: 'Bleu', hex: '#3B82F6' },
+    { id: 'rouge', label: 'Rouge', hex: '#EF4444' },
+    { id: 'beige', label: 'Beige', hex: '#D4A574' },
+    { id: 'vert', label: 'Vert', hex: '#22C55E' },
+];
+
+const currentYear = new Date().getFullYear();
 
 const AddVehicleScreen = () => {
     const { colors, isDark } = useTheme();
@@ -51,20 +70,60 @@ const AddVehicleScreen = () => {
         condition: 'bon',
         licensePlate: '',
         seats: '4',
+        year: String(currentYear),
     });
 
     const addMutation = useMutation({
-        mutationFn: (data: any) => vehiclesApi.create(data),
-        onSuccess: () => {
+        mutationFn: async (data: any) => {
+            const res = await vehiclesApi.create(data);
+            return res.data?.data ?? res.data;
+        },
+        onSuccess: async (vehicle) => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] });
-            navigation.goBack();
+            // Prompt for photos
+            Alert.alert(
+                'Véhicule ajouté !',
+                'Voulez-vous ajouter des photos maintenant ?',
+                [
+                    { text: 'Plus tard', style: 'cancel', onPress: () => navigation.goBack() },
+                    {
+                        text: 'Ajouter des photos',
+                        onPress: async () => {
+                            const result = await ImagePicker.launchImageLibraryAsync({
+                                mediaTypes: ['images'],
+                                allowsMultipleSelection: true,
+                                quality: 0.8,
+                                selectionLimit: 5,
+                            });
+                            if (!result.canceled && result.assets.length > 0 && vehicle?.id) {
+                                const formData = new FormData();
+                                result.assets.forEach((asset, i) => {
+                                    formData.append('photos', {
+                                        uri: asset.uri,
+                                        name: asset.uri.split('/').pop() || `photo-${i}.jpg`,
+                                        type: asset.mimeType || 'image/jpeg',
+                                    } as any);
+                                });
+                                try {
+                                    await vehiclesApi.uploadPhotos(vehicle.id, formData);
+                                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                                } catch {
+                                    Alert.alert('Erreur', "Photos non envoyées, réessayez depuis la page véhicule.");
+                                }
+                            }
+                            navigation.goBack();
+                        },
+                    },
+                ]
+            );
         },
         onError: (error) => {
             console.error('Add vehicle error:', error);
-            Alert.alert('Erreur', 'Impossible d\'ajouter le véhicule.');
+            Alert.alert('Erreur', "Impossible d'ajouter le véhicule.");
         }
     });
+
     const handleSubmit = () => {
         if (!form.make || !form.model || !form.licensePlate) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -73,12 +132,25 @@ const AddVehicleScreen = () => {
         }
 
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        const data: any = {
+        addMutation.mutate({
             ...form,
             seats: parseInt(form.seats) || 4,
-        };
+            year: parseInt(form.year) || currentYear,
+        });
+    };
 
-        addMutation.mutate(data);
+    // ── seats stepper ─────────────────────────────────────
+    const adjustSeats = (dir: number) => {
+        const val = Math.min(8, Math.max(2, parseInt(form.seats) + dir));
+        setForm({ ...form, seats: String(val) });
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    };
+
+    // ── year stepper ──────────────────────────────────────
+    const adjustYear = (dir: number) => {
+        const val = Math.min(currentYear + 1, Math.max(1990, parseInt(form.year) + dir));
+        setForm({ ...form, year: String(val) });
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     };
 
     const styles = useMemo(() => getStyles(D), [D]);
@@ -134,13 +206,41 @@ const AddVehicleScreen = () => {
                         leftIcon={<Car size={18} color={colors.primary} />}
                         required
                     />
-                    <Input
-                        label="Couleur"
-                        value={form.color}
-                        onChangeText={(t) => setForm({ ...form, color: t })}
-                        placeholder="Ex: Blanc"
-                        leftIcon={<Palette size={18} color={colors.primary} />}
-                    />
+
+                    {/* Color picker */}
+                    <View style={styles.inputGroup}>
+                        <Typography variant="labelBold" color={colors.textSecondary} style={styles.label}>
+                            COULEUR
+                        </Typography>
+                        <View style={styles.colorRow}>
+                            {PRESET_COLORS.map((c) => (
+                                <TouchableOpacity
+                                    key={c.id}
+                                    onPress={() => {
+                                        setForm({ ...form, color: c.label });
+                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                    }}
+                                    style={[
+                                        styles.colorBtn,
+                                        {
+                                            backgroundColor: c.hex,
+                                            borderColor: form.color === c.label ? colors.primary : colors.border,
+                                            borderWidth: form.color === c.label ? 2.5 : 1.5,
+                                        }
+                                    ]}
+                                >
+                                    {form.color === c.label && (
+                                        <Check size={14} color={c.id === 'blanc' || c.id === 'argent' ? '#333' : '#FFF'} />
+                                    )}
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        {form.color ? (
+                            <Typography variant="micro" color={colors.textMuted} style={{ marginTop: 6, marginLeft: 4 }}>
+                                Sélectionné : {form.color}
+                            </Typography>
+                        ) : null}
+                    </View>
 
                     {/* Vehicle Condition Selector */}
                     <View style={styles.inputGroup}>
@@ -188,15 +288,56 @@ const AddVehicleScreen = () => {
                         leftIcon={<Hash size={18} color={colors.primary} />}
                         required
                     />
-                    <Input
-                        label="Places"
-                        value={form.seats}
-                        onChangeText={(t) => setForm({ ...form, seats: t.replace(/[^0-9]/g, '') })}
-                        placeholder="4"
-                        leftIcon={<Users size={18} color={colors.primary} />}
-                        keyboardType="numeric"
-                        required
-                    />
+
+                    {/* Year stepper */}
+                    <View style={styles.inputGroup}>
+                        <Typography variant="labelBold" color={colors.textSecondary} style={styles.label}>
+                            ANNÉE
+                        </Typography>
+                        <View style={[styles.stepperRow, { borderColor: colors.border }]}>
+                            <TouchableOpacity
+                                onPress={() => adjustYear(-1)}
+                                style={[styles.stepperBtn, { borderRightColor: colors.border }]}
+                            >
+                                <ChevronDown size={20} color={colors.primary} />
+                            </TouchableOpacity>
+                            <View style={styles.stepperValue}>
+                                <Calendar size={16} color={colors.primary} />
+                                <Typography variant="bodyBold" style={{ marginLeft: 8 }}>{form.year}</Typography>
+                            </View>
+                            <TouchableOpacity
+                                onPress={() => adjustYear(1)}
+                                style={[styles.stepperBtn, { borderLeftColor: colors.border }]}
+                            >
+                                <ChevronUp size={20} color={colors.primary} />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    {/* Seats stepper */}
+                    <View style={styles.inputGroup}>
+                        <Typography variant="labelBold" color={colors.textSecondary} style={styles.label}>
+                            NOMBRE DE PLACES
+                        </Typography>
+                        <View style={[styles.stepperRow, { borderColor: colors.border }]}>
+                            <TouchableOpacity
+                                onPress={() => adjustSeats(-1)}
+                                style={[styles.stepperBtn, { borderRightColor: colors.border }]}
+                            >
+                                <ChevronDown size={20} color={colors.primary} />
+                            </TouchableOpacity>
+                            <View style={styles.stepperValue}>
+                                <Users size={16} color={colors.primary} />
+                                <Typography variant="bodyBold" style={{ marginLeft: 8 }}>{form.seats} places</Typography>
+                            </View>
+                            <TouchableOpacity
+                                onPress={() => adjustSeats(1)}
+                                style={[styles.stepperBtn, { borderLeftColor: colors.border }]}
+                            >
+                                <ChevronUp size={20} color={colors.primary} />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
                 </View>
 
                 <View style={styles.footer}>
@@ -280,6 +421,41 @@ const getStyles = (D: any) => StyleSheet.create({
         borderRadius: 12,
         borderWidth: 1.5,
         ...shadows.sm,
+    },
+    colorRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 10,
+    },
+    colorBtn: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.sm,
+    },
+    stepperRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 14,
+        borderWidth: 1.5,
+        overflow: 'hidden',
+        backgroundColor: D.inputBg,
+    },
+    stepperBtn: {
+        width: 48,
+        height: 48,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRightWidth: 1,
+        borderLeftWidth: 1,
+    },
+    stepperValue: {
+        flex: 1,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });
 
