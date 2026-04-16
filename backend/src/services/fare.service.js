@@ -3,6 +3,10 @@
  * 
  * Logic: (Base + (Km * 5)) / 4 seats + Optional Tip (0-10%)
  */
+/**
+Total Trajet = 80 DA + (Kilomètres × 5 DA)
+Prix d'une place (Base Fare) = Total Trajet / 4 places
+ */
 
 const PublicApiService = require('./public-api.service');
 const DynamicPricingStrategy = require('./patterns/pricing/dynamic.pricing');
@@ -45,7 +49,7 @@ class FareService {
         } catch (e) { /* ignore */ }
 
         const pricingStrategy = new DynamicPricingStrategy();
-        
+
         // Use the strategy to compute the accurate surge multiplier based on weather and holidays
         const multiplierInfo = pricingStrategy.calculateSurgeMultiplier({
             timeOfDay: new Date().getHours(),

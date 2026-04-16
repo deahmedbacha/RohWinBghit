@@ -776,11 +776,12 @@ class AdminController {
 
     getPendingKYC = async (req, res) => {
         try {
-            const pendingUsers = await this.db('users as u')
+            const db = this.db;
+            const pendingUsers = await db('users as u')
                 .where({ 'u.verification_status': 'pending' })
                 .leftJoin('identity_verifications as iv', function () {
-                    this.on('iv.user_id', 'u.id')
-                        .andOn('iv.id', '=', this.client.raw(
+                    this.on('iv.user_id', '=', 'u.id')
+                        .andOn('iv.id', '=', db.raw(
                             '(SELECT id FROM identity_verifications WHERE user_id = u.id ORDER BY created_at DESC LIMIT 1)'
                         ));
                 })

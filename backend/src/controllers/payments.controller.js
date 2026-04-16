@@ -45,16 +45,7 @@ class PaymentsController {
         this.paymentFactory = new PaymentFactory({
             cib: { testMode: process.env.NODE_ENV !== 'production' },
             edahabia: { testMode: process.env.NODE_ENV !== 'production' },
-            cash: { requiresConfirmation: true },
-            stripe: {
-                secretKey: process.env.STRIPE_SECRET_KEY,
-                webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
-            },
-            paypal: {
-                clientId: process.env.PAYPAL_CLIENT_ID,
-                clientSecret: process.env.PAYPAL_CLIENT_SECRET,
-                sandbox: process.env.NODE_ENV !== 'production',
-            },
+            cash: { requiresConfirmation: true }
         });
     }
 

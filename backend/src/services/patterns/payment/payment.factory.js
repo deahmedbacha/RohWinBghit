@@ -7,8 +7,7 @@
 const CIBStrategy = require('./cib.strategy');
 const EdahabiaStrategy = require('./edahabia.strategy');
 const CashStrategy = require('./cash.strategy');
-const StripeStrategy = require('./stripe.strategy');
-const PayPalStrategy = require('./paypal.strategy');
+
 
 class PaymentFactory {
   constructor(config = {}) {
@@ -19,8 +18,7 @@ class PaymentFactory {
     this.registerStrategy('cib', new CIBStrategy(config.cib));
     this.registerStrategy('edahabia', new EdahabiaStrategy(config.edahabia));
     this.registerStrategy('cash', new CashStrategy(config.cash));
-    this.registerStrategy('stripe', new StripeStrategy(config.stripe));
-    this.registerStrategy('paypal', new PayPalStrategy(config.paypal));
+
   }
 
   /**

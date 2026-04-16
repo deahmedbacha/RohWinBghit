@@ -19,12 +19,16 @@ import * as Haptics from 'expo-haptics';
 // We skip the resize step — ML Kit handles low-quality frames fine.
 // ML Kit is a native module — unavailable in Expo Go.
 // We lazy-load it so the app degrades to manual capture instead of crashing.
-let mlkitScan: ((uri: string) => Promise<any[]>) | null = null;
+// FIXED: v5.0.1 exports `recognizeText` (not `scan`) and returns { text, blocks }
+let mlkitScan: ((uri: string) => Promise<{ text: string; blocks: any[] }>) | null = null;
 let ML_KIT_AVAILABLE = false;
 try {
     const mlkit = require('@infinitered/react-native-mlkit-text-recognition');
-    mlkitScan = mlkit.scan;
-    ML_KIT_AVAILABLE = true;
+    mlkitScan = mlkit.recognizeText ?? mlkit.scan ?? null;
+    ML_KIT_AVAILABLE = typeof mlkitScan === 'function';
+    if (!ML_KIT_AVAILABLE) {
+        console.warn('[IDCard] ML Kit module loaded but no recognizeText export — manual capture only');
+    }
 } catch {
     console.warn('[IDCard] ML Kit not available — falling back to manual capture');
 }
@@ -74,8 +78,13 @@ const KEYWORDS_ARABIC = [
     'صالحة', 'إلى',                              // validité
 ];
 
-// Date patterns: DD/MM/YYYY, DD.MM.YYYY, DD-MM-YYYY
-const DATE_RE = /\b\d{2}[.\/-]\d{2}[.\/-]\d{4}\b/;
+// FIXED: Algerian CIN prints dates as YYYY.MM.DD — previous regex only matched DD.MM.YYYY
+// Accept both: DD/MM/YYYY, DD.MM.YYYY, DD-MM-YYYY  and  YYYY.MM.DD, YYYY-MM-DD, YYYY/MM/DD
+const DATE_RE = /\b(?:\d{2}[.\/-]\d{2}[.\/-]\d{4}|\d{4}[.\/-]\d{2}[.\/-]\d{2})\b/;
+// FIXED: 18-digit NIN (Numéro d'Identification National) — printed on every Algerian CIN
+const NIN_18_RE = /\b\d{18}\b/;
+// FIXED: Arabic unicode range — catches any Arabic script without needing exact keyword matches
+const ARABIC_CHAR_RE = /[\u0600-\u06FF]/g;
 
 function detectCIN(fullText: string): { detected: boolean; confidence: number } {
     const rawLines = fullText.split('\n');
@@ -104,9 +113,11 @@ function detectCIN(fullText: string): { detected: boolean; confidence: number } 
     else if (arabicHits >= 2) score += 2;
     else if (arabicHits === 1) score += 1;
 
-    // ── 4. CIN number (9-digit national ID number) ──
+    // ── 4. CIN number (9-digit) or NIN (18-digit) ──
     if (CIN_NUMBER_RE.test(fullText)) score += 2;
     else if (CIN_NUMBER_FUZZY_RE.test(fullText)) score += 1;  // Close match
+    // FIXED: Algerian CIN also prints an 18-digit NIN (Numéro d'Identification National)
+    if (NIN_18_RE.test(fullText)) score += 1.5;
 
     // ── 5. Date patterns (DOB, expiry — always present on CIN) ──
     const dates = fullText.match(new RegExp(DATE_RE.source, 'g'));
@@ -116,12 +127,19 @@ function detectCIN(fullText: string): { detected: boolean; confidence: number } 
     // ── 6. DZA country code (appears in MRZ and sometimes printed) ──
     if (upperText.includes('DZA') || upperText.includes('IDZZA')) score += 1;
 
-    // Normalize: max possible ~14, threshold at 3/10 = 0.3
+    // ── 7. FIXED: Arabic script presence (recto of Algerian CIN is mostly arabic) ──
+    // Count arabic chars — catches cards even when MLKit misses keyword-level matches
+    const arabicCharCount = (fullText.match(ARABIC_CHAR_RE) || []).length;
+    if (arabicCharCount >= 15) score += 3;      // Strong arabic signal
+    else if (arabicCharCount >= 8) score += 2;
+    else if (arabicCharCount >= 3) score += 1;
+
+    // Normalize: max possible ~15.5, threshold at 3/10 = 0.3
     const confidence = Math.min(score / 10, 1);
     const detected = confidence >= 0.30; // Lower threshold — we need 2 consecutive hits anyway
 
     if (score > 0) {
-        console.log(`[CIN] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} MRZ=${strictMRZ.length}/${fuzzyMRZ.length} latin=${latinHits} arabic=${arabicHits} dates=${dates?.length || 0}`);
+        console.log(`[CIN] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} MRZ=${strictMRZ.length}/${fuzzyMRZ.length} latin=${latinHits} arabic=${arabicHits} arChars=${arabicCharCount} dates=${dates?.length || 0}`);
     }
 
     return { detected, confidence };
@@ -173,6 +191,23 @@ function detectVerso(fullText: string): { detected: boolean; confidence: number 
     return { detected, confidence };
 }
 
+// FIXED: convert MRZ 2-digit year to full DD/MM/YYYY (century inference)
+function formatMRZDate(yymmdd: string, kind: 'dob' | 'expiry'): string | undefined {
+    if (!/^\d{6}$/.test(yymmdd)) return undefined;
+    const yy = parseInt(yymmdd.substring(0, 2), 10);
+    const mm = yymmdd.substring(2, 4);
+    const dd = yymmdd.substring(4, 6);
+    const currentYY = new Date().getFullYear() % 100;
+    // DOB: year > currentYY+5 → 1900s; expiry: assume 20xx unless very old
+    let yyyy: number;
+    if (kind === 'dob') {
+        yyyy = yy > currentYY + 5 ? 1900 + yy : 2000 + yy;
+    } else {
+        yyyy = yy < 80 ? 2000 + yy : 1900 + yy;
+    }
+    return `${dd}/${mm}/${String(yyyy)}`;
+}
+
 function parseMRZ(fullText: string): ParsedCardData {
     const strippedLines = fullText.split('\n').map(l => l.trim().replace(/\s/g, ''));
     const rawLines = fullText.split('\n').map(l => l.trim());
@@ -183,12 +218,53 @@ function parseMRZ(fullText: string): ParsedCardData {
     const idMatch = fullText.match(CIN_NUMBER_RE);
     if (idMatch) data.card_number = idMatch[0];
 
-    // ── Strategy 1: Parse MRZ lines (if available) ──
-    if (mrzLines.length >= 2) {
+    // ── Strategy 1a: TD1 MRZ (Algerian CIN — 3 lines of 30 chars) ──
+    // FIXED: previous parser assumed TD3 passport layout and extracted the
+    // card number as surname + read DOB/expiry from wrong offsets.
+    // TD1 layout:
+    //   Line 1: [type(2)][state(3)][doc_number(9)][check(1)][optional(15)]
+    //   Line 2: [DOB(6)][check(1)][sex(1)][expiry(6)][check(1)][nat(3)][optional(11)][composite(1)]
+    //   Line 3: [SURNAME]<<[GIVEN_NAMES]<<<...
+    const isTD1 =
+        mrzLines.length >= 3 &&
+        mrzLines[0].length >= 15 &&
+        /^[I][A-Z<]/.test(mrzLines[0]);
+
+    if (isTD1) {
+        const [line1, line2, line3] = mrzLines;
+
+        // Doc number from line 1 (positions 5-13)
+        const docNum = line1.substring(5, 14).replace(/</g, '').trim();
+        if (docNum && /^[A-Z0-9]{6,12}$/.test(docNum)) {
+            // Prefer printed 9-digit CIN if found elsewhere; else use MRZ doc number
+            if (!data.card_number) data.card_number = docNum;
+        }
+
+        // DOB + expiry from line 2
+        if (line2.length >= 15) {
+            const dobStr = line2.substring(0, 6);
+            const expiryStr = line2.substring(8, 14);
+            const dob = formatMRZDate(dobStr, 'dob');
+            const exp = formatMRZDate(expiryStr, 'expiry');
+            if (dob) data.card_dob = dob;
+            if (exp) data.card_expiry = exp;
+        }
+
+        // Names from line 3
+        const nameParts = line3.split('<<').filter(Boolean);
+        if (nameParts[0]) {
+            data.card_last_name = nameParts[0].replace(/</g, ' ').trim();
+        }
+        if (nameParts[1]) {
+            data.card_first_name = nameParts[1].replace(/</g, ' ').trim();
+        }
+    }
+    // ── Strategy 1b: TD3 MRZ (passport — 2 lines of 44 chars) ──
+    else if (mrzLines.length >= 2) {
         const line1 = mrzLines[0];
         const line2 = mrzLines[1];
 
-        // Line 1: ID[country]<<[SURNAME]<<[GIVEN]<<<...
+        // Line 1: P<COUNTRY<<SURNAME<<GIVEN_NAMES<<<...
         const nameSection = line1.substring(5);
         const nameParts = nameSection.split('<<').filter(Boolean);
         if (nameParts.length >= 1) {
@@ -198,16 +274,14 @@ function parseMRZ(fullText: string): ParsedCardData {
             data.card_first_name = nameParts[1].replace(/</g, ' ').trim();
         }
 
-        // Line 2: [doc_number][check]DZA[DOB][check][sex][expiry][check]...
-        if (line2.length >= 20) {
+        // Line 2: [doc(9)][check][nat(3)][DOB(6)][check][sex][expiry(6)][check]...
+        if (line2.length >= 27) {
             const dobStr = line2.substring(13, 19);
             const expiryStr = line2.substring(21, 27);
-            if (/^\d{6}$/.test(dobStr)) {
-                data.card_dob = `${dobStr.substring(0, 2)}/${dobStr.substring(2, 4)}/${dobStr.substring(4, 6)}`;
-            }
-            if (/^\d{6}$/.test(expiryStr)) {
-                data.card_expiry = `${expiryStr.substring(0, 2)}/${expiryStr.substring(2, 4)}/${expiryStr.substring(4, 6)}`;
-            }
+            const dob = formatMRZDate(dobStr, 'dob');
+            const exp = formatMRZDate(expiryStr, 'expiry');
+            if (dob) data.card_dob = dob;
+            if (exp) data.card_expiry = exp;
             if (!data.card_number) {
                 data.card_number = line2.substring(0, 9).replace(/</g, '');
             }
@@ -412,9 +486,15 @@ export const IDCardCaptureScreen = () => {
                 const results = await mlkitScan!(photo.uri);
                 if (!active || !isMountedRef.current || capturedRef.current) return;
 
-                // Combine all recognized text
-                const fullText = results.map((block: any) => block.text || '').join('\n');
+                // FIXED: v5 returns { text, blocks }; legacy was Block[]. Support both.
+                const fullText = Array.isArray(results)
+                    ? results.map((block: any) => block.text || '').join('\n')
+                    : (results?.text ?? (results?.blocks ?? []).map((b: any) => b.text || '').join('\n'));
                 console.log(`[MLKit] Recognized ${fullText.length} chars`);
+                // FIXED: diagnostic — show first 200 chars so we can see what OCR actually reads
+                if (fullText.length > 0) {
+                    console.log(`[MLKit RAW] ${JSON.stringify(fullText.substring(0, 200))}`);
+                }
 
                 // Use front detector for recto, verso detector for back
                 const { detected, confidence } = step === 'front'

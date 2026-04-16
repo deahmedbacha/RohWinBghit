@@ -144,8 +144,14 @@ const AuthFlowScreen: React.FC = () => {
             const response = await authApi.verifyOtp(cleanedPhone, otp);
             const data = response.data.data;
 
+            if (data.needsRegistration) {
+                setRegistrationToken(data.registrationToken || null);
+                transitionTo('profile');
+                return;
+            }
+
             const { user: dbUser, accessToken, refreshToken } = data;
-            if (selectedRole && dbUser.role !== selectedRole && dbUser.firstName !== 'Utilisateur') {
+            if (selectedRole && dbUser && dbUser.role !== selectedRole && dbUser.firstName !== 'Utilisateur') {
                 Alert.alert('Accès refusé', `Ce numéro appartient à un compte ${dbUser.role === 'driver' ? 'Chauffeur' : 'Passager'}.`);
                 return;
             }
@@ -162,16 +168,34 @@ const AuthFlowScreen: React.FC = () => {
     const handleProfileNext = async () => {
         setIsLoading(true);
         try {
-            const { data } = await userApi.updateProfile({
-                firstName: profile.firstName.trim(),
-                lastName: profile.lastName.trim(),
-                gender: profile.gender || undefined,
-                role: selectedRole || 'passenger',
-                wilayaCode: profile.wilayaCode.trim() || undefined,
-                hasCar: profile.hasCar,
-                hasLicenseTwoYears: profile.hasLicenseTwoYears,
-            });
-            updateUser(data.data.user);
+            if (registrationToken) {
+                // Complete Registration for a perfectly new user
+                const response = await authApi.completeRegistration({
+                    registrationToken,
+                    firstName: profile.firstName.trim() || 'Utilisateur',
+                    lastName: profile.lastName.trim() || '',
+                    gender: profile.gender || undefined,
+                    role: selectedRole || 'passenger',
+                    wilayaCode: profile.wilayaCode.trim() || undefined,
+                    hasCar: profile.hasCar,
+                    hasLicenseTwoYears: profile.hasLicenseTwoYears,
+                });
+                
+                const { user: dbUser, accessToken, refreshToken } = response.data.data;
+                login(dbUser, accessToken, refreshToken);
+            } else {
+                // Profile Update for heavily an existing user
+                const { data } = await userApi.updateProfile({
+                    firstName: profile.firstName.trim(),
+                    lastName: profile.lastName.trim(),
+                    gender: profile.gender || undefined,
+                    role: selectedRole || 'passenger',
+                    wilayaCode: profile.wilayaCode.trim() || undefined,
+                    hasCar: profile.hasCar,
+                    hasLicenseTwoYears: profile.hasLicenseTwoYears,
+                });
+                updateUser(data.data.user);
+            }
         } catch (e: any) {
             Alert.alert('Erreur', e.message || 'Une erreur est survenue');
         } finally {

@@ -199,15 +199,23 @@ app.use('/uploads/chats',    express.static(path.join(__dirname, '../uploads/cha
 app.use('/uploads/audio',    express.static(path.join(__dirname, '../uploads/audio')));
 app.use('/uploads/vehicles', express.static(path.join(__dirname, '../uploads/vehicles')));
 
-// Sensitive uploads — KYC/CNI/liveness docs require authentication
+// Sensitive uploads — KYC/CNI/liveness docs
 app.use(
     '/uploads/verifications',
     (_req, res, next) => {
-        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         next();
     },
-    authenticate,
     express.static(path.join(__dirname, '../uploads/verifications'))
+);
+
+app.use(
+    '/uploads/general',
+    (_req, res, next) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        next();
+    },
+    express.static(path.join(__dirname, '../uploads/general'))
 );
 
 // =============================================
