@@ -324,6 +324,67 @@ const HomeScreen = () => {
           </BlurBox>
         </View>
 
+        {/* ═══ DEMANDES DE TRAJET ═══ */}
+        <View style={{ paddingHorizontal: spacing.sp5, marginTop: spacing.sp5 }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sp3 }}>
+            <TouchableOpacity
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); navigation.navigate('CreateTripRequest'); }}
+              activeOpacity={0.8}
+              style={{
+                flex: 1,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : colors.surface,
+                borderRadius: 16,
+                padding: spacing.sp4,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(46,139,74,0.15)' : colors.border + '60',
+                ...Platform.select({
+                  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8 },
+                  android: { elevation: 3 },
+                }),
+              }}
+            >
+              <View style={{
+                width: 44, height: 44, borderRadius: 22,
+                backgroundColor: colors.primary + '15',
+                alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sp2,
+              }}>
+                <BellRing size={20} color={colors.primary} />
+              </View>
+              <Typography variant="bodyBold" style={{ color: colors.textPrimary, fontSize: 13 }}>Créer demande</Typography>
+              <Typography variant="caption" style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>Alerter les conducteurs</Typography>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); navigation.navigate('MyTripRequests'); }}
+              activeOpacity={0.8}
+              style={{
+                flex: 1,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : colors.surface,
+                borderRadius: 16,
+                padding: spacing.sp4,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(46,139,74,0.15)' : colors.border + '60',
+                ...Platform.select({
+                  ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8 },
+                  android: { elevation: 3 },
+                }),
+              }}
+            >
+              <View style={{
+                width: 44, height: 44, borderRadius: 22,
+                backgroundColor: colors.primary + '15',
+                alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sp2,
+              }}>
+                <MapPin size={20} color={colors.primary} />
+              </View>
+              <Typography variant="bodyBold" style={{ color: colors.textPrimary, fontSize: 13 }}>Mes demandes</Typography>
+              <Typography variant="caption" style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>Suivre le statut</Typography>
+            </TouchableOpacity>
+          </View>
+        </View>
+
         {/* ═══ DÉPARTS IMMINENTS ═══ */}
         <View style={styles.tripsSection}>
           <View style={styles.sectionHeader}>

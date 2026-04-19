@@ -536,6 +536,16 @@ class VerificationController {
             } catch (aiError) {
                 fs.unlink(framePath, () => { });
                 console.error('AI Service Error (Detect):', aiError.message);
+                
+                // MOCK FOR DEVELOPMENT
+                if (process.env.NODE_ENV !== 'production' || process.env.MOCK_AI === 'true') {
+                    return ResponseUtil.success(res, {
+                        face_detected: true,
+                        faces_count: 1,
+                        box: [100, 100, 200, 200]
+                    }, 'Face detection result (MOCK)');
+                }
+
                 return ResponseUtil.error(res, 'Face analysis service unreachable', 503);
             }
         } catch (error) {

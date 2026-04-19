@@ -606,9 +606,9 @@ const ChatDetailScreen = () => {
             const formData = new FormData();
             const filename = `voice-${Date.now()}.m4a`;
             formData.append('chat_media', {
-                uri: Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
+                uri: Platform.OS === 'ios' ? uri.replace('file://', '') : (uri.startsWith('file://') ? uri : `file://${uri}`),
                 name: filename,
-                type: 'audio/m4a',
+                type: 'audio/mp4',
             } as any);
 
             const { data } = await chatApi.uploadMedia(formData);

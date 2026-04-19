@@ -102,12 +102,20 @@ const TripDetailsScreen = () => {
         },
     });
 
+    // --- Safe Coordinates Parser ---
+    const sfLng = parseFloat(trip?.from?.longitude);
+    const sfLat = parseFloat(trip?.from?.latitude);
+    const stLng = parseFloat(trip?.to?.longitude);
+    const stLat = parseFloat(trip?.to?.latitude);
+    const hasFrom = !isNaN(sfLng) && !isNaN(sfLat);
+    const hasTo = !isNaN(stLng) && !isNaN(stLat);
+
     // --- Geolocation & Route Handling ---
     useEffect(() => {
         if (!trip || !isMapboxAvailable()) return;
 
-        const fromCoords = trip.from?.longitude && trip.from?.latitude ? [trip.from.longitude, trip.from.latitude] : null;
-        const toCoords = trip.to?.longitude && trip.to?.latitude ? [trip.to.longitude, trip.to.latitude] : null;
+        const fromCoords = hasFrom ? [sfLng, sfLat] : null;
+        const toCoords = hasTo ? [stLng, stLat] : null;
 
         if (fromCoords && toCoords) {
             // 1. Fit Camera
@@ -135,7 +143,7 @@ const TripDetailsScreen = () => {
             };
             fetchRoute();
         }
-    }, [trip]);
+    }, [trip, hasFrom, hasTo, sfLng, sfLat, stLng, stLat]);
 
     const getAvailableSeats = (t: any) => {
         if (!t) return 0;
@@ -213,8 +221,8 @@ const TripDetailsScreen = () => {
                         )}
 
                         {/* From Marker */}
-                        {trip.from?.longitude && trip.from?.latitude && (
-                            <Mapbox.PointAnnotation id="departure" coordinate={[trip.from.longitude, trip.from.latitude]}>
+                        {hasFrom && (
+                            <Mapbox.PointAnnotation id="departure" coordinate={[sfLng, sfLat]}>
                                 <View style={styles.mapMarkerContainer}>
                                     <View style={[styles.markerLabel, { backgroundColor: colors.surface }]}>
                                         <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '800' }}>{trip.from?.city}</Typography>
@@ -226,8 +234,8 @@ const TripDetailsScreen = () => {
 
 
                         {/* Destination Marker */}
-                        {trip.to?.longitude && trip.to?.latitude && (
-                            <Mapbox.PointAnnotation id="arrival" coordinate={[trip.to.longitude, trip.to.latitude]}>
+                        {hasTo && (
+                            <Mapbox.PointAnnotation id="arrival" coordinate={[stLng, stLat]}>
                                 <View style={styles.mapMarkerContainer}>
                                     <View style={[styles.markerLabelDest, { backgroundColor: colors.textPrimary }]}>
                                         <Typography variant="micro" style={{ fontWeight: '800', color: 'white' }}>{trip.to?.city}</Typography>
@@ -239,9 +247,11 @@ const TripDetailsScreen = () => {
 
 
                         {/* Waypoint Markers */}
-                        {displayWaypoints.map((wp: any) => (
-                            wp.longitude && wp.latitude ? (
-                                <Mapbox.PointAnnotation key={`wp-${wp.id}`} id={`wp-${wp.id}`} coordinate={[wp.longitude, wp.latitude]}>
+                        {displayWaypoints.map((wp: any) => {
+                            const wpLng = parseFloat(wp.longitude);
+                            const wpLat = parseFloat(wp.latitude);
+                            return !isNaN(wpLng) && !isNaN(wpLat) ? (
+                                <Mapbox.PointAnnotation key={`wp-${wp.id}`} id={`wp-${wp.id}`} coordinate={[wpLng, wpLat]}>
                                     <View style={styles.mapMarkerContainer}>
                                         <View style={[styles.markerLabel, { borderColor: colors.warning, borderWidth: 1 }]} >
                                             <Typography variant="micro" style={{ fontWeight: '800', color: colors.warning }}>{wp.cityName}</Typography>
@@ -249,25 +259,25 @@ const TripDetailsScreen = () => {
                                         <View style={[styles.markerDot, { borderColor: colors.warning }]} />
                                     </View>
                                 </Mapbox.PointAnnotation>
-                            ) : null
-                        ))}
+                            ) : null;
+                        })}
                     </Mapbox.MapView>
                 ) : (
                     <MapView
                         style={StyleSheet.absoluteFill}
                         initialRegion={
-                            trip.from?.latitude && trip.to?.latitude
+                            hasFrom && hasTo
                                 ? {
-                                      latitude: (trip.from.latitude + trip.to.latitude) / 2,
-                                      longitude: (trip.from.longitude + trip.to.longitude) / 2,
-                                      latitudeDelta: Math.max(Math.abs(trip.from.latitude - trip.to.latitude) * 1.5, 0.1),
-                                      longitudeDelta: Math.max(Math.abs(trip.from.longitude - trip.to.longitude) * 1.5, 0.1),
+                                      latitude: (sfLat + stLat) / 2,
+                                      longitude: (sfLng + stLng) / 2,
+                                      latitudeDelta: Math.max(Math.abs(sfLat - stLat) * 1.5, 0.1),
+                                      longitudeDelta: Math.max(Math.abs(sfLng - stLng) * 1.5, 0.1),
                                   }
                                 : undefined
                         }
                     >
-                        {trip.from?.longitude && trip.from?.latitude && (
-                            <MapsMarker coordinate={{ latitude: trip.from.latitude, longitude: trip.from.longitude }}>
+                        {hasFrom && (
+                            <MapsMarker coordinate={{ latitude: sfLat, longitude: sfLng }}>
                                 <View style={styles.mapMarkerContainer}>
                                     <View style={[styles.markerLabel, { backgroundColor: colors.surface }]}>
                                         <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '800' }}>{trip.from?.city}</Typography>
@@ -277,8 +287,8 @@ const TripDetailsScreen = () => {
                             </MapsMarker>
                         )}
 
-                        {trip.to?.longitude && trip.to?.latitude && (
-                            <MapsMarker coordinate={{ latitude: trip.to.latitude, longitude: trip.to.longitude }}>
+                        {hasTo && (
+                            <MapsMarker coordinate={{ latitude: stLat, longitude: stLng }}>
                                 <View style={styles.mapMarkerContainer}>
                                     <View style={[styles.markerLabelDest, { backgroundColor: colors.textPrimary }]}>
                                         <Typography variant="micro" style={{ fontWeight: '800', color: 'white' }}>{trip.to?.city}</Typography>
@@ -288,11 +298,11 @@ const TripDetailsScreen = () => {
                             </MapsMarker>
                         )}
 
-                        {trip.from?.latitude && trip.to?.latitude && (
+                        {hasFrom && hasTo && (
                             <MapsPolyline 
                                 coordinates={[
-                                    { latitude: trip.from.latitude, longitude: trip.from.longitude },
-                                    { latitude: trip.to.latitude, longitude: trip.to.longitude }
+                                    { latitude: sfLat, longitude: sfLng },
+                                    { latitude: stLat, longitude: stLng }
                                 ]} 
                                 strokeColor={colors.primary} 
                                 strokeWidth={4} 

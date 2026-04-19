@@ -12,7 +12,7 @@ const TRIP_CREATE_FIELDS = [
     'departureDate', 'departureTime', 'estimatedArrival', 'distanceKm', 'durationMinutes',
     'availableSeats', 'pricePerSeat', 'totalPrice', 'pricingStrategy', 'vehicleId',
     'luggageAllowed', 'maxLuggageSize', 'smokingAllowed', 'petsAllowed', 'instantBooking',
-    'description', 'waypoints' // ADDED waypoints field
+    'description', 'waypoints', 'tripRequestId'
 ];
 
 const TRIP_UPDATE_FIELDS = [
@@ -232,7 +232,7 @@ class TripsController {
     create = async (req, res) => {
         try {
             const safeData = pickAllowedFields(req.body, TRIP_CREATE_FIELDS);
-            const { waypoints, ...tripBaseData } = safeData;
+            const { waypoints, tripRequestId, ...tripBaseData } = safeData;
 
             const tripData = {
                 ...tripBaseData,
@@ -263,8 +263,38 @@ class TripsController {
                     trip.waypoints = wpInserts; // attach for response
                 }
 
+                if (tripRequestId) {
+                    await trx('trip_requests')
+                        .where({ id: tripRequestId })
+                        .update({ 
+                            status: 'trip_proposed', 
+                            proposed_trip_id: trip.id, 
+                            proposed_by_driver_id: req.user.userId,
+                            updated_at: new Date()
+                        });
+                }
+
                 return trip;
             });
+
+            if (tripRequestId) {
+                const request = await this.db('trip_requests').where({ id: tripRequestId }).first();
+                if (request) {
+                    const NotificationService = require('../services/notification.service');
+                    await NotificationService.dispatch(this.db, {
+                        userId: request.passenger_id,
+                        type: 'trip_request_proposed',
+                        title: 'Trajet proposé pour votre demande !',
+                        message: `Un conducteur a proposé un trajet pour votre demande vers ${tripBaseData.toCity}.`,
+                        data: { tripId: result.id, requestId: tripRequestId }
+                    });
+                    
+                    const { emit } = require('../services/matching.service');
+                    if (typeof emit === 'function') {
+                        emit(request.passenger_id, 'trip_request:updated', { requestId: tripRequestId, status: 'trip_proposed', tripId: result.id });
+                    }
+                }
+            }
 
             ResponseUtil.created(res, result, 'Trip created successfully');
         } catch (error) {

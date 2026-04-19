@@ -92,6 +92,7 @@ const NotificationsController = require('./controllers/notifications.controller'
 // ---------------------------------------------
 const authRoutes = require('./routes/auth.routes');
 const tripsRoutes = require('./routes/trips.routes');
+const tripRequestsRoutes = require('./routes/trip-requests.routes');
 const bookingsRoutes = require('./routes/bookings.routes');
 const vehiclesRoutes = require('./routes/vehicles.routes');
 const reviewsRoutes = require('./routes/reviews.routes');
@@ -175,7 +176,7 @@ app.use(morgan(isProduction ? 'combined' : 'dev'));
 // General API limiter (applies to ALL /api routes, no exceptions)
 const limiter = rateLimit({
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
-    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
+    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 1500, // increased for frontend polling
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: 'Too many requests, please try again later.' },
@@ -185,7 +186,7 @@ app.use('/api/', limiter);
 // Stricter limiter for write-heavy endpoints
 const writeLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 30,
+    max: 150, // Increased to support chat polling
     standardHeaders: true,
     legacyHeaders: false,
     message: { success: false, message: 'Too many requests, please slow down.' },
@@ -309,6 +310,7 @@ app.get('/health', (req, res) => res.json({ status: 'ok' }));
 // Mount routes
 app.use(`${apiPrefix}/auth`, authRoutes(authController));
 app.use(`${apiPrefix}/trips`, tripsRoutes(tripsController, db));
+app.use(`${apiPrefix}/trip-requests`, tripRequestsRoutes(db));
 app.use(`${apiPrefix}/bookings`, bookingsRoutes(bookingsController, db));
 app.use(`${apiPrefix}/vehicles`, vehiclesRoutes(vehiclesController, { upload }));
 app.use(`${apiPrefix}/vehicles`, vehicleMediaRoutes(vehicleMediaController, { upload }));

@@ -21,7 +21,7 @@ import {
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     ArrowLeft, ArrowRight, MapPin, Car, Users, Check,
@@ -266,6 +266,7 @@ function SuccessOverlay({ visible, colors }: { visible: boolean; colors: any }) 
 const PublishTripScreen = () => {
     const { colors, isDark } = useTheme();
     const navigation = useNavigation<any>();
+    const route = useRoute<any>();
     const queryClient = useQueryClient();
     const insets = useSafeAreaInsets();
 
@@ -291,21 +292,25 @@ const PublishTripScreen = () => {
     //  FORM STATE (unchanged from original)
     // ══════════════════════════════════════════════════════════════════════════
 
-    const [formData, setFormData] = useState({
-        from: null as any,
-        to: null as any,
-        date: new Date(),
-        time: new Date(),
-        seats: 4,
-        price: '',
-        vehicleId: null as string | null,
-        smoking: false,
-        pets: false,
-        luggage: true,
-        music: true,
-        chatty: true,
-        negotiable: false,
-        driverTip: 0,
+    const [formData, setFormData] = useState(() => {
+        const pf = route.params?.prefill;
+        return {
+            from: pf ? { name: WILAYAS.find(w => parseInt(w.code) === pf.from_wilaya_code)?.name || `Wilaya ${pf.from_wilaya_code}`, wilayaCode: String(pf.from_wilaya_code).padStart(2, '0') } : null as any,
+            to: pf ? { name: WILAYAS.find(w => parseInt(w.code) === pf.to_wilaya_code)?.name || `Wilaya ${pf.to_wilaya_code}`, wilayaCode: String(pf.to_wilaya_code).padStart(2, '0') } : null as any,
+            date: pf ? new Date(pf.date) : new Date(),
+            time: new Date(),
+            seats: pf ? pf.seats : 4,
+            price: '',
+            vehicleId: null as string | null,
+            smoking: false,
+            pets: false,
+            luggage: true,
+            music: true,
+            chatty: true,
+            negotiable: false,
+            driverTip: 0,
+            tripRequestId: pf ? pf.id : null,
+        }
     });
 
     const [routeGeometry, setRouteGeometry] = useState<any>(null);
@@ -371,6 +376,37 @@ const PublishTripScreen = () => {
         queryKey: ['driver-vehicles'],
         queryFn: async () => { const res = await vehiclesApi.getMyVehicles(); return res.data; },
     });
+
+    // ── Enrich prefilled from/to with coordinates from wilayas API ───────
+    useEffect(() => {
+        if (!wilayasData || !route.params?.prefill) return;
+        const pf = route.params.prefill;
+        const fromW = wilayasData.find((w: any) => Number(w.code) === pf.from_wilaya_code);
+        const toW = wilayasData.find((w: any) => Number(w.code) === pf.to_wilaya_code);
+        if (fromW && toW && fromW.latitude && toW.latitude) {
+            setFormData(prev => ({
+                ...prev,
+                from: {
+                    ...prev.from,
+                    name: fromW.name_fr || fromW.name || prev.from?.name,
+                    wilayaCode: String(fromW.code).padStart(2, '0'),
+                    latitude: Number(fromW.latitude),
+                    longitude: Number(fromW.longitude),
+                    lat: Number(fromW.latitude),
+                    lng: Number(fromW.longitude),
+                },
+                to: {
+                    ...prev.to,
+                    name: toW.name_fr || toW.name || prev.to?.name,
+                    wilayaCode: String(toW.code).padStart(2, '0'),
+                    latitude: Number(toW.latitude),
+                    longitude: Number(toW.longitude),
+                    lat: Number(toW.latitude),
+                    lng: Number(toW.longitude),
+                },
+            }));
+        }
+    }, [wilayasData]);
 
     const vehicles = Array.isArray(vehiclesResponse?.data)
         ? vehiclesResponse.data
@@ -635,6 +671,7 @@ const PublishTripScreen = () => {
             distanceKm: routeInfo ? Math.max(1, Math.round(routeInfo.distanceM / 1000)) : undefined,
             durationMinutes: routeInfo ? Math.max(1, Math.round(routeInfo.durationS / 60)) : undefined,
             estimatedArrival: arrivalTime ? format(arrivalTime, 'yyyy-MM-dd HH:mm:ss') : undefined,
+            tripRequestId: (formData as any).tripRequestId || undefined,
         };
         const fLat = Number(formData.from?.latitude); const fLng = Number(formData.from?.longitude);
         const tLat = Number(formData.to?.latitude); const tLng = Number(formData.to?.longitude);
@@ -727,6 +764,12 @@ const PublishTripScreen = () => {
             </View>
 
             {/* ── Location Card ────────────────────────────────────── */}
+            {(formData as any).tripRequestId && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.success + '20', padding: 12, borderRadius: 12, marginBottom: 12 }}>
+                    <ShieldCheck size={18} color={colors.success} style={{ marginRight: 8 }} />
+                    <Typography variant="bodyBold" color={colors.success}>Pré-rempli depuis la demande de trajet</Typography>
+                </View>
+            )}
             <View style={[gs.locCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                 {/* Departure */}
                 <TouchableOpacity style={gs.locRow} onPress={() => openBottomSheet('from')} activeOpacity={0.7}>

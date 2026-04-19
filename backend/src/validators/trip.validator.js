@@ -38,6 +38,7 @@ const createTripSchema = z.object({
         estimatedArrival: z.string().optional(),
         stopDurationMinutes: z.number().int().nonnegative().optional()
     })).optional(),
+    tripRequestId: z.string().uuid().optional(),
 });
 
 const updateTripSchema = z.object({

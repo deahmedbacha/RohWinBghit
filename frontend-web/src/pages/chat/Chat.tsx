@@ -51,6 +51,15 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const [isMobileListVisible, setIsMobileListVisible] = useState(!targetUserId);
 
+    // Media states
+    const [isRecording, setIsRecording] = useState(false);
+    const [recordingTime, setRecordingTime] = useState(0);
+    const [isUploading, setIsUploading] = useState(false);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const audioChunksRef = useRef<BlobPart[]>([]);
+    const timerRef = useRef<any>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
     const isDriver = user?.role === 'driver';
 
     // Fetch all user chats
@@ -94,7 +103,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
         queryFn: async () => {
             if (!activeChat?.id) return [];
             const response = await chatApi.getMessages(activeChat.id);
-            return response.data.data;
+            return response.data.data.messages || [];
         },
         enabled: !!activeChat?.id,
         refetchInterval: 3000
@@ -126,6 +135,96 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
         setIsMobileListVisible(false);
         const basePath = isDriver ? '/driver/messages' : '/passenger/messages';
         navigate(`${basePath}/${chat.otherUser?.id}`);
+    };
+
+    // Media Handling Functions
+    const startRecording = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mediaRecorder = new MediaRecorder(stream);
+            mediaRecorderRef.current = mediaRecorder;
+            audioChunksRef.current = [];
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) audioChunksRef.current.push(e.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                stream.getTracks().forEach(track => track.stop());
+                
+                if (audioChunksRef.current.length > 0 && audioBlob.size > 0 && activeChat) {
+                    await uploadAndSendMedia(audioBlob, `audio-${Date.now()}.webm`);
+                }
+                cleanupRecordingSession();
+            };
+
+            mediaRecorder.start();
+            setIsRecording(true);
+            setRecordingTime(0);
+            timerRef.current = setInterval(() => setRecordingTime(prev => prev + 1), 1000);
+        } catch (error) {
+            console.error('Error accessing microphone', error);
+            toast.error('Accès au microphone refusé ou impossible.');
+        }
+    };
+
+    const stopRecording = () => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+            mediaRecorderRef.current.stop();
+        }
+    };
+
+    const cancelRecording = () => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+            audioChunksRef.current = []; // Clear to avoid uploading
+            mediaRecorderRef.current.stop(); // This triggers onstop, which checks if chunks is empty.
+        }
+        cleanupRecordingSession();
+    };
+
+    const cleanupRecordingSession = () => {
+        setIsRecording(false);
+        setRecordingTime(0);
+        if (timerRef.current) clearInterval(timerRef.current);
+    }
+
+    const formatTime = (seconds: number) => {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m}:${s.toString().padStart(2, '0')}`;
+    };
+
+    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file || !activeChat) return;
+
+        await uploadAndSendMedia(file, file.name);
+        e.target.value = ''; // Reset input
+    };
+
+    const uploadAndSendMedia = async (blob: Blob, filename: string) => {
+        if (!activeChat) return;
+        setIsUploading(true);
+        try {
+            const formData = new FormData();
+            formData.append('chat_media', blob, filename);
+            const { data } = await chatApi.uploadMedia(formData);
+            const url = data.data?.url || data.url;
+
+            const isAudio = blob.type.startsWith('audio');
+            const typeVar = isAudio ? 'audio' : 'image';
+            const metadata = isAudio ? { duration: recordingTime } : undefined;
+
+            await chatApi.sendMessage(activeChat.id, url, typeVar, metadata);
+            queryClient.invalidateQueries({ queryKey: ['messages', activeChat.id] });
+            queryClient.invalidateQueries({ queryKey: ['chats'] });
+        } catch (error) {
+            console.error('Media upload failed', error);
+            toast.error("L'envoi du média a échoué.");
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     const messageGroups = messages ? groupMessagesByDate(messages) : [];
@@ -233,10 +332,18 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                                 </div>
                                                 <p className={`text-xs truncate ${hasUnread ? 'font-bold text-slate-800 dark:text-slate-200' : 'font-medium text-slate-400 dark:text-slate-500'}`}>
                                                     {chat.lastMessage ? (
-                                                        <>
+                                                        <div className="flex items-center gap-1">
                                                             {chat.lastMessage.senderId === user?.id && <span className="text-slate-400 dark:text-slate-500">Vous: </span>}
-                                                            {chat.lastMessage.content}
-                                                        </>
+                                                            {chat.lastMessage.type === 'audio' ? (
+                                                                <span className="flex items-center gap-1 text-slate-400 dark:text-slate-500 italic"><span className="material-symbols-outlined text-[12px]">mic</span> Audio</span>
+                                                            ) : chat.lastMessage.type === 'image' ? (
+                                                                <span className="flex items-center gap-1 text-slate-400 dark:text-slate-500 italic"><span className="material-symbols-outlined text-[12px]">image</span> Image</span>
+                                                            ) : chat.lastMessage.type === 'location' ? (
+                                                                <span className="flex items-center gap-1 text-slate-400 dark:text-slate-500 italic"><span className="material-symbols-outlined text-[12px]">location_on</span> Position</span>
+                                                            ) : (
+                                                                <span>{chat.lastMessage.content}</span>
+                                                            )}
+                                                        </div>
                                                     ) : <span className="italic text-slate-400 dark:text-slate-500">Nouvelle conversation</span>}
                                                 </p>
                                             </div>
@@ -360,7 +467,28 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                                                         ? 'bg-brand-green text-white rounded-br-md'
                                                                         : 'bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 rounded-bl-md border border-slate-100 dark:border-slate-700/50'
                                                                         }`}>
-                                                                        <p className="text-[13px] md:text-sm font-medium leading-relaxed">{msg.content}</p>
+                                                                        
+                                                                        {msg.type === 'audio' ? (
+                                                                            <div className="flex flex-col gap-2 min-w-[200px]">
+                                                                                <div className="flex items-center gap-2">
+                                                                                    <span className="material-symbols-outlined text-lg">mic</span>
+                                                                                    {msg.metadata?.duration && <span className="text-xs font-bold">{formatTime(msg.metadata.duration)}</span>}
+                                                                                </div>
+                                                                                <audio controls src={resolveMediaUrl(msg.content)} className="w-[200px] h-8 rounded-full [&::-webkit-media-controls-panel]:bg-white/20" />
+                                                                            </div>
+                                                                        ) : msg.type === 'image' ? (
+                                                                            <a href={resolveMediaUrl(msg.content)} target="_blank" rel="noopener noreferrer" className="block max-w-sm rounded overflow-hidden mt-1 cursor-pointer">
+                                                                                <img src={resolveMediaUrl(msg.content)} alt="Attachment" className="max-w-[240px] max-h-[300px] object-cover rounded-xl" />
+                                                                            </a>
+                                                                        ) : msg.type === 'location' ? (
+                                                                            <div className="flex items-center gap-2 bg-black/10 dark:bg-black/30 p-2 rounded-xl text-sm font-medium">
+                                                                                <span className="material-symbols-outlined shrink-0 text-xl text-red-500">location_on</span>
+                                                                                <a href={`https://www.google.com/maps/search/?api=1&query=${msg.content}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">Position partagée</a>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <p className="text-[13px] md:text-sm font-medium leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
+                                                                        )}
+
                                                                         <div className={`flex items-center gap-1.5 mt-1.5 ${isMe ? 'justify-end' : 'justify-start'}`}>
                                                                             <span className={`text-[9px] font-bold tracking-wider ${isMe ? 'text-white/60' : 'text-slate-400 dark:text-slate-500'}`}>
                                                                                 {format(new Date(msg.created_at), 'HH:mm')}
@@ -383,35 +511,84 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
 
                                 {/* ── Input Area ───────────────────────── */}
                                 <div className="relative z-20 p-4 border-t border-slate-100 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
+                                    {isUploading && (
+                                        <div className="absolute inset-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-md z-30 flex items-center justify-center gap-2">
+                                            <div className="w-4 h-4 border-2 border-brand-green border-t-transparent rounded-full animate-spin"></div>
+                                            <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Envoi du média en cours...</span>
+                                        </div>
+                                    )}
+
                                     <form onSubmit={handleSendMessage} className="flex items-center gap-3">
+                                        {/* Hidden File Input */}
+                                        <input 
+                                            type="file" 
+                                            ref={fileInputRef} 
+                                            className="hidden" 
+                                            accept="image/*" 
+                                            onChange={handleFileSelect} 
+                                        />
 
                                         {/* Attachment */}
-                                        <button type="button" className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 dark:text-slate-500 transition-colors border border-slate-100 dark:border-slate-700">
+                                        <button 
+                                            type="button" 
+                                            onClick={() => fileInputRef.current?.click()}
+                                            disabled={isRecording || isUploading}
+                                            className="w-10 h-10 shrink-0 flex items-center justify-center rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 dark:text-slate-500 transition-colors border border-slate-100 dark:border-slate-700 disabled:opacity-50"
+                                        >
                                             <span className="material-symbols-outlined text-lg">attach_file</span>
                                         </button>
 
-                                        {/* Input */}
-                                        <div className="flex-1 relative">
-                                            <input
-                                                type="text"
-                                                value={messageInput}
-                                                onChange={(e) => setMessageInput(e.target.value)}
-                                                placeholder="Écrivez votre message..."
-                                                className="w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50 focus:border-brand-green/40 focus:ring-4 focus:ring-brand-green/10 rounded-2xl pl-5 pr-12 py-3.5 outline-none transition-all text-sm font-medium text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
-                                            />
-                                            <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1">
-                                                <span className="material-symbols-outlined text-lg">sentiment_satisfied</span>
-                                            </button>
-                                        </div>
+                                        {/* Input or Voice Recording Progress */}
+                                        {!isRecording ? (
+                                            <div className="flex-1 relative">
+                                                <input
+                                                    type="text"
+                                                    value={messageInput}
+                                                    onChange={(e) => setMessageInput(e.target.value)}
+                                                    placeholder="Écrivez votre message..."
+                                                    className="w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/50 focus:border-brand-green/40 focus:ring-4 focus:ring-brand-green/10 rounded-2xl pl-5 pr-12 py-3.5 outline-none transition-all text-sm font-medium text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="flex-1 flex items-center justify-between bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 rounded-2xl pl-5 pr-3 py-2 animate-pulse">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="w-2.5 h-2.5 bg-red-500 rounded-full animate-bounce"></span>
+                                                    <span className="text-red-500 font-bold text-sm">{formatTime(recordingTime)}</span>
+                                                    <span className="text-red-500/80 text-xs font-medium ml-2">Enregistrement audio...</span>
+                                                </div>
+                                                <button type="button" onClick={cancelRecording} className="w-8 h-8 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center hover:bg-red-100 transition-colors">
+                                                    <span className="material-symbols-outlined text-red-500 text-sm">close</span>
+                                                </button>
+                                            </div>
+                                        )}
 
-                                        {/* Send */}
-                                        <button
-                                            type="submit"
-                                            disabled={!messageInput.trim() || sendMessageMutation.isPending}
-                                            className="w-11 h-11 shrink-0 rounded-xl bg-brand-green text-white flex items-center justify-center hover:bg-brand-dark transition-all shadow-lg shadow-brand-green/20 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none active:scale-95"
-                                        >
-                                            <span className="material-symbols-outlined text-lg">send</span>
-                                        </button>
+                                        {/* Send Button or Voice Button */}
+                                        {messageInput.trim() ? (
+                                            <button
+                                                type="submit"
+                                                disabled={isUploading || sendMessageMutation.isPending}
+                                                className="w-11 h-11 shrink-0 rounded-xl bg-brand-green text-white flex items-center justify-center hover:bg-brand-dark transition-all shadow-lg shadow-brand-green/20 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none active:scale-95"
+                                            >
+                                                <span className="material-symbols-outlined text-lg">send</span>
+                                            </button>
+                                        ) : !isRecording ? (
+                                            <button
+                                                type="button"
+                                                onClick={startRecording}
+                                                disabled={isUploading || !!messageInput.trim()}
+                                                className="w-11 h-11 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 text-brand-green flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700 active:scale-95"
+                                            >
+                                                <span className="material-symbols-outlined text-lg">mic</span>
+                                            </button>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={stopRecording}
+                                                className="w-11 h-11 shrink-0 rounded-xl bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-all shadow-lg shadow-red-500/30 active:scale-95"
+                                            >
+                                                <span className="material-symbols-outlined text-lg">stop</span>
+                                            </button>
+                                        )}
                                     </form>
                                 </div>
                             </>

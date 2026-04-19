@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import {
     View,
     StyleSheet,
@@ -7,19 +7,27 @@ import {
     Alert,
     Platform,
     StatusBar,
+    Modal,
+    TextInput,
+    KeyboardAvoidingView,
+    FlatList
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
     MapPin,
     Navigation,
-    Calendar,
+    Calendar as CalendarIcon,
     Users,
-    Megaphone,
-    CheckCircle,
     ChevronLeft,
+    CheckCircle,
+    Clock,
+    AlignLeft,
+    Search,
+    X,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 import { 
     Typography, 
@@ -27,89 +35,98 @@ import {
     Card, 
 } from '../../components/index';
 import http from '../../services/http';
+import { tripsApi } from '../../services/trips.service';
 import { spacing, shadows } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
+import { WILAYAS } from '../../constants/wilayas';
 
 interface Wilaya {
-    code: number;
+    code: string;
     name: string;
     name_ar?: string;
-}
-
-interface RouteParams {
-    initialFrom?: Wilaya;
-    initialTo?: Wilaya;
-    initialDate?: string;
-    initialSeats?: number;
 }
 
 const CreateTripRequestScreen = () => {
     const nav = useNavigation<any>();
     const route = useRoute();
     const insets = useSafeAreaInsets();
-    const params = (route.params as RouteParams) ?? {};
-
     const { colors: C, isDark } = useTheme();
+
+    const params: any = route.params || {};
 
     const [loading, setLoading] = useState(false);
     const [success, setSuccess] = useState(false);
 
-    const from = params.initialFrom;
-    const to = params.initialTo;
-    const date = params.initialDate ?? new Date().toISOString().split('T')[0];
-    const seats = params.initialSeats ?? 1;
+    const [fromWilaya, setFromWilaya] = useState<Wilaya | null>(params.initialFrom || null);
+    const [toWilaya, setToWilaya] = useState<Wilaya | null>(params.initialTo || null);
+    
+    // Default date is tomorrow
+    const [date, setDate] = useState<Date>(params.initialDate ? new Date(params.initialDate) : new Date(Date.now() + 86400000));
+    const [showDatePicker, setShowDatePicker] = useState(false);
+    
+    const [timePreference, setTimePreference] = useState<'Matin' | 'Après-midi' | 'Soir'>('Matin');
+    const [seats, setSeats] = useState<number>(params.initialSeats || 1);
+    const [note, setNote] = useState<string>('');
 
-    const formattedDate = new Date(date).toLocaleDateString('fr-DZ', {
+    // Picker state
+    const [pickerVisible, setPickerVisible] = useState(false);
+    const [pickerType, setPickerType] = useState<'from' | 'to'>('from');
+    const [pickerSearch, setPickerSearch] = useState('');
+
+    const formattedDate = date.toLocaleDateString('fr-DZ', {
         weekday: 'long', day: 'numeric', month: 'long',
     });
 
-    const handleSubmit = useCallback(async () => {
-        if (!from || !to) {
-            Alert.alert('Informations manquantes', 'Départ et destination sont requis.');
+    const filteredWilayas = useMemo(() => {
+        return WILAYAS.filter(w => 
+            w.name.toLowerCase().includes(pickerSearch.toLowerCase()) || 
+            w.code.includes(pickerSearch) || 
+            (w.name_ar && w.name_ar.includes(pickerSearch))
+        );
+    }, [pickerSearch]);
+
+    const openWilayaPicker = (type: 'from' | 'to') => {
+        setPickerType(type);
+        setPickerSearch('');
+        setPickerVisible(true);
+    };
+
+    const selectWilaya = (wilaya: Wilaya) => {
+        if (pickerType === 'from') setFromWilaya(wilaya);
+        else setToWilaya(wilaya);
+        setPickerVisible(false);
+    };
+
+    const handleSubmit = async () => {
+        if (!fromWilaya || !toWilaya) {
+            Alert.alert('Informations manquantes', 'Veuillez sélectionner la wilaya de départ et d\'arrivée.');
+            return;
+        }
+
+        if (fromWilaya.code === toWilaya.code) {
+            Alert.alert('Erreur', 'Le départ et l\'arrivée doivent être différents.');
             return;
         }
 
         setLoading(true);
         try {
-            await http.post('/trips/request', {
-                fromWilayaCode: from.code,
-                toWilayaCode: to.code,
-                date,
+            await tripsApi.createTripRequest({
+                fromWilayaCode: parseInt(fromWilaya.code, 10),
+                toWilayaCode: parseInt(toWilaya.code, 10),
+                date: date.toISOString().split('T')[0],
+                timePreference,
                 seats,
+                note: note.trim() || undefined,
             });
             setSuccess(true);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } catch (err: any) {
-            const msg = err?.response?.data?.message ?? 'Une erreur est survenue. Réessayez.';
+            const msg = err?.response?.data?.message ?? 'Une erreur est survenue lors de la création de la demande.';
             Alert.alert('Erreur', msg);
         } finally {
             setLoading(false);
         }
-    }, [from, to, date, seats]);
-
-    const RouteRow = ({ fromName, toName }: { fromName: string; toName: string }) => (
-        <View style={styles.routeRow}>
-            <View style={styles.routePoint}>
-                <MapPin size={16} color={C.primary} />
-                <Typography variant="bodyBold" numberOfLines={1} style={{ marginLeft: 6, flex: 1, color: C.textPrimary }}>{fromName}</Typography>
-            </View>
-            <View style={{ transform: [{ rotate: '180deg' }], marginHorizontal: spacing.xs }}>
-                <ChevronLeft size={16} color={C.textMuted} />
-            </View>
-            <View style={styles.routePoint}>
-                <Navigation size={16} color={C.primary} />
-                <Typography variant="bodyBold" numberOfLines={1} style={{ marginLeft: 6, flex: 1, color: C.textPrimary }}>{toName}</Typography>
-            </View>
-        </View>
-    );
-
-    const InfoRow = ({ icon, label, value }: { icon?: React.ReactNode; label: string; value: string }) => (
-        <View style={styles.infoRow}>
-            {icon && <View style={styles.infoIcon}>{icon}</View>}
-            <Typography variant="micro" style={[styles.infoLabel, { color: C.textSecondary }]}>{label}</Typography>
-            <Typography variant="bodyBold" style={{ color: C.textPrimary }}>{value}</Typography>
-        </View>
-    );
+    };
 
     if (success) {
         return (
@@ -119,21 +136,19 @@ const CreateTripRequestScreen = () => {
                 </View>
                 <Typography variant="h2" style={{ color: C.textPrimary, marginBottom: spacing.sm }}>Demande publiée !</Typography>
                 <Typography variant="body" align="center" style={{ color: C.textSecondary, marginBottom: spacing.xl, paddingHorizontal: spacing.lg }}>
-                    Les conducteurs disponibles pour ce trajet seront notifiés instantanément.
+                    Votre demande a été envoyée ! Les conducteurs de votre région seront notifiés instantanément.
                 </Typography>
-
-                <Card style={{ width: '100%', padding: spacing.lg, borderRadius: 24 }}>
-                    <RouteRow fromName={from?.name ?? '—'} toName={to?.name ?? '—'} />
-                    <View style={[styles.divider, { backgroundColor: C.border }]} />
-                    <InfoRow label="Date" value={formattedDate} />
-                    <InfoRow label="Places" value={`${seats} passager${seats > 1 ? 's' : ''}`} />
-                </Card>
 
                 <View style={{ flex: 1 }} />
                 
                 <Button
-                    label="Retour à l'accueil"
-                    onPress={() => nav.navigate('Main')}
+                    label="Voir mes demandes"
+                    onPress={() => {
+                        nav.goBack();
+                        setTimeout(() => {
+                            nav.navigate('MyTripRequests'); 
+                        }, 100);
+                    }}
                     fullWidth
                     style={{ marginBottom: insets.bottom + 20 }}
                 />
@@ -142,70 +157,166 @@ const CreateTripRequestScreen = () => {
     }
 
     return (
-        <View style={[styles.container, { backgroundColor: C.background }]}>
+        <KeyboardAvoidingView 
+            style={[styles.container, { backgroundColor: C.background }]} 
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
             <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
 
             <View style={[styles.header, { paddingTop: insets.top + 10, borderBottomColor: C.border }]}>
                 <TouchableOpacity style={[styles.backBtn, { backgroundColor: C.surface }]} onPress={() => nav.goBack()}>
                     <ChevronLeft size={24} color={C.primary} />
                 </TouchableOpacity>
-                <Typography variant="h4" style={{ color: C.textPrimary }}>Publier une demande</Typography>
+                <Typography variant="h4" style={{ color: C.textPrimary }}>Créer une demande</Typography>
                 <View style={{ width: 44 }} />
             </View>
 
-            <ScrollView
-                contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 100 }]}
-                showsVerticalScrollIndicator={false}
-            >
-                <Card style={styles.heroBanner}>
-                    <View style={[styles.heroIcon, { backgroundColor: C.primaryLight + '20' }]}>
-                        <Megaphone size={28} color={C.primary} />
+            <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 100 }]} showsVerticalScrollIndicator={false}>
+                
+                <View style={styles.formSection}>
+                    <Typography variant="label" style={{ color: C.textMuted, marginBottom: spacing.sm }}>ITINÉRAIRE</Typography>
+                    <TouchableOpacity style={[styles.inputField, { backgroundColor: C.surface, borderColor: C.border }]} onPress={() => openWilayaPicker('from')}>
+                        <MapPin size={20} color={C.primary} style={styles.inputIcon} />
+                        <Typography variant="body" style={{ color: fromWilaya ? C.textPrimary : C.textMuted }}>
+                            {fromWilaya ? `${fromWilaya.code} - ${fromWilaya.name}` : 'Wilaya de départ'}
+                        </Typography>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity style={[styles.inputField, { backgroundColor: C.surface, borderColor: C.border, marginTop: spacing.md }]} onPress={() => openWilayaPicker('to')}>
+                        <Navigation size={20} color={C.primary} style={styles.inputIcon} />
+                        <Typography variant="body" style={{ color: toWilaya ? C.textPrimary : C.textMuted }}>
+                            {toWilaya ? `${toWilaya.code} - ${toWilaya.name}` : 'Wilaya de destination'}
+                        </Typography>
+                    </TouchableOpacity>
+                </View>
+
+                <View style={styles.formSection}>
+                    <Typography variant="label" style={{ color: C.textMuted, marginBottom: spacing.sm }}>DATE & HEURE</Typography>
+                    <TouchableOpacity style={[styles.inputField, { backgroundColor: C.surface, borderColor: C.border }]} onPress={() => setShowDatePicker(true)}>
+                        <CalendarIcon size={20} color={C.primary} style={styles.inputIcon} />
+                        <Typography variant="body" style={{ color: C.textPrimary }}>{formattedDate}</Typography>
+                    </TouchableOpacity>
+
+                    {showDatePicker && (
+                        <DateTimePicker
+                            value={date}
+                            mode="date"
+                            display="default"
+                            minimumDate={new Date()}
+                            onChange={(event, selectedDate) => {
+                                setShowDatePicker(false);
+                                if (selectedDate) setDate(selectedDate);
+                            }}
+                        />
+                    )}
+
+                    <View style={styles.preferencesRow}>
+                        {['Matin', 'Après-midi', 'Soir'].map((pref) => (
+                            <TouchableOpacity
+                                key={pref}
+                                style={[
+                                    styles.prefChip,
+                                    { backgroundColor: timePreference === pref ? C.primary : C.surface, borderColor: C.border }
+                                ]}
+                                onPress={() => setTimePreference(pref as any)}
+                            >
+                                <Typography variant="body" style={{ color: timePreference === pref ? '#FFF' : C.textPrimary }}>{pref}</Typography>
+                            </TouchableOpacity>
+                        ))}
                     </View>
-                    <Typography variant="body" style={{ flex: 1, color: C.textSecondary, lineHeight: 20 }}>
-                        Aucun conducteur ne propose ce trajet pour le moment. Publiez une demande — la communauté sera alertée.
-                    </Typography>
-                </Card>
+                </View>
 
-                <Card style={styles.summaryCard}>
-                    <Typography variant="label" style={{ color: C.textMuted, letterSpacing: 1, marginBottom: spacing.md }}>
-                        VOTRE TRAJET
-                    </Typography>
+                <View style={styles.formSection}>
+                    <Typography variant="label" style={{ color: C.textMuted, marginBottom: spacing.sm }}>PASSAGERS ({seats})</Typography>
+                    <View style={styles.stepperContainer}>
+                        <TouchableOpacity 
+                            style={[styles.stepperBtn, { backgroundColor: C.surface }]}
+                            onPress={() => setSeats(Math.max(1, seats - 1))}
+                            disabled={seats <= 1}
+                        >
+                            <Typography variant="h3" style={{ color: seats <= 1 ? C.textMuted : C.primary }}>-</Typography>
+                        </TouchableOpacity>
+                        
+                        <Users size={24} color={C.primary} />
+                        
+                        <TouchableOpacity 
+                            style={[styles.stepperBtn, { backgroundColor: C.surface }]}
+                            onPress={() => setSeats(Math.min(8, seats + 1))}
+                            disabled={seats >= 8}
+                        >
+                            <Typography variant="h3" style={{ color: seats >= 8 ? C.textMuted : C.primary }}>+</Typography>
+                        </TouchableOpacity>
+                    </View>
+                </View>
 
-                    <RouteRow fromName={from?.name ?? 'Non spécifié'} toName={to?.name ?? 'Non spécifié'} />
+                <View style={styles.formSection}>
+                    <Typography variant="label" style={{ color: C.textMuted, marginBottom: spacing.sm }}>NOTE POUR LE CONDUCTEUR (OPTIONNELLE)</Typography>
+                    <View style={[styles.textAreaContainer, { backgroundColor: C.surface, borderColor: C.border }]}>
+                        <AlignLeft size={20} color={C.textMuted} style={{ marginTop: 12, marginLeft: 12 }} />
+                        <TextInput
+                            style={[styles.textArea, { color: C.textPrimary }]}
+                            placeholder="Ex: J'ai un gros bagage, je voyage avec un chat..."
+                            placeholderTextColor={C.textMuted}
+                            multiline
+                            numberOfLines={4}
+                            value={note}
+                            onChangeText={setNote}
+                            maxLength={500}
+                        />
+                    </View>
+                </View>
 
-                    <View style={[styles.divider, { backgroundColor: C.border }]} />
-
-                    <InfoRow
-                        icon={<Calendar size={16} color={C.primary} />}
-                        label="Date"
-                        value={formattedDate}
-                                            />
-                    <InfoRow
-                        icon={<Users size={16} color={C.primary} />}
-                        label="Places"
-                        value={`${seats} passager${seats > 1 ? 's' : ''}`}
-                                            />
-                </Card>
-
-                <Card style={[styles.noteCard, { backgroundColor: C.primaryLight + '10', borderColor: C.primaryLight + '30' }]}>
-                    <Typography variant="micro" style={{ color: C.textSecondary, lineHeight: 18 }}>
-                        🔔 <Typography variant="micro" style={{ fontWeight: '700', color: C.textPrimary }}>Gratuit & instantané.</Typography>{' '}
-                        Les conducteurs qui font régulièrement cette route recevront une notification. Vous serez contacté directement sur l'application.
-                    </Typography>
-                </Card>
             </ScrollView>
 
-            <View style={[styles.footer, { bottom: insets.bottom + 20 }]}>
+            <View style={[styles.footer, { bottom: insets.bottom || spacing.xl, backgroundColor: C.background }]}>
                 <Button
-                    label="Publier ma demande"
+                    label="Soumettre la demande"
                     onPress={handleSubmit}
                     loading={loading}
                     fullWidth
-                    leftIcon={<Megaphone size={20} color="#FFF" />}
                     size="lg"
                 />
             </View>
-        </View>
+
+            {/* WILAYA PICKER MODAL */}
+            <Modal visible={pickerVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPickerVisible(false)}>
+                <View style={[styles.modalContainer, { backgroundColor: C.background, paddingTop: Platform.OS === 'ios' ? 20 : 0 }]}>
+                    <View style={[styles.modalHeader, { borderBottomColor: C.border }]}>
+                        <Typography variant="h4" style={{ color: C.textPrimary }}>
+                            {pickerType === 'from' ? 'Départ' : 'Destination'}
+                        </Typography>
+                        <TouchableOpacity onPress={() => setPickerVisible(false)} style={styles.modalCloseBtn}>
+                            <X size={24} color={C.textPrimary} />
+                        </TouchableOpacity>
+                    </View>
+                    
+                    <View style={[styles.searchContainer, { backgroundColor: C.surface }]}>
+                        <Search size={20} color={C.textMuted} />
+                        <TextInput
+                            style={[styles.searchInput, { color: C.textPrimary }]}
+                            placeholder="Rechercher une wilaya..."
+                            placeholderTextColor={C.textMuted}
+                            value={pickerSearch}
+                            onChangeText={setPickerSearch}
+                            autoFocus
+                        />
+                    </View>
+
+                    <FlatList
+                        data={filteredWilayas}
+                        keyExtractor={(item) => item.code.toString()}
+                        renderItem={({ item }) => (
+                            <TouchableOpacity style={[styles.wilayaItem, { borderBottomColor: C.border }]} onPress={() => selectWilaya(item)}>
+                                <Typography variant="h5" style={{ color: C.primary, width: 40, fontFamily: 'monospace' }}>{item.code}</Typography>
+                                <Typography variant="bodyBold" style={{ color: C.textPrimary, flex: 1 }}>{item.name}</Typography>
+                                {item.name_ar && <Typography variant="body" style={{ color: C.textSecondary }}>{item.name_ar}</Typography>}
+                            </TouchableOpacity>
+                        )}
+                        keyboardShouldPersistTaps="handled"
+                    />
+                </View>
+            </Modal>
+        </KeyboardAvoidingView>
     );
 };
 
@@ -231,63 +342,66 @@ const styles = StyleSheet.create({
     },
     scroll: {
         padding: spacing.xl,
-        gap: spacing.lg,
     },
-    heroBanner: {
+    formSection: {
+        marginBottom: spacing.xl,
+    },
+    inputField: {
+        flexDirection: 'row',
+        alignItems: 'center',
         padding: spacing.lg,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.md,
-        borderRadius: 20,
-    },
-    heroIcon: {
-        width: 52,
-        height: 52,
-        borderRadius: 16,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    summaryCard: {
-        padding: spacing.lg,
-        borderRadius: 24,
-    },
-    routeRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-        marginBottom: spacing.sm,
-    },
-    routePoint: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flex: 1,
-    },
-    divider: {
-        height: 1,
-        marginVertical: spacing.md,
-        opacity: 0.5,
-    },
-    infoRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingVertical: 4,
-    },
-    infoIcon: {
-        width: 24,
-    },
-    infoLabel: {
-        width: 60,
-        fontWeight: '600',
-    },
-    noteCard: {
-        padding: spacing.md,
         borderRadius: 16,
         borderWidth: 1,
     },
+    inputIcon: {
+        marginRight: spacing.md,
+    },
+    preferencesRow: {
+        flexDirection: 'row',
+        gap: spacing.sm,
+        marginTop: spacing.md,
+    },
+    prefChip: {
+        flex: 1,
+        paddingVertical: spacing.md,
+        borderRadius: 12,
+        borderWidth: 1,
+        alignItems: 'center',
+    },
+    stepperContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: spacing.xl,
+        marginTop: spacing.sm,
+    },
+    stepperBtn: {
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        justifyContent: 'center',
+        alignItems: 'center',
+        ...shadows.sm,
+    },
+    textAreaContainer: {
+        flexDirection: 'row',
+        borderRadius: 16,
+        borderWidth: 1,
+        height: 120,
+    },
+    textArea: {
+        flex: 1,
+        padding: spacing.md,
+        paddingTop: 14,
+        textAlignVertical: 'top',
+        fontSize: 16,
+    },
     footer: {
         position: 'absolute',
-        left: 20,
-        right: 20,
+        left: 0,
+        right: 0,
+        paddingHorizontal: spacing.xl,
+        paddingTop: spacing.md,
     },
     successRoot: {
         flex: 1,
@@ -296,6 +410,40 @@ const styles = StyleSheet.create({
     },
     successIcon: {
         marginBottom: spacing.xl,
+    },
+    modalContainer: {
+        flex: 1,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: spacing.xl,
+        borderBottomWidth: 1,
+    },
+    modalCloseBtn: {
+        position: 'absolute',
+        right: spacing.xl,
+    },
+    searchContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        margin: spacing.lg,
+        paddingHorizontal: spacing.md,
+        borderRadius: 12,
+        height: 48,
+    },
+    searchInput: {
+        flex: 1,
+        marginLeft: spacing.sm,
+        fontSize: 16,
+    },
+    wilayaItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: spacing.lg,
+        paddingHorizontal: spacing.xl,
+        borderBottomWidth: 1,
     },
 });
 

@@ -1,6 +1,17 @@
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Almarai:wght@300;400;700;800&family=Material+Icons+Round&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap');
+@import '@fontsource/bebas-neue';
+@import '@fontsource/almarai/300.css';
+@import '@fontsource/almarai/400.css';
+@import '@fontsource/almarai/700.css';
+@import '@fontsource/almarai/800.css';
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
+@import 'material-icons/iconfont/material-icons.css';
+@import 'material-icons/iconfont/round.css';
+@import 'material-icons/iconfont/outlined.css';
+@import 'material-symbols/outlined.css';
 
 /* React Datepicker Default Styles */
 @import 'react-datepicker/dist/react-datepicker.css';

@@ -114,7 +114,7 @@ export class NotificationsService {
             await NotificationsService.registerTokenWithBackend(tokenData.data, platform);
             return tokenData.data;
         } catch (err) {
-            console.error('[Notifications] Failed to get push token:', err);
+            console.warn('[Notifications] Push token unavailable (Firebase not configured):', (err as any)?.message || err);
             return null;
         }
     }

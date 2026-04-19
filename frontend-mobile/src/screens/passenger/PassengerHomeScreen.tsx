@@ -1,18 +1,19 @@
 import React, { useState, useEffect, useRef, memo, useCallback } from 'react'
 import {
-    View, StyleSheet, TouchableOpacity,
+    View, StyleSheet, TouchableOpacity, ScrollView,
     Animated, ActivityIndicator, KeyboardAvoidingView,
     Platform, Alert, StatusBar
 } from 'react-native'
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
 import { Image } from 'expo-image'
 import * as Haptics from 'expo-haptics'
-import { useNavigation } from '@react-navigation/native'
-import { Plus, Navigation as NavIcon, Search, Clock } from 'lucide-react-native'
+import { useNavigation, useIsFocused } from '@react-navigation/native'
+import { Plus, Navigation as NavIcon, Search, Clock, Megaphone, ChevronLeft, MapPin } from 'lucide-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAuthStore } from '../../store/authStore'
 import { usePassengerRide } from '../../hooks/usePassengerRide'
+import { tripsApi } from '../../services/trips.service'
 import http from '../../services/http'
 import { useTheme } from '../../context/ThemeContext'
 import { spacing, shadows } from '../../constants/theme'
@@ -192,10 +193,20 @@ export default function PassengerHomeScreen() {
     const mapRef = useRef<MapboxCameraRef>(null)
 
     const {
-        rideStatus, estimatedFare, driver, driverLoc,
-        isSearching, isMatched, isInProgress, isCompleted, isCancelled, canCancel,
+        rideStatus, isSearching, isMatched, isInProgress, isCompleted, isCancelled, canCancel,
         requestRide, cancelRide, resetRide,
     } = usePassengerRide()
+
+    const isFocused = useIsFocused()
+    const [myRequests, setMyRequests] = useState<any[]>([])
+
+    useEffect(() => {
+        if (isFocused && rideStatus === 'idle') {
+            tripsApi.getMyRequests()
+                .then(res => setMyRequests(res.data.data.filter((r: any) => r.status !== 'cancelled' && r.status !== 'expired')))
+                .catch(console.error)
+        }
+    }, [isFocused, rideStatus])
 
     // Mock data for search (usually from search screen)
     const [pickupAddr] = useState('Votre position')
@@ -229,19 +240,73 @@ export default function PassengerHomeScreen() {
 
             {/* Header */}
             {rideStatus === 'idle' && (
-                <View style={[styles.idleHeader, { top: insets.top + 10 }]}>
-                    <TouchableOpacity onPress={() => nav.openDrawer()} style={[styles.menuBtn, { backgroundColor: C.surface, ...shadows.sm }]}>
-                        <Plus size={24} color={C.textPrimary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        activeOpacity={0.9}
-                        onPress={handleCreateTrip}
-                        style={[styles.searchBar, { backgroundColor: C.surface, ...shadows.md }]}
-                    >
-                        <Search size={20} color={C.primary} />
-                        <Typography variant="body" style={{ color: C.textSecondary, flex: 1, marginLeft: spacing.sm }}>Où allez-vous ?</Typography>
-                        <Clock size={18} color={C.textMuted} />
-                    </TouchableOpacity>
+                <View style={{ position: 'absolute', top: insets.top + 10, left: 20, right: 20, zIndex: 10, gap: spacing.md }}>
+                    <View style={styles.idleHeader}>
+                        <TouchableOpacity onPress={() => nav.openDrawer()} style={[styles.menuBtn, { backgroundColor: C.surface, ...shadows.sm }]}>
+                            <Plus size={24} color={C.textPrimary} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            activeOpacity={0.9}
+                            onPress={() => nav.navigate('Search')}
+                            style={[styles.searchBar, { backgroundColor: C.surface, ...shadows.md }]}
+                        >
+                            <Search size={20} color={C.primary} />
+                            <Typography variant="body" style={{ color: C.textSecondary, flex: 1, marginLeft: spacing.sm }}>Où allez-vous ?</Typography>
+                            <Clock size={18} color={C.textMuted} />
+                        </TouchableOpacity>
+                    </View>
+
+                    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                        <TouchableOpacity 
+                            style={[styles.actionCard, { flex: 1, backgroundColor: C.surface, padding: spacing.sm, ...shadows.sm }]} 
+                            onPress={handleCreateTrip}
+                        >
+                            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.primaryLight + '20', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+                                <Megaphone size={18} color={C.primary} />
+                            </View>
+                            <Typography variant="bodyBold" style={{ color: C.textPrimary }}>Créer demande</Typography>
+                            <Typography variant="micro" style={{ color: C.textSecondary }}>Alerter un trajet</Typography>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity 
+                            style={[styles.actionCard, { flex: 1, backgroundColor: C.surface, padding: spacing.sm, ...shadows.sm }]} 
+                            onPress={() => nav.navigate('MyTripRequests')}
+                        >
+                            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.infoLight + '20', alignItems: 'center', justifyContent: 'center', marginBottom: 6 }}>
+                                <NavIcon size={18} color={C.info} />
+                            </View>
+                            <Typography variant="bodyBold" style={{ color: C.textPrimary }}>Mes demandes</Typography>
+                            <Typography variant="micro" style={{ color: C.textSecondary }}>Suivre le statut</Typography>
+                        </TouchableOpacity>
+                    </View>
+
+                    {myRequests.length > 0 && (
+                        <View style={{ marginTop: spacing.xs }}>
+                            <Typography variant="label" style={{ color: C.textPrimary, marginBottom: spacing.sm }}>MES DEMANDES ACTIVES</Typography>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
+                                {myRequests.map((req) => (
+                                    <TouchableOpacity 
+                                        key={req.id} 
+                                        style={[
+                                            styles.reqCard, 
+                                            { backgroundColor: C.surface, borderColor: req.status === 'trip_proposed' ? C.primary : req.status === 'confirmed' ? C.success : C.warning }
+                                        ]}
+                                        onPress={() => nav.navigate('MyTripRequests')}
+                                    >
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                                            <MapPin size={14} color={req.status === 'trip_proposed' ? C.primary : C.textMuted} />
+                                            <Typography variant="micro" style={{ color: C.textPrimary, fontWeight: '700' }}>
+                                                Wilaya {req.from_wilaya_code} → {req.to_wilaya_code}
+                                            </Typography>
+                                        </View>
+                                        <Typography variant="micro" style={{ color: C.textSecondary }}>
+                                            {req.status === 'trip_proposed' ? 'Trajet proposé !' : req.status === 'confirmed' ? 'Confirmé' : 'En attente...'}
+                                        </Typography>
+                                    </TouchableOpacity>
+                                ))}
+                            </ScrollView>
+                        </View>
+                    )}
                 </View>
             )}
 
@@ -308,9 +373,6 @@ const styles = StyleSheet.create({
     mapWrap: { flex: 1 },
     mapPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     idleHeader: {
-        position: 'absolute',
-        left: 20,
-        right: 20,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
@@ -330,6 +392,19 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         flexDirection: 'row',
         alignItems: 'center',
+    },
+    actionCard: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: spacing.md,
+        borderRadius: 16,
+    },
+    reqCard: {
+        padding: spacing.md,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderLeftWidth: 4,
+        minWidth: 160,
     },
     bottomOverlay: {
         position: 'absolute',

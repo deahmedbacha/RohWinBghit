@@ -15,12 +15,16 @@ export const VerificationBanner = () => {
     const { identityStatus, refreshVerificationStatus } = useUserStore();
     const { colors, isDark } = useTheme();
 
-    // Refresh verification status from server every time this component mounts
+    // Refresh verification status from server only once auth token is available
+    // Avoids the race condition where 'user' is rehydrated from AsyncStorage before
+    // 'accessToken' is loaded from SecureStore (initializeAuth is async)
+    const accessToken = useAuthStore(state => state.accessToken);
+
     useEffect(() => {
-        if (user) {
+        if (user && accessToken) {
             refreshVerificationStatus();
         }
-    }, [user]);
+    }, [user, accessToken]);
 
     // Hide banner if verified, approved, or pending
     if (!user || identityStatus === 'verified' || identityStatus === 'approved' || identityStatus === 'pending') return null;

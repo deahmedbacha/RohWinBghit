@@ -26,9 +26,21 @@ export const tripsApi = {
     cancel: (id: string, reason: string) =>
         http.post(`/trips/${id}/cancel`, { reason }),
 
-    getRequests: (params?: { fromWilayaId?: number; toWilayaId?: number; date?: string }) =>
-        http.get('/trips/requests', { params }),
+    createTripRequest: (data: any) =>
+        http.post('/trip-requests', data),
 
-    createRequest: (data: { fromWilayaCode: number; toWilayaCode: number; date: string; seats: number }) =>
-        http.post('/trips/request', data),
+    getAvailableRequests: (params?: { from_wilaya_code?: number; to_wilaya_code?: number; date?: string }) =>
+        http.get('/trip-requests/available', { params }),
+
+    getMyRequests: () =>
+        http.get('/trip-requests/my-requests'),
+
+    confirmRequest: (id: string) =>
+        http.post(`/trip-requests/${id}/confirm`, {}),
+
+    rejectRequest: (id: string) =>
+        http.post(`/trip-requests/${id}/reject`, {}),
+
+    cancelRequest: (id: string) =>
+        http.delete(`/trip-requests/${id}`),
 }

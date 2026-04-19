@@ -85,6 +85,22 @@ const NOTIFICATION_TEMPLATES = {
         icon: 'info',
         color: 'blue',
     },
+    trip_request_new: {
+        icon: 'person_add',
+        color: 'orange',
+    },
+    trip_request_proposed: {
+        icon: 'directions_car',
+        color: 'blue',
+    },
+    trip_request_confirmed: {
+        icon: 'check_circle',
+        color: 'green',
+    },
+    trip_request_rejected: {
+        icon: 'cancel',
+        color: 'red',
+    },
 };
 
 /** FCM Android priority by notification type */
@@ -99,6 +115,9 @@ const PUSH_PRIORITY = {
     review_received:   'normal',
     welcome:           'normal',
     system:            'normal',
+    trip_request_new:  'normal',
+    trip_request_proposed: 'high',
+    trip_request_confirmed: 'high',
 };
 
 class NotificationService {

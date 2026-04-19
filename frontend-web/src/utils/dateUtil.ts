@@ -4,8 +4,7 @@ import { fr } from 'date-fns/locale'
 class DateUtil {
   static toDate(date: Date | string): Date {
     if (!date) return new Date()
-    if (date instanceof Date) return date
-    const d = new Date(date)
+    const d = date instanceof Date ? date : new Date(date)
     return isNaN(d.getTime()) ? new Date() : d
   }
 

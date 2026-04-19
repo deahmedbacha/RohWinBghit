@@ -24,6 +24,9 @@ export const useUserStore = create<VerificationState>((set) => ({
     setIdentityStatus: (status) => set({ identityStatus: status }),
 
     refreshVerificationStatus: async () => {
+        // Guard: don't fire if no access token is available yet (avoids 401 on app boot)
+        const { accessToken } = require('./authStore').useAuthStore.getState();
+        if (!accessToken) return;
         try {
             const response = await api.get('/verification/status');
             const data = response.data?.data;

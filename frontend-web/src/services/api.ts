@@ -232,14 +232,19 @@ export const chatApi = {
   getMessages: (chatId: string, params?: { page?: number; limit?: number }) =>
     api.get(`/chats/${chatId}/messages`, { params }),
 
-  sendMessage: (chatId: string, content: string, type?: string) =>
-    api.post(`/chats/${chatId}/messages`, { content, type }),
+  sendMessage: (chatId: string, content: string, type?: string, metadata?: any) =>
+    api.post(`/chats/${chatId}/messages`, { content, type, metadata }),
 
   markAsRead: (chatId: string) =>
     api.post(`/chats/${chatId}/read`),
 
   initiate: (targetUserId: string) =>
     api.post('/chats/initiate', { targetUserId }),
+
+  uploadMedia: (formData: FormData) =>
+    api.post('/chats/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
 }
 
 export const userApi = {

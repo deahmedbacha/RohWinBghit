@@ -64,6 +64,11 @@ function emit(userId, event, payload) {
     if (io) io.to(`user:${userId}`).emit(event, payload);
 }
 
+/** Emit to a specific room */
+function emitToRoom(room, event, payload) {
+    if (io) io.to(room).emit(event, payload);
+}
+
 /** Broadcast to all online drivers */
 function broadcastToDrivers(event, payload) {
     if (io) io.to('drivers').emit(event, payload);
@@ -407,6 +412,14 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 console.log(`[WS] Ride ${rideId} cancelled by driver ${userId}`);
             }
 
+            else if (event === 'driver:subscribe_requests') {
+                const { wilayaCode } = payload;
+                if (wilayaCode) {
+                    socket.join(`requests:${wilayaCode}`);
+                    console.log(`[WS] Driver ${userId} subscribed to requests:${wilayaCode}`);
+                }
+            }
+
             else if (event === 'driver:heatmap:get') {
                 const zones = await HeatmapService.getHeatZones();
                 emit(userId, 'heatmap:zones', zones);
@@ -711,4 +724,4 @@ function initWebSocketServer(httpServer, db) {
     return io;
 }
 
-module.exports = { initWebSocketServer, emit, broadcastToDrivers };
+module.exports = { initWebSocketServer, emit, emitToRoom, broadcastToDrivers };
