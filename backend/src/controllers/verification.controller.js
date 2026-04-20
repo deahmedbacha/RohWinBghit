@@ -316,21 +316,16 @@ class VerificationController {
             }
             form.append('role', role);
 
-            let ai;
-            try {
-                const response = await axios.post(`${AI_SERVICE_URL}/verify-full`, form, {
-                    headers: {
-                        ...form.getHeaders(),
-                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-                    },
-                    timeout: 90000, // 90s — video processing
-                    maxContentLength: Infinity,
-                    maxBodyLength: Infinity,
-                });
-                ai = response.data;
-            } catch (aiCallErr) {
-                throw aiCallErr;
-            }
+            const response = await axios.post(`${AI_SERVICE_URL}/verify-full`, form, {
+                headers: {
+                    ...form.getHeaders(),
+                    'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
+                },
+                timeout: 90000, // 90s — video processing
+                maxContentLength: Infinity,
+                maxBodyLength: Infinity,
+            });
+            const ai = response.data;
 
             const thresholds = SCORE_THRESHOLDS[role] || SCORE_THRESHOLDS.passenger;
 

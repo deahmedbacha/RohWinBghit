@@ -211,6 +211,7 @@ export default function PassengerHomeScreen() {
     // Mock data for search (usually from search screen)
     const [pickupAddr] = useState('Votre position')
     const [dropoffAddr] = useState('')
+    const [estimatedFare, setEstimatedFare] = useState<number | null>(null)
 
     const handleCreateTrip = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)

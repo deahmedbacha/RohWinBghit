@@ -565,7 +565,7 @@ const PublishTripScreen = () => {
                 setTimeout(() => {
                     setShowSuccess(false);
                     setStep(1);
-                    setFormData({ from: null, to: null, date: new Date(), time: new Date(), seats: 4, price: '', vehicleId: vehicles?.[0]?.id || null, smoking: false, pets: false, luggage: true, music: true, chatty: true, negotiable: false, driverTip: 0 });
+                    setFormData({ from: null, to: null, date: new Date(), time: new Date(), seats: 4, price: '', vehicleId: vehicles?.[0]?.id || null, smoking: false, pets: false, luggage: true, music: true, chatty: true, negotiable: false, driverTip: 0, tripRequestId: null });
                     resetWaypoints();
                     setRouteGeometry(null);
                     setRouteInfo(null);
