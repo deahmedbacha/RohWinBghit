@@ -93,8 +93,8 @@ export const FaceCaptureScreen = () => {
             } else {
                 setStatusMsg('Vérification...');
             }
-        } catch (_) {
-            // Keep current state on error
+        } catch (e: any) {
+            console.warn('[FaceCapture] checkLiveness failed:', e?.message, e?.response?.status, e?.response?.data);
         } finally {
             isPollingRef.current = false;
         }

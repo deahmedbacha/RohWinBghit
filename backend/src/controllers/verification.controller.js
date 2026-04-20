@@ -329,19 +329,7 @@ class VerificationController {
                 });
                 ai = response.data;
             } catch (aiCallErr) {
-                if (process.env.NODE_ENV !== 'production' || process.env.MOCK_AI === 'true') {
-                    console.warn(`[Verification] AI Service unreachable but using MOCK for ${verificationId}`);
-                    ai = {
-                        global_score: 0.95,
-                        face_score: 0.98,
-                        liveness_score: 0.96,
-                        antispoof_score: 0.92,
-                        hard_fail: false,
-                        rejection_reason: null
-                    };
-                } else {
-                    throw aiCallErr;
-                }
+                throw aiCallErr;
             }
 
             const thresholds = SCORE_THRESHOLDS[role] || SCORE_THRESHOLDS.passenger;
@@ -536,16 +524,6 @@ class VerificationController {
             } catch (aiError) {
                 fs.unlink(framePath, () => { });
                 console.error('AI Service Error (Detect):', aiError.message);
-                
-                // MOCK FOR DEVELOPMENT
-                if (process.env.NODE_ENV !== 'production' || process.env.MOCK_AI === 'true') {
-                    return ResponseUtil.success(res, {
-                        face_detected: true,
-                        faces_count: 1,
-                        box: [100, 100, 200, 200]
-                    }, 'Face detection result (MOCK)');
-                }
-
                 return ResponseUtil.error(res, 'Face analysis service unreachable', 503);
             }
         } catch (error) {
@@ -653,13 +631,6 @@ class VerificationController {
                     console.error('[validateCardFrame] AI response status:', aiError.response.status);
                     console.error('[validateCardFrame] AI response data:', JSON.stringify(aiError.response.data));
                 }
-                
-                // MOCK FOR DEVELOPMENT: Keep development unblocked
-                if (process.env.NODE_ENV !== 'production' || process.env.MOCK_AI === 'true') {
-                    console.warn('[validateCardFrame] Development fallback used! Returning mock success.');
-                    return ResponseUtil.success(res, { valid: true, confidence: 0.95, details: { edges: true, text: true, face: true } }, 'Card validation result (MOCK)');
-                }
-
                 return ResponseUtil.error(res, 'Card validation service unreachable', 503);
             }
         } catch (error) {
