@@ -79,7 +79,8 @@ export const FaceCaptureScreen = () => {
 
             const data = res.data?.data;
             const score = data?.score || 0;
-            const live = score > 0.75;
+            const live = score >= 0.65;
+            console.log('[FaceCapture] score=', score.toFixed(2), 'live=', live, 'faceDetected=', data?.faceDetected);
             setLivenessScore(score);
             setIsLive(live);
 
@@ -88,7 +89,7 @@ export const FaceCaptureScreen = () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             } else if (!data?.faceDetected) {
                 setStatusMsg('Approchez votre visage');
-            } else if (score < 0.5) {
+            } else if (score < 0.45) {
                 setStatusMsg('Mauvais éclairage');
             } else {
                 setStatusMsg('Vérification...');
