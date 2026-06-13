@@ -86,6 +86,7 @@ const VerificationController = require('./controllers/verification.controller');
 const CheckinController = require('./controllers/checkin.controller');
 const TrackController = require('./controllers/track.controller');
 const VehicleMediaController = require('./controllers/vehicle-media.controller');
+const DriverDocumentsController = require('./controllers/driver-documents.controller');
 const SupportController = require('./controllers/support.controller');
 const NotificationsController = require('./controllers/notifications.controller');
 const TransportController = require('./controllers/transport.controller');
@@ -112,6 +113,7 @@ const verificationRoutes = require('./routes/verification.routes');
 const checkinRoutes = require('./routes/checkin.routes');
 const trackRoutes = require('./routes/track.routes');
 const vehicleMediaRoutes = require('./routes/vehicle-media.routes');
+const driverDocumentsRoutes = require('./routes/driver-documents.routes');
 const supportRoutes = require('./routes/support.routes');
 const notificationsRoutes = require('./routes/notifications.routes');
 const transportRoutes = require('./routes/transport.routes');
@@ -245,7 +247,8 @@ const storage = multer.diskStorage({
             file.fieldname.includes('liveness') ||
             file.fieldname.includes('medical') ||
             file.fieldname.includes('portrait') ||
-            file.fieldname.includes('selfie')
+            file.fieldname.includes('selfie') ||
+            file.fieldname === 'driver_document'
         ) dir = 'uploads/verifications/';
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         cb(null, dir);
@@ -297,6 +300,7 @@ const verificationController = new VerificationController(deps);
 const checkinController = new CheckinController(deps);
 const trackController = new TrackController(deps);
 const vehicleMediaController = new VehicleMediaController(deps);
+const driverDocumentsController = new DriverDocumentsController(deps);
 const supportController = new SupportController(deps);
 const notificationsController = new NotificationsController(deps);
 const transportController = new TransportController(deps);
@@ -330,8 +334,9 @@ app.use(`${apiPrefix}/vehicles`, vehicleMediaRoutes(vehicleMediaController, { up
 app.use(`${apiPrefix}/reviews`, reviewsRoutes(reviewsController));
 app.use(`${apiPrefix}/chats`, chatsRoutes(chatsController, { upload }));
 app.use(`${apiPrefix}/users`, usersRoutes(usersController, { upload }));
+app.use(`${apiPrefix}/driver/documents`, driverDocumentsRoutes(driverDocumentsController, { upload }));
 app.use(`${apiPrefix}/driver`, driverRoutes(driverController));
-app.use(`${apiPrefix}/admin`, adminRoutes(adminController, vehicleMediaController));
+app.use(`${apiPrefix}/admin`, adminRoutes(adminController, vehicleMediaController, driverDocumentsController));
 app.use(`${apiPrefix}/payments`, paymentsRoutes(paymentsController));
 app.use(`${apiPrefix}/wilayas`, wilayasRoutes(wilayasController));
 app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));

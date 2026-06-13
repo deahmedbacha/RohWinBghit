@@ -19,7 +19,6 @@ import { useTranslation } from 'react-i18next';
 import {
     User,
     Lock,
-    CreditCard,
     Bell,
     Moon,
     HelpCircle,
@@ -143,6 +142,10 @@ const DriverProfileScreen = () => {
 
     const handleNavigate = (screen: string) => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        // "Mes avis" reuses the public profile screen, scoped to the driver themself
+        if (screen === 'PublicProfile') {
+            return navigation.navigate('PublicProfile', { userId: user?.id });
+        }
         navigation.navigate(screen);
     };
 
@@ -179,7 +182,6 @@ const DriverProfileScreen = () => {
 
     // Driver-specific enriched fields from GET /users/me
     const walletBalance = (user as any)?.walletBalance ?? (user as any)?.wallet?.balance ?? 0;
-    const todayEarnings = (user as any)?.todayEarnings ?? 0;
     const totalEarnings = (user as any)?.totalEarnings ?? 0;
     const vehiclesCount = (user as any)?.vehiclesCount ?? 0;
     const docsVerified = (user as any)?.documentsVerifiedCount ?? 0;
@@ -433,11 +435,13 @@ const DriverProfileScreen = () => {
                                 color: colors.success,
                             },
                             {
-                                id: 'DriverEarnings',
-                                label: 'Mes Gains',
-                                desc: todayEarnings > 0 ? `Aujourd'hui: +${todayEarnings.toLocaleString('fr-DZ')} DZD` : 'Aucun gain aujourd\'hui',
-                                icon: Activity,
-                                color: colors.primary,
+                                id: 'PublicProfile',
+                                label: 'Mes avis & évaluations',
+                                desc: user?.ratingCount
+                                    ? `${(user.ratingAvg ?? 0).toFixed(1)} ★ · ${user.ratingCount} avis de passagers`
+                                    : 'Voir ce que disent les passagers',
+                                icon: Star,
+                                color: '#F59E0B',
                             },
                             {
                                 id: 'DriverDocuments',
@@ -467,13 +471,6 @@ const DriverProfileScreen = () => {
                                 desc: t('profile.menu.editDesc'),
                                 icon: User,
                                 color: colors.primary,
-                            },
-                            {
-                                id: 'PaymentMethods',
-                                label: t('profile.menu.paymentMethods'),
-                                desc: t('profile.menu.paymentMethodsDesc'),
-                                icon: CreditCard,
-                                color: colors.warning,
                             },
                             {
                                 id: 'SecurityPhone',

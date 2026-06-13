@@ -4,7 +4,7 @@
 const { Router } = require('express');
 const { authenticate, checkRole } = require('../middlewares/auth.middleware');
 
-module.exports = (controller, vehicleMediaController) => {
+module.exports = (controller, vehicleMediaController, driverDocumentsController) => {
     const router = Router();
 
     // All admin routes require admin role
@@ -53,6 +53,12 @@ module.exports = (controller, vehicleMediaController) => {
     if (vehicleMediaController) {
         router.get('/documents', vehicleMediaController.getAllDocuments);
         router.patch('/documents/:id/review', vehicleMediaController.reviewDocument);
+    }
+
+    // Driver document review (permis, carte grise, assurance)
+    if (driverDocumentsController) {
+        router.get('/driver-documents', driverDocumentsController.getAllForAdmin);
+        router.patch('/driver-documents/:id/review', driverDocumentsController.reviewDocument);
     }
 
     // Platform settings

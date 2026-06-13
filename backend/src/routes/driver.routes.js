@@ -11,5 +11,9 @@ module.exports = (controller) => {
     router.get('/transactions', authenticate, controller.getTransactions);
     router.patch('/status', authenticate, controller.updateStatus);
 
+    // Cash-out / withdrawals
+    router.get('/withdrawals', authenticate, controller.getWithdrawals);
+    router.post('/withdrawals', authenticate, controller.createWithdrawal);
+
     return router;
 };

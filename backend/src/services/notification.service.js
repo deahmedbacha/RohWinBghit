@@ -85,6 +85,14 @@ const NOTIFICATION_TEMPLATES = {
         icon: 'info',
         color: 'blue',
     },
+    document_approved: {
+        icon: 'verified',
+        color: 'green',
+    },
+    document_rejected: {
+        icon: 'error',
+        color: 'red',
+    },
     trip_request_new: {
         icon: 'person_add',
         color: 'orange',
