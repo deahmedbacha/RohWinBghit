@@ -28,12 +28,20 @@ export const VerificationIntroScreen = () => {
     const { identityStatus, refreshVerificationStatus } = useUserStore();
     const { triggerLight, triggerMedium } = useHaptics();
 
-    // Guard: if already verified/approved/pending, go back to main tabs
+    // Guard: if already verified/approved or pending with a complete dossier,
+    // go back. A pending dossier missing the selfie resumes at the face step.
     useEffect(() => {
         refreshVerificationStatus().then(() => {
-            const status = useUserStore.getState().identityStatus;
-            if (status === 'verified' || status === 'approved' || status === 'pending') {
+            const { identityStatus: status, nextStep } = useUserStore.getState();
+            if (status === 'verified' || status === 'approved') {
                 navigation.goBack();
+            } else if (status === 'pending') {
+                if (nextStep === 'face') {
+                    navigation.replace('FaceCapture');
+                } else if (nextStep !== 'id_card') {
+                    navigation.goBack(); // complete dossier — waiting on admin
+                }
+                // nextStep === 'id_card': stay, the user restarts the ID scan
             }
         });
     }, []);

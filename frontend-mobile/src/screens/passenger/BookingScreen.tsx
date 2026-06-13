@@ -9,16 +9,17 @@ import {
     Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { ArrowLeft, CheckCircle2, CreditCard, Banknote, Smartphone, ArrowRight, MapPin, MessageSquare, Ticket, Lock } from 'lucide-react-native';
+import { ArrowLeft, CheckCircle2, CreditCard, Banknote, Wallet, ArrowRight, MapPin, MessageSquare, Ticket, Lock, Clock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRoute, useNavigation } from '@react-navigation/native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { colors as AppColors, spacing, radius, shadows } from '../../constants/theme';
 import { Typography } from '../../components/common/Typography';
 import { useTheme } from '../../context/ThemeContext';
 import { Card, Button, ListItem } from '../../components/index';
 import BlurBox from '../../components/common/BlurBox';
 import { bookingsApi } from '../../services/api';
+import { paymentsApi } from '../../services/payments.service';
 
 const { width } = Dimensions.get('window');
 
@@ -32,6 +33,16 @@ const BookingScreen = () => {
     const [paymentMethod, setPaymentMethod] = useState('cash');
     const [bookingId, setBookingId] = useState<string | null>(null);
     const queryClient = useQueryClient();
+
+    const totalPrice = (trip?.pricing?.perSeat || 0) * seats;
+
+    // Live wallet balance for the "Mon portefeuille" payment option
+    const { data: wallet } = useQuery({
+        queryKey: ['wallet'],
+        queryFn: async () => (await paymentsApi.getWallet()).data.data,
+    });
+    const walletBalance = Number(wallet?.balance ?? 0);
+    const walletSufficient = walletBalance >= totalPrice;
 
     const slideAnim = useRef(new Animated.Value(0)).current;
     const progressAnim = useRef(new Animated.Value(step / 3)).current;
@@ -81,6 +92,9 @@ const BookingScreen = () => {
         onSuccess: (data) => {
             setBookingId(data.data.data.id);
             queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+            // wallet payment debits the balance immediately
+            queryClient.invalidateQueries({ queryKey: ['wallet'] });
+            queryClient.invalidateQueries({ queryKey: ['wallet-history'] });
             setStep(3);
         },
         onError: (error: any) => {
@@ -136,15 +150,16 @@ const BookingScreen = () => {
         <View style={styles.stepPage}>
             <Typography variant="sectionTitle" style={styles.pageTitle}>Moyen de paiement</Typography>
 
-            <TouchableOpacity 
-                activeOpacity={0.7} 
+            {/* Espèces */}
+            <TouchableOpacity
+                activeOpacity={0.7}
                 onPress={() => { setPaymentMethod('cash'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
                 style={{ marginBottom: spacing.md }}
             >
                 <Card
                     variant={paymentMethod === 'cash' ? 'elevated' : 'outlined'}
-                    style={{ 
-                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg, 
+                    style={{
+                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg,
                         borderColor: paymentMethod === 'cash' ? colors.primary : colors.border,
                         borderWidth: paymentMethod === 'cash' ? 2 : 1
                     }}
@@ -160,58 +175,84 @@ const BookingScreen = () => {
                 </Card>
             </TouchableOpacity>
 
-            <TouchableOpacity 
-                activeOpacity={0.7} 
-                onPress={() => { setPaymentMethod('cib'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                style={{ marginBottom: spacing.md }}
+            {/* Mon portefeuille — instant payment, booking auto-confirmed */}
+            <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                    if (!walletSufficient) {
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                        Alert.alert(
+                            'Solde insuffisant',
+                            `Votre solde (${walletBalance.toLocaleString('fr-FR')} DZD) ne couvre pas le total de ${totalPrice.toLocaleString('fr-FR')} DZD. Rechargez votre portefeuille depuis votre profil.`
+                        );
+                        return;
+                    }
+                    setPaymentMethod('wallet');
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                }}
+                style={{ marginBottom: spacing.md, opacity: walletSufficient ? 1 : 0.55 }}
             >
                 <Card
-                    variant={paymentMethod === 'cib' ? 'elevated' : 'outlined'}
-                    style={{ 
-                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg, 
-                        borderColor: paymentMethod === 'cib' ? colors.primary : colors.border,
-                        borderWidth: paymentMethod === 'cib' ? 2 : 1
+                    variant={paymentMethod === 'wallet' ? 'elevated' : 'outlined'}
+                    style={{
+                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg,
+                        borderColor: paymentMethod === 'wallet' ? colors.primary : colors.border,
+                        borderWidth: paymentMethod === 'wallet' ? 2 : 1
                     }}
                 >
-                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: paymentMethod === 'cib' ? colors.primary + '15' : colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' }}>
-                        <CreditCard size={24} color={paymentMethod === 'cib' ? colors.primary : colors.textSecondary} />
+                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: paymentMethod === 'wallet' ? colors.primary + '15' : colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' }}>
+                        <Wallet size={24} color={paymentMethod === 'wallet' ? colors.primary : colors.textSecondary} />
                     </View>
                     <View style={{ flex: 1, marginLeft: spacing.lg }}>
-                        <Typography variant="bodyBold">Carte CIB</Typography>
-                        <Typography variant="caption" color={colors.textSecondary}>Paiement sécurisé via SATIM</Typography>
+                        <Typography variant="bodyBold">Mon portefeuille</Typography>
+                        <Typography variant="caption" color={walletSufficient ? colors.textSecondary : colors.danger}>
+                            {walletSufficient
+                                ? `Solde : ${walletBalance.toLocaleString('fr-FR')} DZD • confirmation immédiate`
+                                : `Solde insuffisant (${walletBalance.toLocaleString('fr-FR')} DZD)`}
+                        </Typography>
                     </View>
-                    {paymentMethod === 'cib' && <CheckCircle2 size={24} color={colors.primary} />}
+                    {paymentMethod === 'wallet' && <CheckCircle2 size={24} color={colors.primary} />}
                 </Card>
             </TouchableOpacity>
 
-            <TouchableOpacity 
-                activeOpacity={0.7} 
-                onPress={() => { setPaymentMethod('edahabia'); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+            {/* Dahabiya / CIB — bientôt disponible */}
+            <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    Alert.alert('Bientôt disponible', 'Le paiement par carte Dahabiya / CIB arrive très prochainement.');
+                }}
                 style={{ marginBottom: spacing.md }}
             >
                 <Card
-                    variant={paymentMethod === 'edahabia' ? 'elevated' : 'outlined'}
-                    style={{ 
-                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg, 
-                        borderColor: paymentMethod === 'edahabia' ? colors.primary : colors.border,
-                        borderWidth: paymentMethod === 'edahabia' ? 2 : 1
+                    variant="outlined"
+                    style={{
+                        flexDirection: 'row', alignItems: 'center', padding: spacing.lg,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                        opacity: 0.75,
                     }}
                 >
-                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: paymentMethod === 'edahabia' ? colors.primary + '15' : colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' }}>
-                        <Smartphone size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textSecondary} />
+                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: isDark ? 'rgba(251,191,36,0.12)' : '#fef3c7', justifyContent: 'center', alignItems: 'center' }}>
+                        <CreditCard size={24} color={isDark ? '#fbbf24' : '#92400e'} />
                     </View>
                     <View style={{ flex: 1, marginLeft: spacing.lg }}>
-                        <Typography variant="bodyBold">Carte Edahabia</Typography>
-                        <Typography variant="caption" color={colors.textSecondary}>Application BaridiMob / ECCP</Typography>
+                        <Typography variant="bodyBold">Carte Dahabiya / CIB</Typography>
+                        <Typography variant="caption" color={colors.textSecondary}>Paiement en ligne sécurisé</Typography>
                     </View>
-                    {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: isDark ? 'rgba(251,191,36,0.15)' : '#fef3c7' }}>
+                        <Clock size={11} color={isDark ? '#fbbf24' : '#92400e'} />
+                        <Typography variant="micro" color={isDark ? '#fbbf24' : '#92400e'} style={{ fontWeight: '800' }}>Bientôt</Typography>
+                    </View>
                 </Card>
             </TouchableOpacity>
 
             <View style={{ marginTop: spacing.xl, padding: spacing.lg, backgroundColor: colors.surfaceElevated, borderRadius: radius.lg, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
                 <Lock size={16} color={colors.textSecondary} />
                 <Typography variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
-                    Les paiements en ligne sont chiffrés et sécurisés. Annulation gratuite jusqu'à 24h.
+                    {paymentMethod === 'wallet'
+                        ? `${totalPrice.toLocaleString('fr-FR')} DZD seront débités de votre portefeuille. Remboursement automatique en cas d'annulation.`
+                        : 'Les paiements en ligne sont chiffrés et sécurisés. Annulation gratuite jusqu\'à 24h.'}
                 </Typography>
             </View>
 

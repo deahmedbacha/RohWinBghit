@@ -37,6 +37,7 @@ import http from '../../services/http';
 type NavProp = NativeStackNavigationProp<any>;
 type Step = 'front' | 'back';
 type DetectionStatus = 'scanning' | 'detected' | 'captured' | 'transitioning';
+type DocumentType = 'cin' | 'driver_license';
 
 interface ParsedCardData {
     card_last_name?: string;
@@ -145,10 +146,102 @@ function detectCIN(fullText: string): { detected: boolean; confidence: number } 
     return { detected, confidence };
 }
 
-// Verso (back) of Algerian CIN has different content: address, barcode, QR, etc.
-function detectVerso(fullText: string): { detected: boolean; confidence: number } {
+// ─── Algerian Driver's License Detection ──────────────────────
+// Biometric "permis de conduire" card — same format as CIN but with
+// license-specific keywords and vehicle categories instead of MRZ.
+const KEYWORDS_LICENSE_LATIN = [
+    'PERMIS', 'CONDUIRE', 'PERMIS DE CONDUIRE',
+    'CATEGORIE', 'CATEGORIES',
+    'DELIVRE', 'VALABLE', 'PREFECTURE',
+];
+
+const KEYWORDS_LICENSE_ARABIC = [
+    'رخصة', 'السياقة', 'سياقة',     // permis de conduire
+    'صنف', 'الأصناف',                // catégorie(s)
+    'سارية', 'المفعول',              // validité
+];
+
+// Vehicle category tokens printed in the categories table (A1, A2, B, C1, C, D, E)
+const LICENSE_CATEGORY_RE = /\b(A1|A2|C1|E\(B\)|E\(C\)|E\(D\))\b/;
+
+function detectDriverLicense(fullText: string): { detected: boolean; confidence: number } {
     const upperText = fullText.toUpperCase();
     let score = 0;
+
+    // ── 1. License-specific French keywords (strongest signal) ──
+    const hasPermis = upperText.includes('PERMIS');
+    const hasConduire = upperText.includes('CONDUIRE');
+    if (hasPermis && hasConduire) score += 5;     // "PERMIS DE CONDUIRE" = almost certain
+    else if (hasPermis || hasConduire) score += 2;
+
+    const latinHits = KEYWORDS_LICENSE_LATIN.filter(kw => upperText.includes(kw)).length;
+    if (latinHits >= 3) score += 2;
+    else if (latinHits >= 2) score += 1;
+
+    // ── 2. Arabic license keywords ──
+    const hasRokhsa = fullText.includes('رخصة');
+    const hasSiyaqa = fullText.includes('السياقة') || fullText.includes('سياقة');
+    if (hasRokhsa && hasSiyaqa) score += 5;
+    else if (hasRokhsa || hasSiyaqa) score += 2;
+
+    const arabicHits = KEYWORDS_LICENSE_ARABIC.filter(kw => fullText.includes(kw)).length;
+    if (arabicHits >= 3) score += 1.5;
+
+    // ── 3. Vehicle categories ──
+    if (LICENSE_CATEGORY_RE.test(upperText)) score += 1.5;
+
+    // ── 4. Republic header (shared with CIN — weak corroboration only) ──
+    const republicHits = ['REPUBLIQUE', 'ALGERIENNE', 'DEMOCRATIQUE', 'POPULAIRE']
+        .filter(kw => upperText.includes(kw)).length;
+    if (republicHits >= 2) score += 1;
+
+    // ── 5. Dates (issue + expiry always printed) ──
+    const dates = fullText.match(new RegExp(DATE_RE.source, 'g'));
+    if (dates && dates.length >= 2) score += 1;
+    else if (dates && dates.length === 1) score += 0.5;
+
+    // ── 6. Arabic script presence ──
+    const arabicCharCount = (fullText.match(ARABIC_CHAR_RE) || []).length;
+    if (arabicCharCount >= 15) score += 1.5;
+    else if (arabicCharCount >= 8) score += 1;
+
+    const confidence = Math.min(score / 10, 1);
+    // Require at least one license-specific signal — republic header + arabic
+    // alone must not classify a CIN as a license
+    const hasLicenseSignal = hasPermis || hasConduire || hasRokhsa || hasSiyaqa || LICENSE_CATEGORY_RE.test(upperText);
+    const detected = hasLicenseSignal && confidence >= 0.30;
+
+    if (score > 0) {
+        console.log(`[PERMIS] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} permis=${hasPermis} conduire=${hasConduire} arabic=${hasRokhsa}/${hasSiyaqa}`);
+    }
+
+    return { detected, confidence };
+}
+
+// Accept either document: returns which one matched best
+function detectDocument(fullText: string): { detected: boolean; confidence: number; type: DocumentType } {
+    const cin = detectCIN(fullText);
+    const license = detectDriverLicense(fullText);
+
+    // License keywords are more specific — prefer it when both pass
+    if (license.detected && (!cin.detected || license.confidence >= cin.confidence)) {
+        return { ...license, type: 'driver_license' };
+    }
+    return { ...cin, type: 'cin' };
+}
+
+// Verso (back) of Algerian CIN has different content: address, barcode, QR, etc.
+// The license back carries the vehicle categories table + dates.
+function detectVerso(fullText: string, docType: DocumentType = 'cin'): { detected: boolean; confidence: number } {
+    const upperText = fullText.toUpperCase();
+    let score = 0;
+
+    // License back: categories table (A1/A2/B/C1...) with issue/expiry dates per row
+    if (docType === 'driver_license') {
+        if (LICENSE_CATEGORY_RE.test(upperText)) score += 3;
+        const catHits = ['CATEGORIE', 'صنف'].filter(kw => upperText.includes(kw) || fullText.includes(kw)).length;
+        if (catHits >= 1) score += 2;
+    }
 
     // Back-side specific French keywords
     const backKeywords = ['ADRESSE', 'DOMICILE', 'WILAYA', 'DAIRA', 'COMMUNE', 'DELIVRE', 'VALIDITE', 'EXPIRATION'];
@@ -175,7 +268,7 @@ function detectVerso(fullText: string): { detected: boolean; confidence: number 
     if (mrzLike.length >= 1) score += 2;
 
     // Also accept if the front-side detection passes (card might be angled showing both sides)
-    const frontResult = detectCIN(fullText);
+    const frontResult = docType === 'driver_license' ? detectDriverLicense(fullText) : detectCIN(fullText);
     if (frontResult.detected) score += 2;
 
     // Any substantial text on the back is still an ID card
@@ -394,7 +487,8 @@ export const IDCardCaptureScreen = () => {
     // ── State ──
     const [step, setStep] = useState<Step>('front');
     const [detectionStatus, setDetectionStatus] = useState<DetectionStatus>('scanning');
-    const [statusText, setStatusText] = useState('Placez le RECTO de votre CIN dans le cadre');
+    const [statusText, setStatusText] = useState('Placez le RECTO de votre CIN ou permis de conduire');
+    const [docType, setDocType] = useState<DocumentType | null>(null);
     const [frontUri, setFrontUri] = useState<string | null>(null);
     const [backUri, setBackUri] = useState<string | null>(null);
     const [parsedData, setParsedData] = useState<ParsedCardData>({});
@@ -409,6 +503,7 @@ export const IDCardCaptureScreen = () => {
     const isProcessingRef = useRef(false);
     const capturedRef = useRef(false); // hard stop flag — once true, scan loop dies
     const confirmCountRef = useRef(0); // require 2 consecutive detections before capture
+    const docTypeRef = useRef<DocumentType>('cin'); // detected document type (cin | driver_license)
 
     // ── Animations ──
     const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -497,13 +592,26 @@ export const IDCardCaptureScreen = () => {
                 }
 
                 // Use front detector for recto, verso detector for back
-                const { detected, confidence } = step === 'front'
-                    ? detectCIN(fullText)
-                    : detectVerso(fullText);
+                let detected: boolean;
+                let confidence: number;
+                if (step === 'front') {
+                    const result = detectDocument(fullText);
+                    detected = result.detected;
+                    confidence = result.confidence;
+                    if (detected) {
+                        docTypeRef.current = result.type;
+                        setDocType(result.type);
+                    }
+                } else {
+                    const result = detectVerso(fullText, docTypeRef.current);
+                    detected = result.detected;
+                    confidence = result.confidence;
+                }
 
                 if (detected) {
                     confirmCountRef.current += 1;
-                    setStatusText(step === 'front' ? 'Carte détectée...' : 'Verso détecté...');
+                    const docLabel = docTypeRef.current === 'driver_license' ? 'Permis détecté' : 'CIN détectée';
+                    setStatusText(step === 'front' ? `${docLabel}...` : 'Verso détecté...');
                     setDetectionStatus('detected');
 
                     // Require 2 consecutive positive detections to auto-capture
@@ -540,7 +648,9 @@ export const IDCardCaptureScreen = () => {
                                             if (isMountedRef.current) {
                                                 setStep('back');
                                                 setDetectionStatus('scanning');
-                                                setStatusText('Placez le VERSO de votre CIN dans le cadre');
+                                                setStatusText(docTypeRef.current === 'driver_license'
+                                                    ? 'Placez le VERSO de votre permis dans le cadre'
+                                                    : 'Placez le VERSO de votre CIN dans le cadre');
                                                 confirmCountRef.current = 0;
                                                 // capturedRef will be reset by the step useEffect
                                             }
@@ -564,8 +674,10 @@ export const IDCardCaptureScreen = () => {
                     if (!capturedRef.current) {
                         setDetectionStatus('scanning');
                         setStatusText(step === 'front'
-                            ? 'Placez le RECTO de votre CIN dans le cadre'
-                            : 'Placez le VERSO de votre CIN dans le cadre'
+                            ? 'Placez le RECTO de votre CIN ou permis de conduire'
+                            : (docTypeRef.current === 'driver_license'
+                                ? 'Placez le VERSO de votre permis dans le cadre'
+                                : 'Placez le VERSO de votre CIN dans le cadre')
                         );
                     }
                 }
@@ -609,6 +721,7 @@ export const IDCardCaptureScreen = () => {
             if (parsedData.card_dob) formData.append('card_dob', parsedData.card_dob);
             if (parsedData.card_expiry) formData.append('card_expiry', parsedData.card_expiry);
             if (parsedData.card_number) formData.append('card_number', parsedData.card_number);
+            formData.append('document_type', docTypeRef.current);
 
             await http.post('/verification/upload-cin', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
@@ -618,8 +731,16 @@ export const IDCardCaptureScreen = () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             navigation.navigate('FaceCapture');
         } catch (err: any) {
-            console.error('[Upload] CIN error:', err.message);
-            Alert.alert('Erreur', "Impossible d'envoyer la pièce d'identité. Réessayez.");
+            const serverMsg = err.response?.data?.message;
+            console.error('[Upload] CIN error:', serverMsg || err.message);
+
+            // Complete dossier already submitted — nothing left to upload here
+            if (err.response?.status === 400 && serverMsg?.includes('déjà en attente')) {
+                navigation.navigate('VerificationPending');
+                return;
+            }
+
+            Alert.alert('Erreur', serverMsg || "Impossible d'envoyer la pièce d'identité. Réessayez.");
             // Allow retry
             setDetectionStatus('scanning');
             setStep('front');
@@ -653,7 +774,7 @@ export const IDCardCaptureScreen = () => {
                             if (isMountedRef.current) {
                                 setStep('back');
                                 setDetectionStatus('scanning');
-                                setStatusText('Placez le VERSO de votre CIN dans le cadre');
+                                setStatusText('Placez le VERSO de votre pièce dans le cadre');
                                 confirmCountRef.current = 0;
                             }
                         }, 2500);
@@ -738,7 +859,7 @@ export const IDCardCaptureScreen = () => {
                         Retournez votre carte
                     </Typography>
                     <Typography variant="body" style={{ color: 'rgba(255,255,255,0.6)', marginTop: 10, textAlign: 'center' }}>
-                        Présentez le verso de votre CIN
+                        {docType === 'driver_license' ? 'Présentez le verso de votre permis' : 'Présentez le verso de votre CIN'}
                     </Typography>
                     <ProgressBar step="back" />
                 </View>
@@ -755,6 +876,7 @@ export const IDCardCaptureScreen = () => {
                 style={StyleSheet.absoluteFill}
                 facing="back"
                 enableTorch={torchOn}
+                animateShutter={false}
             />
 
             {/* Dark overlay bands */}

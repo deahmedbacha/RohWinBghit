@@ -51,7 +51,9 @@ const PublicProfileScreen = () => {
     }
 
     const { user } = profileResponse.data.data;
-    const reviews = reviewsResponse?.data?.data?.reviews || [];
+    // API returns the reviews array directly in data.data
+    const rawReviews = reviewsResponse?.data?.data;
+    const reviews = Array.isArray(rawReviews) ? rawReviews : (rawReviews?.reviews || []);
 
     const isDriver = user.role === 'driver';
 

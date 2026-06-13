@@ -1,88 +1,34 @@
 import React, { useEffect } from 'react';
 import {
     View,
-    Text,
     StyleSheet,
-    ScrollView,
-    Pressable,
     Dimensions,
+    Image,
+    Platform,
+    TouchableOpacity,
+    Text,
 } from 'react-native';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
     withSpring,
-    withRepeat,
     withTiming,
+    withDelay,
     Easing,
     cancelAnimation,
 } from 'react-native-reanimated';
-import { spacing, radius, shadows, typography, animation as animations } from '../../../constants/theme';
+import { spacing, radius, shadows, animation as animations } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
-import { Typography, Button } from '../../../components/index';
+import { Typography } from '../../../components/index';
 import { useHaptics } from '../../../hooks/useHaptics';
+import { Fonts } from '../../../constants/fonts';
+import { Ionicons } from '@expo/vector-icons';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const { width: SW, height: SH } = Dimensions.get('window');
 
 interface OnboardingStepProps {
     onNext: () => void;
 }
-
-const AnimatedOrb: React.FC<{
-    size: number;
-    startX: number;
-    startY: number;
-    duration: number;
-}> = ({ size, startX, startY, duration }) => {
-    const translateX = useSharedValue(startX);
-    const translateY = useSharedValue(startY);
-    const scale = useSharedValue(1);
-
-    useEffect(() => {
-        translateX.value = withRepeat(
-            withTiming(startX + 80, { duration, easing: Easing.inOut(Easing.sin) }),
-            -1,
-            true
-        );
-        translateY.value = withRepeat(
-            withTiming(startY + 60, { duration: duration * 1.2, easing: Easing.inOut(Easing.sin) }),
-            -1,
-            true
-        );
-        scale.value = withRepeat(
-            withTiming(1.15, { duration: duration * 0.8, easing: Easing.inOut(Easing.sin) }),
-            -1,
-            true
-        );
-        return () => {
-            cancelAnimation(translateX);
-            cancelAnimation(translateY);
-            cancelAnimation(scale);
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const orbStyle = useAnimatedStyle(() => ({
-        transform: [{ translateX: translateX.value }, { translateY: translateY.value }, { scale: scale.value }] as any,
-    }));
-
-    const { colors } = useTheme();
-
-    return (
-        <Animated.View
-            style={[
-                styles.orb,
-                {
-                    width: size,
-                    height: size,
-                    borderRadius: size / 2,
-                    backgroundColor: colors.primary + '20',
-                    opacity: 0.4,
-                },
-                orbStyle,
-            ]}
-        />
-    );
-};
 
 const StatPill: React.FC<{ value: string; label: string; delay: number }> = ({ value, label, delay }) => {
     const { colors } = useTheme();
@@ -99,21 +45,23 @@ const StatPill: React.FC<{ value: string; label: string; delay: number }> = ({ v
             cancelAnimation(opacity);
             cancelAnimation(translateY);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [delay]);
 
-    const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: translateY.value }] }));
+    const animatedStyle = useAnimatedStyle(() => ({ 
+        opacity: opacity.value, 
+        transform: [{ translateY: translateY.value }] 
+    }));
 
     return (
-        <Animated.View style={[styles.statPill, { backgroundColor: colors.primaryLighter }, animatedStyle]}>
-            <Typography variant="h4" style={{ color: colors.primary }}>{value}</Typography>
-            <Typography variant="captionBold" style={{ color: colors.textSecondary }}>{label}</Typography>
+        <Animated.View style={[styles.statPill, animatedStyle]}>
+            <Typography variant="h3" style={{ color: colors.primary, fontFamily: Fonts.bold }}>{value}</Typography>
+            <Typography variant="caption" style={{ color: colors.textSecondary }}>{label}</Typography>
         </Animated.View>
     );
 };
 
-const FeatureCard: React.FC<{ icon: string; title: string; delay: number }> = ({ icon, title, delay }) => {
-    const { colors } = useTheme();
+const FeatureItem: React.FC<{ icon: keyof typeof Ionicons.glyphMap; title: string; subtitle: string; delay: number }> = ({ icon, title, subtitle, delay }) => {
+    const { colors, isDark } = useTheme();
     const opacity = useSharedValue(0);
     const translateX = useSharedValue(30);
 
@@ -127,128 +75,219 @@ const FeatureCard: React.FC<{ icon: string; title: string; delay: number }> = ({
             cancelAnimation(opacity);
             cancelAnimation(translateX);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [delay]);
 
-    const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateX: translateX.value }] }));
+    const animatedStyle = useAnimatedStyle(() => ({ 
+        opacity: opacity.value, 
+        transform: [{ translateX: translateX.value }] 
+    }));
 
     return (
-        <Animated.View style={[styles.featureCard, { ...shadows.medium, backgroundColor: colors.surface }, animatedStyle]}>
-            <Typography style={styles.featureIcon}>{icon}</Typography>
-            <Typography variant="bodyBold" style={{ color: colors.textPrimary }}>{title}</Typography>
+        <Animated.View style={[styles.featureItem, animatedStyle]}>
+            <View style={[styles.iconWrapper, { backgroundColor: isDark ? 'rgba(46,139,74,0.15)' : colors.primaryLight }]}>
+                <Ionicons name={icon} size={24} color={colors.primary} />
+            </View>
+            <View style={styles.featureTextContainer}>
+                <Typography variant="bodyBold" style={{ color: colors.textPrimary, fontSize: 16 }}>{title}</Typography>
+                <Typography variant="caption" style={{ color: colors.textSecondary }}>{subtitle}</Typography>
+            </View>
         </Animated.View>
-    );
-};
-
-const ShimmerButton: React.FC<{ onPress: () => void; label: string }> = ({ onPress, label }) => {
-    const { colors } = useTheme();
-    return (
-        <Button
-            label={label}
-            onPress={onPress}
-            variant="primary"
-            fullWidth
-            size="lg"
-            style={{ borderRadius: radius.full, height: 60 }}
-        />
     );
 };
 
 const OnboardingStep: React.FC<OnboardingStepProps> = ({ onNext }) => {
     const { colors } = useTheme();
     const { triggerMedium } = useHaptics();
-    const logoScale = useSharedValue(0);
-    const titleOpacity = useSharedValue(0);
-    const titleTranslateY = useSharedValue(30);
-    const subtitleOpacity = useSharedValue(0);
+    
+    const logoOpacity = useSharedValue(0);
+    const logoTranslateY = useSharedValue(20);
+    const contentOpacity = useSharedValue(0);
 
     useEffect(() => {
-        logoScale.value = withSpring(1, { stiffness: 350, damping: 15 });
-        setTimeout(() => {
-            titleOpacity.value = withSpring(1, { ...animations.springs.gentle });
-            titleTranslateY.value = withSpring(0, { ...animations.springs.gentle });
-        }, 200);
-        setTimeout(() => { subtitleOpacity.value = withSpring(1, { ...animations.springs.gentle }); }, 400);
+        logoOpacity.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) });
+        logoTranslateY.value = withSpring(0, { damping: 20, stiffness: 90 });
+        contentOpacity.value = withDelay(400, withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) }));
         return () => {
-            cancelAnimation(logoScale);
-            cancelAnimation(titleOpacity);
-            cancelAnimation(titleTranslateY);
-            cancelAnimation(subtitleOpacity);
+            cancelAnimation(logoOpacity);
+            cancelAnimation(logoTranslateY);
+            cancelAnimation(contentOpacity);
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    const logoStyle = useAnimatedStyle(() => ({ transform: [{ scale: logoScale.value }] }));
-    const titleStyle = useAnimatedStyle(() => ({ opacity: titleOpacity.value, transform: [{ translateY: titleTranslateY.value }] }));
-    const subtitleStyle = useAnimatedStyle(() => ({ opacity: subtitleOpacity.value }));
+    const logoStyle = useAnimatedStyle(() => ({ 
+        opacity: logoOpacity.value,
+        transform: [{ translateY: logoTranslateY.value }]
+    }));
+    
+    const contentStyle = useAnimatedStyle(() => ({ 
+        opacity: contentOpacity.value 
+    }));
 
     return (
-        <View style={[styles.container, { backgroundColor: colors.background }]}>
-            <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                <AnimatedOrb size={280} startX={-80} startY={60} duration={18000} />
-                <AnimatedOrb size={200} startX={SCREEN_WIDTH - 120} startY={200} duration={15000} />
-                <AnimatedOrb size={150} startX={40} startY={450} duration={20000} />
-            </View>
+        <View style={styles.container}>
+            {/* screen2.png as THE background — nothing else */}
+            <Image
+                source={require('../../../Image/screen2.png')}
+                style={styles.bgImage}
+                resizeMode="cover"
+            />
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            {/* Content on top */}
+            <View style={styles.safeArea}>
                 <Animated.View style={[styles.logoContainer, logoStyle]}>
-                    <View style={[styles.logoIcon, { backgroundColor: colors.primary + '20' }]}>
-                        <Typography style={styles.logoEmoji}>🚗</Typography>
+                    <Image 
+                        source={require('../../../../assets/brand/RohWinBghit_logo_white_text.png')} 
+                        style={styles.logoImage}
+                        resizeMode="contain"
+                    />
+                </Animated.View>
+
+                <Animated.View style={[styles.contentContainer, contentStyle]}>
+                    <View style={styles.headerText}>
+                        <Typography variant="h1" style={{ 
+                            color: '#FFFFFF', 
+                            marginBottom: spacing.xs,
+                            fontFamily: Fonts.bold,
+                            fontSize: 34
+                        }}>
+                            Votre trajet,{'\n'}notre priorité.
+                        </Typography>
+                        <Typography variant="body" style={{ 
+                            color: 'rgba(255,255,255,0.75)', 
+                            fontFamily: Fonts.medium,
+                            fontSize: 16,
+                            lineHeight: 24
+                        }}>
+                            La solution de covoiturage simple, sûre et économique en Algérie.
+                        </Typography>
                     </View>
-                    <Typography style={[styles.logoText, { color: colors.textPrimary }]}>
-                        Roh<Typography style={{ color: colors.primary, fontSize: 32, fontWeight: '800' }}>Win</Typography>
-                    </Typography>
+
+                    <View style={styles.statsContainer}>
+                        <StatPill value="69" label="Wilayas" delay={600} />
+                        <View style={[styles.divider, { backgroundColor: 'rgba(255,255,255,0.15)' }]} />
+                        <StatPill value="24/7" label="Assistance" delay={750} />
+                        <View style={[styles.divider, { backgroundColor: 'rgba(255,255,255,0.15)' }]} />
+                        <StatPill value="100%" label="Sécurisé" delay={900} />
+                    </View>
+
+                    <View style={styles.featuresList}>
+                        <FeatureItem 
+                            icon="shield-checkmark" 
+                            title="Sécurité maximale" 
+                            subtitle="Conducteurs vérifiés et trajets suivis"
+                            delay={1000} 
+                        />
+                        <FeatureItem 
+                            icon="flash" 
+                            title="Réservation instantanée" 
+                            subtitle="Trouvez un trajet en quelques secondes"
+                            delay={1150} 
+                        />
+                        <FeatureItem 
+                            icon="wallet" 
+                            title="Paiement flexible" 
+                            subtitle="Payez en espèces ou par carte"
+                            delay={1300} 
+                        />
+                    </View>
+
+                    <View style={styles.footer}>
+                        <TouchableOpacity 
+                            style={[styles.primaryButton, { backgroundColor: colors.primary }]}
+                            onPress={() => { triggerMedium(); onNext(); }}
+                            activeOpacity={0.8}
+                        >
+                            <Typography style={styles.buttonText}>Se connecter / S'inscrire</Typography>
+                            <Ionicons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
+                        </TouchableOpacity>
+                    </View>
                 </Animated.View>
-
-                <Animated.View style={titleStyle}>
-                    <Typography variant="h1" style={{ textAlign: 'center', color: colors.textPrimary, marginBottom: spacing.lg }}>
-                        Votre trajet,{'\n'}notre priorité
-                    </Typography>
-                </Animated.View>
-
-                <Animated.View style={subtitleStyle}>
-                    <Typography variant="body" style={{ textAlign: 'center', color: colors.textSecondary, marginBottom: spacing.xxxl }}>
-                        Covoiturage simple, sûr, économique
-                    </Typography>
-                </Animated.View>
-
-                <View style={styles.statsRow}>
-                    <StatPill value="50K+" label="Voyageurs" delay={600} />
-                    <StatPill value="48" label="Wilayas" delay={750} />
-                    <StatPill value="4.9★" label="Note" delay={900} />
-                </View>
-
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.featuresContainer}>
-                    <FeatureCard icon="🛡️" title="Sécurité maximale" delay={1000} />
-                    <FeatureCard icon="⚡" title="Réservation instantanée" delay={1150} />
-                    <FeatureCard icon="💳" title="Paiement flexible" delay={1300} />
-                </ScrollView>
-
-                <View style={styles.buttonContainer}>
-                    <ShimmerButton onPress={() => { triggerMedium(); onNext(); }} label="Commencer l'aventure" />
-                </View>
-            </ScrollView>
+            </View>
         </View>
     );
 };
+
 const styles = StyleSheet.create({
-    container: { flex: 1 },
-    scrollContent: { flexGrow: 1, paddingHorizontal: spacing.xxl, paddingTop: spacing.huge, paddingBottom: spacing.xxl },
-    orb: { position: 'absolute' },
-    logoContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xxxl },
-    logoIcon: { width: 48, height: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
-    logoEmoji: { fontSize: 24 },
-    logoText: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
-    statsRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md, marginBottom: spacing.xxxl },
-    statPill: { borderRadius: radius.full, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'center' },
-    featuresContainer: { paddingHorizontal: spacing.xs, gap: spacing.lg, marginBottom: spacing.xxxl },
-    featureCard: { width: 140, height: 140, borderRadius: radius.xl, padding: spacing.lg, alignItems: 'flex-start', justifyContent: 'space-between' },
-    featureIcon: { fontSize: 32 },
-    buttonContainer: { marginTop: 'auto' },
-    button: { height: 56, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-    buttonPressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
-    shimmerContainer: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
-    shimmer: { width: '40%', height: '200%', transform: [{ rotate: '15deg' }], position: 'absolute', top: '-50%' },
+    container: { 
+        flex: 1,
+    },
+    bgImage: {
+        ...StyleSheet.absoluteFillObject,
+        width: SW,
+        height: SH,
+    },
+    safeArea: {
+        flex: 1,
+        paddingHorizontal: spacing.xxl,
+        paddingTop: Platform.OS === 'ios' ? 60 : 40,
+        paddingBottom: spacing.xxl,
+    },
+    logoContainer: { 
+        alignItems: 'flex-start',
+        marginBottom: spacing.xxl,
+    },
+    logoImage: {
+        width: 180,
+        height: 50,
+    },
+    contentContainer: {
+        flex: 1,
+    },
+    headerText: {
+        marginBottom: spacing.xxxl,
+    },
+    statsContainer: { 
+        flexDirection: 'row', 
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: spacing.huge,
+        paddingHorizontal: spacing.sm,
+    },
+    statPill: { 
+        alignItems: 'center',
+        flex: 1,
+    },
+    divider: {
+        width: 1,
+        height: 30,
+        opacity: 0.5,
+    },
+    featuresList: { 
+        gap: spacing.xl, 
+        marginBottom: spacing.xxxl,
+        flex: 1,
+    },
+    featureItem: { 
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    iconWrapper: {
+        width: 52,
+        height: 52,
+        borderRadius: radius.xl,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: spacing.lg,
+    },
+    featureTextContainer: {
+        flex: 1,
+    },
+    footer: { 
+        marginTop: 'auto',
+    },
+    primaryButton: {
+        height: 56,
+        borderRadius: radius.full,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...shadows.md,
+    },
+    buttonText: {
+        color: '#FFFFFF',
+        fontFamily: Fonts.bold,
+        fontSize: 18,
+    }
 });
 
 export default OnboardingStep;

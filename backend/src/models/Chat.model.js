@@ -17,16 +17,13 @@ class ChatModel {
             throw new Error('Cannot create chat with self');
         }
 
-        // Build query - tripId optional
-        let query = this.knex(this.tableName)
+        // ONE conversation per user pair — tripId is never part of the
+        // lookup (it used to be, which spawned a duplicate chat per trip).
+        // It's only stored as the latest trip context of the conversation.
+        let existingChat = await this.knex(this.tableName)
             .whereRaw('LEAST(user1_id, user2_id) = LEAST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id])
-            .andWhereRaw('GREATEST(user1_id, user2_id) = GREATEST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id]);
-
-        if (tripId) {
-            query = query.andWhere('trip_id', tripId);
-        }
-
-        let existingChat = await query.first();
+            .andWhereRaw('GREATEST(user1_id, user2_id) = GREATEST(CAST(? AS uuid), CAST(? AS uuid))', [user1Id, user2Id])
+            .first();
 
         if (!existingChat) {
             const [newChat] = await this.knex(this.tableName)
@@ -37,6 +34,10 @@ class ChatModel {
                 })
                 .returning('*');
             existingChat = newChat;
+        } else if (tripId && existingChat.trip_id !== tripId) {
+            await this.knex(this.tableName)
+                .where({ id: existingChat.id })
+                .update({ trip_id: tripId, updated_at: new Date() });
         }
 
         // Enrich with user data so controller can format with currentUserId

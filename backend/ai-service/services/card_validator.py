@@ -15,7 +15,10 @@ import numpy as np
 import logging
 
 logger = logging.getLogger("card_validator")
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=logging.INFO)
+# python_multipart logs every chunk at DEBUG — pure noise that drowns the scores
+logging.getLogger("python_multipart").setLevel(logging.WARNING)
+logging.getLogger("multipart").setLevel(logging.WARNING)
 
 
 class CardValidator:

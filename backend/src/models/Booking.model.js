@@ -338,6 +338,9 @@ class BookingModel {
       paymentStatus: booking.payment_status,
       paymentMethod: booking.payment_method,
       cancelReason: booking.cancel_reason,
+      checkedInAt: booking.checked_in_at || null,
+      driverFaceVerifiedAt: booking.driver_face_verified_at || null,
+      passengerFaceVerifiedAt: booking.passenger_face_verified_at || null,
       createdAt: booking.created_at,
       updatedAt: booking.updated_at
     };

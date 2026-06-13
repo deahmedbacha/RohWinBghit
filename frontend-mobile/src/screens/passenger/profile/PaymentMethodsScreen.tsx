@@ -1,389 +1,379 @@
-import React, { useCallback, useMemo, useState } from 'react';
+/**
+ * Mon portefeuille — wallet-only payments.
+ * Recharge via prepaid code (live) or Dahabiya/CIB (visible but disabled,
+ * "Bientôt disponible"). Full recharge/spend history below.
+ */
+import React, { useState, useMemo } from 'react';
 import {
     View,
     StyleSheet,
-    ScrollView,
     TouchableOpacity,
-    Alert,
-    FlatList,
+    ScrollView,
     TextInput,
+    Alert,
+    Platform,
     RefreshControl,
 } from 'react-native';
-import { useTranslation } from 'react-i18next';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
+    ChevronLeft,
+    Wallet,
+    Ticket,
     CreditCard,
-    Plus,
-    Trash2,
-    Wallet as WalletIcon,
     Gift,
-    ArrowDownCircle,
-    ArrowUpCircle,
-    Coins,
+    Car,
+    RotateCcw,
+    Users,
+    ShieldCheck,
+    ArrowDownLeft,
+    ArrowUpRight,
+    Clock,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-
+import { format } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { Typography, Button, Card } from '../../../components/index';
+import { spacing, shadows } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
-import { spacing, radius, shadows } from '../../../constants/theme';
-import { paymentsApi, SavedCard, WalletSummary, WalletTransaction } from '../../../services/payments.service';
+import { paymentsApi } from '../../../services/payments.service';
 
-import { Typography } from '../../../components/common/Typography';
-import { Button } from '../../../components/common/Button';
-import { LoadingState, EmptyState } from '../../../components/common/States';
-import { Modal } from '../../../components/index';
-import ScreenHeader from './_shared/ScreenHeader';
+const TX_META: Record<string, { label: string; Icon: any; positive: boolean }> = {
+    recharge_gift: { label: 'Code de recharge', Icon: Ticket, positive: true },
+    recharge_card: { label: 'Recharge carte', Icon: CreditCard, positive: true },
+    booking_debit: { label: 'Paiement trajet', Icon: Car, positive: false },
+    booking_refund: { label: 'Remboursement', Icon: RotateCcw, positive: true },
+    referral_bonus: { label: 'Bonus parrainage', Icon: Users, positive: true },
+    admin_adjustment: { label: 'Ajustement', Icon: ShieldCheck, positive: true },
+};
 
-type Segment = 'cib' | 'edahabia' | 'wallet';
-
-const PaymentMethodsScreen: React.FC = () => {
-    const { t } = useTranslation();
-    const { colors } = useTheme();
+const PaymentMethodsScreen = () => {
+    const { colors, isDark } = useTheme();
     const navigation = useNavigation<any>();
-    const [segment, setSegment] = useState<Segment>('cib');
-    const [cards, setCards] = useState<SavedCard[]>([]);
-    const [wallet, setWallet] = useState<WalletSummary | null>(null);
-    const [txs, setTxs] = useState<WalletTransaction[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [refreshing, setRefreshing] = useState(false);
-    const [giftOpen, setGiftOpen] = useState(false);
-    const [giftCode, setGiftCode] = useState('');
-    const [redeeming, setRedeeming] = useState(false);
+    const queryClient = useQueryClient();
+    const [code, setCode] = useState('');
 
-    const load = useCallback(async () => {
-        try {
-            const [cardsRes, walletRes, historyRes] = await Promise.all([
-                paymentsApi.listCards(),
-                paymentsApi.getWallet(),
-                paymentsApi.getWalletHistory({ limit: 30 }),
-            ]);
-            setCards(cardsRes.data?.data?.cards || []);
-            setWallet(walletRes.data?.data?.wallet || null);
-            setTxs(historyRes.data?.data?.transactions || []);
-        } catch (error) {
-            console.error('Failed to load payments:', error);
-        } finally {
-            setLoading(false);
-            setRefreshing(false);
-        }
-    }, []);
+    const { data: wallet, refetch: refetchWallet, isRefetching } = useQuery({
+        queryKey: ['wallet'],
+        queryFn: async () => (await paymentsApi.getWallet()).data.data,
+    });
 
-    useFocusEffect(useCallback(() => { load(); }, [load]));
+    const { data: history, refetch: refetchHistory } = useQuery({
+        queryKey: ['wallet-history'],
+        queryFn: async () => (await paymentsApi.getWalletHistory({ limit: 50 })).data.data?.transactions ?? [],
+    });
 
-    const filteredCards = useMemo(
-        () => cards.filter((c) => c.type === segment),
-        [cards, segment],
-    );
-
-    const handleDeleteCard = (card: SavedCard) => {
-        Alert.alert(t('payments.deleteCard'), t('payments.deleteConfirm'), [
-            { text: t('common.cancel'), style: 'cancel' },
-            {
-                text: t('common.delete'),
-                style: 'destructive',
-                onPress: async () => {
-                    try {
-                        await paymentsApi.deleteCard(card.id);
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                        load();
-                    } catch {
-                        Alert.alert(t('common.error'), 'Delete failed');
-                    }
-                },
-            },
-        ]);
-    };
-
-    const handleRedeemGift = async () => {
-        if (!giftCode.trim()) return;
-        setRedeeming(true);
-        try {
-            const res = await paymentsApi.redeemGiftCard(giftCode.trim());
-            const amount = res.data?.data?.amount ?? 0;
+    const redeemMutation = useMutation({
+        mutationFn: () => paymentsApi.redeemCode(code),
+        onSuccess: (res) => {
+            const amount = res.data?.data?.amount;
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            setGiftOpen(false);
-            setGiftCode('');
-            Alert.alert(t('common.success'), t('payments.giftSuccess', { amount }));
-            load();
-        } catch (error: any) {
-            Alert.alert(t('common.error'), error?.response?.data?.message || 'Invalid code');
-        } finally {
-            setRedeeming(false);
+            setCode('');
+            queryClient.invalidateQueries({ queryKey: ['wallet'] });
+            queryClient.invalidateQueries({ queryKey: ['wallet-history'] });
+            Alert.alert('Recharge réussie 🎉', `+${amount} DZD ajoutés à votre portefeuille.`);
+        },
+        onError: (e: any) => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            Alert.alert('Code refusé', e?.response?.data?.message || 'Vérifiez le code et réessayez.');
+        },
+    });
+
+    const handleRedeem = () => {
+        if (code.trim().length < 6) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            Alert.alert('Code invalide', 'Saisissez le code complet (ex: RWB-1234-ABCD).');
+            return;
         }
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        redeemMutation.mutate();
     };
 
-    const renderSegmentButton = (key: Segment, label: string, Icon: React.ElementType<any>) => {
-        const active = segment === key;
-        return (
-            <TouchableOpacity
-                key={key}
-                onPress={() => {
-                    Haptics.selectionAsync();
-                    setSegment(key);
-                }}
-                activeOpacity={0.8}
-                style={[
-                    styles.segmentBtn,
-                    { backgroundColor: active ? colors.primary : colors.surfaceElevated },
-                ]}
-            >
-                <Icon size={16} color={active ? 'white' : colors.textSecondary} />
-                <Typography
-                    variant="caption"
-                    color={active ? 'white' : colors.textSecondary}
-                    style={{ fontWeight: '700', marginLeft: 6 }}
-                >
-                    {label}
-                </Typography>
-            </TouchableOpacity>
-        );
-    };
-
-    const renderCardItem = (card: SavedCard) => (
-        <View
-            key={card.id}
-            style={[styles.cardRow, { backgroundColor: colors.card, borderColor: colors.border + '40' }]}
-        >
-            <View style={[styles.cardIconBg, { backgroundColor: colors.primary + '15' }]}>
-                <CreditCard size={20} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-                <Typography variant="body" style={{ color: colors.textPrimary, fontWeight: '700' }}>
-                    •••• {card.lastFour}
-                </Typography>
-                <Typography variant="micro" color={colors.textMuted}>
-                    {card.cardholderName} • {String(card.expiryMonth).padStart(2, '0')}/{String(card.expiryYear).slice(-2)}
-                    {card.isDefault ? ` • ${t('payments.defaultCard')}` : ''}
-                </Typography>
-            </View>
-            <TouchableOpacity onPress={() => handleDeleteCard(card)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Trash2 size={18} color={colors.danger} />
-            </TouchableOpacity>
-        </View>
-    );
-
-    const renderTransactionItem = (tx: WalletTransaction) => {
-        const isCredit = tx.amount >= 0;
-        const Icon = isCredit ? ArrowUpCircle : ArrowDownCircle;
-        const color = isCredit ? colors.success : colors.danger;
-        return (
-            <View
-                key={tx.id}
-                style={[styles.txRow, { borderBottomColor: colors.border + '30' }]}
-            >
-                <View style={[styles.txIconBg, { backgroundColor: color + '15' }]}>
-                    <Icon size={18} color={color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                    <Typography variant="body" color={colors.textPrimary} style={{ fontWeight: '600' }}>
-                        {tx.description || tx.type.replace('_', ' ')}
-                    </Typography>
-                    <Typography variant="micro" color={colors.textMuted}>
-                        {new Date(tx.createdAt).toLocaleDateString()}
-                    </Typography>
-                </View>
-                <Typography variant="bodyBold" color={color}>
-                    {isCredit ? '+' : ''}{tx.amount} DZD
-                </Typography>
-            </View>
-        );
-    };
-
-    if (loading) {
-        return (
-            <View style={[styles.container, { backgroundColor: colors.background }]}>
-                <ScreenHeader title={t('payments.title')} />
-                <LoadingState />
-            </View>
-        );
-    }
+    const balance = Number(wallet?.balance ?? 0);
+    const styles = useMemo(() => getStyles(colors, isDark), [colors, isDark]);
 
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
-            <ScreenHeader title={t('payments.title')} />
+            {/* Header */}
+            <View style={[styles.header, { borderBottomColor: colors.border }]}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                    <ChevronLeft size={24} color={colors.primary} />
+                </TouchableOpacity>
+                <Typography variant="h3">Mon portefeuille</Typography>
+                <View style={{ width: 40 }} />
+            </View>
 
             <ScrollView
-                contentContainerStyle={{ padding: spacing.xl, paddingBottom: 140 }}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
+                contentContainerStyle={styles.scroll}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                refreshControl={
+                    <RefreshControl
+                        refreshing={isRefetching}
+                        onRefresh={() => { refetchWallet(); refetchHistory(); }}
+                        tintColor={colors.primary}
+                    />
+                }
             >
-                {/* Segment pills */}
-                <View style={styles.segmentRow}>
-                    {renderSegmentButton('cib', t('payments.segments.cib'), CreditCard)}
-                    {renderSegmentButton('edahabia', t('payments.segments.edahabia'), CreditCard)}
-                    {renderSegmentButton('wallet', t('payments.segments.wallet'), WalletIcon)}
-                </View>
+                {/* ── Balance hero ── */}
+                <LinearGradient
+                    colors={['#166534', '#16a34a']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.balanceCard}
+                >
+                    <View style={styles.balanceTop}>
+                        <View style={styles.walletBadge}>
+                            <Wallet size={18} color="#FFF" />
+                        </View>
+                        <Typography variant="caption" color="rgba(255,255,255,0.85)" style={{ fontWeight: '700', letterSpacing: 1 }}>
+                            SOLDE DISPONIBLE
+                        </Typography>
+                    </View>
+                    <Typography style={styles.balanceValue}>
+                        {balance.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <Typography style={styles.balanceCurrency}>  DZD</Typography>
+                    </Typography>
+                    <Typography variant="micro" color="rgba(255,255,255,0.75)">
+                        Utilisable pour payer vos réservations
+                    </Typography>
+                </LinearGradient>
 
-                {segment === 'cib' || segment === 'edahabia' ? (
-                    <View>
-                        {filteredCards.length === 0 ? (
-                            <View style={{ marginTop: spacing.xxl }}>
-                                <EmptyState
-                                    title={t('payments.noCards')}
-                                    icon={<CreditCard size={48} color={colors.textMuted} strokeWidth={1.5} />}
-                                />
-                            </View>
-                        ) : (
-                            filteredCards.map(renderCardItem)
-                        )}
-
-                        <Button
-                            title={segment === 'cib' ? t('payments.addCib') : t('payments.addEdahabia')}
-                            onPress={() => navigation.navigate('AddCard', { type: segment })}
-                            variant="primary"
-                            fullWidth
-                            leftIcon={<Plus size={18} color="white" />}
-                            style={{ marginTop: spacing.xl }}
+                {/* ── Recharge by code ── */}
+                <Typography variant="labelBold" color={colors.textSecondary} style={styles.sectionLabel}>
+                    RECHARGER PAR CODE
+                </Typography>
+                <Card variant="outlined" style={styles.redeemCard}>
+                    <View style={[styles.codeInputWrap, { backgroundColor: isDark ? colors.surfaceElevated : '#FFF', borderColor: colors.border }]}>
+                        <Ticket size={18} color={colors.primary} />
+                        <TextInput
+                            style={[styles.codeInput, { color: colors.textPrimary }]}
+                            placeholder="RWB-1234-ABCD"
+                            placeholderTextColor={colors.textMuted}
+                            value={code}
+                            onChangeText={(t) => setCode(t.toUpperCase())}
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                            maxLength={20}
                         />
                     </View>
-                ) : (
-                    <View>
-                        {/* Wallet balance card */}
-                        <View style={[styles.walletCard, { backgroundColor: colors.primary }]}>
-                            <WalletIcon size={24} color="white" />
-                            <Typography variant="micro" color="white" style={{ opacity: 0.8, marginTop: spacing.sm }}>
-                                {t('payments.walletBalance').toUpperCase()}
+                    <Button
+                        label={redeemMutation.isPending ? 'Vérification...' : 'Valider le code'}
+                        onPress={handleRedeem}
+                        loading={redeemMutation.isPending}
+                        fullWidth
+                        style={{ marginTop: 12 }}
+                    />
+                    <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 10 }}>
+                        Les codes de recharge sont disponibles auprès de nos points de vente partenaires.
+                    </Typography>
+                </Card>
+
+                {/* ── Dahabiya (coming soon) ── */}
+                <Typography variant="labelBold" color={colors.textSecondary} style={styles.sectionLabel}>
+                    AUTRES MOYENS
+                </Typography>
+                <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        Alert.alert('Bientôt disponible', 'La recharge par carte Dahabiya / CIB arrive très prochainement.');
+                    }}
+                >
+                    <LinearGradient
+                        colors={isDark ? ['#3f3413', '#6b5618'] : ['#fef3c7', '#fde68a']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 0 }}
+                        style={styles.dahabiyaCard}
+                    >
+                        <View style={[styles.dahabiyaIcon, { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.6)' }]}>
+                            <CreditCard size={22} color={isDark ? '#fbbf24' : '#92400e'} />
+                        </View>
+                        <View style={{ flex: 1, marginLeft: 12 }}>
+                            <Typography variant="bodyBold" color={isDark ? '#fde68a' : '#92400e'}>
+                                Carte Dahabiya / CIB
                             </Typography>
-                            <Typography variant="h1" color="white" style={{ fontWeight: '900', marginTop: 4 }}>
-                                {wallet?.balance?.toFixed(0) || '0'} {wallet?.currency || 'DZD'}
+                            <Typography variant="micro" color={isDark ? 'rgba(253,230,138,0.8)' : '#b45309'}>
+                                Rechargez directement depuis votre carte
                             </Typography>
                         </View>
-
-                        <View style={styles.walletActionsRow}>
-                            <Button
-                                title={t('payments.rechargeCard')}
-                                onPress={() => navigation.navigate('WalletRecharge')}
-                                variant="primary"
-                                fullWidth
-                                leftIcon={<Coins size={18} color="white" />}
-                                style={{ flex: 1, marginRight: spacing.sm }}
-                            />
-                            <Button
-                                title={t('payments.rechargeGift')}
-                                onPress={() => setGiftOpen(true)}
-                                variant="outline"
-                                fullWidth
-                                leftIcon={<Gift size={18} color={colors.primary} />}
-                                style={{ flex: 1, marginLeft: spacing.sm }}
-                            />
+                        <View style={[styles.soonBadge, { backgroundColor: isDark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.8)' }]}>
+                            <Clock size={11} color={isDark ? '#fde68a' : '#92400e'} />
+                            <Typography variant="micro" color={isDark ? '#fde68a' : '#92400e'} style={{ fontWeight: '800' }}>
+                                Bientôt
+                            </Typography>
                         </View>
+                    </LinearGradient>
+                </TouchableOpacity>
 
-                        {/* Transaction history */}
-                        <Typography
-                            variant="caption"
-                            color={colors.textMuted}
-                            style={{ fontWeight: '700', letterSpacing: 1, marginTop: spacing.xxl, marginBottom: spacing.md }}
-                        >
-                            {t('payments.walletHistory').toUpperCase()}
+                {/* ── History ── */}
+                <Typography variant="labelBold" color={colors.textSecondary} style={styles.sectionLabel}>
+                    HISTORIQUE
+                </Typography>
+                {(!history || history.length === 0) ? (
+                    <Card variant="outlined" style={styles.emptyHistory}>
+                        <Gift size={28} color={colors.border} />
+                        <Typography variant="caption" color={colors.textSecondary} style={{ marginTop: 10 }}>
+                            Aucune opération pour le moment.
                         </Typography>
-                        {txs.length === 0 ? (
-                            <EmptyState title={t('payments.noTransactions')} />
-                        ) : (
-                            <View style={[styles.txCard, { backgroundColor: colors.card, borderColor: colors.border + '40' }]}>
-                                {txs.map(renderTransactionItem)}
-                            </View>
-                        )}
-                    </View>
+                        <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 2 }}>
+                            Vos recharges et paiements apparaîtront ici.
+                        </Typography>
+                    </Card>
+                ) : (
+                    <Card variant="outlined" style={{ padding: 0, overflow: 'hidden' }}>
+                        {history.map((tx: any, i: number) => {
+                            const meta = TX_META[tx.type] || { label: tx.type, Icon: Wallet, positive: tx.amount >= 0 };
+                            const positive = meta.positive;
+                            return (
+                                <View
+                                    key={tx.id}
+                                    style={[styles.txRow, i < history.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border + '60' }]}
+                                >
+                                    <View style={[styles.txIcon, { backgroundColor: positive ? '#22c55e18' : '#ef444418' }]}>
+                                        {positive
+                                            ? <ArrowDownLeft size={16} color="#16a34a" />
+                                            : <ArrowUpRight size={16} color="#ef4444" />}
+                                    </View>
+                                    <View style={{ flex: 1, marginLeft: 12 }}>
+                                        <Typography variant="captionBold" numberOfLines={1}>
+                                            {tx.description || meta.label}
+                                        </Typography>
+                                        <Typography variant="micro" color={colors.textMuted}>
+                                            {format(new Date(tx.createdAt), 'dd MMM yyyy • HH:mm', { locale: fr })}
+                                        </Typography>
+                                    </View>
+                                    <View style={{ alignItems: 'flex-end' }}>
+                                        <Typography variant="captionBold" color={positive ? '#16a34a' : '#ef4444'}>
+                                            {positive ? '+' : '−'}{Math.abs(Number(tx.amount)).toLocaleString('fr-FR')} DZD
+                                        </Typography>
+                                        <Typography variant="micro" color={colors.textMuted}>
+                                            Solde : {Number(tx.balanceAfter).toLocaleString('fr-FR')}
+                                        </Typography>
+                                    </View>
+                                </View>
+                            );
+                        })}
+                    </Card>
                 )}
             </ScrollView>
-
-            {/* Gift card modal */}
-            <Modal visible={giftOpen} onClose={() => setGiftOpen(false)} title={t('payments.rechargeGift')}>
-                <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: spacing.md }}>
-                    {t('payments.enterGiftCode')}
-                </Typography>
-                <TextInput
-                    value={giftCode}
-                    onChangeText={setGiftCode}
-                    placeholder="GIFT-XXXX"
-                    placeholderTextColor={colors.textMuted}
-                    autoCapitalize="characters"
-                    style={[
-                        styles.giftInput,
-                        { color: colors.textPrimary, backgroundColor: colors.surfaceElevated, borderColor: colors.border },
-                    ]}
-                />
-                <Button
-                    title={t('common.confirm')}
-                    onPress={handleRedeemGift}
-                    loading={redeeming}
-                    disabled={!giftCode.trim()}
-                    variant="primary"
-                    fullWidth
-                    style={{ marginTop: spacing.lg }}
-                />
-            </Modal>
         </View>
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     container: { flex: 1 },
-    segmentRow: {
+    header: {
+        paddingTop: Platform.OS === 'ios' ? 50 : 30,
         flexDirection: 'row',
-        gap: spacing.sm,
-        marginBottom: spacing.xl,
-    },
-    segmentBtn: {
-        flex: 1,
-        flexDirection: 'row',
+        justifyContent: 'space-between',
         alignItems: 'center',
+        paddingHorizontal: spacing.xl,
+        paddingBottom: spacing.md,
+        borderBottomWidth: 1,
+    },
+    backBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: colors.surface,
         justifyContent: 'center',
-        paddingVertical: 12,
-        borderRadius: radius.md,
-    },
-    cardRow: {
-        flexDirection: 'row',
         alignItems: 'center',
-        padding: spacing.lg,
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        marginBottom: spacing.md,
         ...shadows.sm,
     },
-    cardIconBg: {
-        width: 44,
-        height: 44,
+    scroll: { padding: spacing.xl, paddingBottom: 60 },
+    balanceCard: {
+        borderRadius: 24,
+        padding: 22,
+        ...shadows.lg,
+    },
+    balanceTop: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginBottom: 14,
+    },
+    walletBadge: {
+        width: 34,
+        height: 34,
         borderRadius: 12,
+        backgroundColor: 'rgba(255,255,255,0.18)',
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: spacing.md,
     },
-    walletCard: {
-        padding: spacing.xl,
-        borderRadius: radius.xl,
-        marginBottom: spacing.xl,
-        ...shadows.md,
+    balanceValue: {
+        color: '#FFF',
+        fontSize: 40,
+        fontWeight: '900',
+        letterSpacing: -1,
+        marginBottom: 4,
     },
-    walletActionsRow: {
+    balanceCurrency: {
+        color: 'rgba(255,255,255,0.8)',
+        fontSize: 18,
+        fontWeight: '700',
+    },
+    sectionLabel: {
+        letterSpacing: 0.6,
+        marginTop: 26,
+        marginBottom: 10,
+        marginLeft: 4,
+    },
+    redeemCard: { padding: 16, borderRadius: 18 },
+    codeInputWrap: {
         flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        borderWidth: 1.5,
+        borderRadius: 14,
+        paddingHorizontal: 14,
+        height: 50,
     },
-    txCard: {
-        borderRadius: radius.lg,
-        borderWidth: 1,
-        overflow: 'hidden',
+    codeInput: {
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '700',
+        letterSpacing: 1.5,
+        fontFamily: Platform.OS === 'ios' ? 'Courier New' : 'monospace',
+    },
+    dahabiyaCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 18,
+        padding: 16,
+    },
+    dahabiyaIcon: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    soonBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 12,
+    },
+    emptyHistory: {
+        alignItems: 'center',
+        padding: 30,
+        borderStyle: 'dashed',
     },
     txRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: spacing.md,
-        paddingHorizontal: spacing.lg,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        padding: 14,
     },
-    txIconBg: {
+    txIcon: {
         width: 36,
         height: 36,
-        borderRadius: 10,
+        borderRadius: 12,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: spacing.md,
-    },
-    giftInput: {
-        borderWidth: 1,
-        borderRadius: radius.md,
-        paddingHorizontal: spacing.lg,
-        paddingVertical: 12,
-        fontSize: 16,
-        fontWeight: '700',
-        letterSpacing: 1,
     },
 });
 

@@ -15,12 +15,14 @@ const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'))
 const TripSearch = lazy(() => import('./pages/trips/Search'))
 const TripResults = lazy(() => import('./pages/trips/Results'))
 const MapSearch = lazy(() => import('./pages/MapSearch'))
+const TripTracking = lazy(() => import('./pages/TripTracking'))
 const TripDetails = lazy(() => import('./pages/trips/Details'))
 
 // ─── Passenger Pages ────────────────────────────────────────
 const SearchTrips = lazy(() => import('./pages/passenger/SearchTrips'))
 const MyBookings = lazy(() => import('./pages/passenger/MyBookings'))
 const Payments = lazy(() => import('./pages/passenger/Payments'))
+const PaymentResult = lazy(() => import('./pages/passenger/PaymentResult'))
 const Profile = lazy(() => import('./pages/passenger/Profile'))
 const BookingCheckout = lazy(() => import('./pages/booking/Checkout'))
 const BookingConfirmation = lazy(() => import('./pages/booking/Confirmation'))
@@ -51,6 +53,11 @@ const PaymentsManagement = lazy(() => import('./pages/admin/PaymentsManagement')
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'))
 const DocumentsReview = lazy(() => import('./pages/admin/DocumentsReview'))
 const KYCVerification = lazy(() => import('./pages/admin/KYCVerification'))
+const TransportManagement = lazy(() => import('./pages/admin/TransportManagement'))
+
+// ─── Transport Pages ────────────────────────────────────────
+const TransportSearch = lazy(() => import('./pages/transport/Search'))
+const TransportCheckout = lazy(() => import('./pages/transport/Checkout'))
 
 // ─── Redirect helpers ────────────────────────────────────────
 // These are separate components so they call useLocation/useNavigate locally,
@@ -155,10 +162,15 @@ function App() {
           <Route path="reset-password" element={<ResetPassword />} />
 
           {/* ─── Public Trip Routes ────────────────────────── */}
+          <Route path="track/:token" element={<TripTracking />} />
           <Route path="trips/search" element={<TripSearch />} />
           <Route path="trips/search/map" element={<MapSearch />} />
           <Route path="trips/results" element={<TripResultsRedirect />} />
           <Route path="trips/:id" element={<TripDetailsRedirect />} />
+
+          {/* ─── Public Transport Routes ─────────────────────── */}
+          <Route path="transport/search" element={<TransportSearch />} />
+          <Route path="transport/checkout" element={<TransportCheckout />} />
 
           {/* ─── Passenger ─────────────────────────────────── */}
           <Route element={<ProtectedRoute allowedRoles={['passenger', 'driver', 'admin']} />}>
@@ -172,6 +184,7 @@ function App() {
               <Route path="bookings" element={<MyBookings />} />
               <Route path="past-trips" element={<Navigate to="/passenger/bookings" replace />} />
               <Route path="payments" element={<Payments />} />
+              <Route path="payments/result" element={<PaymentResult />} />
               <Route path="profile" element={<Profile />} />
               <Route path="messages" element={<Chat noLayout={true} />} />
               <Route path="messages/:userId" element={<Chat noLayout={true} />} />
@@ -211,6 +224,7 @@ function App() {
               <Route path="settings" element={<AdminSettings />} />
               <Route path="documents" element={<DocumentsReview />} />
               <Route path="kyc" element={<KYCVerification />} />
+              <Route path="transport" element={<TransportManagement />} />
             </Route>
           </Route>
 

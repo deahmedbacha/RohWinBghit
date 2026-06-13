@@ -258,11 +258,11 @@ const AuthFlowScreen: React.FC = () => {
     }, [step, transitionTo]);
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-            <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.background} translucent={false} />
+        <SafeAreaView style={[styles.container, { backgroundColor: '#0a0a0a' }]}>
+            <StatusBar barStyle="light-content" backgroundColor="#0a0a0a" translucent={false} />
 
             {step !== 'onboarding' && (
-                <View style={[styles.header, { borderBottomColor: colors.border }]}>
+                <View style={[styles.header, { borderBottomColor: '#222222' }]}>
                     <View style={styles.topRow}>
                         {stepIndex > 1 && ( // Show back button from 'phone' step onwards (phone step is index 2, role is 1)
                             <TouchableOpacity
@@ -273,12 +273,17 @@ const AuthFlowScreen: React.FC = () => {
                             </TouchableOpacity>
                         )}
                         <View style={styles.progressWrapper}>
+                            <View style={styles.stepTextRow}>
+                                <View style={[styles.stepDot, { backgroundColor: colors.primary }]} />
+                                <Typography variant="microBold" style={[styles.stepText, { color: colors.primary }]}>
+                                    ÉTAPE {stepIndex} SUR 4
+                                </Typography>
+                            </View>
                             <View style={[styles.progressBarBg, { backgroundColor: colors.primaryLight }]}>
                                 <Animated.View style={[styles.progressBarFill, progressStyle, { backgroundColor: colors.primary }]} />
+                                {/* shimmer */}
+                                <Animated.View style={[StyleSheet.absoluteFill, styles.shimmerOverlay, progressStyle]} />
                             </View>
-                            <Typography variant="microBold" style={[styles.stepText, { color: colors.primary }]}>
-                                ÉTAPE {stepIndex} SUR 4
-                            </Typography>
                         </View>
                     </View>
                 </View>
@@ -296,10 +301,17 @@ const styles = StyleSheet.create({
     header: { paddingTop: spacing.huge, paddingHorizontal: spacing.xxl, paddingBottom: spacing.lg, borderBottomWidth: 1 },
     topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
     backButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-    progressWrapper: { flex: 1, gap: 4 },
-    progressBarBg: { height: 6, borderRadius: 3, overflow: 'hidden' },
-    progressBarFill: { height: '100%', borderRadius: 3 },
-    stepText: { fontSize: 10, letterSpacing: 1 },
+    progressWrapper: { flex: 1, gap: 8 },
+    progressBarBg: { height: 8, borderRadius: 4, overflow: 'hidden' },
+    progressBarFill: { height: '100%', borderRadius: 4 },
+    stepTextRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    stepDot: { width: 6, height: 6, borderRadius: 3 },
+    stepText: { fontSize: 11, letterSpacing: 1.5, fontWeight: '800' },
+    shimmerOverlay: {
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        width: '100%',
+        height: '100%',
+    },
 });
 
 export default AuthFlowScreen;

@@ -21,6 +21,9 @@ module.exports = (controller, db) => {
     router.put('/:id', authenticate, validate(updateTripSchema), controller.update);
     router.delete('/:id', authenticate, controller.delete);
     router.post('/:id/cancel', authenticate, validate(cancelTripSchema), controller.cancel);
+    router.post('/:id/start', authenticate, controller.start);
+    router.post('/:id/complete', authenticate, controller.complete);
+    router.get('/:id/share-link', authenticate, controller.getShareLink);
 
     return router;
 };

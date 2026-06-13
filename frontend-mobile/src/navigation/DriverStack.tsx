@@ -2,6 +2,9 @@ import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import DriverTabs from './DriverTabs';
 import TripManageScreen from '../screens/driver/TripManageScreen';
+import TicketScanScreen from '../screens/driver/TicketScanScreen';
+import CheckinFaceScanScreen from '../screens/shared/CheckinFaceScanScreen';
+import RateUserScreen from '../screens/shared/RateUserScreen';
 import EarningsScreen from '../screens/driver/EarningsScreen';
 import AddVehicleScreen from '../screens/driver/AddVehicleScreen';
 import EditVehicleScreen from '../screens/driver/EditVehicleScreen';
@@ -35,6 +38,9 @@ const DriverStack = () => {
         <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="DriverMainTabs" component={DriverTabs} />
             <Stack.Screen name="TripManage" component={TripManageScreen} />
+            <Stack.Screen name="TicketScan" component={TicketScanScreen} />
+            <Stack.Screen name="CheckinFaceScan" component={CheckinFaceScanScreen} />
+            <Stack.Screen name="RateUser" component={RateUserScreen} />
             <Stack.Screen name="DriverEarnings" component={EarningsScreen} />
             <Stack.Screen name="AddVehicle" component={AddVehicleScreen} />
             <Stack.Screen name="EditVehicle" component={EditVehicleScreen} />

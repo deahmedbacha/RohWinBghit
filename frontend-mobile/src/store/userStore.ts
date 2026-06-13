@@ -3,6 +3,8 @@ import api from '../services/api';
 
 interface VerificationState {
     identityStatus: 'unverified' | 'pending' | 'verified' | 'approved' | 'rejected';
+    /** Remaining step for an in-progress dossier: 'id_card' | 'face' | null (nothing to do) */
+    nextStep: 'id_card' | 'face' | null;
     rejectionReason: string | null;
     attemptCount: number;
     isVerificationModalVisible: boolean;
@@ -15,6 +17,7 @@ interface VerificationState {
 
 export const useUserStore = create<VerificationState>((set) => ({
     identityStatus: 'unverified',
+    nextStep: null,
     rejectionReason: null,
     attemptCount: 0,
     isVerificationModalVisible: false,
@@ -31,8 +34,10 @@ export const useUserStore = create<VerificationState>((set) => ({
             const response = await api.get('/verification/status');
             const data = response.data?.data;
             if (data) {
+                const status = data.identityStatus === 'none' ? 'unverified' : (data.identityStatus || 'unverified');
                 set({
-                    identityStatus: data.identityStatus || 'unverified',
+                    identityStatus: status,
+                    nextStep: data.nextStep || null,
                     rejectionReason: data.rejectionReason || null,
                     attemptCount: data.attemptCount || 0
                 });

@@ -19,13 +19,17 @@ class FaceAnalyzer:
             self.app = None
             return
 
-        print("[InsightFace] Loading buffalo_l...")
+        # antelopev2: ArcFace ResNet-100 (Glint360K) + SCRFD-10GF detector —
+        # upgraded from buffalo_l (ResNet-50) for higher match accuracy
+        print("[InsightFace] Loading antelopev2...")
         self.app = FaceAnalysis(
-            name="buffalo_l",
+            name="antelopev2",
             root="./models",
             providers=["CPUExecutionProvider"]
         )
-        self.app.prepare(ctx_id=0, det_size=(320, 320))
+        # 640 detector: ID-card portraits are tiny in a full camera frame and
+        # 320 misses or poorly localizes them
+        self.app.prepare(ctx_id=0, det_size=(640, 640))
         print("[InsightFace] Ready.")
 
     def _decode(self, img_bytes: bytes) -> Optional[np.ndarray]:
@@ -51,11 +55,47 @@ class FaceAnalyzer:
             180: cv2.rotate(img, cv2.ROTATE_180),
             270: cv2.rotate(img, cv2.ROTATE_90_COUNTERCLOCKWISE),
         }
+        # Pick the rotation with the most confident detection — a sideways
+        # photo still "detects" a tilted face at the wrong rotation (low
+        # det_score) whose embedding is garbage. First-hit ordering returned
+        # exactly those.
+        best = ([], img, 0, -1.0)
         for angle, rotated in rotations.items():
             faces = self.app.get(rotated)
             if faces:
-                return faces, rotated, angle
-        return [], img, 0
+                top = max(f.det_score for f in faces)
+                if top > best[3]:
+                    best = (faces, rotated, angle, top)
+        return best[0], best[1], best[2]
+
+    # Recognition needs the face at roughly >=112px to produce a usable
+    # embedding. ID-card portraits photographed at arm's length are often
+    # 40-80px — below this, the embedding is noise (similarity ~0).
+    MIN_FACE_PX = 110
+
+    def _zoomed_reextract(self, img: np.ndarray, face, label: str):
+        """Re-detect on an upscaled crop around a too-small face."""
+        x1, y1, x2, y2 = [int(v) for v in face.bbox[:4]]
+        w, h = x2 - x1, y2 - y1
+        if w <= 0 or h <= 0:
+            return None
+        # Expand the crop generously so the detector has context
+        mx, my = int(w * 0.8), int(h * 0.8)
+        cx1, cy1 = max(0, x1 - mx), max(0, y1 - my)
+        cx2, cy2 = min(img.shape[1], x2 + mx), min(img.shape[0], y2 + my)
+        crop = img[cy1:cy2, cx1:cx2]
+        if crop.size == 0:
+            return None
+        # Upscale so the face lands around 250px
+        scale = max(2.0, 250.0 / max(h, 1))
+        crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        faces = self.app.get(crop) if HAS_INSIGHTFACE else []
+        if not faces:
+            print(f"[{label}] zoom retry: no face in upscaled crop")
+            return None
+        best = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        print(f"[{label}] zoom retry: re-extracted at {int(best.bbox[3] - best.bbox[1])}px (was {h}px)")
+        return best.embedding
 
     def extract_embedding(self, img_bytes: bytes, label="image") -> Optional[np.ndarray]:
         img = self._decode(img_bytes)
@@ -69,7 +109,47 @@ class FaceAnalyzer:
 
         # BUG FIX: correct area calculation for [x1,y1,x2,y2] bbox
         largest = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+
+        # Tiny face (ID-card portrait in a wide shot): redo on an upscaled crop
+        face_h = largest.bbox[3] - largest.bbox[1]
+        if HAS_INSIGHTFACE and face_h < self.MIN_FACE_PX:
+            zoomed = self._zoomed_reextract(working_img, largest, label)
+            if zoomed is not None:
+                return zoomed
+
         return largest.embedding  # 512-dim
+
+    def analyze_frame(self, img_bytes: bytes, label="frame") -> dict:
+        """
+        Single decode + detection pass returning everything downstream
+        consumers need: embedding, face bbox, and the (rotation-corrected)
+        BGR image — used by /check-liveness to feed the anti-spoof CNN
+        without re-detecting.
+        """
+        img = self._decode(img_bytes)
+        if img is None:
+            return {"embedding": None, "bbox": None, "img": None}
+
+        faces, working_img, angle = self._get_faces_with_rotation(img)
+        if not faces:
+            return {"embedding": None, "bbox": None, "img": working_img}
+
+        largest = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        return {
+            "embedding": largest.embedding,
+            "bbox": [float(v) for v in largest.bbox[:4]],
+            "img": working_img,
+        }
+
+    @staticmethod
+    def similarity_to_confidence(sim: float) -> float:
+        """
+        Map raw ArcFace cosine similarity to a human-readable confidence.
+        Same person typically lands at sim 0.45-0.70, different people <0.25;
+        raw values read as misleadingly low percentages in the admin UI.
+        Logistic centered at 0.30: sim 0.45 -> ~0.86, 0.30 -> 0.50, 0.10 -> ~0.08.
+        """
+        return float(1.0 / (1.0 + np.exp(-12.0 * (sim - 0.30))))
 
     def extract_embedding_from_frame(self, frame: np.ndarray) -> Optional[np.ndarray]:
         """For video frames — no rotation needed (front camera)."""

@@ -12,7 +12,7 @@ import BlurBox from '../common/BlurBox';
 export const VerificationBanner = () => {
     const navigation = useNavigation<any>();
     const user = useAuthStore(state => state.user);
-    const { identityStatus, refreshVerificationStatus } = useUserStore();
+    const { identityStatus, nextStep, refreshVerificationStatus } = useUserStore();
     const { colors, isDark } = useTheme();
 
     // Refresh verification status from server only once auth token is available
@@ -26,12 +26,25 @@ export const VerificationBanner = () => {
         }
     }, [user, accessToken]);
 
-    // Hide banner if verified, approved, or pending
-    if (!user || identityStatus === 'verified' || identityStatus === 'approved' || identityStatus === 'pending') return null;
+    // A 'pending' dossier missing a step (user backed out mid-flow) must still
+    // show the banner — it's the only entry point back into the flow
+    const isResumable = identityStatus === 'pending' && nextStep !== null;
+
+    // Hide banner if verified, approved, or pending with a complete dossier
+    console.log('[VerificationBanner] Rendering with identityStatus:', identityStatus, 'nextStep:', nextStep, 'user:', user?.id);
+    if (!user || identityStatus === 'verified' || identityStatus === 'approved' || (identityStatus === 'pending' && !isResumable)) {
+        console.log('[VerificationBanner] Hidden. returning null.');
+        return null;
+    }
+    console.log('[VerificationBanner] Showing banner!');
 
     const handlePress = () => {
         navigation.navigate('Verification', { screen: 'VerificationIntro' });
     };
+
+    const bannerText = isResumable
+        ? 'Terminez votre vérification d\'identité — une étape restante !'
+        : 'Vérifiez votre compte pour débloquer toutes les fonctionnalités !';
 
     return (
         <TouchableOpacity
@@ -57,7 +70,7 @@ export const VerificationBanner = () => {
                         style={[styles.text, { color: isDark ? '#FDE68A' : '#92400E' }]}
                         numberOfLines={2}
                     >
-                        Vérifiez votre compte pour débloquer toutes les fonctionnalités !
+                        {bannerText}
                     </Typography>
                     <View style={[styles.arrowBtn, { backgroundColor: isDark ? 'rgba(245,158,11,0.15)' : 'rgba(245,158,11,0.12)' }]}>
                         <ChevronRight size={16} color="#F59E0B" />

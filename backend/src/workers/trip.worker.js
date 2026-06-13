@@ -18,17 +18,31 @@ async function updateTripStatuses() {
     try {
         const now = new Date();
 
-        const started = await db('trips')
-            .where('status', 'active')
-            .where('departure_time', '<=', now)
-            .update({ status: 'in_progress', updated_at: now });
-        if (started > 0) console.log(`[TripWorker] ${started} trips -> IN_PROGRESS`);
-
-        const finished = await db('trips')
+        // No auto-start: the driver starts the trip explicitly after the QR
+        // check-in + mutual face verification (POST /trips/:id/start).
+        // The 6h auto-complete below remains as a safety net for trips the
+        // driver never started or never closed.
+        const finishedTrips = await db('trips')
             .whereIn('status', ['active', 'in_progress'])
             .whereRaw("departure_time + interval '6 hours' <= ?", [now])
-            .update({ status: 'completed', updated_at: now });
-        if (finished > 0) console.log(`[TripWorker] ${finished} trips -> FINISHED`);
+            .update({ status: 'completed', completed_at: now, updated_at: now })
+            .returning('id');
+        if (finishedTrips.length > 0) {
+            console.log(`[TripWorker] ${finishedTrips.length} trips -> FINISHED`);
+            const tripIds = finishedTrips.map((t) => t.id || t);
+            // Same booking closure as POST /trips/:id/complete: riders who
+            // boarded get 'completed' (unlocks mutual rating), no-shows close.
+            await db('bookings')
+                .whereIn('trip_id', tripIds)
+                .where({ status: 'confirmed' })
+                .whereNotNull('checked_in_at')
+                .update({ status: 'completed', updated_at: now });
+            await db('bookings')
+                .whereIn('trip_id', tripIds)
+                .where({ status: 'confirmed' })
+                .whereNull('checked_in_at')
+                .update({ status: 'cancelled', cancel_reason: 'Passager absent au départ (no-show)', updated_at: now });
+        }
     } catch (error) {
         console.error('[TripWorker] Error updating trip statuses:', error);
     }

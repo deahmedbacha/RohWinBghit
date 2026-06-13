@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
-import { adminApi } from '../../../services/api'
+import { adminApi } from '../../services/api'
 
 const AdminSettings = () => {
     const [activeSection, setActiveSection] = useState('general')

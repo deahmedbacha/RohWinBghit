@@ -24,6 +24,7 @@ const AdminLayout: React.FC = () => {
         { id: 'trips', path: '/admin/trips', icon: 'map', label: 'Trajets' },
         { id: 'bookings', path: '/admin/bookings', icon: 'confirmation_number', label: 'Réservations' },
         { id: 'payments', path: '/admin/payments', icon: 'payments', label: 'Paiements' },
+        { id: 'transport', path: '/admin/transport', icon: 'commute', label: 'Transport' },
         { id: 'kyc', path: '/admin/kyc', icon: 'policy', label: 'Vérification KYC' },
         { id: 'settings', path: '/admin/settings', icon: 'settings', label: 'Configuration' },
     ];

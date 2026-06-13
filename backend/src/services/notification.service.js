@@ -101,6 +101,14 @@ const NOTIFICATION_TEMPLATES = {
         icon: 'cancel',
         color: 'red',
     },
+    transport_booking_confirmed: {
+        icon: 'confirmation_number',
+        color: 'green',
+    },
+    transport_booking_cancelled: {
+        icon: 'cancel',
+        color: 'red',
+    },
 };
 
 /** FCM Android priority by notification type */
@@ -118,6 +126,8 @@ const PUSH_PRIORITY = {
     trip_request_new:  'normal',
     trip_request_proposed: 'high',
     trip_request_confirmed: 'high',
+    transport_booking_confirmed: 'high',
+    transport_booking_cancelled: 'high',
 };
 
 class NotificationService {

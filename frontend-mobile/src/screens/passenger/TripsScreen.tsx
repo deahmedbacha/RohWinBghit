@@ -16,7 +16,7 @@ import BlurBox from '../../components/common/BlurBox';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useNavigation, useFocusEffect, useRoute, RouteProp } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Calendar,
   Clock,
@@ -30,6 +30,7 @@ import {
   MapPin,
   Luggage,
   Ban,
+  Star as StarIcon,
 } from 'lucide-react-native';
 import { formatDateDDMonth, formatTimeHHmm } from '../../utils/date';
 import { differenceInMinutes, addMinutes, format } from 'date-fns';
@@ -174,6 +175,36 @@ const TripsScreen = () => {
     },
     enabled: !!user,
   });
+
+  const queryClient = useQueryClient();
+  const cancelMutation = useMutation({
+    mutationFn: (bookingId: string) => bookingsApi.cancel(bookingId, 'Annulation par le passager'),
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+      // wallet-paid bookings are refunded automatically
+      queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      queryClient.invalidateQueries({ queryKey: ['wallet-history'] });
+    },
+    onError: (e: any) => {
+      Alert.alert('Erreur', e?.response?.data?.message || "Impossible d'annuler la réservation.");
+    },
+  });
+
+  const confirmCancelBooking = (item: any) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const wasWalletPaid = item.paymentMethod === 'wallet' || item.payment_method === 'wallet';
+    Alert.alert(
+      'Annuler la réservation ?',
+      wasWalletPaid
+        ? 'Le montant payé sera automatiquement remboursé sur votre portefeuille.'
+        : 'Cette action est définitive. Le conducteur sera notifié.',
+      [
+        { text: 'Non, garder', style: 'cancel' },
+        { text: 'Oui, annuler', style: 'destructive', onPress: () => cancelMutation.mutate(item.id) },
+      ]
+    );
+  };
 
   // Force refetch when screen gains focus
   useFocusEffect(
@@ -353,6 +384,50 @@ const TripsScreen = () => {
                 />
               </View>
             </View>
+
+            {/* ── Cancel — upcoming bookings only ─────────── */}
+            {['pending', 'confirmed'].includes(item.status) && (
+              <TouchableOpacity
+                onPress={() => confirmCancelBooking(item)}
+                disabled={cancelMutation.isPending}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  marginTop: 12, paddingVertical: 11, borderRadius: 12,
+                  backgroundColor: '#DC262612', borderWidth: 1, borderColor: '#DC262640',
+                  opacity: cancelMutation.isPending ? 0.6 : 1,
+                }}
+              >
+                <XCircle size={16} color="#DC2626" />
+                <Typography variant="captionBold" style={{ color: '#DC2626' }}>
+                  {cancelMutation.isPending ? 'Annulation...' : 'Annuler la réservation'}
+                </Typography>
+              </TouchableOpacity>
+            )}
+
+            {/* ── Rate the driver — completed trips only ──── */}
+            {item.status === 'completed' && (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('RateUser', {
+                  bookingId: item.id,
+                  reviewee: {
+                    id: trip.driver?.id || trip.driverId,
+                    name: trip.driver?.fullName || trip.driver?.firstName || 'Conducteur',
+                    photo: trip.driver?.avatarUrl || null,
+                    role: 'driver',
+                  },
+                })}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  marginTop: 12, paddingVertical: 11, borderRadius: 12,
+                  backgroundColor: '#F59E0B18', borderWidth: 1, borderColor: '#F59E0B50',
+                }}
+              >
+                <StarIcon size={16} color="#F59E0B" fill="#F59E0B" />
+                <Typography variant="captionBold" style={{ color: '#F59E0B' }}>
+                  Noter le conducteur
+                </Typography>
+              </TouchableOpacity>
+            )}
           </View>
         </TouchableOpacity>
       </Reanimated.View>

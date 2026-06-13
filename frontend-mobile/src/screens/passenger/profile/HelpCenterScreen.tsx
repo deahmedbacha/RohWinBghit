@@ -28,9 +28,6 @@ import { Typography } from '../../../components/common/Typography';
 import { Button } from '../../../components/common/Button';
 import ScreenHeader from './_shared/ScreenHeader';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-    UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 
 type Category = {
     key: 'bookings' | 'payments' | 'verification' | 'security';

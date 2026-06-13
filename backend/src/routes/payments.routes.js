@@ -24,6 +24,14 @@ module.exports = (controller) => {
     router.get('/wallet', authenticate, controller.getWallet);
     router.get('/wallet/history', authenticate, controller.getWalletHistory);
     router.post('/wallet/recharge', authenticate, validate(rechargeSchema), controller.rechargeWallet);
+    router.post('/wallet/redeem-code', authenticate, controller.redeemCode);
+
+    // Chargily Pay V2 — CIB / Edahabia via hosted redirect
+    router.post('/chargily/checkout', authenticate, controller.createChargilyCheckout);
+    router.get('/chargily/session/:id', authenticate, controller.getChargilySession);
+    // Public webhook — raw body is supplied by the app-level express.raw mount in server.js
+    // (must run BEFORE express.json so the HMAC-SHA256 signature can be verified)
+    router.post('/chargily/webhook', controller.chargilyWebhook);
 
     return router;
 };

@@ -5,6 +5,8 @@ import TripDetailsScreen from '../screens/passenger/TripDetailsScreen';
 import SearchResultsScreen from '../screens/passenger/SearchResultsScreen';
 import BookingScreen from '../screens/passenger/BookingScreen';
 import TicketScreen from '../screens/passenger/TicketScreen';
+import CheckinFaceScanScreen from '../screens/shared/CheckinFaceScanScreen';
+import RateUserScreen from '../screens/shared/RateUserScreen';
 import CreateTripRequestScreen from '../screens/passenger/CreateTripRequestScreen';
 import MyTripRequestsScreen from '../screens/passenger/MyTripRequestsScreen';
 import VerificationStack from './VerificationStack';
@@ -38,6 +40,8 @@ const PassengerStack = () => {
             <Stack.Screen name="TripDetails" component={TripDetailsScreen} />
             <Stack.Screen name="Booking" component={BookingScreen} />
             <Stack.Screen name="Ticket" component={TicketScreen} />
+            <Stack.Screen name="CheckinFaceScan" component={CheckinFaceScanScreen} />
+            <Stack.Screen name="RateUser" component={RateUserScreen} />
             <Stack.Screen name="CreateTripRequest" component={CreateTripRequestScreen} />
             <Stack.Screen name="MyTripRequests" component={MyTripRequestsScreen} />
             <Stack.Screen name="Verification" component={VerificationStack} />

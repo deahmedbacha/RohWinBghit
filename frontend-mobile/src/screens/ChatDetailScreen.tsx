@@ -857,27 +857,37 @@ const ChatDetailScreen = () => {
                             <ArrowLeft size={24} color={C.textPrimary} />
                         </TouchableOpacity>
 
-                        <View style={styles.headerAvatarContainer}>
-                            <Avatar
-                                uri={otherUser?.avatarUrl || otherUser?.avatar_url}
-                                name={displayName}
-                                size="md"
-                                style={[styles.headerAvatar, { borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}
-                            />
-                            {isOnline && <View style={[styles.onlineDot, { borderColor: C.surface }]} />}
-                        </View>
+                        {/* Tap the person → public profile (rating + reviews) */}
+                        <TouchableOpacity
+                            style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}
+                            activeOpacity={0.7}
+                            onPress={() => {
+                                const uid = otherUser?.id || otherUser?._id || otherUser?.userId || receiverId;
+                                if (uid) navigation.navigate('PublicProfile', { userId: uid });
+                            }}
+                        >
+                            <View style={styles.headerAvatarContainer}>
+                                <Avatar
+                                    uri={otherUser?.avatarUrl || otherUser?.avatar_url}
+                                    name={displayName}
+                                    size="md"
+                                    style={[styles.headerAvatar, { borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)' }]}
+                                />
+                                {isOnline && <View style={[styles.onlineDot, { borderColor: C.surface }]} />}
+                            </View>
 
-                        <View style={styles.headerInfo}>
-                            <Typography variant="bodyMedium" style={{ fontWeight: '700', color: C.textPrimary }}>
-                                {displayName}
-                            </Typography>
-                            <Typography
-                                variant="micro"
-                                style={{ fontWeight: '600', color: isOnline ? C.primary : C.textSecondary }}
-                            >
-                                {isOnline ? 'En ligne' : 'Hors ligne'}
-                            </Typography>
-                        </View>
+                            <View style={styles.headerInfo}>
+                                <Typography variant="bodyMedium" style={{ fontWeight: '700', color: C.textPrimary }}>
+                                    {displayName}
+                                </Typography>
+                                <Typography
+                                    variant="micro"
+                                    style={{ fontWeight: '600', color: isOnline ? C.primary : C.textSecondary }}
+                                >
+                                    {isOnline ? 'En ligne' : 'Hors ligne'} • Voir le profil
+                                </Typography>
+                            </View>
+                        </TouchableOpacity>
 
                         <View style={styles.headerActions}>
                             <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)' }]}>

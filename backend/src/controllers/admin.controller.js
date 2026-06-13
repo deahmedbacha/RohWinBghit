@@ -793,6 +793,8 @@ class AdminController {
                     'u.verification_status', 'u.created_at',
                     'iv.face_match_score', 'iv.liveness_score',
                     'iv.antispoof_score', 'iv.ai_score',
+                    'iv.document_type',
+                    'iv.doc_screen_score', 'iv.doc_screen_warning',
                     'iv.id as verification_id'
                 )
                 .orderBy('u.updated_at', 'asc');
@@ -801,6 +803,32 @@ class AdminController {
         } catch (error) {
             console.error('getPendingKYC error:', error);
             ResponseUtil.error(res, 'Failed to get pending KYC users: ' + error.message);
+        }
+    };
+
+    // Serve a KYC document to an authenticated admin, decrypting at-rest
+    // encryption on the fly. Files live flat in uploads/verifications/.
+    getKYCFile = async (req, res) => {
+        try {
+            const path = require('path');
+            const fs = require('fs');
+            const { readDecrypted } = require('../utils/secure-file.util');
+
+            // path.basename neutralizes any traversal attempt
+            const filename = path.basename(req.params.filename || '');
+            if (!filename) return ResponseUtil.badRequest(res, 'Filename required');
+
+            const filePath = path.join(__dirname, '../../uploads/verifications', filename);
+            if (!fs.existsSync(filePath)) return ResponseUtil.notFound(res, 'File not found');
+
+            const buf = readDecrypted(filePath);
+            const isPng = buf.length > 4 && buf[0] === 0x89 && buf[1] === 0x50;
+            res.setHeader('Content-Type', isPng ? 'image/png' : 'image/jpeg');
+            res.setHeader('Cache-Control', 'private, max-age=300');
+            return res.end(buf);
+        } catch (error) {
+            console.error('getKYCFile error:', error.message);
+            return ResponseUtil.error(res, 'Failed to read document');
         }
     };
 
@@ -872,8 +900,30 @@ class AdminController {
             const { userId } = req.params;
             const { reason } = req.body;
             const rejectionReason = reason || 'Non conforme';
+            const fs = require('fs');
 
             const result = await this.db.transaction(async trx => {
+                // Snapshot document paths BEFORE nulling references —
+                // retention policy: rejected dossiers are wiped from disk
+                const userRow = await trx('users').where({ id: userId }).first();
+                if (!userRow) throw new Error('User not found');
+
+                const latestVerif = await trx('identity_verifications')
+                    .where({ user_id: userId })
+                    .whereIn('status', ['pending', 'pending_review', 'processing'])
+                    .orderBy('created_at', 'desc')
+                    .first();
+
+                const filesToDelete = [
+                    userRow.identity_card_front_url,
+                    userRow.identity_card_back_url,
+                    userRow.portrait_photo_url,
+                    latestVerif?.id_card_front_url,
+                    latestVerif?.id_card_back_url,
+                    latestVerif?.selfie_url,
+                    latestVerif?.video_url,
+                ].filter(Boolean);
+
                 const [updated] = await trx('users')
                     .where({ id: userId })
                     .update({
@@ -882,18 +932,12 @@ class AdminController {
                         is_verified: false,
                         verification_notes: rejectionReason,
                         identity_rejection_reason: rejectionReason,
+                        identity_card_front_url: null,
+                        identity_card_back_url: null,
+                        portrait_photo_url: null,
                         updated_at: new Date()
                     })
                     .returning(['id', 'first_name', 'last_name', 'verification_status', 'verification_notes as rejection_reason']);
-
-                if (!updated) throw new Error('User not found');
-
-                // Also update the latest identity_verifications row
-                const latestVerif = await trx('identity_verifications')
-                    .where({ user_id: userId })
-                    .whereIn('status', ['pending', 'pending_review', 'processing'])
-                    .orderBy('created_at', 'desc')
-                    .first();
 
                 if (latestVerif) {
                     await trx('identity_verifications')
@@ -901,11 +945,29 @@ class AdminController {
                         .update({
                             status: 'rejected',
                             rejection_reason: rejectionReason,
+                            id_card_front_url: null,
+                            id_card_back_url: null,
+                            selfie_url: null,
+                            video_url: null,
                             reviewed_by: req.user.userId,
                             reviewed_at: new Date(),
                             updated_at: new Date(),
                         });
                 }
+
+                // Derived biometric data goes too
+                await trx('face_embeddings').where({ user_id: userId }).del();
+
+                // Wipe the documents from disk (scores + fraud trail stay in DB).
+                // Done after the DB updates succeed, inside the trx callback so
+                // a DB failure never leaves dangling null references.
+                const uniqueFiles = [...new Set(filesToDelete)];
+                for (const f of uniqueFiles) {
+                    fs.unlink(f, (err) => {
+                        if (err && err.code !== 'ENOENT') console.error(`[KYC] failed to delete ${f}:`, err.message);
+                    });
+                }
+                console.log(`[KYC] rejection: deleted ${uniqueFiles.length} document file(s) for user ${userId}`);
 
                 return updated;
             });
@@ -959,6 +1021,50 @@ class AdminController {
             return ResponseUtil.success(res, data, 'Settings saved');
         } catch (error) {
             return ResponseUtil.error(res, 'Failed to save settings', 500);
+        }
+    };
+
+    /**
+     * POST /admin/recharge-codes { amount, count } — generate prepaid
+     * wallet recharge codes (format RWB-XXXX-XXXX), redeemable once.
+     */
+    generateRechargeCodes = async (req, res) => {
+        try {
+            const amount = parseFloat(req.body?.amount);
+            const count = Math.min(Math.max(parseInt(req.body?.count) || 1, 1), 100);
+            if (!Number.isFinite(amount) || amount <= 0 || amount > 100000) {
+                return ResponseUtil.badRequest(res, 'Montant invalide (1 à 100 000 DZD)');
+            }
+
+            const crypto = require('crypto');
+            const mkCode = () => {
+                const chunk = () => crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 4);
+                return `RWB-${chunk()}-${chunk()}`;
+            };
+
+            const codes = [];
+            for (let i = 0; i < count; i++) {
+                // retry on the (unlikely) unique collision
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    try {
+                        const code = mkCode();
+                        await this.db('recharge_codes').insert({
+                            code,
+                            amount,
+                            created_by: req.user.userId,
+                        });
+                        codes.push(code);
+                        break;
+                    } catch (e) {
+                        if (attempt === 2) throw e;
+                    }
+                }
+            }
+
+            ResponseUtil.created(res, { amount, codes }, `${codes.length} code(s) généré(s)`);
+        } catch (error) {
+            console.error('generateRechargeCodes error:', error);
+            ResponseUtil.error(res, 'Échec de la génération des codes');
         }
     };
 }

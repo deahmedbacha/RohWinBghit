@@ -4,6 +4,7 @@
 const ResponseUtil = require('../utils/response.util');
 const PaymentFactory = require('../services/patterns/payment/payment.factory');
 const EncryptionService = require('../services/encryption.service');
+const ChargilyService = require('../services/chargily.service');
 
 async function ensureWallet(db, userId) {
     let wallet = await db('wallets').where({ user_id: userId }).first();
@@ -47,6 +48,7 @@ class PaymentsController {
             edahabia: { testMode: process.env.NODE_ENV !== 'production' },
             cash: { requiresConfirmation: true }
         });
+        this.chargily = new ChargilyService();
     }
 
     getMethods = (req, res) => {
@@ -322,6 +324,73 @@ class PaymentsController {
     };
 
     // ─────────────────────────────────────────────────────────────────
+    // POST /payments/wallet/redeem-code — prepaid recharge code
+    // ─────────────────────────────────────────────────────────────────
+    redeemCode = async (req, res) => {
+        try {
+            const raw = String(req.body?.code || '');
+            // tolerate spaces/dashes/case: 'rwb 1234-abcd' === 'RWB1234ABCD'
+            const normalized = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (normalized.length < 6) {
+                return ResponseUtil.error(res, 'Code invalide.', 400, { code: 'INVALID_CODE' });
+            }
+
+            const result = await this.db.transaction(async (trx) => {
+                const codeRow = await trx('recharge_codes')
+                    .whereRaw("UPPER(REPLACE(REPLACE(code, '-', ''), ' ', '')) = ?", [normalized])
+                    .forUpdate()
+                    .first();
+                if (!codeRow) throw new Error('CODE_NOT_FOUND');
+                if (codeRow.status === 'used') throw new Error('CODE_USED');
+                if (codeRow.status !== 'active') throw new Error('CODE_DISABLED');
+
+                let wallet = await trx('wallets').where({ user_id: req.user.userId }).forUpdate().first();
+                if (!wallet) {
+                    [wallet] = await trx('wallets').insert({ user_id: req.user.userId }).returning('*');
+                }
+
+                const amount = parseFloat(codeRow.amount);
+                const newBalance = parseFloat(wallet.balance) + amount;
+                await trx('wallets').where({ id: wallet.id }).update({ balance: newBalance, updated_at: new Date() });
+                await trx('wallet_transactions').insert({
+                    wallet_id: wallet.id,
+                    type: 'recharge_gift',
+                    amount,
+                    balance_after: newBalance,
+                    description: `Code de recharge ${codeRow.code}`,
+                    reference_id: codeRow.id,
+                    reference_type: 'recharge_code',
+                });
+                await trx('recharge_codes').where({ id: codeRow.id }).update({
+                    status: 'used',
+                    used_by: req.user.userId,
+                    used_at: new Date(),
+                    updated_at: new Date(),
+                });
+
+                return { amount, newBalance };
+            });
+
+            ResponseUtil.success(res, {
+                amount: result.amount,
+                balance: result.newBalance,
+            }, `Recharge de ${result.amount} DZD effectuée`);
+        } catch (error) {
+            if (error.message === 'CODE_NOT_FOUND') {
+                return ResponseUtil.error(res, 'Ce code de recharge n\'existe pas.', 404, { code: 'CODE_NOT_FOUND' });
+            }
+            if (error.message === 'CODE_USED') {
+                return ResponseUtil.error(res, 'Ce code a déjà été utilisé.', 400, { code: 'CODE_USED' });
+            }
+            if (error.message === 'CODE_DISABLED') {
+                return ResponseUtil.error(res, 'Ce code n\'est plus valide.', 400, { code: 'CODE_DISABLED' });
+            }
+            console.error('redeemCode error:', error);
+            ResponseUtil.error(res, 'Échec de la recharge');
+        }
+    };
+
+    // ─────────────────────────────────────────────────────────────────
     // POST /payments/wallet/recharge
     // ─────────────────────────────────────────────────────────────────
     rechargeWallet = async (req, res) => {
@@ -367,6 +436,272 @@ class PaymentsController {
             console.error('rechargeWallet error:', error);
             ResponseUtil.error(res, 'Failed to recharge wallet: ' + error.message);
         }
+    };
+
+    // ═════════════════════════════════════════════════════════════════════
+    //  Chargily Pay V2 — hosted-redirect flow for CIB / Edahabia
+    // ═════════════════════════════════════════════════════════════════════
+
+    /**
+     * POST /payments/chargily/checkout
+     * Body: { purpose: 'booking'|'wallet_recharge', paymentMethod: 'cib'|'edahabia',
+     *         bookingId?: string, amount?: number }
+     *
+     * For 'booking': bookingId is required; amount is derived from bookings.total_price.
+     * For 'wallet_recharge': amount is required.
+     * Returns: { sessionId, checkoutUrl }
+     */
+    createChargilyCheckout = async (req, res) => {
+        try {
+            if (!this.chargily.isConfigured()) {
+                return ResponseUtil.error(res, 'Chargily is not configured on this server', 503);
+            }
+            if (!this.chargily.looksLikeSecretKey()) {
+                console.warn('[Chargily] CHARGILY_SECRET_KEY does not have a *_sk_ prefix — expect a 401 from Chargily');
+            }
+
+            const { purpose, paymentMethod, bookingId } = req.body;
+            if (!['booking', 'wallet_recharge'].includes(purpose)) {
+                return ResponseUtil.badRequest(res, 'Invalid purpose');
+            }
+            if (!['cib', 'edahabia'].includes(paymentMethod)) {
+                return ResponseUtil.badRequest(res, 'paymentMethod must be cib or edahabia');
+            }
+
+            const userId = req.user.userId || req.user.id;
+            let amount;
+            let description;
+
+            if (purpose === 'booking') {
+                if (!bookingId) return ResponseUtil.badRequest(res, 'bookingId is required');
+                const booking = await this.db('bookings')
+                    .where({ id: bookingId, passenger_id: userId })
+                    .first();
+                if (!booking) return ResponseUtil.notFound(res, 'Booking not found');
+                if (booking.payment_status === 'paid') {
+                    return ResponseUtil.badRequest(res, 'Booking already paid');
+                }
+                amount = Math.round(parseFloat(booking.total_price));
+                description = `Réservation #${booking.id.slice(0, 8)}`;
+            } else {
+                const amt = Number(req.body.amount);
+                if (!Number.isFinite(amt) || amt <= 0 || amt > 1_000_000) {
+                    return ResponseUtil.badRequest(res, 'Invalid amount');
+                }
+                amount = Math.round(amt);
+                description = `Recharge portefeuille`;
+            }
+
+            const webAppUrl = process.env.APP_PUBLIC_URL || 'http://localhost:5173';
+            const apiPublicUrl = process.env.API_PUBLIC_URL || '';
+
+            const [session] = await this.db('payment_sessions')
+                .insert({
+                    user_id: userId,
+                    purpose,
+                    booking_id: purpose === 'booking' ? bookingId : null,
+                    provider: 'chargily',
+                    payment_method: paymentMethod,
+                    amount,
+                    currency: 'dzd',
+                    status: 'pending',
+                })
+                .returning('*');
+
+            const successUrl = `${webAppUrl}/passenger/payments/result?session=${session.id}&status=success`;
+            const failureUrl = `${webAppUrl}/passenger/payments/result?session=${session.id}&status=failure`;
+            const webhookEndpoint = apiPublicUrl ? `${apiPublicUrl}/api/payments/chargily/webhook` : undefined;
+
+            const checkout = await this.chargily.createCheckout({
+                amount,
+                paymentMethod,
+                successUrl,
+                failureUrl,
+                webhookEndpoint,
+                description,
+                locale: 'fr',
+                metadata: { session_id: session.id, purpose, user_id: userId },
+            });
+
+            await this.db('payment_sessions')
+                .where({ id: session.id })
+                .update({
+                    provider_checkout_id: checkout.id,
+                    checkout_url: checkout.checkout_url,
+                    provider_payload: checkout,
+                    updated_at: new Date(),
+                });
+
+            ResponseUtil.success(res, {
+                sessionId: session.id,
+                checkoutUrl: checkout.checkout_url,
+            }, 'Chargily checkout created');
+        } catch (error) {
+            const providerStatus = error?.response?.status;
+            const providerBody = error?.response?.data;
+            console.error('createChargilyCheckout error:', providerStatus, providerBody || error.message);
+
+            // Forward Chargily's error as 502 (Bad Gateway) so we don't collide with
+            // our own auth 401 handling on the client (which would try to refresh tokens).
+            if (providerStatus) {
+                const providerMsg = providerBody?.message
+                    || providerBody?.error
+                    || (typeof providerBody === 'string' ? providerBody : null)
+                    || `Chargily API returned ${providerStatus}`;
+                return ResponseUtil.error(res, `Chargily: ${providerMsg}`, 502);
+            }
+            ResponseUtil.error(res, 'Failed to create Chargily checkout: ' + error.message);
+        }
+    };
+
+    /**
+     * GET /payments/chargily/session/:id
+     * Returns current session status — used by the success/failure page
+     * to know when the webhook has landed.
+     */
+    getChargilySession = async (req, res) => {
+        try {
+            const userId = req.user.userId || req.user.id;
+            const session = await this.db('payment_sessions')
+                .where({ id: req.params.id, user_id: userId })
+                .first();
+            if (!session) return ResponseUtil.notFound(res, 'Session not found');
+
+            ResponseUtil.success(res, {
+                id: session.id,
+                status: session.status,
+                purpose: session.purpose,
+                paymentMethod: session.payment_method,
+                amount: parseFloat(session.amount),
+                currency: session.currency,
+                bookingId: session.booking_id,
+                paidAt: session.paid_at,
+            }, 'Session retrieved');
+        } catch (error) {
+            console.error('getChargilySession error:', error);
+            ResponseUtil.error(res, 'Failed to fetch session');
+        }
+    };
+
+    /**
+     * POST /payments/chargily/webhook   (no auth — public endpoint)
+     * Raw body (Buffer) expected via express.raw middleware; signature in "signature" header.
+     */
+    chargilyWebhook = async (req, res) => {
+        try {
+            const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : (typeof req.body === 'string' ? req.body : JSON.stringify(req.body));
+            const signature = req.headers['signature'];
+
+            if (!this.chargily.verifyWebhookSignature(raw, signature)) {
+                console.warn('[Chargily] Invalid webhook signature');
+                return res.status(403).json({ error: 'invalid signature' });
+            }
+
+            const event = JSON.parse(raw);
+            const type = event.type;
+            const checkout = event.data || {};
+            const checkoutId = checkout.id;
+
+            const session = await this.db('payment_sessions')
+                .where({ provider_checkout_id: checkoutId })
+                .first();
+
+            if (!session) {
+                console.warn(`[Chargily] Webhook for unknown checkout ${checkoutId}`);
+                return res.status(200).json({ ok: true });
+            }
+            if (session.status !== 'pending') {
+                return res.status(200).json({ ok: true }); // idempotent
+            }
+
+            if (type === 'checkout.paid') {
+                await this._handleChargilyPaid(session, checkout);
+            } else if (type === 'checkout.failed' || type === 'checkout.canceled' || type === 'checkout.expired') {
+                await this._handleChargilyFailed(session, checkout, type);
+            }
+
+            return res.status(200).json({ ok: true });
+        } catch (error) {
+            console.error('chargilyWebhook error:', error);
+            return res.status(500).json({ error: 'webhook handler failed' });
+        }
+    };
+
+    _handleChargilyPaid = async (session, checkout) => {
+        await this.db.transaction(async (trx) => {
+            const fresh = await trx('payment_sessions').where({ id: session.id }).forUpdate().first();
+            if (!fresh || fresh.status !== 'pending') return; // race guard
+
+            await trx('payment_sessions').where({ id: session.id }).update({
+                status: 'paid',
+                paid_at: new Date(),
+                provider_payload: checkout,
+                updated_at: new Date(),
+            });
+
+            if (session.purpose === 'booking' && session.booking_id) {
+                await trx('bookings').where({ id: session.booking_id }).update({
+                    payment_status: 'paid',
+                    status: 'confirmed',
+                    updated_at: new Date(),
+                });
+            } else if (session.purpose === 'wallet_recharge') {
+                let wallet = await trx('wallets').where({ user_id: session.user_id }).forUpdate().first();
+                if (!wallet) {
+                    [wallet] = await trx('wallets').insert({ user_id: session.user_id }).returning('*');
+                }
+                const amount = parseFloat(session.amount);
+                const newBalance = parseFloat(wallet.balance) + amount;
+                await trx('wallets').where({ id: wallet.id }).update({
+                    balance: newBalance,
+                    updated_at: new Date(),
+                });
+                await trx('wallet_transactions').insert({
+                    wallet_id: wallet.id,
+                    type: 'recharge_card',
+                    amount,
+                    balance_after: newBalance,
+                    description: `Recharge ${session.payment_method.toUpperCase()} via Chargily`,
+                    reference_id: session.id,
+                    reference_type: 'payment_session',
+                });
+            }
+        });
+    };
+
+    _handleChargilyFailed = async (session, checkout, eventType) => {
+        await this.db.transaction(async (trx) => {
+            const fresh = await trx('payment_sessions').where({ id: session.id }).forUpdate().first();
+            if (!fresh || fresh.status !== 'pending') return;
+
+            const mapped = eventType === 'checkout.canceled' ? 'canceled'
+                : eventType === 'checkout.expired' ? 'expired' : 'failed';
+
+            await trx('payment_sessions').where({ id: session.id }).update({
+                status: mapped,
+                provider_payload: checkout,
+                updated_at: new Date(),
+            });
+
+            if (session.purpose === 'booking' && session.booking_id) {
+                // Release the seats held by this pending booking
+                const booking = await trx('bookings').where({ id: session.booking_id }).forUpdate().first();
+                if (booking && booking.status === 'pending' && booking.payment_status !== 'paid') {
+                    await trx('trips')
+                        .where({ id: booking.trip_id })
+                        .increment('available_seats', booking.num_seats);
+                    await trx('trip_waypoints')
+                        .where({ trip_id: booking.trip_id })
+                        .increment('available_seats_from_here', booking.num_seats);
+                    await trx('bookings').where({ id: booking.id }).update({
+                        status: 'canceled',
+                        payment_status: 'failed',
+                        cancel_reason: `payment_${mapped}`,
+                        updated_at: new Date(),
+                    });
+                }
+            }
+        });
     };
 }
 

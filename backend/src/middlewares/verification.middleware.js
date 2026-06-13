@@ -11,15 +11,13 @@ const createRequireVerified = (db) => async (req, res, next) => {
       .first('identity_status');
 
     if (!user || user.identity_status !== 'verified') {
-      // ⚠️ BYPASS FOR TESTING: Let them pass in development mode
-      if (process.env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
-          console.warn(`[DEV] BYPASSING identity verification for user: ${req.user.userId}`);
-      } else {
-          return ResponseUtil.error(res, 'Identity verification required.', 403, {
-            code: 'IDENTITY_NOT_VERIFIED',
-            identityStatus: user ? user.identity_status : 'unverified',
-          });
-      }
+      // Always enforced — a dev bypass here silently disabled the whole
+      // driver-verification requirement (same class of bug as the removed
+      // KYC mock bypasses). Use a verified test account in development.
+      return ResponseUtil.error(res, 'Votre identité doit être vérifiée avant cette action.', 403, {
+        code: 'IDENTITY_NOT_VERIFIED',
+        identityStatus: user ? user.identity_status : 'unverified',
+      });
     }
     next();
   } catch (error) {

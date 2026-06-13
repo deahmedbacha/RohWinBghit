@@ -5,7 +5,6 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  ScrollView,
   Platform,
   StatusBar,
 } from 'react-native';
@@ -13,13 +12,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigation } from '@react-navigation/native';
 import {
   Search,
-  SquarePen,
   CheckCheck,
-  Plus,
   MessageSquare,
-  Mic,
-  Camera,
-  MapPin,
+  X,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
@@ -108,12 +103,23 @@ const MessagesScreen = () => {
     };
   }, [currentUser?.id, queryClient]);
 
-  const recentUsers = useMemo(() => {
-    if (!chats) return [];
-    return (chats || []).slice(0, 8).map((c: any) =>
-      c.participants?.find((p: any) => p.id !== currentUser?.id)
-    ).filter(Boolean);
-  }, [chats, currentUser]);
+  // Search filter on the other participant's name + last message
+  const filteredChats = useMemo(() => {
+    if (!Array.isArray(chats)) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return chats;
+    return chats.filter((c: any) => {
+      const u = c.otherUser || c.participants?.find((p: any) => p.id !== currentUser?.id) || {};
+      const name = (u.fullName || `${u.firstName || ''} ${u.lastName || ''}`).toLowerCase();
+      const preview = (c.last_message_content || '').toLowerCase();
+      return name.includes(q) || preview.includes(q);
+    });
+  }, [chats, searchQuery, currentUser]);
+
+  const totalUnread = useMemo(
+    () => (Array.isArray(chats) ? chats.reduce((s: number, c: any) => s + (c.unreadCount || 0), 0) : 0),
+    [chats],
+  );
 
   const onChatPress = (chatId: string, otherUser: any) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -196,38 +202,18 @@ const MessagesScreen = () => {
 
   const renderHeader = () => (
     <View style={styles.listHeader}>
-      {recentUsers.length > 0 && (
-        <View style={styles.recentsSection}>
-          <View style={styles.sectionHeader}>
-            <Typography variant="caption" style={{ color: C.textSecondary, fontWeight: '700', letterSpacing: 0.5 }}>RÉCENTS</Typography>
-            <TouchableOpacity onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}>
-                <Typography variant="micro" style={{ color: C.primary, fontWeight: '700' }}>voir tout</Typography>
-            </TouchableOpacity>
+      <View style={styles.sectionHeader}>
+        <Typography variant="caption" style={{ color: C.textSecondary, fontWeight: '700', letterSpacing: 0.5 }}>
+          CONVERSATIONS
+        </Typography>
+        {totalUnread > 0 && (
+          <View style={[styles.unreadPill, { backgroundColor: C.primary + '18' }]}>
+            <Typography variant="micro" style={{ color: C.primary, fontWeight: '800' }}>
+              {totalUnread} non lu{totalUnread > 1 ? 's' : ''}
+            </Typography>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentsList}>
-            {recentUsers?.map((u, i) => {
-              const displayName = u.firstName || u.first_name || 'Membre';
-              const avatarUri = u.avatarUrl || u.avatar_url;
-              return (
-                <TouchableOpacity key={i} style={styles.recentUser} onPress={() => onChatPress('', u)}>
-                  <View style={[styles.storyRing, { borderColor: isDark ? 'rgba(255,255,255,0.1)' : C.primary + '40' }]}>
-                    <Avatar
-                      uri={avatarUri}
-                      name={displayName}
-                      size="lg"
-                      style={styles.storyAvatar}
-                    />
-                  </View>
-                  <Typography variant="micro" numberOfLines={1} style={[styles.storyName, { color: C.textPrimary }]}>{displayName}</Typography>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-      <Typography variant="caption" style={{ color: C.textSecondary, fontWeight: '700', letterSpacing: 0.5, marginTop: spacing.md, marginBottom: spacing.sm }}>
-        CONVERSATIONS
-      </Typography>
+        )}
+      </View>
     </View>
   );
 
@@ -240,12 +226,6 @@ const MessagesScreen = () => {
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <Typography variant="h1" style={{ color: C.textPrimary, letterSpacing: -0.5 }}>Messages</Typography>
-            <TouchableOpacity 
-                style={[styles.newBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : C.surface, borderColor: isDark ? 'rgba(255,255,255,0.1)' : C.border }]} 
-                onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)}
-            >
-              <SquarePen size={20} color={C.textPrimary} />
-            </TouchableOpacity>
           </View>
 
           <View style={[styles.searchBar, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : C.surface, borderColor: isDark ? 'rgba(255,255,255,0.08)' : C.border }]}>
@@ -257,6 +237,11 @@ const MessagesScreen = () => {
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <X size={16} color={C.textSecondary} />
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -266,16 +251,18 @@ const MessagesScreen = () => {
           <LoadingState />
         ) : (
           <FlatList
-            data={chats}
+            data={filteredChats}
             keyExtractor={(item, index) => (item?.id || index).toString()}
             renderItem={renderChatItem}
-            ListHeaderComponent={renderHeader}
+            ListHeaderComponent={filteredChats.length > 0 ? renderHeader : null}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.list}
             ListEmptyComponent={
                 <EmptyState
-                    title="Aucune discussion"
-                    subtitle="Vos messages s'afficheront ici lorsque vous contacterez un membre."
+                    title={searchQuery ? 'Aucun résultat' : 'Aucune discussion'}
+                    subtitle={searchQuery
+                        ? `Aucune conversation ne correspond à « ${searchQuery} ».`
+                        : "Vos messages s'afficheront ici lorsque vous contacterez un membre."}
                     icon={<MessageSquare size={64} color={isDark ? '#334155' : '#CBD5E1'} />}
                 />
             }
@@ -328,44 +315,17 @@ const styles = StyleSheet.create({
   },
   listHeader: {
   },
-  recentsSection: {
-    paddingVertical: spacing.lg,
-    paddingBottom: spacing.xl,
-  },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
   },
-  recentsList: {
-    paddingBottom: spacing.md,
-  },
-  recentUser: {
-    alignItems: 'center',
-    marginRight: spacing.lg,
-    width: 64,
-  },
-  storyRing: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  storyAvatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  storyName: {
-    fontWeight: '500',
-    textAlign: 'center',
-    fontSize: 11,
+  unreadPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
   },
   chatListSection: {
     flex: 1,

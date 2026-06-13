@@ -172,6 +172,7 @@ const Home = () => {
   const [to, setTo] = useState('');
   const [date, setDate] = useState('');
   const [seats, setSeats] = useState(1);
+  const [transportMode, setTransportMode] = useState<'covoiturage' | 'bus' | 'train'>('covoiturage');
 
   const wilayas = WILAYAS_STR;
 
@@ -182,7 +183,13 @@ const Home = () => {
     if (to) params.append('to', to);
     if (date) params.append('date', date);
     params.append('seats', seats.toString());
-    navigate(`/trips/search?${params.toString()}`);
+
+    if (transportMode === 'covoiturage') {
+      navigate(`/trips/search?${params.toString()}`);
+    } else {
+      params.append('type', transportMode);
+      navigate(`/transport/search?${params.toString()}`);
+    }
   };
 
   const popularRoutes = [
@@ -205,6 +212,7 @@ const Home = () => {
             </Link>
             <nav className="hidden md:flex items-center gap-1">
               <Link to="/trips/search" className="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">Covoiturage</Link>
+              <Link to="/transport/search?type=bus" className="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">Bus & Train</Link>
               <Link to="/driver/publish" className="text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">Proposer un trajet</Link>
             </nav>
           </div>
@@ -231,11 +239,11 @@ const Home = () => {
           </div>
 
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-black text-white leading-[1.1] mb-5 tracking-tight">
-            Covoiturage en Algérie,<br />
+            Voyagez en Algérie,<br />
             <span className="bg-gradient-to-r from-brand-green via-emerald-400 to-brand-green bg-clip-text text-transparent">partout où vous voulez</span>
           </h1>
           <p className="text-slate-300 text-lg md:text-xl max-w-2xl mx-auto mb-10 font-medium">
-            Trouvez un trajet parmi des milliers de conducteurs vérifiés à petits prix.
+            Covoiturage, bus ou train — trouvez le meilleur trajet à petit prix.
           </p>
 
           {/* Popular routes pills */}
@@ -246,6 +254,25 @@ const Home = () => {
                 onClick={() => { setFrom(r.from); setTo(r.to); }}
                 className="text-xs px-3.5 py-1.5 bg-white/10 border border-white/15 rounded-full text-slate-200 hover:bg-white/20 hover:text-white transition-all font-medium backdrop-blur-sm">
                 {r.from} → {r.to}
+              </button>
+            ))}
+          </div>
+
+          {/* Mode Tabs */}
+          <div className="flex items-center justify-center gap-1.5 mb-5">
+            {[
+              { id: 'covoiturage' as const, icon: 'directions_car', label: 'Covoiturage' },
+              { id: 'bus' as const, icon: 'directions_bus', label: 'Bus' },
+              { id: 'train' as const, icon: 'train', label: 'Train' },
+            ].map(mode => (
+              <button key={mode.id} type="button" onClick={() => setTransportMode(mode.id)}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold transition-all ${
+                  transportMode === mode.id
+                    ? 'bg-white text-brand-green shadow-lg shadow-black/10'
+                    : 'bg-white/10 text-white/80 hover:bg-white/20 hover:text-white border border-white/10'
+                }`}>
+                <span className="material-symbols-outlined text-lg">{mode.icon}</span>
+                <span className="hidden sm:inline">{mode.label}</span>
               </button>
             ))}
           </div>

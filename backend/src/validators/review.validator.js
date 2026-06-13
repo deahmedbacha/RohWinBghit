@@ -5,9 +5,11 @@ const { z } = require('zod');
 
 const createReviewSchema = z.object({
     booking_id: z.string().uuid('Invalid booking ID'),
-    trip_id: z.string().uuid('Invalid trip ID'),
-    reviewee_id: z.string().uuid('Invalid reviewee ID'),
-    review_type: z.enum(['passenger_to_driver', 'driver_to_passenger']),
+    // trip_id / reviewee_id / review_type are derived server-side from the
+    // booking (reviews.controller.create) — accepted but ignored if sent
+    trip_id: z.string().uuid('Invalid trip ID').optional(),
+    reviewee_id: z.string().uuid('Invalid reviewee ID').optional(),
+    review_type: z.enum(['passenger_to_driver', 'driver_to_passenger']).optional(),
     rating: z.number().int().min(1).max(5),
     punctuality_rating: z.number().int().min(1).max(5).optional(),
     cleanliness_rating: z.number().int().min(1).max(5).optional(),

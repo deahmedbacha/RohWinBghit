@@ -10,7 +10,9 @@ import { spacing } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import * as ImageManipulator from 'expo-image-manipulator';
+// NOTE: expo-image-manipulator is NOT imported — the installed v55 native module
+// is incompatible with SDK 54 and throws at runtime, killing the liveness loop.
+// We control upload size via takePictureAsync quality instead.
 import http from '../../services/http';
 
 const { width, height } = Dimensions.get('window');
@@ -33,10 +35,16 @@ export const FaceCaptureScreen = () => {
     const cameraRef = useRef<CameraView>(null);
     const [isProcessing, setIsProcessing] = useState(false);
     const [isLive, setIsLive] = useState(false);
+    const [isMatched, setIsMatched] = useState(false);
     const [livenessScore, setLivenessScore] = useState(0);
     const [statusMsg, setStatusMsg] = useState('Vérification...');
     const isPollingRef = useRef(false);
     const isMountedRef = useRef(true);
+    const consecutiveLiveRef = useRef(0); // require 2 consecutive live frames
+    const matchOkRef = useRef(0);         // consecutive frames matching the ID portrait
+    const mismatchRef = useRef(0);        // consecutive frames clearly NOT the ID person
+    const impostorRef = useRef(false);    // impostor detected — loop stopped
+    const autoCaptureRef = useRef(false); // auto-capture fires once per validation
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -46,7 +54,7 @@ export const FaceCaptureScreen = () => {
     // 60 second timeout
     useEffect(() => {
         const timeout = setTimeout(() => {
-            if (isMountedRef.current && !isLive && !isProcessing) {
+            if (isMountedRef.current && !isLive && !isProcessing && !impostorRef.current) {
                 Alert.alert('Délai expiré', 'Impossible de valider, réessayez dans de meilleures conditions');
                 navigation.goBack();
             }
@@ -55,20 +63,14 @@ export const FaceCaptureScreen = () => {
     }, [isLive, isProcessing, navigation]);
 
     const checkLiveness = useCallback(async () => {
-        if (isPollingRef.current || !cameraRef.current || !isMountedRef.current || isProcessing) return;
+        if (isPollingRef.current || !cameraRef.current || !isMountedRef.current || isProcessing || impostorRef.current) return;
         isPollingRef.current = true;
         try {
-            const photo = await cameraRef.current.takePictureAsync({ quality: 0.3, skipProcessing: true });
+            const photo = await cameraRef.current.takePictureAsync({ quality: 0.5, skipProcessing: true });
             if (!photo || !isMountedRef.current) return;
 
-            const manipResult = await ImageManipulator.manipulateAsync(
-                photo.uri,
-                [{ resize: { width: 640 } }],
-                { compress: 0.3, format: ImageManipulator.SaveFormat.JPEG }
-            );
-
             const formData = new FormData();
-            formData.append('image', { uri: manipResult.uri, type: 'image/jpeg', name: 'frame.jpg' } as any);
+            formData.append('image', { uri: photo.uri, type: 'image/jpeg', name: 'frame.jpg' } as any);
 
             const res = await http.post('/verification/check-liveness', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
@@ -79,18 +81,69 @@ export const FaceCaptureScreen = () => {
 
             const data = res.data?.data;
             const score = data?.score || 0;
-            const live = score >= 0.65;
-            console.log('[FaceCapture] score=', score.toFixed(2), 'live=', live, 'faceDetected=', data?.faceDetected);
+            // Trust the server's decision; require an actual detected face
+            const frameLive = !!(data?.live && data?.faceDetected);
+            const matchRaw: number | null = typeof data?.matchRaw === 'number' ? data.matchRaw : null;
+            console.log('[FaceCapture] score=', score.toFixed(2), 'live=', frameLive, 'faceDetected=', data?.faceDetected, 'matchRaw=', matchRaw === null ? '-' : matchRaw.toFixed(3));
             setLivenessScore(score);
+
+            // Debounce: 2 consecutive live frames to validate; a single borderline
+            // miss doesn't immediately revoke (avoids button flicker)
+            if (frameLive) {
+                consecutiveLiveRef.current = Math.min(consecutiveLiveRef.current + 1, 4);
+            } else {
+                consecutiveLiveRef.current = Math.max(consecutiveLiveRef.current - 2, 0);
+            }
+            const live = consecutiveLiveRef.current >= 2;
             setIsLive(live);
 
-            if (live) {
-                setStatusMsg('Visage validé ✓');
+            // ── Real-time match vs the ID portrait ──
+            // same person raw >= 0.35; clear impostor < 0.20; the 0.20–0.35
+            // ambiguous zone ALSO accumulates (slower) — otherwise a
+            // borderline impostor (~0.25) leaves the screen stuck forever
+            // on "Comparaison avec la pièce..."
+            if (matchRaw !== null && data?.faceDetected) {
+                if (matchRaw >= 0.35) {
+                    matchOkRef.current = Math.min(matchOkRef.current + 1, 4);
+                    mismatchRef.current = 0;
+                } else if (matchRaw < 0.20) {
+                    mismatchRef.current += 2;
+                    matchOkRef.current = 0;
+                } else {
+                    mismatchRef.current += 1;
+                    matchOkRef.current = Math.max(matchOkRef.current - 1, 0);
+                }
+            }
+            // No ID embedding available (extraction pending/failed): don't block —
+            // the final server-side verification still enforces the match
+            const matched = matchRaw === null ? true : matchOkRef.current >= 2;
+            setIsMatched(matched);
+
+            // ── Early impostor exit: clear mismatches count double, ambiguous
+            // frames count single — either way the user gets an answer within
+            // ~4–8s instead of waiting forever. No upload, straight back to
+            // the ID scan ──
+            if (mismatchRef.current >= 10 && !impostorRef.current) {
+                impostorRef.current = true;
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                Alert.alert(
+                    'Identité non confirmée',
+                    "Ce n'est pas vous sur cette pièce d'identité. Veuillez scanner VOTRE propre CIN ou permis de conduire.",
+                    [{ text: 'Scanner ma pièce', onPress: () => navigation.replace('IDCardCapture') }],
+                    { cancelable: false }
+                );
+                return;
+            }
+
+            if (live && matched) {
+                setStatusMsg(matchRaw !== null ? 'Visage reconnu ✓' : 'Visage validé ✓');
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            } else if (live && !matched) {
+                setStatusMsg('Comparaison avec la pièce...');
             } else if (!data?.faceDetected) {
                 setStatusMsg('Approchez votre visage');
-            } else if (score < 0.45) {
-                setStatusMsg('Mauvais éclairage');
+            } else if (score < 0.40) {
+                setStatusMsg('Plus de lumière sur votre visage');
             } else {
                 setStatusMsg('Vérification...');
             }
@@ -113,12 +166,33 @@ export const FaceCaptureScreen = () => {
         return () => { active = false; clearTimeout(timer); };
     }, [checkLiveness, isProcessing]);
 
+    // ── Auto-capture: as soon as the face is live AND matches the ID portrait,
+    // snap and submit without any button press (hands-free, like the ID scan) ──
+    useEffect(() => {
+        if (!isLive || !isMatched || isProcessing || autoCaptureRef.current || impostorRef.current) return;
+        setStatusMsg('Visage reconnu ✓ — capture...');
+        const timer = setTimeout(() => {
+            if (isMountedRef.current && !autoCaptureRef.current && !impostorRef.current) {
+                autoCaptureRef.current = true;
+                handleFinalCapture();
+            }
+        }, 600); // brief beat so the user sees the green state; cancelled if validation drops
+        return () => clearTimeout(timer);
+    }, [isLive, isMatched, isProcessing]);
+
     const handleFinalCapture = async () => {
         if (!cameraRef.current || isProcessing) return;
         setIsProcessing(true);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
         try {
+            // Wait for any in-flight liveness frame to release the camera —
+            // two concurrent takePictureAsync calls can fail or hang
+            const waitStart = Date.now();
+            while (isPollingRef.current && Date.now() - waitStart < 3000) {
+                await new Promise(r => setTimeout(r, 100));
+            }
+
             const finalPhoto = await cameraRef.current.takePictureAsync({ quality: 0.8 });
             if (finalPhoto) {
                 const formData = new FormData();
@@ -137,9 +211,48 @@ export const FaceCaptureScreen = () => {
                 navigation.navigate('VerificationPending');
             }
         } catch (e: any) {
-            console.error("Upload face error:", e);
+            console.error("Upload face error:", e?.response?.data || e?.message);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert("Erreur", "Impossible de uploader la photo. Réessayez.");
+
+            const code = e?.response?.data?.errors?.code;
+            const serverMsg = e?.response?.data?.message;
+
+            if (code === 'FACE_MISMATCH') {
+                // Impostor attempt: the backend already reset the dossier —
+                // send the user back to scan THEIR OWN document
+                Alert.alert(
+                    'Identité non confirmée',
+                    "Ce n'est pas vous sur cette pièce d'identité. Veuillez scanner VOTRE propre CIN ou permis de conduire.",
+                    [{ text: 'Scanner ma pièce', onPress: () => navigation.replace('IDCardCapture') }],
+                    { cancelable: false }
+                );
+                return;
+            }
+
+            if (code === 'ID_UNREADABLE') {
+                // The ID photo has no readable portrait — rescan the document
+                Alert.alert(
+                    'Pièce illisible',
+                    serverMsg || 'La photo de votre pièce est illisible. Rescannez-la avec moins de reflets.',
+                    [{ text: 'Rescanner', onPress: () => navigation.replace('IDCardCapture') }],
+                    { cancelable: false }
+                );
+                return;
+            }
+
+            if (code === 'LIVENESS_FAILED' || code === 'NO_FACE') {
+                // Bad capture — stay on this screen and let the loop revalidate
+                setIsLive(false);
+                setIsMatched(false);
+                consecutiveLiveRef.current = 0;
+                matchOkRef.current = 0;
+                autoCaptureRef.current = false;
+                Alert.alert('Photo non valide', serverMsg || 'Reprenez le selfie avec un meilleur éclairage.');
+                return;
+            }
+
+            autoCaptureRef.current = false; // generic failure — allow another auto attempt
+            Alert.alert('Erreur', serverMsg || 'Impossible d\'envoyer la photo. Réessayez.');
         } finally {
             setIsProcessing(false);
         }
@@ -170,6 +283,7 @@ export const FaceCaptureScreen = () => {
                     ref={cameraRef}
                     style={StyleSheet.absoluteFillObject}
                     facing="front"
+                    animateShutter={false}
                 />
 
                 <Svg height="100%" width="100%" style={StyleSheet.absoluteFill}>
@@ -203,10 +317,22 @@ export const FaceCaptureScreen = () => {
                         <View style={[styles.statusDot, { backgroundColor: isLive ? PRIMARY_COLOR : '#EF4444' }]} />
                         <Typography variant="bodyMedium" style={{ color: isLive ? PRIMARY_COLOR : '#EF4444' }}>{statusMsg}</Typography>
                     </View>
+                    {/* Real-time confidence: green >= 65% (threshold), amber while detecting */}
+                    <View style={styles.scorePill}>
+                        <View style={[styles.scoreBarTrack]}>
+                            <View style={[styles.scoreBarFill, {
+                                width: `${Math.min(Math.round(livenessScore * 100), 100)}%`,
+                                backgroundColor: livenessScore >= 0.65 ? PRIMARY_COLOR : livenessScore >= 0.45 ? '#FACC15' : '#EF4444',
+                            }]} />
+                        </View>
+                        <Typography variant="caption" style={{ color: '#FFF', fontVariant: ['tabular-nums'], minWidth: 38, textAlign: 'right' }}>
+                            {Math.round(livenessScore * 100)}%
+                        </Typography>
+                    </View>
                 </View>
 
                 <View style={[styles.cameraFooter, { paddingBottom: insets.bottom + 30 }]}>
-                    {(isLive || isProcessing) && (
+                    {((isLive && isMatched) || isProcessing) && (
                         <Button
                             label={isProcessing ? "Envoi..." : "Prendre Selfie"}
                             onPress={handleFinalCapture}
@@ -243,6 +369,17 @@ const styles = StyleSheet.create({
         borderRadius: 30, borderWidth: 1, backgroundColor: 'rgba(0,0,0,0.6)'
     },
     statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
+    scorePill: {
+        flexDirection: 'row', alignItems: 'center', gap: 10,
+        marginTop: 10, paddingHorizontal: 16, paddingVertical: 8,
+        borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.6)',
+        width: 200,
+    },
+    scoreBarTrack: {
+        flex: 1, height: 6, borderRadius: 3,
+        backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden',
+    },
+    scoreBarFill: { height: '100%', borderRadius: 3 },
     cameraFooter: {
         position: 'absolute', bottom: 0, left: 0, right: 0,
         paddingHorizontal: spacing.xl,

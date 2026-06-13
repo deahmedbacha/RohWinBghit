@@ -26,7 +26,10 @@ import {
     Map,
     ChevronRight,
     AlertTriangle,
-    Navigation as NavIcon
+    Navigation as NavIcon,
+    QrCode,
+    Play,
+    Star
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -34,6 +37,8 @@ import Mapbox, { isMapboxAvailable } from '../../services/mapbox';
 import BlurBox from '../../components/common/BlurBox';
 import * as Haptics from 'expo-haptics';
 import { tripsApi, bookingsApi } from '../../services/api';
+import { socketOn, socketOff } from '../../hooks/useSocket';
+import { useTripLocationBroadcast } from '../../hooks/useTripLocationBroadcast';
 import http from '../../services/http';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
@@ -147,6 +152,71 @@ export default function TripManageScreen({ route, navigation }: any) {
         },
     });
 
+    // ── Boarding: a check-in completes → refresh the passenger badges ──
+    useEffect(() => {
+        const onCheckinComplete = () => {
+            queryClient.invalidateQueries({ queryKey: ['trip-bookings', tripId] });
+        };
+        socketOn('checkin:complete', onCheckinComplete);
+        return () => socketOff('checkin:complete', onCheckinComplete);
+    }, [tripId, queryClient]);
+
+    const startTripMutation = useMutation({
+        mutationFn: () => tripsApi.start(tripId),
+        onSuccess: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            queryClient.invalidateQueries({ queryKey: ['trip-detail', tripId] });
+            queryClient.invalidateQueries({ queryKey: ['driver-trips'] });
+            Alert.alert('Trajet démarré 🚗', 'Bonne route ! Les passagers ont été notifiés.');
+        },
+        onError: (error: any) => {
+            const code = error?.response?.data?.errors?.code;
+            Alert.alert(
+                'Impossible de démarrer',
+                code === 'NO_CHECKED_IN_PASSENGERS'
+                    ? 'Aucun passager embarqué — scannez au moins un billet avant de démarrer.'
+                    : error?.response?.data?.message || 'Réessayez.'
+            );
+        },
+    });
+
+    // Stream GPS to passengers + the public share-link page while driving
+    useTripLocationBroadcast(trip?.status === 'in_progress');
+
+    const completeTripMutation = useMutation({
+        mutationFn: () => tripsApi.complete(tripId),
+        onSuccess: () => {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            queryClient.invalidateQueries({ queryKey: ['trip-detail', tripId] });
+            queryClient.invalidateQueries({ queryKey: ['trip-bookings', tripId] });
+            queryClient.invalidateQueries({ queryKey: ['driver-trips'] });
+            Alert.alert('Trajet terminé ✓', 'Vous pouvez maintenant noter vos passagers.');
+        },
+        onError: (error: any) => {
+            Alert.alert('Erreur', error?.response?.data?.message || 'Impossible de terminer le trajet.');
+        },
+    });
+
+    const handleStartTrip = (confirmedBookings: any[]) => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        const notCheckedIn = confirmedBookings.filter((b: any) => !b.checkedInAt && !b.checked_in_at);
+        if (notCheckedIn.length > 0) {
+            const names = notCheckedIn
+                .map((b: any) => b.passenger?.firstName || b.passenger?.first_name || 'Passager')
+                .join(', ');
+            Alert.alert(
+                'Passagers non embarqués',
+                `${names} n'ont pas encore été vérifiés. Ils seront considérés comme absents (no-show). Démarrer quand même ?`,
+                [
+                    { text: 'Annuler', style: 'cancel' },
+                    { text: 'Démarrer', style: 'destructive', onPress: () => startTripMutation.mutate() },
+                ]
+            );
+        } else {
+            startTripMutation.mutate();
+        }
+    };
+
     const onRefresh = useCallback(async () => {
         setRefreshing(true);
         await Promise.all([refetchTrip(), refetchBookings(), refetchRequests()]);
@@ -191,7 +261,9 @@ export default function TripManageScreen({ route, navigation }: any) {
 
     // Group confirmed bookings by boarding point
     const confirmedBookingsGroups = useMemo(() => {
-        const confirmed = bookings?.filter((b: any) => b.status === 'confirmed') || [];
+        // 'completed' bookings are riders after the trip ended — keep them
+        // visible so the driver can rate them
+        const confirmed = bookings?.filter((b: any) => ['confirmed', 'completed'].includes(b.status)) || [];
 
         const groups: Record<string, { title: string, bookings: any[] }> = {};
 
@@ -230,6 +302,32 @@ export default function TripManageScreen({ route, navigation }: any) {
     const totalConfirmed = useMemo(() =>
         bookings?.filter((b: any) => b.status === 'confirmed').length || 0,
         [bookings]);
+
+    const confirmedBookings = useMemo(() =>
+        bookings?.filter((b: any) => b.status === 'confirmed') || [],
+        [bookings]);
+    const checkedInCount = useMemo(() =>
+        confirmedBookings.filter((b: any) => b.checkedInAt || b.checked_in_at).length,
+        [confirmedBookings]);
+
+    // QR scan opens 30 min before departure (mirrors the server window)
+    const boardingOpen = useMemo(() => {
+        const dep = trip?.departure?.time || trip?.departure_time;
+        if (!dep) return false;
+        const t = new Date(dep).getTime();
+        return !isNaN(t) && Date.now() >= t - 30 * 60 * 1000;
+    }, [trip]);
+
+    // A fully-booked trip is stored as status 'completed' (full ≠ finished) —
+    // before departure + 2h it must still show the boarding section
+    const canBoard = useMemo(() => {
+        if (trip?.status === 'active') return true;
+        if (trip?.status !== 'completed') return false;
+        const dep = trip?.departure?.time || trip?.departure_time;
+        if (!dep) return false;
+        const t = new Date(dep).getTime();
+        return !isNaN(t) && Date.now() < t + 2 * 60 * 60 * 1000;
+    }, [trip]);
 
     const estimatedArrivalTime = useMemo(() => {
         const dateStr = trip?.departure?.time || trip?.departure?.date;
@@ -620,15 +718,36 @@ export default function TripManageScreen({ route, navigation }: any) {
                                     const firstName = passenger?.firstName || passenger?.first_name || 'Passager';
                                     const lastName = passenger?.lastName || passenger?.last_name || '';
                                     const seats = booking.seats || booking.seatsBooked || booking.seats_booked || 1;
+                                    const isCheckedIn = !!(booking.checkedInAt || booking.checked_in_at);
+                                    const canRate = trip?.status === 'completed' && booking.status === 'completed';
                                     return (
                                         <Card key={booking.id} variant="outlined" style={{ marginBottom: spacing.xs, padding: 0 }}>
                                             <ListItem
                                                 title={`${firstName} ${lastName ? lastName[0] + '.' : ''}`}
-                                                subtitle={`${seats} place(s) réservées`}
+                                                subtitle={isCheckedIn ? `${seats} place(s) • Embarqué ✓` : `${seats} place(s) réservées`}
                                                 left={<Avatar uri={passenger?.avatarUrl} name={firstName} size="md" />}
                                                 right={
                                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                                                        <TouchableOpacity 
+                                                        {canRate && (
+                                                            <TouchableOpacity
+                                                                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: '#F59E0B20', justifyContent: 'center', alignItems: 'center' }}
+                                                                onPress={() => navigation.navigate('RateUser', {
+                                                                    bookingId: booking.id,
+                                                                    reviewee: {
+                                                                        id: passenger?.id,
+                                                                        name: `${firstName} ${lastName}`.trim(),
+                                                                        photo: passenger?.avatarUrl || null,
+                                                                        role: 'passenger',
+                                                                    },
+                                                                })}
+                                                            >
+                                                                <Star size={18} color="#F59E0B" />
+                                                            </TouchableOpacity>
+                                                        )}
+                                                        {isCheckedIn && !canRate && (
+                                                            <CheckCircle2 size={20} color={colors.success || '#22c55e'} />
+                                                        )}
+                                                        <TouchableOpacity
                                                             style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary + '10', justifyContent: 'center', alignItems: 'center' }}
                                                             onPress={() => navigation.navigate('ChatDetail', { 
                                                                 otherUser: passenger, 
@@ -656,12 +775,74 @@ export default function TripManageScreen({ route, navigation }: any) {
                     )}
                 </Section>
 
-                {/* 5. Danger Zone */}
+                {/* 5. Boarding & start — QR check-in opens 30 min before departure */}
+                {canBoard && totalConfirmed > 0 && (
+                    <Section title="EMBARQUEMENT" style={{ marginTop: spacing.xxl }}>
+                        <Card variant="outlined" style={{ padding: spacing.lg }}>
+                            <Typography variant="caption" color={colors.textSecondary} style={{ marginBottom: spacing.md }}>
+                                {boardingOpen
+                                    ? `${checkedInCount}/${totalConfirmed} passager(s) embarqué(s) — scannez le billet de chaque passager, puis vérifiez vos visages mutuellement.`
+                                    : "Le scan des billets s'ouvre 30 minutes avant le départ."}
+                            </Typography>
+                            <Button
+                                label="Scanner un billet"
+                                size="lg"
+                                fullWidth
+                                disabled={!boardingOpen}
+                                leftIcon={<QrCode size={20} color="#FFF" />}
+                                onPress={() => {
+                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                    navigation.navigate('TicketScan', { tripId });
+                                }}
+                            />
+                            <Button
+                                label={startTripMutation.isPending ? 'Démarrage...' : 'Démarrer le trajet'}
+                                size="lg"
+                                fullWidth
+                                variant={checkedInCount > 0 ? 'primary' : 'outline'}
+                                loading={startTripMutation.isPending}
+                                leftIcon={<Play size={20} color={checkedInCount > 0 ? '#FFF' : colors.primary} />}
+                                onPress={() => handleStartTrip(confirmedBookings)}
+                                style={{ marginTop: spacing.md }}
+                            />
+                        </Card>
+                    </Section>
+                )}
+
+                {trip?.status === 'in_progress' && (
+                    <Card variant="outlined" style={{ marginTop: spacing.xxl, padding: spacing.lg, alignItems: 'center' }}>
+                        <NavIcon size={28} color={colors.primary} />
+                        <Typography variant="bodyBold" style={{ marginTop: 8 }}>Trajet en cours</Typography>
+                        <Typography variant="micro" color={colors.textSecondary}>
+                            {checkedInCount}/{totalConfirmed} passager(s) embarqué(s)
+                        </Typography>
+                        <Button
+                            label={completeTripMutation.isPending ? 'Finalisation...' : 'Terminer le trajet'}
+                            size="lg"
+                            fullWidth
+                            loading={completeTripMutation.isPending}
+                            onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                Alert.alert(
+                                    'Terminer le trajet ?',
+                                    'Les passagers pourront ensuite vous noter, et vous pourrez les noter.',
+                                    [
+                                        { text: 'Annuler', style: 'cancel' },
+                                        { text: 'Terminer', onPress: () => completeTripMutation.mutate() },
+                                    ]
+                                );
+                            }}
+                            style={{ marginTop: spacing.lg }}
+                        />
+                    </Card>
+                )}
+
+                {/* 6. Danger Zone */}
                 {trip?.status === 'active' && (
                     <View style={{ marginTop: spacing.xxl, paddingHorizontal: spacing.xl }}>
-                        <Button 
-                            label="Annuler ce trajet" 
-                            variant="outline" 
+                        <Button
+                            label="Annuler ce trajet"
+                            variant="outline"
                             size="lg"
                             onPress={confirmCancelTrip}
                             style={{ borderColor: colors.danger }}

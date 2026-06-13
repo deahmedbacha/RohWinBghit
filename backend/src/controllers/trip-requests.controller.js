@@ -30,7 +30,7 @@ class TripRequestsController {
                 seats: data.seats,
                 time_preference: data.timePreference || 'Matin',
                 note: data.note || null,
-                status: 'pending'
+                status: 'open'
             }).returning('*');
 
             // Notify drivers in the departure wilaya via Socket.IO
@@ -67,7 +67,7 @@ class TripRequestsController {
                     'users.avatar_url as passenger_avatar_url',
                     'users.rating_avg as passenger_rating'
                 )
-                .where('trip_requests.status', 'pending');
+                .where('trip_requests.status', 'open');
 
             if (from_wilaya_code) query = query.where('trip_requests.from_wilaya_code', parseInt(from_wilaya_code));
             if (to_wilaya_code) query = query.where('trip_requests.to_wilaya_code', parseInt(to_wilaya_code));
@@ -192,7 +192,7 @@ class TripRequestsController {
             const driverId = request.proposed_by_driver_id;
 
             await this.db('trip_requests').where({ id }).update({
-                status: 'pending',
+                status: 'open',
                 proposed_trip_id: null,
                 proposed_by_driver_id: null,
                 updated_at: new Date()
@@ -209,11 +209,11 @@ class TripRequestsController {
 
             // Emit realtime updates
             if (typeof emit === 'function') {
-                emit(passengerId, 'trip_request:updated', { requestId: id, status: 'pending' });
+                emit(passengerId, 'trip_request:updated', { requestId: id, status: 'open' });
                 emit(driverId, 'trip_request:rejected', { requestId: id });
             }
 
-            return ResponseUtil.success(res, null, 'Trip request rejected and reverted to pending');
+            return ResponseUtil.success(res, null, 'Trip request rejected and reverted to open');
         } catch (error) {
             console.error('[TripRequestsController.reject]', error);
             return ResponseUtil.error(res, 'Failed to reject request');

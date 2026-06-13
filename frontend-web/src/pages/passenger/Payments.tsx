@@ -77,16 +77,22 @@ const Payments: React.FC = () => {
                 setIsProcessing(false);
             }
         } else {
-            if (!rechargeAmount) return;
+            if (!rechargeAmount || Number(rechargeAmount) <= 0) return;
             setIsProcessing(true);
-            setTimeout(() => {
-                const updatedBalance = activeBalance + Number(rechargeAmount);
-                updateUser({ walletBalance: updatedBalance });
-                queryClient.invalidateQueries({ queryKey: ['my-profile'] });
+            try {
+                const res = await paymentsApi.createChargilyCheckout({
+                    purpose: 'wallet_recharge',
+                    paymentMethod,
+                    amount: Number(rechargeAmount),
+                });
+                const checkoutUrl = res.data?.data?.checkoutUrl || res.data?.checkoutUrl;
+                if (!checkoutUrl) throw new Error('URL de paiement manquante');
+                window.location.href = checkoutUrl;
+            } catch (err: any) {
+                console.error(err);
+                setErrorMsg(err.response?.data?.message || 'Erreur lors de la création du paiement');
                 setIsProcessing(false);
-                setIsRechargeOpen(false);
-                setRechargeAmount(2000);
-            }, 1500);
+            }
         }
     };
 

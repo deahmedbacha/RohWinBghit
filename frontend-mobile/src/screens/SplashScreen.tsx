@@ -1,41 +1,76 @@
-import React from 'react';
-import { StyleSheet, View, Animated, Dimensions, Platform } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../constants/theme';
-import { Typography } from '../components/common/Typography';
+import React, { useEffect } from 'react';
+import { StyleSheet, View, Dimensions, Image } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  withDelay,
+  Easing,
+  runOnJS,
+} from 'react-native-reanimated';
+import { useTheme } from '../context/ThemeContext';
+import { typography, spacing } from '../constants/theme';
+import { PremiumBackground } from '../components/effects/PremiumBackground';
+import { Fonts } from '../constants/fonts';
 
 const { width } = Dimensions.get('window');
 
-const SplashScreen = () => {
-  const fadeAnim = new Animated.Value(0);
-  const scaleAnim = new Animated.Value(0.8);
+const SplashScreen = ({ onFinish }: { onFinish?: () => void }) => {
+  const { colors, isDark } = useTheme();
+  
+  const logoOpacity = useSharedValue(0);
+  const logoTranslateY = useSharedValue(20);
+  const textOpacity = useSharedValue(0);
 
-  // useNativeDriver is not supported on web
-  const useNativeDriver = Platform.OS !== 'web';
+  useEffect(() => {
+    // Elegant entry animation sequence
+    logoOpacity.value = withTiming(1, { duration: 1000, easing: Easing.out(Easing.cubic) });
+    logoTranslateY.value = withSpring(0, { 
+      damping: 20,
+      stiffness: 90,
+    });
 
-  React.useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 1,
-        duration: 1000,
-        useNativeDriver,
-      }),
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 4,
-        useNativeDriver,
-      }),
-    ]).start();
+    textOpacity.value = withDelay(600, 
+      withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) })
+    );
+
+    // Optional: Auto transition after delay if onFinish is provided
+    if (onFinish) {
+      setTimeout(() => {
+        runOnJS(onFinish)();
+      }, 3000);
+    }
   }, []);
 
+  const logoStyle = useAnimatedStyle(() => ({
+    opacity: logoOpacity.value,
+    transform: [{ translateY: logoTranslateY.value }]
+  }));
+
+  const textStyle = useAnimatedStyle(() => ({
+    opacity: textOpacity.value,
+  }));
+
+  // Using a darker, more premium background if in dark mode
+  const backgroundColor = isDark ? '#111111' : colors.primaryDarker;
+
   return (
-    <View style={styles.container}>
-      <Animated.View style={[styles.content, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
-        <View style={styles.logoContainer}>
-          <Ionicons name="car-sport" size={80} color={colors.textWhite} />
-        </View>
-        <Typography variant="hero" color={colors.textWhite} style={styles.title}>RohWinBghit</Typography>
-        <Typography variant="bodyMedium" color="rgba(255,255,255,0.8)" style={styles.subtitle}>روح وين بغيت</Typography>
+    <View style={[styles.container, { backgroundColor }]}>
+      <PremiumBackground />
+      
+      <Animated.View style={[styles.content, logoStyle]}>
+        <Image 
+          source={require('../../assets/brand/RohWinBghit_logo_white_text.png')} 
+          style={styles.logoImage}
+          resizeMode="contain"
+        />
+      </Animated.View>
+
+      <Animated.View style={[styles.textContainer, textStyle]}>
+        <Animated.Text style={[styles.subtitle, { color: 'rgba(255,255,255,0.7)' }]}>
+          Votre trajet, notre priorité
+        </Animated.Text>
       </Animated.View>
     </View>
   );
@@ -44,28 +79,29 @@ const SplashScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   content: {
     alignItems: 'center',
+    zIndex: 10,
+    width: width * 0.8,
   },
-  logoContainer: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    justifyContent: 'center',
+  logoImage: {
+    width: '100%',
+    height: 120, // Adjust height to keep the wide logo proportion
+  },
+  textContainer: {
+    position: 'absolute',
+    bottom: 80,
     alignItems: 'center',
-    marginBottom: 24,
-  },
-  title: {
-    fontSize: 36,
-    letterSpacing: 2,
+    width: '100%',
+    zIndex: 10,
   },
   subtitle: {
-    marginTop: 8,
+    fontSize: 16,
+    fontFamily: Fonts.medium,
+    letterSpacing: 0.5,
   },
 });
 

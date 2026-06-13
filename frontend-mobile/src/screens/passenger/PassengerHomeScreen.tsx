@@ -18,6 +18,7 @@ import http from '../../services/http'
 import { useTheme } from '../../context/ThemeContext'
 import { spacing, shadows } from '../../constants/theme'
 import { Typography, Card, Button, Avatar } from '../../components/index'
+import { VerificationBanner } from '../../components/shared/VerificationBanner'
 
 // ── UTILS ──────────────────────────────────────────────────────────────────
 
@@ -256,6 +257,9 @@ export default function PassengerHomeScreen() {
                             <Clock size={18} color={C.textMuted} />
                         </TouchableOpacity>
                     </View>
+
+                    {/* ── Verification Banner ── */}
+                    <VerificationBanner />
 
                     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                         <TouchableOpacity 

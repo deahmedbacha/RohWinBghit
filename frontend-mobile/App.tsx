@@ -1,5 +1,6 @@
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useEffect, useState } from 'react'
+import { LogBox } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { NavigationContainer } from '@react-navigation/native'
@@ -18,6 +19,8 @@ import { ThemeProvider, useTheme } from './src/context/ThemeContext'
 import { initI18n } from './src/i18n'
 
 const SENTRY_DSN = ''; // Add your Sentry DSN here for production
+
+LogBox.ignoreLogs(['[expo-av]']);
 
 if (SENTRY_DSN) {
   Sentry.init({
@@ -127,5 +130,4 @@ function AppContent() {
   );
 }
 
-export default Sentry.wrap(App)
-
+export default SENTRY_DSN ? Sentry.wrap(App) : App

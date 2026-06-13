@@ -1,6 +1,6 @@
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { tripsApi, bookingsApi, wilayasApi } from '../../services/api'
+import { tripsApi, bookingsApi, wilayasApi, paymentsApi } from '../../services/api'
 import DateUtil from '../../utils/dateUtil'
 import toast from 'react-hot-toast'
 import { useState } from 'react'
@@ -61,19 +61,6 @@ const BookingCheckout = () => {
             return;
         }
 
-        if (paymentMethod !== 'cash' && paymentMethod !== 'wallet') {
-            const loadingToast = toast.loading('Traitement du paiement sécurisé...')
-            await new Promise(resolve => setTimeout(resolve, 2000))
-
-            const isSuccess = Math.random() > 0.1
-            if (!isSuccess) {
-                toast.error('Échec du paiement. Veuillez vérifier vos fonds.', { id: loadingToast })
-                setIsSubmitting(false)
-                return
-            }
-            toast.success('Paiement réussi !', { id: loadingToast })
-        }
-
         try {
             const response = await bookingsApi.create({
                 trip_id: trip.id,
@@ -82,7 +69,28 @@ const BookingCheckout = () => {
                 payment_method: paymentMethod
             })
             const bookingData = response.data?.data || response.data
-            
+
+            // CIB / Edahabia → create a Chargily hosted checkout and redirect
+            if (paymentMethod === 'cib' || paymentMethod === 'edahabia') {
+                const loadingToast = toast.loading('Redirection vers le paiement sécurisé...')
+                try {
+                    const chargilyRes = await paymentsApi.createChargilyCheckout({
+                        purpose: 'booking',
+                        paymentMethod,
+                        bookingId: bookingData.id,
+                    })
+                    const checkoutUrl = chargilyRes.data?.data?.checkoutUrl || chargilyRes.data?.checkoutUrl
+                    if (!checkoutUrl) throw new Error('URL de paiement manquante')
+                    toast.success('Redirection en cours...', { id: loadingToast })
+                    window.location.href = checkoutUrl
+                    return
+                } catch (err: any) {
+                    toast.error(err.response?.data?.message || 'Erreur lors de la création du paiement', { id: loadingToast })
+                    setIsSubmitting(false)
+                    return
+                }
+            }
+
             // Optimistically update wallet if it was a wallet transaction
             if (paymentMethod === 'wallet' && user) {
                 const currentBalance = parseFloat((user as any)?.walletBalance || (user as any)?.wallet_balance || '0');

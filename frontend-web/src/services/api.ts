@@ -221,6 +221,16 @@ export const paymentsApi = {
 
   redeemGiftCard: (code: string) =>
     api.post('/payments/redeem-giftcard', { code }),
+
+  createChargilyCheckout: (data: {
+    purpose: 'booking' | 'wallet_recharge'
+    paymentMethod: 'cib' | 'edahabia'
+    bookingId?: string
+    amount?: number
+  }) => api.post('/payments/chargily/checkout', data),
+
+  getChargilySession: (sessionId: string) =>
+    api.get(`/payments/chargily/session/${sessionId}`),
 }
 
 export const reviewsApi = {
@@ -376,12 +386,39 @@ export const adminApi = {
 
   // KYC
   getPendingKYC: () => api.get('/admin/kyc/pending'),
+  // KYC documents are encrypted at rest and not publicly served —
+  // this authenticated endpoint decrypts and streams them for admins
+  getKYCFile: (filename: string) => api.get(`/admin/kyc/file/${encodeURIComponent(filename)}`, { responseType: 'blob' }),
   approveKYC: (id: string) => api.patch(`/admin/kyc/${id}/approve`),
   rejectKYC: (id: string, reason: string) => api.patch(`/admin/kyc/${id}/reject`, { reason }),
 
   // Platform settings
   getSettings: () => api.get('/admin/settings'),
   updateSettings: (data: Record<string, unknown>) => api.patch('/admin/settings', data),
+
+  // Transport admin
+  getTransportStats: () => api.get('/transport/admin/stats'),
+  getTransportSchedules: (params?: { type?: string; city?: string; date?: string; available?: string; page?: number; limit?: number }) =>
+    api.get('/transport/admin/schedules', { params }),
+  getTransportBookings: (params?: { status?: string; type?: string; page?: number; limit?: number }) =>
+    api.get('/transport/admin/bookings', { params }),
+  toggleTransportSchedule: (id: string) => api.patch(`/transport/admin/schedules/${id}/toggle`),
+  triggerTransportScrape: () => api.post('/transport/admin/scrape'),
+}
+
+export const transportApi = {
+  search: (params: { type?: string; from?: string; to?: string; date?: string; seats?: number; page?: number; limit?: number }) =>
+    api.get('/transport/search', { params }),
+
+  getById: (id: string) => api.get(`/transport/schedule/${id}`),
+
+  book: (data: { schedule_id: string; seats?: number; payment_method?: string }) =>
+    api.post('/transport/book', data),
+
+  getMyBookings: (params?: { status?: string; page?: number; limit?: number }) =>
+    api.get('/transport/my-bookings', { params }),
+
+  cancel: (id: string) => api.post(`/transport/bookings/${id}/cancel`),
 }
 
 export default api

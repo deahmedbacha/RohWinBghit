@@ -1,7 +1,7 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { adminApi, API_BASE_URL } from '../../services/api'
+import { adminApi } from '../../services/api'
 import toast from 'react-hot-toast'
 
 /* ─── types ─────────────────────────────────────────────────── */
@@ -21,14 +21,44 @@ interface KYCUser {
     liveness_score?: number | null
     antispoof_score?: number | null
     ai_score?: number | null
+    document_type?: 'cin' | 'driver_license' | null
+    doc_screen_score?: number | null
+    doc_screen_warning?: boolean
 }
 
 /* ─── helpers ───────────────────────────────────────────────── */
-const getImageUrl = (url: string | null | undefined): string => {
-    if (!url) return ''
-    if (url.startsWith('http')) return url
-    const baseUrl = API_BASE_URL.replace('/api', '')
-    return `${baseUrl}/${url}`
+/**
+ * KYC documents are encrypted at rest and only readable through the
+ * authenticated admin endpoint — fetch as a blob and render an object URL.
+ */
+const useSecureImage = (fileUrl: string | null | undefined): string => {
+    const [src, setSrc] = useState('')
+    useEffect(() => {
+        if (!fileUrl) { setSrc(''); return }
+        let objectUrl = ''
+        let cancelled = false
+        const filename = fileUrl.split('/').pop() || ''
+        adminApi.getKYCFile(filename)
+            .then((res) => {
+                if (cancelled) return
+                objectUrl = URL.createObjectURL(res.data)
+                setSrc(objectUrl)
+            })
+            .catch(() => { if (!cancelled) setSrc('') })
+        return () => {
+            cancelled = true
+            if (objectUrl) URL.revokeObjectURL(objectUrl)
+        }
+    }, [fileUrl])
+    return src
+}
+
+const SecureImage = ({ fileUrl, alt, className }: { fileUrl: string; alt: string; className?: string }) => {
+    const src = useSecureImage(fileUrl)
+    if (!src) {
+        return <div className={`${className ?? ''} bg-slate-100 dark:bg-slate-800/60 animate-pulse`} />
+    }
+    return <img src={src} alt={alt} className={className} />
 }
 
 const getInitials = (first: string, last: string) =>
@@ -103,8 +133,8 @@ const Lightbox = ({
                 className="max-w-4xl max-h-[85vh] flex flex-col items-center gap-4"
                 onClick={(e) => e.stopPropagation()}
             >
-                <img
-                    src={img.url}
+                <SecureImage
+                    fileUrl={img.url}
                     alt={img.label}
                     className="max-h-[78vh] max-w-full rounded-3xl object-contain shadow-2xl border border-white/10"
                 />
@@ -143,8 +173,8 @@ const DocThumb = ({
         >
             {hasImage ? (
                 <>
-                    <img
-                        src={getImageUrl(url)}
+                    <SecureImage
+                        fileUrl={url}
                         alt={label}
                         className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                     />
@@ -222,10 +252,12 @@ const KYCCard = ({
     const [showRejectForm, setShowRejectForm] = useState(false)
     const [reason, setReason] = useState('')
 
+    const docLabel = user.document_type === 'driver_license' ? 'Permis' : 'CIN'
+
     const images = [
-        user.cin_recto_url && { label: 'Recto CIN', url: getImageUrl(user.cin_recto_url) },
-        user.cin_verso_url && { label: 'Verso CIN', url: getImageUrl(user.cin_verso_url) },
-        user.selfie_url && { label: 'Selfie', url: getImageUrl(user.selfie_url) },
+        user.cin_recto_url && { label: `Recto ${docLabel}`, url: user.cin_recto_url },
+        user.cin_verso_url && { label: `Verso ${docLabel}`, url: user.cin_verso_url },
+        user.selfie_url && { label: 'Selfie', url: user.selfie_url },
     ].filter(Boolean) as { label: string; url: string }[]
 
     const docCount = [user.cin_recto_url, user.cin_verso_url, user.selfie_url].filter(Boolean).length
@@ -274,9 +306,28 @@ const KYCCard = ({
                         <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                         <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">En attente</span>
                     </div>
+                    <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200/60 dark:border-blue-500/20">
+                        <span className="material-symbols-outlined text-[12px] text-blue-500">{user.document_type === 'driver_license' ? 'directions_car' : 'badge'}</span>
+                        <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{docLabel}</span>
+                    </div>
                     <span className="text-[10px] text-slate-400 font-medium">{timeSince(user.created_at)}</span>
                 </div>
             </div>
+
+            {/* ── screen-photo fraud warning ───────────────── */}
+            {user.doc_screen_warning && (
+                <div className="mx-5 mb-3 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200/70 dark:border-red-500/25">
+                    <span className="material-symbols-outlined text-[18px] text-red-500">screenshot_monitor</span>
+                    <div className="flex-1">
+                        <p className="text-[12px] font-bold text-red-600 dark:text-red-400">
+                            Document possiblement photographié depuis un écran
+                        </p>
+                        <p className="text-[11px] text-red-500/80 dark:text-red-400/70">
+                            Score de détection : {Math.round((user.doc_screen_score ?? 0) * 100)}% — vérifiez les images attentivement
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {/* ── doc progress bar ─────────────────────────── */}
             <div className="px-5 pb-3">

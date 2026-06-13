@@ -27,6 +27,7 @@ module.exports = (controller, vehicleMediaController) => {
 
     // KYC System endpoints
     router.get('/kyc/pending', controller.getPendingKYC);
+    router.get('/kyc/file/:filename', controller.getKYCFile);
     router.patch('/kyc/:userId/approve', controller.approveKYC);
     router.patch('/kyc/:userId/reject', controller.rejectKYC);
 
@@ -57,6 +58,9 @@ module.exports = (controller, vehicleMediaController) => {
     // Platform settings
     router.get('/settings', controller.getSettings);
     router.patch('/settings', controller.updateSettings);
+
+    // Prepaid wallet recharge codes
+    router.post('/recharge-codes', controller.generateRechargeCodes);
 
     return router;
 };

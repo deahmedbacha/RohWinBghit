@@ -26,6 +26,12 @@ export const tripsApi = {
     cancel: (id: string, reason: string) =>
         http.post(`/trips/${id}/cancel`, { reason }),
 
+    start: (id: string) => http.post(`/trips/${id}/start`),
+
+    complete: (id: string) => http.post(`/trips/${id}/complete`),
+
+    getShareLink: (id: string) => http.get(`/trips/${id}/share-link`),
+
     createTripRequest: (data: any) =>
         http.post('/trip-requests', data),
 

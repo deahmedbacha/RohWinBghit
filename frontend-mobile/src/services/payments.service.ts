@@ -57,6 +57,9 @@ export const paymentsApi = {
     getWalletHistory: (params?: { page?: number; limit?: number }) =>
         http.get('/payments/wallet/history', { params }),
 
+    redeemCode: (code: string) =>
+        http.post('/payments/wallet/redeem-code', { code }),
+
     rechargeWallet: (amount: number, paymentMethodId: string) =>
         http.post('/payments/wallet/recharge', { amount, paymentMethodId }),
 

@@ -243,7 +243,14 @@ class UsersController {
             
             if (!user) return ResponseUtil.notFound(res, 'User not found');
 
-            const stats = await this._buildProfileStats(targetUserId);
+            const [stats, tripsCountRow] = await Promise.all([
+                this._buildProfileStats(targetUserId),
+                this.db('trips')
+                    .where({ driver_id: targetUserId })
+                    .whereNot('status', 'cancelled')
+                    .count('* as count')
+                    .first(),
+            ]);
 
             ResponseUtil.success(res, {
                 user: {
@@ -256,10 +263,12 @@ class UsersController {
                     city: user.city,
                     isVerified: user.isVerified,
                     joinedAt: user.createdAt,
-                    avgRating: stats.avgRating,
-                    totalRatings: stats.totalRatings,
-                    totalBookingsAsPassenger: stats.totalBookingsAsPassenger,
-                    totalTripsAsDriver: stats.totalTripsAsDriver,
+                    // _buildProfileStats field names (was avgRating/totalRatings
+                    // etc., which no longer exist → NaN on the profile screen)
+                    avgRating: stats.ratingAvg,
+                    totalRatings: stats.ratingCount,
+                    totalBookingsAsPassenger: stats.completedBookingsCount,
+                    totalTripsAsDriver: parseInt(tripsCountRow?.count || 0),
                 }
             }, 'Public profile retrieved');
         } catch (error) {

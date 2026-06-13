@@ -15,8 +15,9 @@ import {
 import {
     Map as MapIcon, Bell, Flame, Navigation,
     Send, Clock, TrendingUp, ChevronUp, ChevronDown,
-    DollarSign, Zap
+    DollarSign, Zap, Lock
 } from 'lucide-react-native'
+import { useDriverEligibility } from '../../hooks/useDriverEligibility'
 import Mapbox, { isMapboxAvailable, MapboxCameraRef } from '../../services/mapbox'
 import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
@@ -29,6 +30,7 @@ import { useRideStore } from '../../store/rideStore'
 import { useAuthStore } from '../../store/authStore'
 import { Card, Button, Typography, Avatar, ListItem, Badge } from '../../components/index'
 import BlurBox from '../../components/common/BlurBox'
+import { VerificationBanner } from '../../components/shared/VerificationBanner'
 import http from '../../services/http'
 import { driverApi, earningsApi, heatmapApi } from '../../services/api'
 import { socketSend, socketOn, socketOff } from '../../hooks/useSocket'
@@ -369,20 +371,55 @@ function EarningsCard() {
 function QuickActions() {
     const { colors, isDark } = useTheme()
     const navigation = useNavigation<any>()
+    const eligibility = useDriverEligibility()
+
+    // Publishing requires verified identity + admin-verified vehicle —
+    // the pill stays visible but locked, explaining what's missing on tap
+    const publishLocked = !eligibility.loading && !eligibility.canPublish
+
+    const onPublishPress = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+        if (!publishLocked) {
+            navigation.navigate('PublishTrip')
+            return
+        }
+        const missing: string[] = []
+        if (!eligibility.identityVerified) missing.push('• Vérifier votre identité')
+        if (!eligibility.hasVerifiedVehicle) missing.push(eligibility.hasVehicle
+            ? '• Attendre la validation de votre véhicule par un administrateur'
+            : '• Ajouter un véhicule avec photos')
+        Alert.alert(
+            'Publication verrouillée',
+            `Pour publier un trajet, il vous reste :\n\n${missing.join('\n')}`,
+            [
+                { text: 'Plus tard', style: 'cancel' },
+                !eligibility.identityVerified
+                    ? { text: 'Vérifier mon identité', onPress: () => navigation.navigate('Verification', { screen: 'VerificationIntro' }) }
+                    : { text: eligibility.hasVehicle ? 'Mes véhicules' : 'Ajouter un véhicule', onPress: () => navigation.navigate(eligibility.hasVehicle ? 'DriverVehicles' : 'AddVehicle') },
+            ]
+        )
+    }
 
     const actions = [
-        { label: 'Publier un trajet', icon: Send, color: colors.success, bg: colors.successLight, screen: 'PublishTrip' },
+        {
+            label: 'Publier un trajet',
+            icon: publishLocked ? Lock : Send,
+            color: publishLocked ? colors.textSecondary : colors.success,
+            bg: publishLocked ? (isDark ? colors.surfaceElevated : colors.lightGray) : colors.successLight,
+            onPress: onPublishPress,
+        },
         { label: 'Mes demandes', icon: Navigation, color: colors.info, bg: colors.infoLight, screen: 'TripRequests' },
         { label: 'Historique', icon: Clock, color: colors.textSecondary, bg: isDark ? colors.surfaceElevated : colors.lightGray, screen: 'TripManage' },
     ]
 
     return (
         <View style={qa.container}>
-            {actions.map((a, i) => (
+            {actions.map((a: any, i) => (
                 <TouchableOpacity
                     key={i}
                     activeOpacity={0.7}
                     onPress={() => {
+                        if (a.onPress) { a.onPress(); return }
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
                         navigation.navigate(a.screen)
                     }}
@@ -746,6 +783,9 @@ const DriverDashboardScreen = () => {
                         />
                     </View>
                 </BlurBox>
+
+                {/* ── Verification Banner ── */}
+                <VerificationBanner />
 
                 {/* ── Middle: Spacer to push content to edges ── */}
                 <View style={{ flex: 1 }} />

@@ -74,14 +74,18 @@ const DriverTripsScreen = () => {
 
         const statusLabel = {
             active: 'ACTIF',
+            scheduled: 'À VENIR',
             pending: 'À VENIR',
+            in_progress: 'EN COURS',
             cancelled: 'ANNULÉ',
             completed: 'TERMINÉ',
         }[item.status as string] || 'STATUT';
 
         const statusVariant = {
             active: 'success',
+            scheduled: 'warning',
             pending: 'warning',
+            in_progress: 'info',
             cancelled: 'danger',
             completed: 'default',
         }[item.status as string] as any || 'default';

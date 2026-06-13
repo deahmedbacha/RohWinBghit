@@ -83,9 +83,12 @@ const EarningsController = require('./controllers/earnings.controller');
 const RatingsController = require('./controllers/ratings.controller');
 const RidesController = require('./controllers/rides.controller');
 const VerificationController = require('./controllers/verification.controller');
+const CheckinController = require('./controllers/checkin.controller');
+const TrackController = require('./controllers/track.controller');
 const VehicleMediaController = require('./controllers/vehicle-media.controller');
 const SupportController = require('./controllers/support.controller');
 const NotificationsController = require('./controllers/notifications.controller');
+const TransportController = require('./controllers/transport.controller');
 
 // ---------------------------------------------
 // Route Factories
@@ -106,9 +109,12 @@ const earningsRoutes = require('./routes/earnings.routes');
 const ratingsRoutes = require('./routes/ratings.routes');
 const ridesRoutes = require('./routes/rides.routes');
 const verificationRoutes = require('./routes/verification.routes');
+const checkinRoutes = require('./routes/checkin.routes');
+const trackRoutes = require('./routes/track.routes');
 const vehicleMediaRoutes = require('./routes/vehicle-media.routes');
 const supportRoutes = require('./routes/support.routes');
 const notificationsRoutes = require('./routes/notifications.routes');
+const transportRoutes = require('./routes/transport.routes');
 
 // =============================================
 // App Setup
@@ -161,6 +167,10 @@ if (isProduction) {
 }
 app.use(cors(corsOptions));
 
+// Chargily webhook must receive the RAW body to verify HMAC-SHA256 signature.
+// Must be mounted BEFORE express.json — once json() runs, the request stream is consumed.
+app.use(`${process.env.API_PREFIX || '/api'}/payments/chargily/webhook`, express.raw({ type: '*/*', limit: '1mb' }));
+
 // Body parsing
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -200,15 +210,12 @@ app.use('/uploads/chats',    express.static(path.join(__dirname, '../uploads/cha
 app.use('/uploads/audio',    express.static(path.join(__dirname, '../uploads/audio')));
 app.use('/uploads/vehicles', express.static(path.join(__dirname, '../uploads/vehicles')));
 
-// Sensitive uploads — KYC/CNI/liveness docs
-app.use(
-    '/uploads/verifications',
-    (_req, res, next) => {
-        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-        next();
-    },
-    express.static(path.join(__dirname, '../uploads/verifications'))
-);
+// Sensitive uploads — KYC/CNI/liveness docs are NOT served statically.
+// They are encrypted at rest and only readable by admins through the
+// authenticated endpoint GET /api/admin/kyc/file/:filename (decrypts on the fly).
+app.use('/uploads/verifications', (_req, res) => {
+    res.status(403).json({ success: false, message: 'KYC documents are not publicly accessible' });
+});
 
 app.use(
     '/uploads/general',
@@ -237,7 +244,8 @@ const storage = multer.diskStorage({
             file.fieldname.includes('cin') ||
             file.fieldname.includes('liveness') ||
             file.fieldname.includes('medical') ||
-            file.fieldname.includes('portrait')
+            file.fieldname.includes('portrait') ||
+            file.fieldname.includes('selfie')
         ) dir = 'uploads/verifications/';
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         cb(null, dir);
@@ -256,7 +264,9 @@ const upload = multer({
         const videoTypes = /mp4|mov|mpeg|quicktime/;
         const audioTypes = /m4a|mp3|aac|ogg|webm|mpeg/;
         const pdfOk = file.mimetype === 'application/pdf' || /\.pdf$/i.test(path.extname(file.originalname));
-        const imageOk = imageTypes.test(file.mimetype) && imageTypes.test(path.extname(file.originalname).toLowerCase());
+        // mime OR extension: phone galleries report the original asset's mime
+        // (e.g. image/heif) even when the exported file is a re-encoded .jpeg
+        const imageOk = imageTypes.test(file.mimetype) || imageTypes.test(path.extname(file.originalname).toLowerCase());
         const videoOk = (videoTypes.test(file.mimetype) || file.mimetype === 'video/mp4') && videoTypes.test(path.extname(file.originalname).toLowerCase());
         const audioOk = file.mimetype.startsWith('audio/') || audioTypes.test(path.extname(file.originalname).toLowerCase().replace('.', ''));
         if (imageOk || videoOk || pdfOk || audioOk) return cb(null, true);
@@ -284,9 +294,12 @@ const earningsController = new EarningsController(deps);
 const ratingsController = new RatingsController(deps);
 const ridesController = new RidesController(deps);
 const verificationController = new VerificationController(deps);
+const checkinController = new CheckinController(deps);
+const trackController = new TrackController(deps);
 const vehicleMediaController = new VehicleMediaController(deps);
 const supportController = new SupportController(deps);
 const notificationsController = new NotificationsController(deps);
+const transportController = new TransportController(deps);
 
 // =============================================
 // Routes
@@ -325,8 +338,11 @@ app.use(`${apiPrefix}/earnings`, earningsRoutes(earningsController));
 app.use(`${apiPrefix}/ratings`, ratingsRoutes(ratingsController));
 app.use(`${apiPrefix}/rides`, ridesRoutes(ridesController));
 app.use(`${apiPrefix}/verification`, verificationRoutes(verificationController, { upload }));
+app.use(`${apiPrefix}/checkin`, checkinRoutes(checkinController, { upload }));
+app.use(`${apiPrefix}/track`, trackRoutes(trackController));
 app.use(`${apiPrefix}/support`, supportRoutes(supportController));
 app.use(`${apiPrefix}/notifications`, notificationsRoutes(notificationsController));
+app.use(`${apiPrefix}/transport`, transportRoutes(transportController));
 
 // Error handling
 app.use(notFoundHandler);

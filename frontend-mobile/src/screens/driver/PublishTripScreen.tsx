@@ -47,6 +47,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { tripsApi, wilayasApi, vehiclesApi } from '../../services/api';
 import { FareService, FARE_CONFIG } from '../../services/fare.service';
 import { useWaypoints } from '../../hooks/useWaypoints';
+import { useDriverEligibility } from '../../hooks/useDriverEligibility';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import Animated, {
@@ -263,7 +264,7 @@ function SuccessOverlay({ visible, colors }: { visible: boolean; colors: any }) 
 //  MAIN SCREEN
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const PublishTripScreen = () => {
+const PublishTripScreenInner = () => {
     const { colors, isDark } = useTheme();
     const navigation = useNavigation<any>();
     const route = useRoute<any>();
@@ -707,7 +708,7 @@ const PublishTripScreen = () => {
     // ══════════════════════════════════════════════════════════════════════════
 
     const renderStep1 = () => (
-        <ScrollView style={gs.stepPage} contentContainerStyle={[gs.scroll, { paddingBottom: insets.bottom + 220 }]} showsVerticalScrollIndicator={false}>
+        <ScrollView style={gs.stepPage} contentContainerStyle={[gs.scroll, { paddingTop: 32, paddingBottom: insets.bottom + 120 }]} showsVerticalScrollIndicator={false}>
             <Typography variant="sectionTitle" style={{ fontWeight: '800', color: colors.textPrimary }}>Où allez-vous ?</Typography>
             <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: 20, marginTop: 4 }}>
                 Définissez l'itinéraire et la date de votre voyage.
@@ -747,7 +748,6 @@ const PublishTripScreen = () => {
                             <Mapbox.LineLayer id="routeLayer" style={{
                                 lineColor: colors.primary, lineWidth: 4,
                                 lineJoin: 'round', lineCap: 'round', lineOpacity: 0.85,
-                                lineDasharray: [2, 1.5],
                             }} />
                         </Mapbox.ShapeSource>
                     )}
@@ -868,7 +868,7 @@ const PublishTripScreen = () => {
     );
 
     const renderStep2 = () => (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[gs.scroll, { paddingBottom: insets.bottom + 220 }]} style={gs.stepPage}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[gs.scroll, { paddingTop: 32, paddingBottom: insets.bottom + 120 }]} style={gs.stepPage}>
             <Typography variant="sectionTitle" style={{ fontWeight: '800', color: colors.textPrimary }}>Votre véhicule</Typography>
             <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: 20, marginTop: 4 }}>
                 Sélectionnez le véhicule pour ce trajet.
@@ -967,7 +967,7 @@ const PublishTripScreen = () => {
         ];
 
         return (
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[gs.scroll, { paddingBottom: insets.bottom + 220 }]} style={gs.stepPage}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[gs.scroll, { paddingTop: 32, paddingBottom: insets.bottom + 120 }]} style={gs.stepPage}>
                 <Typography variant="sectionTitle" style={{ fontWeight: '800', color: colors.textPrimary }}>Options & Prix</Typography>
                 <Typography variant="body" color={colors.textSecondary} style={{ marginBottom: 20, marginTop: 4 }}>
                     Configurez vos préférences et le tarif.
@@ -1095,7 +1095,7 @@ const PublishTripScreen = () => {
         const driverNetMin = totalRevenueMin - platformFeeMin;
 
         return (
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[gs.scroll, { paddingBottom: insets.bottom + 220 }]} style={gs.stepPage}>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[gs.scroll, { paddingTop: 32, paddingBottom: insets.bottom + 120 }]} style={gs.stepPage}>
                 <Typography variant="sectionTitle" style={{ fontWeight: '800', color: colors.textPrimary }}>Récapitulatif</Typography>
 
                 {/* ── Mini map ──────────────────────────────────────── */}
@@ -1233,7 +1233,7 @@ const PublishTripScreen = () => {
             <SuccessOverlay visible={showSuccess} colors={colors} />
 
             {/* ── Header ──────────────────────────────────────────── */}
-            <View style={[gs.headerWrap, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+            <View style={[gs.headerWrap, { backgroundColor: colors.surface, borderBottomColor: colors.border, paddingTop: Math.max(insets.top + 10, Platform.OS === 'ios' ? 56 : 40) }]}>
                 <View style={gs.headerTop}>
                     <TouchableOpacity onPress={handleBack} style={[gs.backBtn, { backgroundColor: isDark ? colors.surfaceElevated : '#F9F9F9', borderColor: colors.border }]}>
                         <ArrowLeft size={22} color={colors.primary} />
@@ -1383,7 +1383,6 @@ const PublishTripScreen = () => {
 const gs = StyleSheet.create({
     container: { flex: 1 },
     headerWrap: {
-        paddingTop: Platform.OS === 'ios' ? 56 : 20,
         zIndex: 100, borderBottomWidth: 1,
         paddingHorizontal: 20, paddingBottom: 16,
     },
@@ -1549,6 +1548,118 @@ const gs = StyleSheet.create({
         flexDirection: 'row', alignItems: 'center',
         borderRadius: 16, paddingHorizontal: 16, height: 52,
     },
+});
+
+// ─────────────────────────────────────────────────────────────────
+// ELIGIBILITY GATE — covers every navigation entry point to this
+// screen: a driver without a verified identity AND a verified vehicle
+// cannot publish (the server enforces the same rule on POST /trips)
+// ─────────────────────────────────────────────────────────────────
+const RequirementRow = ({ ok, label, actionLabel, onAction, colors }: {
+    ok: boolean; label: string; actionLabel?: string; onAction?: () => void; colors: any;
+}) => (
+    <View style={gateStyles.reqRow}>
+        <View style={[gateStyles.reqIcon, { backgroundColor: ok ? (colors.successLight ?? '#DCFCE7') : (colors.errorLight ?? '#FEE2E2') }]}>
+            {ok ? <Check size={16} color={colors.success ?? '#22C55E'} /> : <X size={16} color={colors.error ?? '#EF4444'} />}
+        </View>
+        <View style={{ flex: 1 }}>
+            <Typography variant="bodyMedium" color={colors.textPrimary}>{label}</Typography>
+            {!ok && actionLabel && onAction && (
+                <TouchableOpacity onPress={onAction} hitSlop={{ top: 6, bottom: 6 }}>
+                    <Typography variant="caption" color={colors.primary} style={{ fontWeight: '700', marginTop: 2 }}>
+                        {actionLabel} →
+                    </Typography>
+                </TouchableOpacity>
+            )}
+        </View>
+    </View>
+);
+
+const PublishTripScreen = () => {
+    const { colors } = useTheme();
+    const navigation = useNavigation<any>();
+    const insets = useSafeAreaInsets();
+    const eligibility = useDriverEligibility();
+
+    if (eligibility.loading) {
+        return (
+            <View style={[gateStyles.center, { backgroundColor: colors.background }]}>
+                <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+        );
+    }
+
+    if (!eligibility.canPublish) {
+        return (
+            <View style={[gateStyles.container, { backgroundColor: colors.background, paddingTop: insets.top + 12 }]}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={[gateStyles.backBtn, { backgroundColor: colors.surface }]}>
+                    <ArrowLeft size={22} color={colors.textPrimary} />
+                </TouchableOpacity>
+
+                <View style={gateStyles.body}>
+                    <View style={[gateStyles.hero, { backgroundColor: colors.primary + '15' }]}>
+                        <ShieldCheck size={44} color={colors.primary} />
+                    </View>
+                    <Typography variant="h3" align="center" style={{ marginBottom: 8 }}>
+                        Publication verrouillée
+                    </Typography>
+                    <Typography variant="body" color={colors.textSecondary} align="center" style={{ marginBottom: 28, lineHeight: 21 }}>
+                        Pour la sécurité des passagers, deux conditions sont requises avant de publier un trajet :
+                    </Typography>
+
+                    <View style={[gateStyles.reqCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <RequirementRow
+                            ok={eligibility.identityVerified}
+                            label="Identité vérifiée"
+                            actionLabel="Vérifier mon identité"
+                            onAction={() => navigation.navigate('Verification', { screen: 'VerificationIntro' })}
+                            colors={colors}
+                        />
+                        <View style={[gateStyles.divider, { backgroundColor: colors.border }]} />
+                        <RequirementRow
+                            ok={eligibility.hasVerifiedVehicle}
+                            label={eligibility.hasVehicle
+                                ? 'Véhicule validé par un administrateur'
+                                : 'Ajouter un véhicule (avec photos)'}
+                            actionLabel={eligibility.hasVehicle ? 'Voir mes véhicules' : 'Ajouter mon véhicule'}
+                            onAction={() => navigation.navigate(eligibility.hasVehicle ? 'DriverVehicles' : 'AddVehicle')}
+                            colors={colors}
+                        />
+                    </View>
+
+                    {eligibility.hasVehicle && !eligibility.hasVerifiedVehicle && (
+                        <Typography variant="caption" color={colors.textMuted} align="center" style={{ marginTop: 16 }}>
+                            Votre véhicule est en attente de validation — vous serez notifié dès qu'il sera approuvé.
+                        </Typography>
+                    )}
+                </View>
+            </View>
+        );
+    }
+
+    return <PublishTripScreenInner />;
+};
+
+const gateStyles = StyleSheet.create({
+    container: { flex: 1, paddingHorizontal: spacing.xl },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    backBtn: {
+        width: 42, height: 42, borderRadius: 14,
+        justifyContent: 'center', alignItems: 'center',
+        ...shadows.sm,
+    },
+    body: { flex: 1, justifyContent: 'center', paddingBottom: 80 },
+    hero: {
+        width: 92, height: 92, borderRadius: 46, alignSelf: 'center',
+        justifyContent: 'center', alignItems: 'center', marginBottom: 20,
+    },
+    reqCard: { borderRadius: 18, borderWidth: 1, padding: spacing.lg },
+    reqRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+    reqIcon: {
+        width: 32, height: 32, borderRadius: 16,
+        justifyContent: 'center', alignItems: 'center',
+    },
+    divider: { height: 1, marginVertical: 4 },
 });
 
 export default PublishTripScreen;

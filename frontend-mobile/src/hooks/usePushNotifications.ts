@@ -61,12 +61,11 @@ export const usePushNotifications = (): PushNotificationState => {
                     projectId: projectId || undefined,
                 });
             } catch (e: any) {
-                // Silence Firebase/FCM initialization errors — non-fatal in dev builds
-                // without google-services.json. In-app notifications continue to work.
                 if (e.message?.includes('FirebaseApp is not initialized') ||
                     e.message?.includes('fcm-credentials') ||
                     e.message?.includes('Default FirebaseApp')) {
-                    console.info('[Notifications] FCM not configured — push notifications disabled. In-app notifications still work.');
+                    // Silence Firebase/FCM initialization errors — non-fatal in dev builds
+                    // without google-services.json. In-app notifications continue to work.
                 } else {
                     console.warn('[Notifications] Error fetching push token:', e.message);
                 }

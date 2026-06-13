@@ -6,6 +6,7 @@ const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { emit } = require('../services/matching.service');
 const NotificationService = require('../services/notification.service');
+const { refundWalletBooking } = require('../utils/wallet-refund.util');
 
 const BOOKING_CREATE_FIELDS = ['trip_id', 'num_seats', 'payment_method', 'boarding_waypoint_id'];
 
@@ -106,14 +107,15 @@ class BookingsController {
                 // If they board at origin, it reduces available_seats for sure.
                 // If they board at a waypoint, the overall available_seats of the car might technically still be free
                 // from origin to waypoint, but for simplicity we decrement the main trip capacity too to handle full booked car.
+                // A full trip stays 'active' — search hides it via available_seats > 0.
+                // ('completed' is reserved for finished trips; flipping it here put
+                // full upcoming trips in the driver's "Terminés" list and broke check-in.)
                 const newAvailable = trip.available_seats - num_seats;
-                const newStatus = newAvailable <= 0 ? 'completed' : 'active';
 
                 await trx('trips')
                     .where({ id: trip_id })
                     .update({
                         available_seats: Math.max(0, newAvailable),
-                        status: newStatus,
                         updated_at: new Date()
                     });
 
@@ -359,6 +361,9 @@ class BookingsController {
                     }
                 }
 
+                // Wallet-paid booking → money back to the wallet
+                await refundWalletBooking(trx, booking, 'Remboursement — annulation de la réservation');
+
                 return updated;
             });
 
@@ -402,6 +407,9 @@ class BookingsController {
                         'bookings.status',
                         'bookings.num_seats',
                         'bookings.trip_id',
+                        'bookings.payment_method',
+                        'bookings.payment_status',
+                        'bookings.total_price',
                         'trips.driver_id',
                         'trips.available_seats',
                         'trips.total_seats'
@@ -443,6 +451,11 @@ class BookingsController {
                         updated_at: new Date()
                     })
                     .returning('*');
+
+                // Driver rejected/cancelled a wallet-paid booking → refund
+                if (['cancelled', 'rejected'].includes(status)) {
+                    await refundWalletBooking(trx, booking, 'Remboursement — réservation refusée par le conducteur');
+                }
 
                 return updated;
             });

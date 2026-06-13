@@ -235,13 +235,68 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                         const dLat = (ride.dropoff_lat - lat) * 111000;
                         const dLng = (ride.dropoff_lng - lng) * 111000 * Math.cos(lat * Math.PI / 180);
                         const distM = Math.sqrt(dLat * dLat + dLng * dLng);
-                        const etaSec = Math.round(distM / (30000 / 3600)); 
+                        const etaSec = Math.round(distM / (30000 / 3600));
                         emit(ride.passenger_id, 'ride:driver_location', {
                             lat, lng,
                             heading: heading ?? 0,
                             etaSec,
                         });
                     }
+                }
+
+                // ── Scheduled-trip live tracking ──
+                // Coords are cached at trip start; on cache miss (server
+                // restarted mid-trip) rebuild lazily from the DB.
+                try {
+                    let activeTrip = null;
+                    const raw = await redisClient.get(`rwb:driver:${userId}:active_trip`);
+                    if (raw === 'none') {
+                        // negative cache: no in_progress trip — skip the DB on every tick
+                    } else if (raw) {
+                        activeTrip = JSON.parse(raw);
+                    } else {
+                        const t = await db('trips').where({ driver_id: userId, status: 'in_progress' }).first();
+                        if (!t) {
+                            await redisClient.set(`rwb:driver:${userId}:active_trip`, 'none', 'EX', 60);
+                        }
+                        if (t) {
+                            const aLat = (Number(t.to_latitude) - Number(t.from_latitude)) * 111000;
+                            const aLng = (Number(t.to_longitude) - Number(t.from_longitude)) * 111000 * Math.cos((Number(t.from_latitude) || 0) * Math.PI / 180);
+                            activeTrip = {
+                                tripId: t.id,
+                                fromLat: Number(t.from_latitude), fromLng: Number(t.from_longitude),
+                                toLat: Number(t.to_latitude), toLng: Number(t.to_longitude),
+                                totalDistM: Math.max(Math.sqrt(aLat * aLat + aLng * aLng), 1),
+                            };
+                            await redisClient.set(`rwb:driver:${userId}:active_trip`, JSON.stringify(activeTrip), 'EX', 43200);
+                            const pids = await db('bookings')
+                                .where({ trip_id: t.id, status: 'confirmed' })
+                                .whereNotNull('checked_in_at')
+                                .pluck('passenger_id');
+                            if (pids.length > 0) {
+                                await redisClient.sadd(`rwb:trip:${t.id}:passengers`, ...pids);
+                                await redisClient.expire(`rwb:trip:${t.id}:passengers`, 43200);
+                            }
+                        }
+                    }
+
+                    if (activeTrip?.tripId && Number.isFinite(activeTrip.toLat)) {
+                        const tLat = (activeTrip.toLat - lat) * 111000;
+                        const tLng = (activeTrip.toLng - lng) * 111000 * Math.cos(lat * Math.PI / 180);
+                        const remainingM = Math.sqrt(tLat * tLat + tLng * tLng);
+                        const progress = Math.min(Math.max(1 - remainingM / activeTrip.totalDistM, 0), 1);
+                        const etaSec = Math.round(remainingM / (60000 / 3600)); // intercity ~60 km/h
+
+                        const locPayload = { lat, lng, heading: heading ?? 0, ts: Date.now(), etaSec, progress, remainingM: Math.round(remainingM) };
+                        await redisClient.set(`rwb:trip:${activeTrip.tripId}:loc`, JSON.stringify(locPayload), 'EX', 300);
+
+                        const passengerIds = await redisClient.smembers(`rwb:trip:${activeTrip.tripId}:passengers`);
+                        for (const pid of passengerIds) {
+                            emit(pid, 'trip:driver_location', { tripId: activeTrip.tripId, ...locPayload });
+                        }
+                    }
+                } catch (tripTrackErr) {
+                    console.error('[WS] trip tracking relay error:', tripTrackErr.message);
                 }
             }
 

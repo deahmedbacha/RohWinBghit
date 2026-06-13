@@ -123,7 +123,7 @@ const TripDetailsScreen = () => {
                 cameraRef.current?.fitBounds(
                     [Math.max(fromCoords[0], toCoords[0]), Math.max(fromCoords[1], toCoords[1])],
                     [Math.min(fromCoords[0], toCoords[0]), Math.min(fromCoords[1], toCoords[1])],
-                    [100, 50, 150, 50],
+                    [insets.top + 20, 30, 60, 30],
                     1000
                 );
             }, 500);
@@ -207,15 +207,25 @@ const TripDetailsScreen = () => {
                         {routeGeometry && (
                             <Mapbox.ShapeSource id="routeSource" shape={routeGeometry}>
                                 <Mapbox.LineLayer
+                                    id="routeShadow"
+                                    style={{
+                                        lineColor: colors.primary,
+                                        lineWidth: 10,
+                                        lineCap: 'round',
+                                        lineJoin: 'round',
+                                        lineOpacity: 0.15,
+                                        lineBlur: 6,
+                                    }}
+                                />
+                                <Mapbox.LineLayer
                                     id="routeFill"
                                     style={{
                                         lineColor: colors.primary,
-                                        lineWidth: 4,
+                                        lineWidth: 5,
                                         lineCap: 'round',
                                         lineJoin: 'round',
-                                        lineOpacity: 0.7,
+                                        lineOpacity: 1,
                                     }}
-
                                 />
                             </Mapbox.ShapeSource>
                         )}
@@ -227,7 +237,7 @@ const TripDetailsScreen = () => {
                                     <View style={[styles.markerLabel, { backgroundColor: colors.surface }]}>
                                         <Typography variant="micro" color={colors.textPrimary} style={{ fontWeight: '800' }}>{trip.from?.city}</Typography>
                                     </View>
-                                    <View style={[styles.markerDot, { borderColor: isDark ? colors.border : colors.textPrimary, backgroundColor: colors.surface }]} />
+                                    <View style={[styles.markerDot, { borderColor: colors.primary, backgroundColor: colors.primary + '30' }]} />
                                 </View>
                             </Mapbox.PointAnnotation>
                         )}
@@ -237,10 +247,10 @@ const TripDetailsScreen = () => {
                         {hasTo && (
                             <Mapbox.PointAnnotation id="arrival" coordinate={[stLng, stLat]}>
                                 <View style={styles.mapMarkerContainer}>
-                                    <View style={[styles.markerLabelDest, { backgroundColor: colors.textPrimary }]}>
+                                    <View style={[styles.markerLabelDest, { backgroundColor: colors.primary }]}>
                                         <Typography variant="micro" style={{ fontWeight: '800', color: 'white' }}>{trip.to?.city}</Typography>
                                     </View>
-                                    <View style={[styles.destTip, { borderTopColor: colors.textPrimary }]} />
+                                    <View style={[styles.destTip, { borderTopColor: colors.primary }]} />
                                 </View>
                             </Mapbox.PointAnnotation>
                         )}
@@ -268,10 +278,10 @@ const TripDetailsScreen = () => {
                         initialRegion={
                             hasFrom && hasTo
                                 ? {
-                                      latitude: (sfLat + stLat) / 2,
+                                      latitude: (sfLat + stLat) / 2 - ((Math.abs(sfLat - stLat) * 0.5)), // shift center down to appear higher
                                       longitude: (sfLng + stLng) / 2,
-                                      latitudeDelta: Math.max(Math.abs(sfLat - stLat) * 1.5, 0.1),
-                                      longitudeDelta: Math.max(Math.abs(sfLng - stLng) * 1.5, 0.1),
+                                      latitudeDelta: Math.max(Math.abs(sfLat - stLat) * 2.5, 0.1),
+                                      longitudeDelta: Math.max(Math.abs(sfLng - stLng) * 2.5, 0.1),
                                   }
                                 : undefined
                         }
@@ -306,23 +316,17 @@ const TripDetailsScreen = () => {
                                 ]} 
                                 strokeColor={colors.primary} 
                                 strokeWidth={4} 
-                                lineDashPattern={[10, 10]}
                             />
                         )}
                     </MapView>
                 )}
 
-                {/* Overlays */}
-                <View style={[styles.headerOverlays, { paddingTop: insets.top + 10 }]}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, { backgroundColor: colors.surface }]}>
-                        <ArrowLeft size={22} color={colors.textPrimary} />
-                    </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity style={[styles.locationBtn, { backgroundColor: colors.surface }]}>
-                    <NavIcon size={20} color={colors.textPrimary} />
-                </TouchableOpacity>
-
+                {/* Gradient fade at bottom of map */}
+                <LinearGradient
+                    colors={['transparent', isDark ? 'rgba(39,39,42,0.9)' : 'rgba(255,255,255,0.9)', colors.surface]}
+                    style={styles.mapGradient}
+                    pointerEvents="none"
+                />
             </View>
 
             {/* --- SLIDING CONTENT --- */}
@@ -333,6 +337,7 @@ const TripDetailsScreen = () => {
                 onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
             >
                 <View style={[styles.contentCard, { backgroundColor: colors.surface, shadowColor: isDark ? '#000' : colors.textPrimary }]}>
+                    <View style={[styles.dragHandle, isDark && { backgroundColor: 'rgba(255,255,255,0.2)' }]} />
                     {/* Price Header */}
                     <View style={styles.priceHeader}>
                         <View style={styles.badgeRow}>
@@ -444,9 +449,9 @@ const TripDetailsScreen = () => {
                     <View style={styles.timelineSection}>
                         {/* Start */}
                         <View style={styles.timelineItem}>
-                            <View style={[styles.itineryLine, { backgroundColor: colors.border }]} />
-                            <View style={[styles.timelineIcon, { backgroundColor: colors.textPrimary }]}>
-                                <Bus size={20} color={colors.surface} />
+                            <View style={[styles.itineryLine, { backgroundColor: colors.primary + '30' }]} />
+                            <View style={[styles.timelineIcon, { backgroundColor: colors.primary }]}>
+                                <Bus size={20} color="#FFFFFF" />
                             </View>
 
                             <View style={styles.itineraryText}>
@@ -474,7 +479,7 @@ const TripDetailsScreen = () => {
                         {/* Waypoints Middle */}
                         {displayWaypoints.map((wp: any, index: number) => (
                             <View key={`wp-${wp.id}`} style={styles.timelineItem}>
-                                <View style={[styles.itineryLine, { backgroundColor: colors.border }]} />
+                                <View style={[styles.itineryLine, { backgroundColor: colors.primary + '30' }]} />
                                 <View style={[styles.timelineIcon, { backgroundColor: colors.surface, borderColor: colors.warning, borderWidth: 2 }]}>
                                     <ArrowLeftRight size={20} color={colors.warning} />
                                 </View>
@@ -488,8 +493,8 @@ const TripDetailsScreen = () => {
 
                         {/* End */}
                         <View style={styles.timelineItem}>
-                            <View style={[styles.timelineIcon, { backgroundColor: colors.background }]}>
-                                <MapPin size={20} color={colors.textPrimary} />
+                            <View style={[styles.timelineIcon, { backgroundColor: colors.primary + '15', borderColor: colors.primary, borderWidth: 2 }]}>
+                                <MapPin size={20} color={colors.primary} />
                             </View>
 
                             <View style={styles.itineraryText}>
@@ -565,6 +570,13 @@ const TripDetailsScreen = () => {
                 <Button label="Valider" onPress={() => setSeatsModalVisible(false)} variant="primary" style={{ marginTop: 24, height: 56 }} size="lg" />
             </Modal>
 
+            {/* Overlays - back button at highest z */}
+            <View style={[styles.headerOverlays, { paddingTop: insets.top + 10 }]} pointerEvents="box-none">
+                <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.iconBtn, { backgroundColor: colors.surface }]}>
+                    <ArrowLeft size={22} color={colors.textPrimary} />
+                </TouchableOpacity>
+            </View>
+
             {/* FIXED BOTTOM CTA */}
             <View style={[styles.fixedBottom, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 20) }]}>
                 <View style={styles.priceInfoFixed}>
@@ -573,14 +585,19 @@ const TripDetailsScreen = () => {
                         {(trip.pricing?.perSeat * seats) || 0} DA
                     </Typography>
                 </View>
-                <Button
-                    label="Réserver"
-                    variant="primary"
+                <TouchableOpacity
+                    activeOpacity={0.85}
                     disabled={getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled'}
                     onPress={handleBooking}
-                    rightIcon={<ArrowRight size={18} color="white" />}
-                    style={{ flex: 1, marginLeft: 16 }}
-                />
+                    style={[
+                        styles.reserveBtnNew,
+                        { backgroundColor: colors.primary, shadowColor: colors.primary },
+                        (getAvailableSeats(trip) <= 0 || trip.status === 'completed' || trip.status === 'full' || trip.status === 'cancelled') && { opacity: 0.5 }
+                    ]}
+                >
+                    <Typography variant="bodyBold" style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>Réserver</Typography>
+                    <ArrowRight size={18} color="#FFFFFF" />
+                </TouchableOpacity>
             </View>
 
         </View>
@@ -589,7 +606,8 @@ const TripDetailsScreen = () => {
 
 const styles = StyleSheet.create({
     container: { flex: 1 },
-    mapContainer: { height: 350, position: 'relative' },
+    mapContainer: { height: height * 0.42, position: 'relative', zIndex: 0 },
+    mapGradient: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 80, zIndex: 2 },
     mapBg: { flex: 1, backgroundColor: '#e5e7eb', overflow: 'hidden' },
     gridLineV: { position: 'absolute', left: '50%', width: 1, height: '100%', backgroundColor: 'rgba(0,0,0,0.05)' },
     gridLineH: { position: 'absolute', top: '50%', width: '100%', height: 1, backgroundColor: 'rgba(0,0,0,0.05)' },
@@ -600,17 +618,27 @@ const styles = StyleSheet.create({
     destTip: { width: 0, height: 0, borderLeftWidth: 6, borderLeftColor: 'transparent', borderRightWidth: 6, borderRightColor: 'transparent', borderTopWidth: 6, alignSelf: 'center' },
     mapMarkerContainer: { alignItems: 'center', justifyContent: 'center' },
 
-    headerOverlays: { position: 'absolute', top: 0, left: 0, right: 0, padding: 24, zIndex: 10 },
+    headerOverlays: { position: 'absolute', top: 0, left: 0, right: 0, padding: 24, zIndex: 20 },
     iconBtn: { width: 44, height: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', ...shadows.md },
     locationBtn: { position: 'absolute', right: 24, bottom: 60, width: 48, height: 48, borderRadius: 14, justifyContent: 'center', alignItems: 'center', ...shadows.lg },
 
-    scrollView: { flex: 1, marginTop: -40 },
+    scrollView: { flex: 1, marginTop: -30, zIndex: 1 },
     contentCard: {
         borderTopLeftRadius: 40,
         borderTopRightRadius: 40,
         padding: 24,
         paddingBottom: 40,
+        minHeight: height * 0.7,
         ...shadows.xl
+    },
+    dragHandle: {
+        width: 40,
+        height: 5,
+        borderRadius: 3,
+        backgroundColor: 'rgba(0,0,0,0.1)',
+        alignSelf: 'center',
+        marginBottom: 20,
+        marginTop: -10,
     },
     priceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, paddingTop: 10 },
     cheapestBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1 },
@@ -649,7 +677,7 @@ const styles = StyleSheet.create({
         elevation: 8,
     },
     scrollContent: {
-        paddingBottom: 120,
+        paddingBottom: 200,
     },
     badgeRow: {
         flexDirection: 'row',
@@ -686,10 +714,24 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 24,
+        paddingHorizontal: 20,
         paddingTop: 16,
         borderTopWidth: 1,
+        zIndex: 5,
         ...shadows.xl,
+    },
+    reserveBtnNew: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingHorizontal: 28,
+        paddingVertical: 16,
+        borderRadius: 16,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 12,
+        elevation: 8,
     },
     priceInfoFixed: {
         flex: 1,
