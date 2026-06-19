@@ -10,10 +10,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Pre-download InsightFace model at build time
+# Pre-download the InsightFace model the app actually uses (antelopev2) at
+# build time, so the first request is fast and the container needs no network.
 RUN python -c "from insightface.app import FaceAnalysis; \
-    app = FaceAnalysis(name='buffalo_l', root='./models', \
-    providers=['CPUExecutionProvider']); app.prepare(ctx_id=0)"
+    app = FaceAnalysis(name='antelopev2', root='./models', \
+    providers=['CPUExecutionProvider']); app.prepare(ctx_id=0, det_size=(640, 640))"
 
 EXPOSE 8001
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
