@@ -150,6 +150,12 @@ const transportRoutes = require('./routes/transport.routes');
 // App Setup
 // =============================================
 const app = express();
+
+// Behind Railway's (or any) reverse proxy: trust the first proxy hop so
+// req.ip / X-Forwarded-For are read correctly. Required for express-rate-limit
+// (otherwise it throws ERR_ERL_UNEXPECTED_X_FORWARDED_FOR on every request).
+app.set('trust proxy', 1);
+
 const httpServer = createServer(app);
 const db = knex(dbConfig);
 
