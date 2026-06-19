@@ -30,6 +30,11 @@ RUN npm ci --only=production
 # Copy source from builder
 COPY --from=builder /app/src ./src
 
+# Copy migration tooling so `knex migrate:latest` can run on deploy
+COPY --from=builder /app/knexfile.js ./knexfile.js
+COPY --from=builder /app/migrations ./migrations
+COPY --from=builder /app/seeds ./seeds
+
 # Copy uploads dir (may be empty, but must exist for the server to start)
 RUN mkdir -p /app/uploads
 COPY --from=builder /app/uploads ./uploads
