@@ -1,5 +1,7 @@
 # Build stage
-FROM node:18-alpine AS builder
+# Use Debian-slim (glibc), NOT alpine (musl): native modules like sharp and
+# @sentry/profiling-node ship glibc prebuilt binaries and crash on musl.
+FROM node:18-slim AS builder
 
 WORKDIR /app
 
@@ -16,7 +18,7 @@ COPY . .
 RUN mkdir -p /app/uploads
 
 # Production stage
-FROM node:18-alpine
+FROM node:18-slim
 
 WORKDIR /app
 

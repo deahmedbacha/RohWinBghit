@@ -11,6 +11,8 @@
  * Business logic lives in controllers/ and services/.
  */
 
+console.log('[BOOT] server.js process started');
+
 require('dotenv').config();
 
 // Make any early boot crash visible in the logs instead of dying silently.
