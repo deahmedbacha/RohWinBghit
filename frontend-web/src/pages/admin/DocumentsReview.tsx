@@ -7,7 +7,7 @@ import toast from 'react-hot-toast'
 const resolveMediaUrl = (path: string) => {
     if (!path) return ''
     if (path.startsWith('http')) return path
-    const base = (import.meta.env.VITE_API_URL || 'http://localhost:5001').replace('/api', '')
+    const base = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace('/api', '')
     return `${base}${path.startsWith('/') ? '' : '/'}${path}`
 }
 

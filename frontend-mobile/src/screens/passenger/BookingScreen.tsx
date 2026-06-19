@@ -9,7 +9,7 @@ import {
     Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { ArrowLeft, CheckCircle2, CreditCard, Banknote, Wallet, ArrowRight, MapPin, MessageSquare, Ticket, Lock, Clock } from 'lucide-react-native';
+import { ArrowLeft, CheckCircle2, CreditCard, Banknote, Wallet, ArrowRight, MapPin, MessageSquare, Ticket, Lock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { Card, Button, ListItem } from '../../components/index';
 import BlurBox from '../../components/common/BlurBox';
 import { bookingsApi } from '../../services/api';
 import { paymentsApi } from '../../services/payments.service';
+import { runChargilyCheckout } from '../../services/chargily-flow';
 
 const { width } = Dimensions.get('window');
 
@@ -32,6 +33,7 @@ const BookingScreen = () => {
     const [step, setStep] = useState(1);
     const [paymentMethod, setPaymentMethod] = useState('cash');
     const [bookingId, setBookingId] = useState<string | null>(null);
+    const [chargilyLoading, setChargilyLoading] = useState(false);
     const queryClient = useQueryClient();
 
     const totalPrice = (trip?.pricing?.perSeat || 0) * seats;
@@ -106,12 +108,78 @@ const BookingScreen = () => {
     });
 
     const handleConfirm = () => {
+        if (paymentMethod === 'edahabia' || paymentMethod === 'cib') {
+            return handleChargilyConfirm();
+        }
         createBookingMutation.mutate({
             trip_id: trip.id,
             num_seats: seats,
             payment_method: paymentMethod,
             boarding_waypoint_id: boardingWaypointId
         });
+    };
+
+    // Paiement en ligne Edahabia / CIB via Chargily Pay V2 :
+    // on crée d'abord la réservation (statut "en attente de paiement"), puis on
+    // ouvre la page Chargily ; au retour, le statut est réconcilié côté serveur.
+    const handleChargilyConfirm = async () => {
+        setChargilyLoading(true);
+        try {
+            let newBookingId: string;
+            try {
+                const created = await bookingsApi.create({
+                    trip_id: trip.id,
+                    num_seats: seats,
+                    payment_method: paymentMethod,
+                    boarding_waypoint_id: boardingWaypointId,
+                });
+                newBookingId = created.data.data.id;
+            } catch (createErr) {
+                // Une réservation existe déjà pour ce trajet (tentative précédente
+                // restée impayée) → on la réutilise pour relancer le paiement au
+                // lieu d'en créer une seconde (contrainte d'unicité passager/trajet).
+                const list = (await bookingsApi.getMyBookings()).data?.data || [];
+                const existing = (Array.isArray(list) ? list : []).find((b: any) =>
+                    String(b?.trip?.id) === String(trip.id) &&
+                    (b.paymentStatus ?? b.payment_status) !== 'paid' &&
+                    b.status !== 'cancelled'
+                );
+                if (existing?.id) {
+                    newBookingId = existing.id;
+                } else {
+                    throw createErr;
+                }
+            }
+            setBookingId(newBookingId);
+
+            const { status } = await runChargilyCheckout({
+                purpose: 'booking',
+                paymentMethod: paymentMethod as 'edahabia' | 'cib',
+                bookingId: newBookingId,
+            });
+
+            queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
+
+            if (status === 'paid') {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                setStep(3);
+            } else {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                Alert.alert(
+                    'Paiement non confirmé',
+                    "Votre place est réservée mais le paiement n'a pas encore été confirmé. Vous pouvez réessayer le paiement depuis « Mes trajets ».",
+                    [{ text: 'OK', onPress: () => navigation.goBack() }]
+                );
+            }
+        } catch (error: any) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            Alert.alert(
+                'Paiement impossible',
+                error?.response?.data?.message || "Le paiement par carte n'a pas pu être initié. Réessayez ou choisissez un autre moyen."
+            );
+        } finally {
+            setChargilyLoading(false);
+        }
     };
 
     const renderSummary = () => (
@@ -215,35 +283,31 @@ const BookingScreen = () => {
                 </Card>
             </TouchableOpacity>
 
-            {/* Dahabiya / CIB — bientôt disponible */}
+            {/* Dahabiya / CIB — paiement en ligne via Chargily Pay V2 */}
             <TouchableOpacity
-                activeOpacity={0.85}
+                activeOpacity={0.7}
                 onPress={() => {
+                    setPaymentMethod('edahabia');
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    Alert.alert('Bientôt disponible', 'Le paiement par carte Dahabiya / CIB arrive très prochainement.');
                 }}
                 style={{ marginBottom: spacing.md }}
             >
                 <Card
-                    variant="outlined"
+                    variant={paymentMethod === 'edahabia' ? 'elevated' : 'outlined'}
                     style={{
                         flexDirection: 'row', alignItems: 'center', padding: spacing.lg,
-                        borderColor: colors.border,
-                        borderWidth: 1,
-                        opacity: 0.75,
+                        borderColor: paymentMethod === 'edahabia' ? colors.primary : colors.border,
+                        borderWidth: paymentMethod === 'edahabia' ? 2 : 1,
                     }}
                 >
-                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: isDark ? 'rgba(251,191,36,0.12)' : '#fef3c7', justifyContent: 'center', alignItems: 'center' }}>
-                        <CreditCard size={24} color={isDark ? '#fbbf24' : '#92400e'} />
+                    <View style={{ width: 48, height: 48, borderRadius: 12, backgroundColor: paymentMethod === 'edahabia' ? colors.primary + '15' : colors.surfaceElevated, justifyContent: 'center', alignItems: 'center' }}>
+                        <CreditCard size={24} color={paymentMethod === 'edahabia' ? colors.primary : colors.textSecondary} />
                     </View>
                     <View style={{ flex: 1, marginLeft: spacing.lg }}>
                         <Typography variant="bodyBold">Carte Dahabiya / CIB</Typography>
                         <Typography variant="caption" color={colors.textSecondary}>Paiement en ligne sécurisé</Typography>
                     </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: isDark ? 'rgba(251,191,36,0.15)' : '#fef3c7' }}>
-                        <Clock size={11} color={isDark ? '#fbbf24' : '#92400e'} />
-                        <Typography variant="micro" color={isDark ? '#fbbf24' : '#92400e'} style={{ fontWeight: '800' }}>Bientôt</Typography>
-                    </View>
+                    {paymentMethod === 'edahabia' && <CheckCircle2 size={24} color={colors.primary} />}
                 </Card>
             </TouchableOpacity>
 
@@ -252,16 +316,18 @@ const BookingScreen = () => {
                 <Typography variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
                     {paymentMethod === 'wallet'
                         ? `${totalPrice.toLocaleString('fr-FR')} DZD seront débités de votre portefeuille. Remboursement automatique en cas d'annulation.`
-                        : 'Les paiements en ligne sont chiffrés et sécurisés. Annulation gratuite jusqu\'à 24h.'}
+                        : paymentMethod === 'edahabia'
+                            ? `Vous serez redirigé vers la page de paiement sécurisée Chargily pour régler ${totalPrice.toLocaleString('fr-FR')} DZD par carte Edahabia ou CIB.`
+                            : 'Les paiements en ligne sont chiffrés et sécurisés. Annulation gratuite jusqu\'à 24h.'}
                 </Typography>
             </View>
 
             <View style={{ flexDirection: 'row', marginTop: spacing.xxl, gap: 12 }}>
                 <Button label="Retour" onPress={() => setStep(1)} variant="outline" style={{ flex: 1 }} />
                 <Button
-                    label="Confirmer"
+                    label={paymentMethod === 'edahabia' ? 'Payer en ligne' : 'Confirmer'}
                     onPress={handleConfirm}
-                    loading={createBookingMutation.isPending}
+                    loading={createBookingMutation.isPending || chargilyLoading}
                     style={{ flex: 2 }}
                     size="lg"
                 />

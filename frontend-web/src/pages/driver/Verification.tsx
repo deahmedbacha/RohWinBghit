@@ -192,7 +192,7 @@ const Verification = () => {
                                                     {url ? (
                                                         <>
                                                             <img
-                                                                src={url.startsWith('http') ? url : `${import.meta.env.VITE_API_URL || 'http://localhost:5001'}${url}`}
+                                                                src={url.startsWith('http') ? url : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${url}`}
                                                                 alt={label}
                                                                 className="absolute inset-0 w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-700"
                                                             />
@@ -247,7 +247,7 @@ const Verification = () => {
                                                     {url ? (
                                                         <>
                                                             <img
-                                                                src={url.startsWith('http') ? url : `${import.meta.env.VITE_API_URL || 'http://localhost:5001'}${url}`}
+                                                                src={url.startsWith('http') ? url : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${url}`}
                                                                 alt={label}
                                                                 className="absolute inset-0 w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-700"
                                                             />

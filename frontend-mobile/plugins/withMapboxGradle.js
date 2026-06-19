@@ -7,25 +7,29 @@ const { withSettingsGradle } = require("@expo/config-plugins");
 
 const MAPBOX_URL = "https://api.mapbox.com/downloads/v2/releases/maven";
 const MAPBOX_TOKEN = process.env.MAPBOX_DOWNLOADS_TOKEN;
-if (!MAPBOX_TOKEN) {
-  throw new Error('[withMapboxGradle] MAPBOX_DOWNLOADS_TOKEN env var is not set');
-}
 
 const withMapboxSettingsGradle = (config) => {
   return withSettingsGradle(config, (config) => {
-    // Already injected — skip
+    // Already injected (e.g. by @rnmapbox prebuild) — skip
     if (config.modResults.contents.includes(MAPBOX_URL)) {
       return config;
     }
 
-    const mapboxMaven = `
-        maven {
-            url '${MAPBOX_URL}'
+    // Mapbox no longer requires a download token for the v2 releases maven.
+    // Inject credentials only when a token is provided; otherwise add the
+    // repo unauthenticated instead of failing the build.
+    const auth = MAPBOX_TOKEN
+      ? `
             authentication { basic(BasicAuthentication) }
             credentials {
                 username = 'mapbox'
                 password = '${MAPBOX_TOKEN}'
-            }
+            }`
+      : '';
+
+    const mapboxMaven = `
+        maven {
+            url '${MAPBOX_URL}'${auth}
         }`;
 
     // Inject Mapbox repo inside the repositories block of dependencyResolutionManagement

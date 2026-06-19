@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, forwardRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useDrivers, useDriverMutations, DriverStatus } from '../../hooks/useDrivers'
 import { resolveMediaUrl } from '../../utils/media'
@@ -313,9 +313,10 @@ export default function DriversManagement() {
 }
 
 /* ─── Driver Row ───────────────────────────────────────────────── */
-function DriverRow({ driver, index, onViewProfile, onVerify }: {
+type DriverRowProps = {
     driver: any; index: number; onViewProfile: () => void; onVerify: () => void
-}) {
+}
+const DriverRow = forwardRef<HTMLDivElement, DriverRowProps>(function DriverRow({ driver, index, onViewProfile, onVerify }, ref) {
     const initials = `${driver.first_name?.[0] ?? ''}${driver.last_name?.[0] ?? ''}`.toUpperCase()
     const avatarSrc = resolveMediaUrl(driver.avatar_url)
 
@@ -327,6 +328,7 @@ function DriverRow({ driver, index, onViewProfile, onVerify }: {
 
     return (
         <motion.div
+            ref={ref}
             layout
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -405,7 +407,7 @@ function DriverRow({ driver, index, onViewProfile, onVerify }: {
             </div>
         </motion.div>
     )
-}
+})
 
 /* ─── Mobile card fallback ──────────────────────────────────────── */
 // (DriverRow shows as a card layout on mobile through parent's CSS grid change)

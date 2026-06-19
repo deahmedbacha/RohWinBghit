@@ -124,8 +124,8 @@ class TransportController {
                     await trx('wallet_transactions').insert({ wallet_id: walletDebit.walletId, type: 'booking_debit', amount: -walletDebit.amount, balance_after: walletDebit.newBalance, description: `Réservation ${schedule.type === 'train' ? 'train' : 'bus'} ${schedule.from_city} → ${schedule.to_city}`, reference_id: booking.id, reference_type: 'transport_booking' });
                 }
 
-                // 5% platform commission
-                const commission = Math.round(totalPrice * 0.05);
+                // 12% platform commission
+                const commission = Math.round(totalPrice * 0.12);
                 if (commission > 0) {
                     // Find or create platform wallet (user_id = null convention or a dedicated admin user)
                     await trx('wallet_transactions').insert({
@@ -133,7 +133,7 @@ class TransportController {
                         type: 'transport_commission',
                         amount: commission,
                         balance_after: 0,
-                        description: `Commission 5% transport ${schedule.type} ${schedule.from_city} → ${schedule.to_city} (Réf: ${bookingReference})`,
+                        description: `Commission 12% transport ${schedule.type} ${schedule.from_city} → ${schedule.to_city} (Réf: ${bookingReference})`,
                         reference_id: booking.id,
                         reference_type: 'transport_booking',
                     }).catch(() => {}); // Non-critical — don't fail booking if commission insert fails
@@ -319,7 +319,7 @@ class TransportController {
             const [totalBookings] = await this.db('transport_bookings').count('* as count');
             const [confirmedBookings] = await this.db('transport_bookings').where('status', 'confirmed').count('* as count');
 
-            // Revenue from 5% commission
+            // Revenue from 12% commission
             const commissionResult = await this.db('wallet_transactions')
                 .where('type', 'transport_commission')
                 .sum('amount as total');

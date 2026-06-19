@@ -191,7 +191,7 @@ class AdminController {
                     'id', 'first_name', 'last_name', 'email', 'phone', 'role',
                     'is_verified', 'is_active', 'created_at', 'avatar_url',
                     'verification_status', 'email_verified_at', 'last_login_at',
-                    'status', 'rating_avg', 'rating_count', 'wallet_balance', 'gender'
+                    'status', 'rating_avg', 'rating_count', 'gender'
                 );
 
             if (role && role !== 'all') q = q.where({ role });
@@ -218,7 +218,7 @@ class AdminController {
             };
             const [sortCol, sortDir] = sortMap[sort] || ['created_at', 'desc'];
 
-            const [countRow] = await q.clone().count('* as total');
+            const [countRow] = await q.clone().clearSelect().count('* as total');
             const total = parseInt(countRow.total || 0);
 
             const rows = await q.orderBy(sortCol, sortDir).limit(limitNum).offset(offset);
@@ -241,7 +241,6 @@ class AdminController {
                 status: u.status,
                 ratingAvg: u.rating_avg,
                 ratingCount: u.rating_count,
-                walletBalance: u.wallet_balance,
                 gender: u.gender,
             }));
 
@@ -285,9 +284,15 @@ class AdminController {
             const user = await this.db('users').where({ id }).whereNull('deleted_at')
                 .select('id', 'first_name', 'last_name', 'email', 'phone', 'role', 'gender',
                     'is_verified', 'is_active', 'created_at', 'avatar_url', 'verification_status',
-                    'email_verified_at', 'last_login_at', 'status', 'rating_avg', 'rating_count', 'wallet_balance')
+                    'email_verified_at', 'last_login_at', 'status', 'rating_avg', 'rating_count')
                 .first();
             if (!user) return ResponseUtil.notFound(res, 'User not found');
+
+            let walletBalance = 0;
+            try {
+                const wallet = await this.db('wallets').where({ user_id: id }).select('balance').first();
+                if (wallet) walletBalance = wallet.balance;
+            } catch { /* ignore */ }
 
             let tripCount = 0, bookingCount = 0;
             try {
@@ -318,7 +323,7 @@ class AdminController {
                 verificationStatus: user.verification_status,
                 emailVerifiedAt: user.email_verified_at, lastLoginAt: user.last_login_at,
                 ratingAvg: user.rating_avg, ratingCount: user.rating_count,
-                walletBalance: user.wallet_balance,
+                walletBalance,
                 tripCount, bookingCount, recentTrips,
             }, 'User detail retrieved');
         } catch (error) {

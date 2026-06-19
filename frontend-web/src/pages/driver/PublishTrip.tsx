@@ -579,7 +579,7 @@ const PublishTrip = () => {
                                 >
                                   {vehicle.image_url ? (
                                     <img
-                                      src={`${import.meta.env.VITE_API_URL || 'http://localhost:5001'}${vehicle.image_url}`}
+                                      src={`${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${vehicle.image_url}`}
                                       className="w-16 h-16 rounded-xl object-cover shadow-sm bg-slate-100"
                                       alt=""
                                       onError={(e) => {
@@ -594,7 +594,7 @@ const PublishTrip = () => {
                                   <div className="flex-1 min-w-0">
                                     <h4 className="font-bold tracking-tight truncate text-sm">{vehicle.make} {vehicle.model}</h4>
                                     <p className={cn("text-[10px] font-bold uppercase tracking-widest mt-0.5", formData.vehicleId === vehicle.id ? "text-brand-green" : "text-slate-400")}>
-                                      {vehicle.license_plate_encrypted}
+                                      {vehicle.licensePlate || vehicle.license_plate_encrypted || '—'}
                                     </p>
                                   </div>
                                   {formData.vehicleId === vehicle.id && (

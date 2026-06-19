@@ -157,21 +157,45 @@ class BookingsController {
                     safeData.__walletDebit = { walletId: wallet.id, amount: total_price, newBalance };
                 }
 
-                // Insert booking with all fields
-                const [booking] = await trx('bookings')
-                    .insert({
-                        trip_id,
-                        passenger_id: req.user.userId,
-                        num_seats,
-                        total_price,
-                        boarding_waypoint_id: safeData.boarding_waypoint_id || null,
-                        status: bookingStatus,
-                        payment_status: paymentStatus,
-                        payment_method: safeData.payment_method || 'cash',
-                        created_at: new Date(),
-                        updated_at: new Date(),
-                    })
-                    .returning('*');
+                // Insert booking — or REACTIVATE a previous row for this
+                // (passenger, trip). The unique constraint (passenger_id, trip_id)
+                // spans all statuses, so a passenger who cancelled/was rejected
+                // earlier already has a row; we update it instead of inserting a
+                // duplicate (which would throw a raw constraint error). The
+                // pending/confirmed duplicate is already blocked above
+                // (ALREADY_RESERVED), so any prior row here is terminal.
+                const priorBooking = await trx('bookings')
+                    .where({ trip_id, passenger_id: req.user.userId })
+                    .first();
+
+                const bookingFields = {
+                    num_seats,
+                    total_price,
+                    boarding_waypoint_id: safeData.boarding_waypoint_id || null,
+                    status: bookingStatus,
+                    payment_status: paymentStatus,
+                    payment_method: safeData.payment_method || 'cash',
+                    checkin_token: null,
+                    checked_in_at: null,
+                    updated_at: new Date(),
+                };
+
+                let booking;
+                if (priorBooking) {
+                    [booking] = await trx('bookings')
+                        .where({ id: priorBooking.id })
+                        .update(bookingFields)
+                        .returning('*');
+                } else {
+                    [booking] = await trx('bookings')
+                        .insert({
+                            trip_id,
+                            passenger_id: req.user.userId,
+                            ...bookingFields,
+                            created_at: new Date(),
+                        })
+                        .returning('*');
+                }
 
                 // Record the wallet transaction now that we have a booking id
                 if (safeData.__walletDebit) {

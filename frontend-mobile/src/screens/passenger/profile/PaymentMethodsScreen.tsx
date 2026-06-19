@@ -29,7 +29,6 @@ import {
     ShieldCheck,
     ArrowDownLeft,
     ArrowUpRight,
-    Clock,
 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { format } from 'date-fns';
@@ -38,6 +37,9 @@ import { Typography, Button, Card } from '../../../components/index';
 import { spacing, shadows } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { paymentsApi } from '../../../services/payments.service';
+import { runChargilyCheckout } from '../../../services/chargily-flow';
+
+const RECHARGE_AMOUNTS = [500, 1000, 2000, 5000];
 
 const TX_META: Record<string, { label: string; Icon: any; positive: boolean }> = {
     recharge_gift: { label: 'Code de recharge', Icon: Ticket, positive: true },
@@ -53,6 +55,7 @@ const PaymentMethodsScreen = () => {
     const navigation = useNavigation<any>();
     const queryClient = useQueryClient();
     const [code, setCode] = useState('');
+    const [rechargeLoading, setRechargeLoading] = useState<number | null>(null);
 
     const { data: wallet, refetch: refetchWallet, isRefetching } = useQuery({
         queryKey: ['wallet'],
@@ -88,6 +91,34 @@ const PaymentMethodsScreen = () => {
         }
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         redeemMutation.mutate();
+    };
+
+    // Recharge par carte Edahabia / CIB via Chargily Pay V2.
+    const handleDahabiyaRecharge = async (amount: number) => {
+        if (rechargeLoading) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        setRechargeLoading(amount);
+        try {
+            const { status } = await runChargilyCheckout({
+                purpose: 'wallet_recharge',
+                paymentMethod: 'edahabia',
+                amount,
+            });
+            if (status === 'paid') {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                queryClient.invalidateQueries({ queryKey: ['wallet'] });
+                queryClient.invalidateQueries({ queryKey: ['wallet-history'] });
+                Alert.alert('Recharge réussie 🎉', `+${amount.toLocaleString('fr-FR')} DZD ajoutés à votre portefeuille.`);
+            } else {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                Alert.alert('Paiement non confirmé', "Le paiement n'a pas été confirmé. Si vous avez été débité, le solde sera mis à jour sous peu.");
+            }
+        } catch (e: any) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            Alert.alert('Recharge impossible', e?.response?.data?.message || "La recharge par carte n'a pas pu être initiée.");
+        } finally {
+            setRechargeLoading(null);
+        }
     };
 
     const balance = Number(wallet?.balance ?? 0);
@@ -170,42 +201,49 @@ const PaymentMethodsScreen = () => {
                     </Typography>
                 </Card>
 
-                {/* ── Dahabiya (coming soon) ── */}
+                {/* ── Dahabiya / CIB — recharge en ligne via Chargily ── */}
                 <Typography variant="labelBold" color={colors.textSecondary} style={styles.sectionLabel}>
-                    AUTRES MOYENS
+                    RECHARGER PAR CARTE
                 </Typography>
-                <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => {
-                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        Alert.alert('Bientôt disponible', 'La recharge par carte Dahabiya / CIB arrive très prochainement.');
-                    }}
-                >
-                    <LinearGradient
-                        colors={isDark ? ['#3f3413', '#6b5618'] : ['#fef3c7', '#fde68a']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        style={styles.dahabiyaCard}
-                    >
-                        <View style={[styles.dahabiyaIcon, { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.6)' }]}>
+                <Card variant="outlined" style={styles.redeemCard}>
+                    <View style={styles.dahabiyaHeader}>
+                        <View style={[styles.dahabiyaIcon, { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#fef3c7' }]}>
                             <CreditCard size={22} color={isDark ? '#fbbf24' : '#92400e'} />
                         </View>
                         <View style={{ flex: 1, marginLeft: 12 }}>
-                            <Typography variant="bodyBold" color={isDark ? '#fde68a' : '#92400e'}>
-                                Carte Dahabiya / CIB
-                            </Typography>
-                            <Typography variant="micro" color={isDark ? 'rgba(253,230,138,0.8)' : '#b45309'}>
-                                Rechargez directement depuis votre carte
+                            <Typography variant="bodyBold">Carte Edahabia / CIB</Typography>
+                            <Typography variant="micro" color={colors.textMuted}>
+                                Paiement sécurisé via Chargily — choisissez un montant
                             </Typography>
                         </View>
-                        <View style={[styles.soonBadge, { backgroundColor: isDark ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.8)' }]}>
-                            <Clock size={11} color={isDark ? '#fde68a' : '#92400e'} />
-                            <Typography variant="micro" color={isDark ? '#fde68a' : '#92400e'} style={{ fontWeight: '800' }}>
-                                Bientôt
-                            </Typography>
-                        </View>
-                    </LinearGradient>
-                </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.amountRow}>
+                        {RECHARGE_AMOUNTS.map((amt) => {
+                            const loading = rechargeLoading === amt;
+                            const disabled = rechargeLoading !== null;
+                            return (
+                                <TouchableOpacity
+                                    key={amt}
+                                    activeOpacity={0.7}
+                                    disabled={disabled}
+                                    onPress={() => handleDahabiyaRecharge(amt)}
+                                    style={[
+                                        styles.amountChip,
+                                        { borderColor: colors.border, backgroundColor: isDark ? colors.surfaceElevated : '#FFF', opacity: disabled && !loading ? 0.5 : 1 },
+                                    ]}
+                                >
+                                    <Typography variant="captionBold" color={loading ? colors.textMuted : colors.textPrimary}>
+                                        {loading ? '...' : `${amt.toLocaleString('fr-FR')} DZD`}
+                                    </Typography>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                    <Typography variant="micro" color={colors.textMuted} align="center" style={{ marginTop: 10 }}>
+                        Vous serez redirigé vers la page de paiement Chargily, puis votre solde sera mis à jour.
+                    </Typography>
+                </Card>
 
                 {/* ── History ── */}
                 <Typography variant="labelBold" color={colors.textSecondary} style={styles.sectionLabel}>
@@ -337,11 +375,10 @@ const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
         letterSpacing: 1.5,
         fontFamily: Platform.OS === 'ios' ? 'Courier New' : 'monospace',
     },
-    dahabiyaCard: {
+    dahabiyaHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderRadius: 18,
-        padding: 16,
+        marginBottom: 14,
     },
     dahabiyaIcon: {
         width: 44,
@@ -350,13 +387,18 @@ const getStyles = (colors: any, isDark: boolean) => StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    soonBadge: {
+    amountRow: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    amountChip: {
+        flexGrow: 1,
+        minWidth: '46%',
         alignItems: 'center',
-        gap: 4,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
+        paddingVertical: 12,
         borderRadius: 12,
+        borderWidth: 1,
     },
     emptyHistory: {
         alignItems: 'center',

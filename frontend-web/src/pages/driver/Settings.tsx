@@ -160,7 +160,7 @@ const Settings = () => {
                                             <div className="absolute inset-0 bg-brand-green rounded-[3rem] blur-2xl opacity-0 group-hover/avatar:opacity-20 transition-opacity"></div>
                                             <div className="relative w-40 h-40 rounded-[3rem] overflow-hidden border-4 border-white shadow-2xl">
                                                 <img
-                                                    src={user?.avatarUrl ? (user.avatarUrl.startsWith('http') ? user.avatarUrl : `${import.meta.env.VITE_API_URL || 'http://localhost:5001'}${user.avatarUrl}`) : "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png"}
+                                                    src={user?.avatarUrl ? (user.avatarUrl.startsWith('http') ? user.avatarUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${user.avatarUrl}`) : "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png"}
                                                     alt="Avatar"
                                                     className="w-full h-full object-cover group-hover/avatar:scale-110 transition-transform duration-700"
                                                 />

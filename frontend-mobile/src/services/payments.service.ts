@@ -65,4 +65,16 @@ export const paymentsApi = {
 
     redeemGiftCard: (code: string) =>
         http.post('/payments/redeem-giftcard', { code }),
+
+    // ── Chargily Pay V2 (Edahabia / CIB) ───────────────────
+    // Crée une session de paiement hébergée et renvoie { sessionId, checkoutUrl }.
+    createChargilyCheckout: (data: {
+        purpose: 'booking' | 'wallet_recharge'
+        paymentMethod: 'edahabia' | 'cib'
+        bookingId?: string
+        amount?: number
+    }) => http.post('/payments/chargily/checkout', data),
+
+    // Statut de la session (le backend réconcilie avec Chargily si encore en attente).
+    getChargilySession: (id: string) => http.get(`/payments/chargily/session/${id}`),
 }

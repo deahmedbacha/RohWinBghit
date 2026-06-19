@@ -17,7 +17,7 @@ const CONFIG = {
     SEATS: 4,  // Fixed divisor for base calculation
     MIN_FARE_DA: 200,
     DRIVER_TIP_MAX: 0.10,
-    PLATFORM_FEE_RATE: 0.05,
+    PLATFORM_FEE_RATE: 0.12,
 };
 
 // Fuel and Consumption
@@ -105,7 +105,7 @@ class FareService {
     static calculateCarpoolFare({
         distanceM,
         driverTip = 0,               // 0 to 0.10
-        driverSharePct = 0.85,
+        driverSharePct = 0.88,       // RohWinBghit takes 12%
         vehicleCondition = "bon",
         fuelType = "essence_sans_plomb",
     }) {

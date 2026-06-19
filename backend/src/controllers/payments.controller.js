@@ -510,7 +510,13 @@ class PaymentsController {
 
             const successUrl = `${webAppUrl}/passenger/payments/result?session=${session.id}&status=success`;
             const failureUrl = `${webAppUrl}/passenger/payments/result?session=${session.id}&status=failure`;
-            const webhookEndpoint = apiPublicUrl ? `${apiPublicUrl}/api/payments/chargily/webhook` : undefined;
+            // Chargily only accepts a real public HTTPS webhook URL. A LAN/HTTP
+            // value (e.g. http://192.168.x.x:8080) makes Chargily reject the
+            // checkout ("webhook endpoint must be a valid URL"). In test mode we
+            // don't need the webhook — payment is reconciled when the app polls
+            // the session — so we only send it when it's a public https URL.
+            const isPublicHttps = /^https:\/\//i.test(apiPublicUrl) && !/localhost|127\.0\.0\.1|192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\./.test(apiPublicUrl);
+            const webhookEndpoint = isPublicHttps ? `${apiPublicUrl}/api/payments/chargily/webhook` : undefined;
 
             const checkout = await this.chargily.createCheckout({
                 amount,
@@ -562,10 +568,34 @@ class PaymentsController {
     getChargilySession = async (req, res) => {
         try {
             const userId = req.user.userId || req.user.id;
-            const session = await this.db('payment_sessions')
+            let session = await this.db('payment_sessions')
                 .where({ id: req.params.id, user_id: userId })
                 .first();
             if (!session) return ResponseUtil.notFound(res, 'Session not found');
+
+            // ── Reconciliation on poll ────────────────────────────────────────
+            // Webhooks can't reach a localhost / dev server, so when the client
+            // polls a still-pending session we ask Chargily directly for the
+            // authoritative checkout status and apply the same handlers the
+            // webhook would. Both handlers are idempotent (row-locked guard),
+            // so this is safe even if a webhook also lands.
+            if (session.status === 'pending' && session.provider_checkout_id && this.chargily.isConfigured()) {
+                try {
+                    const checkout = await this.chargily.getCheckout(session.provider_checkout_id);
+                    const remoteStatus = checkout?.status;
+                    if (remoteStatus === 'paid') {
+                        await this._handleChargilyPaid(session, checkout);
+                    } else if (['failed', 'canceled', 'expired'].includes(remoteStatus)) {
+                        await this._handleChargilyFailed(session, checkout, `checkout.${remoteStatus}`);
+                    }
+                    if (remoteStatus && remoteStatus !== 'pending') {
+                        session = await this.db('payment_sessions').where({ id: session.id }).first();
+                    }
+                } catch (e) {
+                    // Chargily unreachable / bad key → fall back to the local status
+                    console.warn('[Chargily] reconcile poll failed:', e.response?.status || e.message);
+                }
+            }
 
             ResponseUtil.success(res, {
                 id: session.id,

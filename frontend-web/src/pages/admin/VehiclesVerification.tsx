@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom'
 const resolveUrl = (path: string) => {
     if (!path) return ''
     if (path.startsWith('http')) return path
-    const base = (import.meta.env.VITE_API_URL || 'http://localhost:5001').replace('/api', '')
+    const base = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace('/api', '')
     return `${base}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
@@ -203,12 +203,18 @@ const VehiclesVerification = () => {
                                         <h4 className="text-xl font-black tracking-tight text-slate-900 dark:text-white uppercase">
                                             {vehicle.make} <span className="text-brand-green">{vehicle.model}</span>
                                         </h4>
+                                        {vehicle.licensePlate && (
+                                            <div className="mt-2 inline-flex items-center gap-2 bg-slate-900 dark:bg-slate-800 px-4 py-2 rounded-xl border border-slate-700">
+                                                <span className="text-[9px] font-bold text-slate-500 uppercase">DZ</span>
+                                                <span className="text-sm font-black text-white tracking-[0.2em] uppercase">{vehicle.licensePlate}</span>
+                                            </div>
+                                        )}
                                         <div className="flex items-center gap-3 mt-3">
                                             <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
                                                 {vehicle.year}
                                             </span>
                                             <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 capitalize">
-                                                {vehicle.color}
+                                                {vehicle.color || '—'}
                                             </span>
                                             <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center gap-1">
                                                 <span className="material-symbols-outlined text-[14px]">airline_seat_recline_normal</span>

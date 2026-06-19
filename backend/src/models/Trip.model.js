@@ -177,7 +177,109 @@ class TripModel {
       }));
     }
 
+    // Fallback to the wilaya centre coordinates when a trip was published
+    // without precise pins — so the detail map can still draw both points
+    // and the route instead of defaulting to (0,0)/a random location.
+    await this._fillWilayaCoordinates(formatted);
+
+    // Derive distance / duration / arrival time when the trip was published
+    // without them (older trips have null distance_km / duration_minutes /
+    // estimated_arrival), so the detail screen can show a real arrival time.
+    this._fillEstimates(formatted);
+
     return formatted;
+  }
+
+  /**
+   * Estimate distance (km), trip duration (minutes) and arrival time from the
+   * from/to coordinates when those fields are missing. Mutates in place.
+   * Uses a haversine distance and an average intercity speed.
+   */
+  _fillEstimates(formatted) {
+    if (!formatted) return;
+    const AVG_SPEED_KMH = 75; // route nationale / autoroute moyenne
+
+    const lat1 = parseFloat(formatted.from?.latitude);
+    const lon1 = parseFloat(formatted.from?.longitude);
+    const lat2 = parseFloat(formatted.to?.latitude);
+    const lon2 = parseFloat(formatted.to?.longitude);
+    const haveCoords = ![lat1, lon1, lat2, lon2].some((v) => isNaN(v));
+
+    // Distance (km)
+    let km = formatted.distance?.km != null ? parseFloat(formatted.distance.km) : null;
+    if ((km == null || isNaN(km)) && haveCoords) {
+      const R = 6371;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      km = Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.25); // ×1.25 ≈ détour routier
+    }
+
+    // Duration (minutes)
+    let durationMinutes = formatted.distance?.durationMinutes != null
+      ? parseInt(formatted.distance.durationMinutes, 10) : null;
+    if ((durationMinutes == null || isNaN(durationMinutes)) && km != null) {
+      durationMinutes = Math.max(5, Math.round((km / AVG_SPEED_KMH) * 60));
+    }
+
+    if (formatted.distance) {
+      if (km != null) formatted.distance.km = km;
+      if (durationMinutes != null) formatted.distance.durationMinutes = durationMinutes;
+    }
+
+    // Arrival time = departure + duration (when not already set)
+    const hasArrival = formatted.arrival?.time != null;
+    const departureTime = formatted.departure?.time;
+    if (!hasArrival && departureTime && durationMinutes != null) {
+      const dep = new Date(departureTime);
+      if (!isNaN(dep.getTime())) {
+        const arr = new Date(dep.getTime() + durationMinutes * 60 * 1000);
+        const iso = arr.toISOString();
+        if (formatted.arrival) formatted.arrival.time = iso;
+        formatted.estimatedArrival = iso;
+        formatted.arrivalEstimated = true;
+      }
+    }
+  }
+
+  /**
+   * Fill missing from/to coordinates from the wilayas table (centre of the
+   * wilaya). Mutates the formatted trip in place. No-op if coords already set
+   * or the wilaya id is missing.
+   */
+  async _fillWilayaCoordinates(formatted) {
+    if (!formatted) return;
+    const needFrom = formatted.from && formatted.from.latitude == null && formatted.from.wilayaId != null;
+    const needTo = formatted.to && formatted.to.latitude == null && formatted.to.wilayaId != null;
+    if (!needFrom && !needTo) return;
+
+    const codes = [];
+    if (needFrom) codes.push(formatted.from.wilayaId);
+    if (needTo) codes.push(formatted.to.wilayaId);
+
+    const rows = await this.knex('wilayas')
+      .whereIn('code', codes)
+      .select('code', 'latitude', 'longitude');
+    const byCode = new Map(rows.map(r => [r.code, r]));
+
+    if (needFrom) {
+      const w = byCode.get(formatted.from.wilayaId);
+      if (w && w.latitude != null) {
+        formatted.from.latitude = w.latitude;
+        formatted.from.longitude = w.longitude;
+        formatted.from.approximate = true; // centre de la wilaya
+      }
+    }
+    if (needTo) {
+      const w = byCode.get(formatted.to.wilayaId);
+      if (w && w.latitude != null) {
+        formatted.to.latitude = w.latitude;
+        formatted.to.longitude = w.longitude;
+        formatted.to.approximate = true;
+      }
+    }
   }
 
   /**
