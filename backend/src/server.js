@@ -190,17 +190,23 @@ const corsOptions = {
     allowedHeaders: ['Content-Type', 'Authorization'],
 };
 
-const allowedOrigins = process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : [];
+const allowedOrigins = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+    : [];
 const isProduction = process.env.NODE_ENV === 'production';
 
-if (isProduction) {
-    if (allowedOrigins.length === 0) {
-        console.warn('WARNING: Running in production without CORS_ORIGIN set — requests will be blocked');
-    }
-    corsOptions.origin = allowedOrigins.length > 0 ? allowedOrigins : false;
-} else {
-    corsOptions.origin = true;
-}
+corsOptions.origin = (origin, callback) => {
+    // No Origin header → mobile apps, curl, server-to-server, health checks
+    if (!origin) return callback(null, true);
+    // Explicit allowlist from CORS_ORIGIN
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    // Any Vercel deployment domain (preview + production URLs all end in .vercel.app)
+    if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) return callback(null, true);
+    // Outside production, allow everything (local dev)
+    if (!isProduction) return callback(null, true);
+    console.warn(`[CORS] blocked origin: ${origin}`);
+    return callback(new Error('Not allowed by CORS'));
+};
 app.use(cors(corsOptions));
 
 // Chargily webhook must receive the RAW body to verify HMAC-SHA256 signature.
