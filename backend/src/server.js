@@ -13,18 +13,44 @@
 
 require('dotenv').config();
 
+// Make any early boot crash visible in the logs instead of dying silently.
+process.on('uncaughtException', (err) => {
+    console.error('[FATAL] uncaughtException during boot:', err);
+    process.exit(1);
+});
+process.on('unhandledRejection', (err) => {
+    console.error('[FATAL] unhandledRejection during boot:', err);
+});
+
 // Default configuration for AI service
 process.env.AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
 const Sentry = require('@sentry/node');
-const { nodeProfilingIntegration } = require('@sentry/profiling-node');
 
-Sentry.init({
-    dsn: process.env.SENTRY_DSN || '',
-    integrations: [ nodeProfilingIntegration() ],
-    tracesSampleRate: 1.0, 
-    profilesSampleRate: 1.0,
-});
+// Only initialise Sentry when a DSN is configured. The profiling integration
+// pulls in a native binary that can fail to load on some platforms (e.g. the
+// musl/Alpine base image), which would otherwise crash the process on boot —
+// so it's loaded defensively and never blocks startup.
+const sentryDsn = process.env.SENTRY_DSN || '';
+if (sentryDsn) {
+    try {
+        const integrations = [];
+        try {
+            const { nodeProfilingIntegration } = require('@sentry/profiling-node');
+            integrations.push(nodeProfilingIntegration());
+        } catch (e) {
+            console.warn('[Sentry] profiling integration unavailable:', e.message);
+        }
+        Sentry.init({
+            dsn: sentryDsn,
+            integrations,
+            tracesSampleRate: 1.0,
+            profilesSampleRate: 1.0,
+        });
+    } catch (e) {
+        console.warn('[Sentry] init failed:', e.message);
+    }
+}
 
 const express = require('express');
 const cors = require('cors');

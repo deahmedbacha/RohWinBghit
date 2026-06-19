@@ -10,11 +10,16 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Pre-download the InsightFace model the app actually uses (antelopev2) at
-# build time, so the first request is fast and the container needs no network.
+# Download antelopev2 into the flat layout InsightFace needs. We do this
+# manually because the official zip nests its files, which breaks the
+# library's auto-download (assert 'detection' in self.models).
+RUN python download_models.py
+
+# Verify the model actually loads — fail the build early if it doesn't.
 RUN python -c "from insightface.app import FaceAnalysis; \
     app = FaceAnalysis(name='antelopev2', root='./models', \
-    providers=['CPUExecutionProvider']); app.prepare(ctx_id=0, det_size=(640, 640))"
+    providers=['CPUExecutionProvider']); \
+    app.prepare(ctx_id=0, det_size=(640, 640)); print('antelopev2 OK')"
 
 EXPOSE 8001
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
