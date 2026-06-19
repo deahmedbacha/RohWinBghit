@@ -14,6 +14,11 @@ export interface User {
   verificationStatus?: string
   vehicleId?: string
   walletBalance?: number
+  bio?: string
+  identityCardFrontUrl?: string | null
+  identityCardBackUrl?: string | null
+  licenseFrontUrl?: string | null
+  licenseBackUrl?: string | null
 }
 
 // Wilaya types

@@ -77,8 +77,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "7e33bff3-a1d8-4dac-9f3c-dd74dba75eae"
+        "projectId": "7e6d266e-d2f7-4860-b0fd-4acc3feb2019"
       }
-    }
+    },
+    "owner": "deahmedbacha"
   }
 }
