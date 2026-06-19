@@ -268,7 +268,11 @@ class AuthController {
                 .where({ phone: phone, otp_hash: otpHash })
                 .first();
 
-            const isBypass = process.env.NODE_ENV !== 'production' && code === '000000';
+            // Demo login bypass: code 000000 logs in an EXISTING user without real SMS.
+            // Always on outside production; in production gate it behind OTP_BYPASS=true
+            // (hosted demo has no SMS provider configured). Disable for real launch.
+            const isBypass = (process.env.NODE_ENV !== 'production' || process.env.OTP_BYPASS === 'true')
+                && code === '000000';
 
             if (!otpEntry && !isBypass) {
                 return ResponseUtil.unauthorized(res, 'Code OTP incorrect. Veuillez vérifier le code reçu.');
