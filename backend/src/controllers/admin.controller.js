@@ -1,6 +1,7 @@
 /**
  * Admin Controller — Full-featured admin endpoints
  */
+const { stripPhonePrefix } = require('../utils/phone.util');
 const ResponseUtil = require('../utils/response.util');
 const { getPagination, getLimitOffset } = require('../utils/pagination.util');
 const logger = require('../config/logger');
@@ -204,11 +205,13 @@ class AdminController {
             else if (status === 'suspended') q = q.where({ is_active: false });
 
             if (searchTerm) {
+                const phoneDigits = stripPhonePrefix(searchTerm);
                 q = q.where((b) => {
                     b.whereILike('first_name', `%${searchTerm}%`)
                         .orWhereILike('last_name', `%${searchTerm}%`)
                         .orWhereILike('email', `%${searchTerm}%`)
                         .orWhereILike('phone', `%${searchTerm}%`);
+                    if (phoneDigits) b.orWhereILike('phone', `%${phoneDigits}%`);
                 });
             }
 
@@ -386,10 +389,13 @@ class AdminController {
             else if (status === 'pending') q = q.where({ is_verified: false, is_active: true });
             else if (status === 'suspended') q = q.where({ is_active: false });
             if (search) {
+                const phoneDigits = stripPhonePrefix(search);
                 q = q.where(b => {
                     b.whereILike('first_name', `%${search}%`)
                         .orWhereILike('last_name', `%${search}%`)
-                        .orWhereILike('email', `%${search}%`);
+                        .orWhereILike('email', `%${search}%`)
+                        .orWhereILike('phone', `%${search}%`);
+                    if (phoneDigits) b.orWhereILike('phone', `%${phoneDigits}%`);
                 });
             }
             const users = await q.orderBy('created_at', 'desc');
@@ -503,11 +509,13 @@ class AdminController {
             else if (status === 'pending') query = query.where({ is_verified: false, is_active: true });
             else if (status === 'suspended') query = query.where({ is_active: false });
             if (search) {
+                const phoneDigits = stripPhonePrefix(search);
                 query = query.where((b) => {
                     b.whereILike('first_name', `%${search}%`)
                         .orWhereILike('last_name', `%${search}%`)
                         .orWhereILike('email', `%${search}%`)
                         .orWhereILike('phone', `%${search}%`);
+                    if (phoneDigits) b.orWhereILike('phone', `%${phoneDigits}%`);
                 });
             }
             const drivers = await query.orderBy('created_at', 'desc').limit(limit).offset(offset);
@@ -802,15 +810,17 @@ class AdminController {
                 })
                 .select(
                     'u.id', 'u.first_name', 'u.last_name', 'u.phone', 'u.email',
-                    'u.identity_card_front_url as cin_recto_url',
-                    'u.identity_card_back_url as cin_verso_url',
-                    'u.portrait_photo_url as selfie_url',
+                    db.raw("CASE WHEN iv.status = 'pending_review' THEN iv.id_card_front_url ELSE u.identity_card_front_url END AS cin_recto_url"),
+                    db.raw("CASE WHEN iv.status = 'pending_review' THEN iv.id_card_back_url ELSE u.identity_card_back_url END AS cin_verso_url"),
+                    db.raw("CASE WHEN iv.status = 'pending_review' THEN iv.selfie_url ELSE u.portrait_photo_url END AS selfie_url"),
+                    db.raw("CASE WHEN iv.status = 'pending_review' THEN iv.video_url END AS video_url"),
                     'u.verification_status', 'u.created_at',
                     'iv.face_match_score', 'iv.liveness_score',
                     'iv.antispoof_score', 'iv.ai_score',
                     'iv.document_type',
                     'iv.doc_screen_score', 'iv.doc_screen_warning',
-                    'iv.id as verification_id'
+                    'iv.id as verification_id',
+                    db.raw('u.first_verified_at IS NOT NULL AS previously_verified')
                 )
                 .orderBy('u.updated_at', 'asc');
 
@@ -840,6 +850,7 @@ class AdminController {
             const { userId } = req.params;
 
             const result = await this.db.transaction(async trx => {
+                const now = new Date();
                 const [updated] = await trx('users')
                     .where({ id: userId })
                     .update({
@@ -848,9 +859,10 @@ class AdminController {
                         is_verified: true,
                         verification_notes: null,
                         identity_rejection_reason: null,
-                        verified_at: new Date(),
-                        identity_verified_at: new Date(),
-                        updated_at: new Date()
+                        verified_at: now,
+                        identity_verified_at: now,
+                        first_verified_at: trx.raw('COALESCE(first_verified_at, ?)', [now]),
+                        updated_at: now
                     })
                     .returning(['id', 'first_name', 'last_name', 'verification_status']);
 
@@ -864,6 +876,8 @@ class AdminController {
                     .first();
 
                 if (latestVerif) {
+                    if (latestVerif.status === 'processing') throw new Error('Review in progress');
+                    await require('../utils/boarding-face.util').decideFace(trx, userId, latestVerif.id, true);
                     await trx('identity_verifications')
                         .where({ id: latestVerif.id })
                         .update({
@@ -893,6 +907,7 @@ class AdminController {
             ResponseUtil.success(res, result, 'KYC Approved');
         } catch (error) {
             if (error.message === 'User not found') return ResponseUtil.notFound(res, error.message);
+            if (error.message === 'Review in progress') return ResponseUtil.conflict(res, 'Vérification en cours.');
             logger.error('Admin: failed to approve KYC', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to approve KYC');
         }
@@ -908,7 +923,7 @@ class AdminController {
             const result = await this.db.transaction(async trx => {
                 // Snapshot document paths BEFORE nulling references —
                 // retention policy: rejected dossiers are wiped from disk
-                const userRow = await trx('users').where({ id: userId }).first();
+                const userRow = await trx('users').where({ id: userId }).forUpdate().first();
                 if (!userRow) throw new Error('User not found');
 
                 const latestVerif = await trx('identity_verifications')
@@ -958,8 +973,13 @@ class AdminController {
                         });
                 }
 
-                // Derived biometric data goes too
-                await trx('face_embeddings').where({ user_id: userId }).del();
+                const approved = await trx('identity_verifications').where({ user_id: userId, status: 'verified' })
+                    .select('id_card_front_url', 'id_card_back_url', 'selfie_url', 'video_url');
+                const retained = new Set(approved.flatMap(row => Object.values(row)));
+                filesToDelete = filesToDelete.filter(ref => !retained.has(ref));
+
+                // A rejected replacement cannot erase the approved boarding face.
+                await trx('face_embeddings').where({ user_id: userId }).whereNot('source', 'selfie').del();
 
                 return updated;
             });

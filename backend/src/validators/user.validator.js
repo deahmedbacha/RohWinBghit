@@ -3,14 +3,14 @@
  */
 const { z } = require('zod');
 
-const ALGERIAN_PHONE_REGEX = /^[567]\d{8}$/;
+const phoneSchema = require('./phone.validator');
 
 const updateProfileSchema = z.object({
     firstName: z.string().min(2).max(50).optional(),
     lastName: z.string().min(2).max(50).optional(),
     // `role` and `phone` are deliberately absent (unknown keys are stripped):
     // see POST /users/become-driver and /users/phone/request-change.
-    dateOfBirth: z.string().optional(),
+    dateOfBirth: z.string().nullish(),
     gender: z.enum(['male', 'female']).optional(), // users_gender_check
     wilayaCode: z.union([z.string(), z.number()]).optional(),
     city: z.string().max(100).optional(),
@@ -35,11 +35,11 @@ const updatePreferencesSchema = z.object({
 });
 
 const changePhoneRequestSchema = z.object({
-    newPhone: z.string().trim().regex(ALGERIAN_PHONE_REGEX, 'Invalid Algerian phone number'),
+    newPhone: phoneSchema,
 });
 
 const changePhoneConfirmSchema = z.object({
-    newPhone: z.string().trim().regex(ALGERIAN_PHONE_REGEX, 'Invalid Algerian phone number'),
+    newPhone: phoneSchema,
     otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
 });
 

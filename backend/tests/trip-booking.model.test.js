@@ -42,7 +42,7 @@ describe('Trip & Booking Models', () => {
             password: 'p',
             firstName: 'D',
             lastName: 'R',
-            phone: '1',
+            phone: '555123451',
             role: 'driver'
         });
         driverId = driver.id;
@@ -52,7 +52,7 @@ describe('Trip & Booking Models', () => {
             password: 'p',
             firstName: 'P',
             lastName: 'S',
-            phone: '2',
+            phone: '555123452',
             role: 'passenger'
         });
         passengerId = passenger.id;

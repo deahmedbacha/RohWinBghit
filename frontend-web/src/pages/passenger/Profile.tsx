@@ -20,6 +20,7 @@ const Profile: React.FC = () => {
     const avatarRef = useRef<HTMLInputElement>(null);
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
+    const identityLocked = Boolean(user?.identityLocked) || user?.identityStatus === 'verified' || user?.identityStatus === 'pending';
     const [formData, setFormData] = useState({
         firstName: user?.firstName || '',
         lastName: user?.lastName || '',
@@ -36,7 +37,7 @@ const Profile: React.FC = () => {
     const handleSave = async () => {
         setLoading(true);
         try {
-            const response = await userApi.updateProfile(formData);
+            const response = await userApi.updateProfile(identityLocked ? { bio: formData.bio } : formData);
             setUser(response.data.data.user);
             setIsEditing(false);
             toast.success('Profil mis à jour avec succès');
@@ -166,7 +167,8 @@ const Profile: React.FC = () => {
                     <div className="flex-1 text-center sm:text-left">
                         <div className="flex items-center gap-2 justify-center sm:justify-start mb-1">
                             <h2 className="text-xl font-black text-white tracking-tight">{displayName}</h2>
-                            {user?.isVerified && <span className="material-symbols-outlined text-brand-green text-lg fill-1">verified</span>}
+                            {user?.identityStatus === 'pending' && <span className="text-sm">Vérification en attente</span>}
+                            {user?.identityStatus === 'verified' && <span className="material-symbols-outlined text-brand-green text-lg fill-1">verified</span>}
                         </div>
                         <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-4">
                             {user?.role === 'driver' ? 'Conducteur Vérifié' : 'Passager Vérifié'}
@@ -282,7 +284,7 @@ const Profile: React.FC = () => {
                                                 name={field.name}
                                                 value={formData[field.name as keyof typeof formData]}
                                                 onChange={handleInputChange}
-                                                disabled={!isEditing}
+                                                disabled={!isEditing || field.name === 'phone' || (identityLocked && ['firstName', 'lastName'].includes(field.name))}
                                                 className={cn(
                                                     "w-full px-4 py-3 rounded-xl text-sm font-semibold transition-all outline-none",
                                                     "bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-white",
@@ -405,7 +407,7 @@ const Profile: React.FC = () => {
                                     ].map(({ fieldName, ref, icon, title, desc, urlKey }) => {
                                         const isUploading = uploadingDoc === fieldName;
                                         const docUrl = user?.[urlKey] as string | undefined;
-                                        const verificationStatus = (user as any)?.verificationStatus;
+                                        const verificationStatus = user?.identityStatus;
 
                                         let statusColor = 'border-slate-200 dark:border-slate-700';
                                         let statusBadge = null;

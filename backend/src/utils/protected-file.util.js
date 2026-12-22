@@ -16,6 +16,9 @@ const CONTENT_TYPES = {
     '.png': 'image/png',
     '.webp': 'image/webp',
     '.pdf': 'application/pdf',
+    '.mp4': 'video/mp4',
+    '.mov': 'video/quicktime',
+    '.webm': 'video/webm',
 };
 
 /** Encrypt freshly uploaded files; if any fails, none is kept in clear. */

@@ -71,6 +71,10 @@ The name means "go where you want" in Algerian Darija. The project has a web app
     <td align="center" width="50%"><img src="docs/screenshots/web-driver-dashboard.png" alt="Driver dashboard" width="100%" /><br/><sub>Driver dashboard</sub></td>
     <td align="center" width="50%"><img src="docs/screenshots/web-admin-dashboard.png" alt="Admin dashboard" width="100%" /><br/><sub>Admin dashboard</sub></td>
   </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/web-admin-kyc.png" alt="Admin KYC review with previously verified notice" width="100%" /><br/><sub>Admin KYC review</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/web-passenger-profile.png" alt="Verified passenger profile with locked identity fields" width="100%" /><br/><sub>Verified profile (locked identity fields)</sub></td>
+  </tr>
 </table>
 
 <details>

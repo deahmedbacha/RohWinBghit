@@ -1,15 +1,17 @@
 /**
- * Refund a wallet-paid booking back to the passenger's wallet.
+ * Refund a prepaid booking back to the passenger's wallet.
  * Must be called INSIDE an open knex transaction; no-op for cash/other
  * methods or bookings that aren't in 'paid' state (idempotent).
  */
-async function refundWalletBooking(trx, booking, reason) {
-    if (booking.payment_method !== 'wallet' || booking.payment_status !== 'paid') return false;
+async function refundPrepaidBooking(trx, booking, reason) {
+    if (!['wallet', 'cib', 'edahabia'].includes(booking.payment_method) || booking.payment_status !== 'paid') return false;
 
-    let wallet = await trx('wallets').where({ user_id: booking.passenger_id }).forUpdate().first();
-    if (!wallet) {
-        [wallet] = await trx('wallets').insert({ user_id: booking.passenger_id }).returning('*');
-    }
+    const claimed = await trx('bookings').where({ id: booking.id, payment_status: 'paid' })
+        .update({ payment_status: 'refunded', updated_at: new Date() });
+    if (!claimed) return false;
+
+    await trx('wallets').insert({ user_id: booking.passenger_id }).onConflict('user_id').ignore();
+    const wallet = await trx('wallets').where({ user_id: booking.passenger_id }).forUpdate().first();
 
     const amount = parseFloat(booking.total_price);
     const newBalance = parseFloat(wallet.balance) + amount;
@@ -24,8 +26,7 @@ async function refundWalletBooking(trx, booking, reason) {
         reference_id: booking.id,
         reference_type: 'booking',
     });
-    await trx('bookings').where({ id: booking.id }).update({ payment_status: 'refunded', updated_at: new Date() });
     return true;
 }
 
-module.exports = { refundWalletBooking };
+module.exports = { refundPrepaidBooking };

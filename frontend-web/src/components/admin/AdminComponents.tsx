@@ -286,7 +286,7 @@ interface UserTableData {
     id: string;
     name: string;
     email: string;
-    phone: string;
+    phone: string | null;
     role: 'passenger' | 'driver' | 'admin';
     status: 'active' | 'inactive' | 'suspended';
     verified: boolean;

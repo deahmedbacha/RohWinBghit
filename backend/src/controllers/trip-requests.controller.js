@@ -2,6 +2,7 @@ const ResponseUtil = require('../utils/response.util');
 const logger = require('../config/logger');
 const NotificationService = require('../services/notification.service');
 const { emit, emitToRoom } = require('../services/matching.service');
+const { isAccountActive } = require('../utils/session.util');
 
 /** Rule violation whose message is meant for the user. */
 class RequestRuleError extends Error {
@@ -128,8 +129,9 @@ class TripRequestsController {
                 }
 
                 const trip = await trx('trips').where({ id: request.proposed_trip_id }).forUpdate().first();
-                if (!trip || trip.status !== 'active' || new Date(trip.departure_time) <= new Date()
-                    || trip.available_seats < request.seats) {
+                const driver = trip ? await trx('users').where({ id: trip.driver_id }).forShare().first() : null;
+                if (!trip || trip.status !== 'active' || !isAccountActive(driver) || driver.identity_status !== 'verified'
+                    || new Date(trip.departure_time) <= new Date() || trip.available_seats < request.seats) {
                     throw new RequestRuleError('Trip is no longer available or does not have enough seats');
                 }
 

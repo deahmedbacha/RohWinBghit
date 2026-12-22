@@ -86,16 +86,24 @@ class PaymentsController {
 
     refund = async (req, res) => {
         try {
-            const { method, amount, transactionId } = req.body;
+            const { method, transactionId } = req.body;
 
             if (!method || !transactionId) {
                 return ResponseUtil.badRequest(res, 'method and transactionId are required');
             }
 
-            const result = await this.paymentFactory.refundPayment(method, {
-                transactionId,
-                amount,
-                bookingId: req.params.bookingId,
+            const result = await this.db.transaction(async trx => {
+                const booking = await trx('bookings').where({ id: req.params.bookingId }).forUpdate().first();
+                if (!booking || booking.payment_status !== 'paid' || booking.payment_method !== method
+                    || !['cib', 'edahabia'].includes(method) || !['cancelled', 'rejected'].includes(booking.status)
+                    || booking.cancel_reason?.includes('no-show')) {
+                    return { success: false, error: 'Réservation non remboursable' };
+                }
+                const refund = await this.paymentFactory.refundPayment(method, {
+                    transactionId, amount: Number(booking.total_price), bookingId: booking.id,
+                });
+                if (refund.success) await trx('bookings').where({ id: booking.id }).update({ payment_status: 'refunded' });
+                return refund;
             });
 
             if (!result.success) {
@@ -613,37 +621,36 @@ class PaymentsController {
                 updated_at: new Date(),
             });
 
-            if (session.purpose === 'booking' && session.booking_id) {
-                const booking = await trx('bookings').where({ id: session.booking_id }).forUpdate().first();
-                if (booking && ['pending', 'confirmed'].includes(booking.status) && booking.payment_status !== 'paid') {
+            if (fresh.purpose === 'booking' && fresh.booking_id) {
+                const booking = await trx('bookings').where({ id: fresh.booking_id }).forUpdate().first();
+                if (booking && ['pending', 'confirmed'].includes(booking.status) && booking.payment_status !== 'paid'
+                    && Number(fresh.amount) >= Math.round(Number(booking.total_price))) {
                     await trx('bookings').where({ id: booking.id }).update({
                         payment_status: 'paid',
-                        payment_method: session.payment_method, // what the driver payout is based on
+                        payment_method: fresh.payment_method, // what the driver payout is based on
                         status: 'confirmed',
                         updated_at: new Date(),
                     });
                 } else {
-                    // Paid too late (cancelled, seats released) or twice: the
+                    // Late, duplicate or insufficient payment: the
                     // money was taken, so it goes to the passenger's wallet
-                    await this._creditWallet(trx, session, {
+                    await this._creditWallet(trx, fresh, {
                         type: 'booking_refund',
-                        description: 'Remboursement — paiement reçu pour une réservation déjà clôturée',
+                        description: 'Remboursement — paiement non affecté à la réservation',
                     });
                 }
-            } else if (session.purpose === 'wallet_recharge') {
-                await this._creditWallet(trx, session, {
+            } else if (fresh.purpose === 'wallet_recharge') {
+                await this._creditWallet(trx, fresh, {
                     type: 'recharge_card',
-                    description: `Recharge ${session.payment_method.toUpperCase()} via Chargily`,
+                    description: `Recharge ${fresh.payment_method.toUpperCase()} via Chargily`,
                 });
             }
         });
     };
 
     _creditWallet = async (trx, session, { type, description }) => {
-        let wallet = await trx('wallets').where({ user_id: session.user_id }).forUpdate().first();
-        if (!wallet) {
-            [wallet] = await trx('wallets').insert({ user_id: session.user_id }).returning('*');
-        }
+        await trx('wallets').insert({ user_id: session.user_id }).onConflict('user_id').ignore();
+        const wallet = await trx('wallets').where({ user_id: session.user_id }).forUpdate().first();
         const amount = parseFloat(session.amount);
         const newBalance = parseFloat(wallet.balance) + amount;
         await trx('wallets').where({ id: wallet.id }).update({ balance: newBalance, updated_at: new Date() });

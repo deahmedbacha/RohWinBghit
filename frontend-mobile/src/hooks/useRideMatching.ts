@@ -44,7 +44,7 @@ export interface DriverInfo {
     firstName: string
     lastName: string
     rating: number
-    phone: string
+    phone: string | null
 }
 
 export interface VehicleInfo {

@@ -1,12 +1,20 @@
-/**
- * Canonical form of a phone number for rate-limiting keys, so that
- * "+213 551 23 45 67", "0551234567" and "551234567" share one counter.
- */
+// Canonical national mobile number for storage, lookups and rate limits.
 function normalizePhone(phone) {
-    let digits = String(phone ?? '').replace(/\D/g, '');
-    if (digits.startsWith('00')) digits = digits.slice(2);
-    if (digits.startsWith('213')) digits = digits.slice(3);
-    return digits.replace(/^0+/, '');
+    const compact = String(phone ?? '').replace(/[\s().-]/g, '');
+    return /^(?:(?:\+|00)?213|0)?([567]\d{8})$/.exec(compact)?.[1] || '';
 }
 
-module.exports = { normalizePhone };
+function requirePhone(phone) {
+    const normalized = normalizePhone(phone);
+    if (!normalized) throw new Error('Numéro de téléphone algérien invalide');
+    return normalized;
+}
+
+// Partial national digits for substring phone searches; empty if not digits.
+function stripPhonePrefix(query) {
+    const compact = String(query ?? '').replace(/[\s().-]/g, '');
+    const stripped = compact.replace(/^(?:(?:\+|00)?213|0)/, '');
+    return /^\d+$/.test(stripped) ? stripped : '';
+}
+
+module.exports = { normalizePhone, requirePhone, stripPhonePrefix };

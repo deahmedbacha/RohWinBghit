@@ -44,6 +44,7 @@
   },
   "profile": {
     "title": "Profil",
+    "pendingIdentity": "Vérification en attente",
     "verifiedAccount": "Compte vérifié",
     "memberNew": "Nouveau",
     "memberPrivilege": "Membre Privilège",
@@ -85,7 +86,7 @@
       "paymentMethods": "Moyens de paiement",
       "paymentMethodsDesc": "CIB, Edahabia, Wallet",
       "referral": "Parrainage",
-      "referralDesc": "Invitez vos amis, gagnez 200 DZD",
+      "referralDesc": "Gagnez 200 DZD après le premier trajet terminé de chaque ami invité",
       "help": "Centre d'aide",
       "helpDesc": "FAQ et questions fréquentes",
       "contactSupport": "Contacter le support",
@@ -181,7 +182,7 @@
     "earned": "Gains totaux",
     "invitedFriends": "Amis invités",
     "noInvites": "Aucune invitation pour le moment",
-    "reward": "Gagnez 200 DZD pour chaque ami inscrit"
+    "reward": "Gagnez 200 DZD après le premier trajet terminé de chaque ami invité"
   },
   "help": {
     "title": "Centre d'aide",

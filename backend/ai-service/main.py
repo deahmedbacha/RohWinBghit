@@ -81,6 +81,19 @@ HARD_FAIL = {"face": 0.45, "liveness": 0.30, "antispoof": 0.45}
 # NEW: Full verification pipeline — accepts uploaded files
 # (used by the Express backend via multipart)
 
+@app.post("/extract-video-face")
+def extract_video_face(liveness_video: UploadFile = File(...)):
+    """Only prepare the boarding face. A human must decide this dossier."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "video.mp4")
+        with open(path, "wb") as target:
+            copy_video(liveness_video, target)
+        embedding = analyzer.average_embedding_from_video(path)
+        if embedding is None:
+            raise HTTPException(status_code=422, detail={"code": "NO_FACE_IN_VIDEO"})
+        return {"embedding": embedding.tolist()}
+
+
 @app.post("/verify-full")
 def verify_full(
     cin_recto: UploadFile = File(...),
@@ -166,6 +179,7 @@ def verify_full(
             return {k: to_python(v) for k, v in d.items()}
 
         return {
+            "embedding":        video_embedding.tolist(),
             "global_score":     float(round(global_score, 4)),
             "face_score":       float(round(face_score, 4)),
             "liveness_score":   float(round(liveness_score, 4)),

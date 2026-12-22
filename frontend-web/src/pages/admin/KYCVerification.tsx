@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../../services/api'
+import { useProtectedFile } from '../../hooks/useProtectedFile'
 import { ProtectedImage } from '../../components/common/ProtectedFile'
 import toast from 'react-hot-toast'
 
@@ -10,11 +11,12 @@ interface KYCUser {
     id: string
     first_name: string
     last_name: string
-    phone: string
+    phone: string | null
     email: string
     cin_recto_url: string | null
     cin_verso_url: string | null
     selfie_url: string | null
+    video_url?: string | null
     verification_status: string
     created_at: string
     verification_id?: string
@@ -25,6 +27,7 @@ interface KYCUser {
     document_type?: 'cin' | 'driver_license' | null
     doc_screen_score?: number | null
     doc_screen_warning?: boolean
+    previously_verified?: boolean
 }
 
 /* helpers */
@@ -34,6 +37,12 @@ interface KYCUser {
  */
 const kycPath = (fileUrl: string | null | undefined) =>
     fileUrl ? `/admin/kyc/file/${encodeURIComponent(fileUrl.split('/').pop() || '')}` : null
+
+const ReviewVideo = ({ path }: { path: string }) => {
+    const { file, failed } = useProtectedFile(kycPath(path))
+    if (failed) return <p>Vidéo indisponible</p>
+    return file ? <video controls playsInline src={file.url} className="w-full max-h-80 rounded-xl" /> : <p>Chargement de la vidéo…</p>
+}
 
 const SecureImage = ({ fileUrl, alt, className }: { fileUrl: string; alt: string; className?: string }) => (
     <ProtectedImage path={kycPath(fileUrl)} alt={alt} className={className} />
@@ -234,7 +243,7 @@ const KYCCard = ({
         user.selfie_url && { label: 'Selfie', url: user.selfie_url },
     ].filter(Boolean) as { label: string; url: string }[]
 
-    const docCount = [user.cin_recto_url, user.cin_verso_url, user.selfie_url].filter(Boolean).length
+    const docCount = [user.cin_recto_url, user.cin_verso_url, user.selfie_url || user.video_url].filter(Boolean).length
 
     return (
         <motion.div
@@ -269,7 +278,7 @@ const KYCCard = ({
                         </div>
                         <div className="flex items-center gap-1.5">
                             <span className="material-symbols-outlined text-[13px] text-slate-400">phone</span>
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{user.phone}</span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{user.phone || 'Aucun numéro'}</span>
                         </div>
                     </div>
                 </div>
@@ -287,6 +296,21 @@ const KYCCard = ({
                     <span className="text-[10px] text-slate-400 font-medium">{timeSince(user.created_at)}</span>
                 </div>
             </div>
+
+            {/* previously verified account notice */}
+            {user.previously_verified && (
+                <div className="mx-5 mb-3 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/25">
+                    <span className="material-symbols-outlined text-[18px] text-amber-600 dark:text-amber-400">verified_user</span>
+                    <div className="flex-1">
+                        <p className="text-[12px] font-bold text-amber-700 dark:text-amber-400">
+                            Compte déjà vérifié auparavant
+                        </p>
+                        <p className="text-[11px] text-amber-700/80 dark:text-amber-300/80">
+                            Vérifiez que la pièce d&apos;identité appartient bien à la même personne et correspond au nom du compte avant d&apos;approuver.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {/* screen-photo fraud warning */}
             {user.doc_screen_warning && (
@@ -344,7 +368,7 @@ const KYCCard = ({
                     />
                 </div>
                 <div className="mt-2.5">
-                    <DocThumb
+                    {user.video_url ? <ReviewVideo path={user.video_url} /> : <DocThumb
                         label="Selfie"
                         url={user.selfie_url}
                         icon="face"
@@ -352,7 +376,7 @@ const KYCCard = ({
                             const idx = images.findIndex(i => i.label === 'Selfie')
                             if (idx >= 0) onImageClick(images, idx)
                         }}
-                    />
+                    />}
                 </div>
             </div>
 

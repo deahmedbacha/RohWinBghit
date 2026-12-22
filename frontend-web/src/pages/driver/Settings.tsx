@@ -13,6 +13,7 @@ const Settings = () => {
     const [isLoading, setIsLoading] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement>(null);
 
+    const identityLocked = Boolean(user?.identityLocked) || user?.identityStatus === 'verified' || user?.identityStatus === 'pending';
     const [profileData, setProfileData] = useState({
         firstName: user?.firstName || '',
         lastName: user?.lastName || '',
@@ -36,7 +37,7 @@ const Settings = () => {
     const handleProfileUpdate = async () => {
         setIsLoading(true);
         try {
-            const response = await userApi.updateProfile(profileData);
+            const response = await userApi.updateProfile(identityLocked ? { bio: profileData.bio } : profileData);
             setUser(response.data.data.user);
             toast.success('Profil mis à jour !');
         } catch (error) {
@@ -178,11 +179,11 @@ const Settings = () => {
                                         </div>
                                         <div className="text-center sm:text-left space-y-3">
                                             <h4 className="text-3xl font-black text-slate-900 tracking-tight">{user?.fullName}</h4>
-                                            <p className="text-slate-400 font-medium">Chauffeur certifié RohWin</p>
+                                            <p className="text-slate-400 font-medium">Conducteur RohWin</p>
                                             <div className="flex flex-wrap justify-center sm:justify-start gap-4 pt-2">
                                                 <div className="flex items-center gap-2 px-4 py-2 bg-green-50 rounded-xl text-brand-green border border-green-100">
                                                     <span className="material-symbols-outlined text-sm font-black">verified_user</span>
-                                                    <span className="text-[10px] font-black uppercase tracking-widest">Identité confirmée</span>
+                                                    <span className="text-[10px] font-black uppercase tracking-widest">{user?.identityStatus === 'verified' ? 'Identité confirmée' : user?.identityStatus === 'pending' ? 'Vérification en attente' : 'Identité à vérifier'}</span>
                                                 </div>
                                                 <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl text-slate-500 border border-slate-100">
                                                     <span className="material-symbols-outlined text-sm font-black">grade</span>
@@ -198,6 +199,7 @@ const Settings = () => {
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Prénom</label>
                                             <input
                                                 type="text"
+                                                disabled={identityLocked}
                                                 value={profileData.firstName}
                                                 onChange={e => setProfileData(p => ({ ...p, firstName: e.target.value }))}
                                                 className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-4 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
@@ -207,6 +209,7 @@ const Settings = () => {
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-4 block">Nom de famille</label>
                                             <input
                                                 type="text"
+                                                disabled={identityLocked}
                                                 value={profileData.lastName}
                                                 onChange={e => setProfileData(p => ({ ...p, lastName: e.target.value }))}
                                                 className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-6 py-4 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"
@@ -218,6 +221,7 @@ const Settings = () => {
                                                 <span className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400 font-black text-sm">DZ</span>
                                                 <input
                                                     type="tel"
+                                                    disabled
                                                     value={profileData.phone}
                                                     onChange={e => setProfileData(p => ({ ...p, phone: e.target.value }))}
                                                     className="w-full bg-slate-50 border border-slate-100 rounded-2xl px-14 py-4 focus:ring-4 focus:ring-brand-green/10 focus:border-brand-green outline-none text-slate-900 font-black transition-all"

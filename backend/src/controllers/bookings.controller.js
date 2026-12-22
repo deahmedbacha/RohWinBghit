@@ -2,12 +2,13 @@
  * Bookings Controller
  * Includes transaction-based booking creation with row locking to prevent race conditions
  */
+const { isAccountActive } = require('../utils/session.util');
 const ResponseUtil = require('../utils/response.util');
 const { getPagination } = require('../utils/pagination.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { emit } = require('../services/matching.service');
 const NotificationService = require('../services/notification.service');
-const { refundWalletBooking } = require('../utils/wallet-refund.util');
+const { refundPrepaidBooking } = require('../utils/wallet-refund.util');
 const { restoreBookingSeats } = require('../utils/booking-seats.util');
 const logger = require('../config/logger');
 
@@ -42,7 +43,8 @@ class BookingsController {
                 }
 
                 // 1. Check Status
-                if (trip.status !== 'active') {
+                const driver = await trx('users').where({ id: trip.driver_id }).forShare().first();
+                if (trip.status !== 'active' || !isAccountActive(driver) || driver.identity_status !== 'verified') {
                     throw new Error('TRIP_NOT_AVAILABLE'); // Trajet complet ou annulé
                 }
 
@@ -380,8 +382,10 @@ class BookingsController {
                     throw new Error('BOOKING_NOT_CANCELLABLE'); // already on the road, or over
                 }
 
-                // Wallet-paid booking → money back to the wallet
-                await refundWalletBooking(trx, booking, 'Remboursement — annulation de la réservation');
+                // Prepaid booking → money back to the wallet
+                if (await refundPrepaidBooking(trx, booking, 'Remboursement — annulation de la réservation')) {
+                    updated.payment_status = 'refunded';
+                }
 
                 return updated;
             });
@@ -449,9 +453,11 @@ class BookingsController {
                     })
                     .returning('*');
 
-                // Driver rejected/cancelled a wallet-paid booking → refund
+                // Driver rejected/cancelled a prepaid booking → refund
                 if (['cancelled', 'rejected'].includes(status)) {
-                    await refundWalletBooking(trx, booking, 'Remboursement — réservation refusée par le conducteur');
+                    if (await refundPrepaidBooking(trx, booking, 'Remboursement — réservation refusée par le conducteur')) {
+                        updated.payment_status = 'refunded';
+                    }
                 }
 
                 return updated;

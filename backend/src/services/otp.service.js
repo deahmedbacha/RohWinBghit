@@ -6,6 +6,7 @@
 
 'use strict';
 
+const { requirePhone } = require('../utils/phone.util');
 const crypto = require('crypto');
 
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -24,6 +25,7 @@ const hashesMatch = (a, b) => {
  * @returns {Promise<{code: string, expiresAt: Date}>} the clear code, for SMS delivery only
  */
 async function issue(db, { phone, role = 'passenger' }) {
+    phone = requirePhone(phone);
     const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
     const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
@@ -45,6 +47,7 @@ async function issue(db, { phone, role = 'passenger' }) {
  * @returns {Promise<{ok: boolean, expired?: boolean, entry?: Object}>}
  */
 async function verify(db, { phone, code }) {
+    phone = requirePhone(phone);
     const latest = await db('otp_verifications').where({ phone }).orderBy('created_at', 'desc').first('id');
     if (!latest) return { ok: false };
 

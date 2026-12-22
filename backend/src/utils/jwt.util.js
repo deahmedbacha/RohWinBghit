@@ -232,7 +232,7 @@ class JWTUtil {
    */
   static generateRegistrationToken(payload) {
     return jwt.sign(
-      { ...payload, registration: true, jti: crypto.randomUUID() },
+      { ...payload, phone: require('./phone.util').requirePhone(payload.phone), registration: true, jti: crypto.randomUUID() },
       JWT_SECRET,
       signOptions('registration', REGISTRATION_EXPIRES_IN)
     );

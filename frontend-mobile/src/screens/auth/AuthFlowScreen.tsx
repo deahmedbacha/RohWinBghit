@@ -14,6 +14,7 @@ import { Step, Role, ProfileData } from './steps/types';
 
 // API & Store
 import { authApi, userApi } from '../../services/api';
+import { useUserStore } from '../../store/userStore';
 import { useAuthStore } from '../../store/authStore';
 
 // Step Components
@@ -184,6 +185,8 @@ const AuthFlowScreen: React.FC = () => {
                 if (selectedRole === 'driver' && session.user?.role === 'passenger' && session.refreshToken) {
                     const res = await userApi.becomeDriver();
                     await session.setTokens(res.data.data.accessToken, session.refreshToken);
+                    updateUser(res.data.data.user);
+                    await useUserStore.getState().refreshVerificationStatus();
                 }
 
                 const { data } = await userApi.updateProfile({

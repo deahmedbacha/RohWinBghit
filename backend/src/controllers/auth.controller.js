@@ -14,7 +14,7 @@ const { setRefreshCookie, clearRefreshCookie, readRefreshToken } = require('../u
 const RESET_TOKEN_EXPIRY_MINUTES = 60; // 1 hour
 const REFERRAL_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const REFERRAL_LEN = 8;
-const REFERRAL_BONUS_DZD = 200;
+const { normalizePhone } = require('../utils/phone.util');
 
 function genReferralCode() {
     const bytes = crypto.randomBytes(REFERRAL_LEN);
@@ -41,7 +41,7 @@ class AuthController {
 
     register = async (req, res) => {
         try {
-            const { firstName, lastName, email, phone, password, role } = req.body;
+            const { firstName, lastName, email, password, role } = req.body;
 
             const existingUser = await this.userModel.findByEmail(email);
             if (existingUser) {
@@ -49,7 +49,7 @@ class AuthController {
             }
 
             const user = await this.userModel.create({
-                firstName, lastName, email, phone, password,
+                firstName, lastName, email, password,
                 role: role || 'passenger',
             });
 
@@ -71,7 +71,7 @@ class AuthController {
         } catch (error) {
             logger.error('Registration error', { error: error.message, stack: error.stack });
             if (error.code === '23505') {
-                return ResponseUtil.conflict(res, 'User with this email or phone already exists');
+                return ResponseUtil.conflict(res, 'User with this email already exists');
             }
             ResponseUtil.error(res, 'Registration failed');
         }
@@ -336,7 +336,8 @@ class AuthController {
                 return ResponseUtil.unauthorized(res, 'Invalid registration token');
             }
 
-            const { phone } = decoded;
+            const phone = normalizePhone(decoded.phone);
+            if (!phone) return ResponseUtil.unauthorized(res, 'Numéro de téléphone invalide');
             // Validated to passenger|driver; the token's role is only a default
             const role = requestedRole || (decoded.role === 'driver' ? 'driver' : 'passenger');
 
@@ -378,7 +379,7 @@ class AuthController {
                 throw new Error('Failed to generate a unique referral code');
             }
 
-            // 3c. Transactional insert: user + wallet + optional referral bonus
+            // 3c. Transactional insert: user + wallet
             const hashedPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
 
             const user = await this.db.transaction(async (trx) => {
@@ -406,30 +407,6 @@ class AuthController {
 
                 // Provision a wallet for the new user
                 await trx('wallets').insert({ user_id: createdRow.id });
-
-                // Credit the referrer
-                if (referrer) {
-                    let wallet = await trx('wallets')
-                        .where({ user_id: referrer.id })
-                        .forUpdate()
-                        .first();
-                    if (!wallet) {
-                        [wallet] = await trx('wallets').insert({ user_id: referrer.id }).returning('*');
-                    }
-                    const newBalance = parseFloat(wallet.balance) + REFERRAL_BONUS_DZD;
-                    await trx('wallets')
-                        .where({ id: wallet.id })
-                        .update({ balance: newBalance, updated_at: new Date() });
-                    await trx('wallet_transactions').insert({
-                        wallet_id: wallet.id,
-                        type: 'referral_bonus',
-                        amount: REFERRAL_BONUS_DZD,
-                        balance_after: newBalance,
-                        description: `Parrainage — +${REFERRAL_BONUS_DZD} DZD`,
-                        reference_id: createdRow.id,
-                        reference_type: 'user',
-                    });
-                }
 
                 return this.userModel.sanitize(createdRow);
             });

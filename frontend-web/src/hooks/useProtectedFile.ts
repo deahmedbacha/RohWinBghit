@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../services/api'
 
-const SAFE_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+const SAFE_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'application/pdf', 'image/jpeg', 'image/png', 'image/webp']
 
 export interface ProtectedFile {
   url: string

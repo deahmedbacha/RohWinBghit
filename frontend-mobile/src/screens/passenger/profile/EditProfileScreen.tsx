@@ -32,6 +32,7 @@ const EditProfileScreen: React.FC = () => {
     const navigation = useNavigation<any>();
     const { user, updateUser, refreshMe } = useAuthStore();
 
+    const identityLocked = Boolean(user?.identityLocked) || user?.identityStatus === 'verified' || user?.identityStatus === 'pending';
     const [firstName, setFirstName] = useState(user?.firstName || '');
     const [lastName, setLastName] = useState(user?.lastName || '');
     const [bio, setBio] = useState(user?.bio || '');
@@ -45,15 +46,14 @@ const EditProfileScreen: React.FC = () => {
     const displayName = firstName || user?.firstName || 'U';
 
     const handleSave = async () => {
-        if (!firstName.trim() || !lastName.trim()) {
+        if (!identityLocked && (!firstName.trim() || !lastName.trim())) {
             Alert.alert(t('common.error'), 'Nom et prénom requis');
             return;
         }
         setSaving(true);
         try {
             await userApi.updateProfile({
-                firstName: firstName.trim(),
-                lastName: lastName.trim(),
+                ...(!identityLocked && { firstName: firstName.trim(), lastName: lastName.trim() }),
                 bio: bio.trim(),
                 city: city.trim(),
                 wilayaCode: wilayaCode || undefined,
@@ -133,6 +133,7 @@ const EditProfileScreen: React.FC = () => {
                     <Field
                         label={t('edit.firstName')}
                         value={firstName}
+                        editable={!identityLocked}
                         onChangeText={setFirstName}
                         colors={colors}
                     />
@@ -140,6 +141,7 @@ const EditProfileScreen: React.FC = () => {
                     <Field
                         label={t('edit.lastName')}
                         value={lastName}
+                        editable={!identityLocked}
                         onChangeText={setLastName}
                         colors={colors}
                     />
@@ -230,15 +232,17 @@ interface FieldProps {
     value: string;
     onChangeText: (text: string) => void;
     placeholder?: string;
+    editable?: boolean;
     multiline?: boolean;
     colors: any;
 }
-const Field: React.FC<FieldProps> = ({ label, value, onChangeText, placeholder, multiline, colors }) => (
+const Field: React.FC<FieldProps> = ({ label, value, onChangeText, placeholder, multiline, editable, colors }) => (
     <View style={styles.fieldRow}>
         <Typography variant="micro" color={colors.textMuted} style={styles.fieldLabel}>
             {label.toUpperCase()}
         </Typography>
         <TextInput
+            editable={editable}
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}

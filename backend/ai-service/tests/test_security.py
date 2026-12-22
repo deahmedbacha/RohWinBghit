@@ -163,6 +163,14 @@ class Liveness(unittest.TestCase):
         self.assertTrue(main.fas.available and main.fas_pr.available)
         self.assertLessEqual(main.fas_live_prob(SCENE, [80, 60, 240, 180]), 1.0)
 
+    def test_manual_review_only_extracts_face(self):
+        result = client.post("/extract-video-face", headers=AUTH, files={
+            "liveness_video": ("clip.mp4", self.moving, "video/mp4"),
+        })
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(set(result.json()), {"embedding"})
+        self.assertTrue(result.json()["embedding"])
+
     def test_genuine_clip_passes(self):
         res = self.run_with(self.moving, 0.97, 0.9)
         self.assertFalse(res["hard_fail"], res)

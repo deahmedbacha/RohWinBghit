@@ -1,4 +1,5 @@
 const ResponseUtil = require('../utils/response.util');
+const { stageFace, decideFace } = require('../utils/boarding-face.util');
 const axios = require('axios');
 const FormData = require('form-data');
 const fs = require('fs');
@@ -10,11 +11,7 @@ const { sealUploads, documentRef, resolveDocumentPath } = require('../utils/prot
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
-// Role-based global score thresholds (mirror FastAPI thresholds)
-const SCORE_THRESHOLDS = {
-    driver:    { approve: 0.80, manual_review: 0.60 },
-    passenger: { approve: 0.70, manual_review: 0.60 },
-};
+const SCORE_THRESHOLDS = require('../utils/identity-thresholds');
 
 /** Decrypted content of a stored document reference. */
 const readDocument = (ref) => {
@@ -107,21 +104,6 @@ class VerificationController {
         try {
             const userId = req.user.userId;
 
-            // Block only if a COMPLETE dossier (ID + selfie) is awaiting review.
-            // An incomplete one (user backed out before the face step) must be
-            // resumable, otherwise the account is stuck in 'pending' forever.
-            const currentUser = await this.db('users').where({ id: userId }).first();
-            if (currentUser && currentUser.identity_status === 'pending') {
-                const pendingVerif = await this.db('identity_verifications')
-                    .where({ user_id: userId })
-                    .whereIn('status', ['pending', 'pending_review', 'processing'])
-                    .orderBy('created_at', 'desc')
-                    .first();
-                if (pendingVerif && pendingVerif.selfie_url) {
-                    return ResponseUtil.error(res, 'Vérification déjà en attente', 400);
-                }
-            }
-
             if (!req.files || !req.files.cin_recto || !req.files.cin_verso) {
                 return ResponseUtil.error(res, 'CIN recto and verso are required', 400);
             }
@@ -147,64 +129,32 @@ class VerificationController {
                 : 'cin';
             cardData.document_type = documentType;
 
-            // identity_status drives the mobile flow; verification_status is
-            // what the admin queue filters on — it is only set once the selfie
-            // is in (uploadFace), so admins never see half-finished dossiers
-            await this.db('users')
-                .where({ id: userId })
-                .update({
-                    identity_card_front_url: cinRectoPath,
-                    identity_card_back_url: cinVersoPath,
-                    verification_status: null,
-                    portrait_photo_url: null,
-                    identity_status: 'pending'
+            const verificationId = await this.db.transaction(async trx => {
+                await trx('users').where({ id: userId }).forUpdate().first();
+                const current = await trx('identity_verifications').where({ user_id: userId })
+                    .whereIn('status', ['pending', 'pending_review', 'processing'])
+                    .orderBy('created_at', 'desc').first();
+                if (current && (current.status !== 'pending' || current.selfie_url)) return null;
+                await trx('users').where({ id: userId }).update({
+                    identity_card_front_url: cinRectoPath, identity_card_back_url: cinVersoPath,
+                    verification_status: null, portrait_photo_url: null, identity_status: 'pending',
                 });
-
-            // If you still want to track in identity_verifications:
-            const existing = await this.db('identity_verifications')
-                .where({ user_id: userId })
-                .whereIn('status', ['pending', 'processing', 'rejected'])
-                .first();
-
-            let verificationId;
-            if (existing) {
-                await this.db('identity_verifications')
-                    .where({ id: existing.id })
-                    .update({
-                        id_card_front_url: cinRectoPath,
-                        id_card_back_url: cinVersoPath,
-                        ...cardData,
-                        status: 'pending',
-                        // fresh attempt — nothing from the previous one may linger
-                        // (a rejected attempt's 5% match was resurfacing in the
-                        // admin queue alongside the new documents)
-                        selfie_url: null,
-                        face_match_score: null,
-                        liveness_score: null,
-                        antispoof_score: null,
-                        ai_score: null,
-                        ai_raw_result: null,
-                        rejection_reason: null,
-                        processed_at: null,
-                        doc_screen_score: null,
-                        doc_screen_warning: false,
-                        updated_at: new Date()
-                    });
-                verificationId = existing.id;
-            } else {
-                 const [newVerif] = await this.db('identity_verifications')
-                    .insert({
-                        user_id: userId,
-                        id_card_front_url: cinRectoPath,
-                        id_card_back_url: cinVersoPath,
-                        ...cardData,
-                        status: 'pending',
-                        attempt_count: 1,
-                        updated_at: new Date(),
-                        created_at: new Date()
-                    })
-                    .returning('id');
-                verificationId = newVerif.id || newVerif;
+                const data = {
+                    id_card_front_url: cinRectoPath, id_card_back_url: cinVersoPath,
+                    ...cardData, doc_screen_score: null, doc_screen_warning: false, updated_at: new Date(),
+                };
+                if (current) {
+                    await trx('identity_verifications').where({ id: current.id }).update(data);
+                    return current.id;
+                }
+                const [created] = await trx('identity_verifications').insert({
+                    ...data, user_id: userId, status: 'pending',
+                }).returning('id');
+                return created.id;
+            });
+            if (!verificationId) {
+                await Promise.all(Object.values(req.files).flat().map(discard));
+                return ResponseUtil.conflict(res, 'Vérification déjà en attente');
             }
 
             ResponseUtil.success(res, { success: true }, 'CIN uploaded successfully, pending face capture');
@@ -316,38 +266,44 @@ class VerificationController {
                 .orderBy('created_at', 'desc')
                 .first();
 
+            const prior = await this.db('identity_verifications')
+                .where({ user_id: userId, status: 'verified' }).orderBy('created_at', 'desc').first();
+            const reference = existing?.id_card_front_url || prior?.id_card_front_url || prior?.selfie_url;
+            if (!reference) {
+                await discard(req.file);
+                return ResponseUtil.badRequest(res, 'Veuillez d’abord photographier votre pièce d’identité.');
+            }
+
             // AI face match BEFORE committing anything: an impostor selfie
             // must bounce immediately and never reach the admin queue
             let match = null;
-            if (existing && existing.id_card_front_url) {
-                try {
-                    const matchForm = new FormData();
-                    matchForm.append('id_card_image', await fitForAi(await readDocument(existing.id_card_front_url)), { filename: 'id.jpg', contentType: 'image/jpeg' });
-                    matchForm.append('selfie_image', await fitForAi(await readDocument(selfiePath)), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
+            try {
+                const matchForm = new FormData();
+                matchForm.append('id_card_image', await fitForAi(await readDocument(reference)), { filename: 'id.jpg', contentType: 'image/jpeg' });
+                matchForm.append('selfie_image', await fitForAi(await readDocument(selfiePath)), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
 
-                    const matchRes = await postToAi('/verify-face', matchForm, {
-                        timeout: 30000,
-                    });
-                    match = matchRes.data;
-                } catch (matchErr) {
-                    const detail = matchErr.response?.data?.detail;
-                    if (detail?.code === 'NO_FACE_ON_SELFIE') {
-                        // Bad capture — ask the user to retake, nothing committed
-                        await discard(req.file);
-                        return ResponseUtil.error(res, 'Aucun visage détecté sur le selfie. Reprenez la photo.', 422,
-                            { code: 'NO_FACE' });
-                    }
-                    if (detail?.code === 'NO_FACE_ON_ID') {
-                        // Unreadable ID photo (glare, blur, screen) — without a
-                        // readable portrait there is nothing to verify against;
-                        // send the user back to rescan instead of queueing junk
-                        await discard(req.file);
-                        return ResponseUtil.error(res, 'Photo de la pièce illisible — rescannez votre pièce d\'identité.', 422,
-                            { code: 'ID_UNREADABLE' });
-                    }
-                    // AI service down: fall through to manual review
-                    logger.error('Face match scoring failed (manual review fallback)', { error: detail?.message || matchErr.message });
+                const matchRes = await postToAi('/verify-face', matchForm, {
+                    timeout: 30000,
+                });
+                match = matchRes.data;
+            } catch (matchErr) {
+                const detail = matchErr.response?.data?.detail;
+                if (detail?.code === 'NO_FACE_ON_SELFIE') {
+                    // Bad capture — ask the user to retake, nothing committed
+                    await discard(req.file);
+                    return ResponseUtil.error(res, 'Aucun visage détecté sur le selfie. Reprenez la photo.', 422,
+                        { code: 'NO_FACE' });
                 }
+                if (detail?.code === 'NO_FACE_ON_ID') {
+                    // Unreadable ID photo (glare, blur, screen) — without a
+                    // readable portrait there is nothing to verify against;
+                    // send the user back to rescan instead of queueing junk
+                    await discard(req.file);
+                    return ResponseUtil.error(res, 'Photo de la pièce illisible — rescannez votre pièce d\'identité.', 422,
+                        { code: 'ID_UNREADABLE' });
+                }
+                // AI service down: fall through to manual review
+                logger.error('Face match scoring failed (manual review fallback)', { error: detail?.message || matchErr.message });
             }
 
             // HARD MISMATCH: clearly a different person (same person scores
@@ -357,24 +313,26 @@ class VerificationController {
             if (match && typeof rawSim === 'number' && rawSim < 0.25) {
                 const reason = 'Le visage ne correspond pas à la pièce d\'identité';
 
-                // The selfie is kept (sealed) as fraud evidence
-
-                await this.db.transaction(async trx => {
-                    if (existing) {
-                        await trx('identity_verifications').where({ id: existing.id }).update({
-                            selfie_url: selfiePath,
-                            face_match_score: match.faceMatchScore ?? null,
-                            liveness_score: match.livenessScore ?? null,
-                            antispoof_score: match.livenessScore ?? null,
-                            ai_score: match.faceMatchScore ?? null,
-                            ai_raw_result: JSON.stringify(match),
-                            status: 'rejected',
-                            rejection_reason: reason,
-                            attempt_count: (existing.attempt_count || 1) + 1,
-                            processed_at: new Date(),
-                            updated_at: new Date(),
-                        });
-                    }
+                // Keep evidence only if it is attached to the pending dossier.
+                const retained = await this.db.transaction(async trx => {
+                    await trx('users').where({ id: userId }).forUpdate().first();
+                    if (!existing) return;
+                    const pending = await trx('identity_verifications').where({ id: existing.id, status: 'pending' }).first();
+                    if (!pending || pending.id_card_front_url !== existing.id_card_front_url) return;
+                    await decideFace(trx, userId, existing.id, false);
+                    await trx('identity_verifications').where({ id: existing.id }).update({
+                        selfie_url: selfiePath,
+                        face_match_score: match.faceMatchScore ?? null,
+                        liveness_score: match.livenessScore ?? null,
+                        antispoof_score: match.livenessScore ?? null,
+                        ai_score: match.faceMatchScore ?? null,
+                        ai_raw_result: JSON.stringify(match),
+                        status: 'rejected',
+                        rejection_reason: reason,
+                        attempt_count: (existing.attempt_count || 1) + 1,
+                        processed_at: new Date(),
+                        updated_at: new Date(),
+                    });
                     // Pull the dossier OUT of the admin queue and let the user
                     // restart cleanly from the ID scan
                     await trx('users').where({ id: userId }).update({
@@ -383,11 +341,13 @@ class VerificationController {
                         identity_rejection_reason: null,
                         updated_at: new Date(),
                     });
+                    return true;
                 });
+                if (!retained) await discard(req.file);
 
                 // Fraud audit trail — outside the transaction so a failure
                 // here can't poison the committed state
-                if (existing) {
+                if (retained) {
                     await this.db('fraud_events').insert({
                         user_id: userId,
                         verification_id: existing.id,
@@ -417,53 +377,59 @@ class VerificationController {
                     { code: 'LIVENESS_FAILED' });
             }
 
-            // OK (verified, ambiguous, or AI unavailable) → commit and queue
-            // for admin review with whatever scores we have
-            await this.db('users')
-                .where({ id: userId })
-                .update({
-                    portrait_photo_url: selfiePath,
-                    verification_status: 'pending',
-                    identity_status: 'pending'
-                });
-
-            if (existing) {
-                await this.db('identity_verifications')
-                    .where({ id: existing.id })
-                    .update({
-                        selfie_url: selfiePath,
-                        ...(match ? {
-                            face_match_score: match.faceMatchScore ?? null,
-                            liveness_score: match.livenessScore ?? null,
-                            // the liveness value IS the anti-spoof CNN output —
-                            // fill both so the admin card shows no dash
-                            antispoof_score: match.livenessScore ?? null,
-                            ai_score: match.faceMatchScore ?? null,
-                            rejection_reason: match.verified ? null : (match.rejectionReason || null),
-                            ai_raw_result: JSON.stringify(match),
-                            processed_at: new Date(),
-                        } : {}),
-                        updated_at: new Date()
-                    });
+            // Extract before publishing the dossier so approval cannot race an async write.
+            const embedding = await this._extractSelfie(selfiePath).catch(err => {
+                logger.error('Face embedding unavailable', { error: err.message });
+                return null;
+            });
+            if (!embedding) {
+                await discard(req.file);
+                return ResponseUtil.error(res, 'Impossible de lire le visage. Reprenez la photo.', 422);
             }
-
-            // Respond now — embedding extraction runs in the background
+            const queued = await this.db.transaction(async trx => {
+                await trx('users').where({ id: userId }).forUpdate().first();
+                const current = await trx('identity_verifications').where({ user_id: userId })
+                    .orderBy('created_at', 'desc').first();
+                if (current?.id !== (existing || prior)?.id || !['pending', 'verified'].includes(current.status)
+                    || (existing && (current.selfie_url || current.id_card_front_url !== existing.id_card_front_url))) return false;
+                const data = {
+                    id_card_front_url: existing?.id_card_front_url || prior?.id_card_front_url,
+                    id_card_back_url: existing?.id_card_back_url || prior?.id_card_back_url,
+                    selfie_url: selfiePath, status: 'pending_review',
+                    face_match_score: match?.faceMatchScore ?? null,
+                    liveness_score: match?.livenessScore ?? null,
+                    antispoof_score: match?.livenessScore ?? null,
+                    ai_score: match?.faceMatchScore ?? null,
+                    rejection_reason: match?.rejectionReason || null,
+                    ai_raw_result: match ? JSON.stringify(match) : null,
+                    processed_at: new Date(), updated_at: new Date(),
+                };
+                const records = trx('identity_verifications');
+                const [review] = existing
+                    ? await records.where({ id: existing.id }).update(data).returning('id')
+                    : await records.insert({ ...data, user_id: userId }).returning('id');
+                await stageFace(trx, userId, review.id, embedding);
+                await trx('users').where({ id: userId }).update({
+                    portrait_photo_url: selfiePath, verification_status: 'pending', identity_status: 'pending',
+                });
+                return true;
+            });
+            if (!queued) {
+                await discard(req.file);
+                return ResponseUtil.conflict(res, 'Le dossier a changé. Actualisez votre profil.');
+            }
             ResponseUtil.success(res, {
                 success: true,
                 faceMatchScore: match?.faceMatchScore ?? null,
             }, 'Face uploaded successfully. Pending verification.');
 
-            // Fire-and-forget: store the face embedding for future re-checks
-            this._storeFaceEmbedding(userId, selfiePath)
-                .catch(err => logger.error('Face embedding extraction failed (non-blocking)', { error: err.message }));
         } catch (error) {
             logger.error('Upload Face error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to upload face');
         }
     };
 
-    // FACE EMBEDDING (async) — for future duplicate/fraud checks
-    _storeFaceEmbedding = async (userId, selfiePath) => {
+    _extractSelfie = async (selfiePath) => {
         const form = new FormData();
         form.append('image', await fitForAi(await readDocument(selfiePath)), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
 
@@ -471,19 +437,7 @@ class VerificationController {
             timeout: 15000,
         });
 
-        if (aiRes.data && aiRes.data.embedding) {
-            const embeddingFloat32 = new Float32Array(aiRes.data.embedding);
-            const embeddingBuffer = Buffer.from(embeddingFloat32.buffer);
-
-            // Scoped to selfie — the id_card embedding must survive
-            await this.db('face_embeddings').where({ user_id: userId, source: 'selfie' }).del();
-            await this.db('face_embeddings').insert({
-                user_id: userId,
-                embedding: embeddingBuffer,
-                source: 'selfie',
-                quality_score: aiRes.data.score || null,
-            });
-        }
+        return aiRes.data?.embedding;
     };
 
     // SUBMIT VIDEO — Full pipeline: CIN + liveness video
@@ -506,69 +460,60 @@ class VerificationController {
                 return ResponseUtil.error(res, 'CIN verso (back side) required', 400);
             }
 
-            // Block if a processing verification already exists
-            const existing = await this.db('identity_verifications')
-                .where({ user_id: userId })
-                .whereIn('status', ['pending', 'processing'])
-                .first();
-
-            if (existing && existing.status === 'processing') {
-                await Promise.all(Object.values(req.files).flat().map(discard));
-                return ResponseUtil.error(res, 'Vérification déjà en cours', 400);
-            }
-
             await sealUploads([req.files.cin_recto[0], req.files.cin_verso[0], req.files.liveness_video[0]]);
             const cinRectoPath = documentRef(req.files.cin_recto[0]);
             const cinVersoPath = documentRef(req.files.cin_verso[0]);
             const videoPath = documentRef(req.files.liveness_video[0]);
 
-            // Create or update verification record
-            let verificationId;
-            if (existing) {
-                // Resume existing pending
-                await this.db('identity_verifications')
-                    .where({ id: existing.id })
-                    .update({
-                        id_card_front_url: cinRectoPath,
-                        id_card_back_url: cinVersoPath,
-                        video_url: videoPath,
-                        role,
-                        status: 'processing',
-                        updated_at: new Date(),
-                    });
-                verificationId = existing.id;
-            } else {
-                const [newVerif] = await this.db('identity_verifications')
-                    .insert({
-                        user_id: userId,
-                        status: 'processing',
-                        role,
-                        id_card_front_url: cinRectoPath,
-                        id_card_back_url: cinVersoPath,
-                        video_url: videoPath,
-                        attempt_count: 1,
-                        created_at: new Date(),
-                        updated_at: new Date(),
-                    })
-                    .returning('*');
-                verificationId = newVerif.id;
+            // Serialize admission per user. Rejections, errors and resets all count.
+            const submission = await this.db.transaction(async trx => {
+                const owner = await trx('users').where({ id: userId }).forUpdate().first();
+                const history = () => trx('identity_verifications').where({ user_id: userId });
+                if (await history().whereIn('status', ['processing', 'pending_review']).first('id')) return null;
+                const recent = await history().whereRaw(
+                    "COALESCE(video_submitted_at, created_at) >= now() - interval '24 hours'"
+                ).where(q => q.whereNotNull('video_submitted_at').orWhereNotNull('video_url')
+                    .orWhereIn('status', ['rejected', 'reset'])).count('* as total').first();
+                const previouslyVerified = Boolean(owner?.first_verified_at) || owner?.identity_status === 'verified';
+                const manual = previouslyVerified || Number(recent.total) >= 5;
+                // An unused /start draft is not a failed verification attempt.
+                await history().where({ status: 'pending' }).update({ status: 'superseded' });
+                const [row] = await trx('identity_verifications').insert({
+                    user_id: userId, role, status: 'processing',
+                    id_card_front_url: cinRectoPath, id_card_back_url: cinVersoPath,
+                    video_url: videoPath, video_submitted_at: trx.fn.now(),
+                }).returning('id');
+                await trx('users').where({ id: userId }).update({
+                    identity_status: 'pending', verification_status: null,
+                    identity_card_front_url: cinRectoPath, identity_card_back_url: cinVersoPath,
+                    portrait_photo_url: null,
+                    ...(owner?.identity_status === 'verified'
+                        ? { first_verified_at: trx.raw('COALESCE(first_verified_at, ?)', [owner.identity_verified_at || new Date()]) }
+                        : {}),
+                });
+                return { verificationId: row.id, manual };
+            });
+            if (!submission) {
+                await Promise.all(Object.values(req.files).flat().map(discard));
+                return ResponseUtil.error(res, 'Vérification déjà en cours', 400);
             }
-
+            const { verificationId, manual } = submission;
             // Respond immediately; AI runs async
             ResponseUtil.success(res, { verificationId }, 'Vérification en cours');
 
             // Fire-and-forget AI pipeline
-            this._runAIPipeline(verificationId, userId, role, cinRectoPath, cinVersoPath, videoPath)
+            this._runAIPipeline(verificationId, userId, role, cinRectoPath, cinVersoPath, videoPath, manual)
                 .catch(err => {
                     logger.error(`[Verification] AI pipeline error for ${verificationId}`, { error: err.message });
-                    this.db('identity_verifications')
-                        .where({ id: verificationId })
-                        .update({ status: 'error', updated_at: new Date() })
-                        .catch(() => {});
-                    this.db('users')
-                        .where({ id: userId })
-                        .update({ identity_status: 'error' })
-                        .catch(() => {});
+                    this.db.transaction(async trx => {
+                        await trx('users').where({ id: userId }).forUpdate().first();
+                        const changed = await trx('identity_verifications')
+                            .where({ id: verificationId, status: 'processing' })
+                            .update({ status: manual ? 'pending_review' : 'error', updated_at: new Date() });
+                        if (changed) await trx('users').where({ id: userId }).update(manual
+                            ? { identity_status: 'pending', verification_status: 'pending' }
+                            : { identity_status: 'unverified', verification_status: null });
+                    }).catch(e => logger.error('Verification state update failed', { error: e.message }));
                 });
 
         } catch (error) {
@@ -578,26 +523,26 @@ class VerificationController {
     };
 
     // AI PIPELINE (async, runs after response sent)
-    _runAIPipeline = async (verificationId, userId, role, cinRectoPath, cinVersoPath, videoPath) => {
+    _runAIPipeline = async (verificationId, userId, role, cinRectoPath, cinVersoPath, videoPath, manual) => {
         try {
             const form = new FormData();
             const isMov = videoPath.endsWith('.mov');
-            form.append('cin_recto', await fitForAi(await readDocument(cinRectoPath)), { filename: 'cin_recto.jpg', contentType: 'image/jpeg' });
+            if (!manual) form.append('cin_recto', await fitForAi(await readDocument(cinRectoPath)), { filename: 'cin_recto.jpg', contentType: 'image/jpeg' });
             form.append('liveness_video', await readDocument(videoPath), {
                 filename: isMov ? 'liveness.mov' : 'liveness.mp4',
                 contentType: isMov ? 'video/quicktime' : 'video/mp4',
             });
-            if (cinVersoPath) {
+            if (!manual && cinVersoPath) {
                 form.append('cin_verso', await fitForAi(await readDocument(cinVersoPath)), { filename: 'cin_verso.jpg', contentType: 'image/jpeg' });
             }
-            form.append('role', role);
+            if (!manual) form.append('role', role);
 
-            const response = await postToAi('/verify-full', form, {
+            const response = await postToAi(manual ? '/extract-video-face' : '/verify-full', form, {
                 timeout: 90000, // 90s — video processing
                 maxContentLength: Infinity,
                 maxBodyLength: Infinity,
             });
-            const ai = response.data;
+            const { embedding, ...ai } = response.data;
 
             const thresholds = SCORE_THRESHOLDS[role] || SCORE_THRESHOLDS.passenger;
 
@@ -605,7 +550,9 @@ class VerificationController {
             let newStatus;
             let rejectionReason = ai.rejection_reason || null;
 
-            if (ai.hard_fail) {
+            if (manual) {
+                newStatus = 'pending_review';
+            } else if (ai.hard_fail) {
                 newStatus = 'rejected';
             } else if (ai.global_score >= thresholds.approve) {
                 newStatus = 'verified';
@@ -616,12 +563,25 @@ class VerificationController {
                 rejectionReason = rejectionReason || 'Score de confiance insuffisant';
             }
 
-            const userIdentityStatus =
+            let userIdentityStatus =
                 newStatus === 'verified' ? 'verified' :
                 newStatus === 'pending_review' ? 'pending' :
                 'rejected';
 
-            await this.db.transaction(async trx => {
+            const applied = await this.db.transaction(async trx => {
+                const owner = await trx('users').where({ id: userId }).forUpdate().first();
+                if (newStatus === 'verified' && (
+                    owner?.first_verified_at
+                    || owner?.identity_status === 'verified'
+                    || (owner?.role === 'driver' && ai.global_score < SCORE_THRESHOLDS.driver.approve)
+                )) {
+                    newStatus = 'pending_review';
+                    userIdentityStatus = 'pending';
+                }
+                const current = await trx('identity_verifications').where({ id: verificationId }).forUpdate().first();
+                if (current?.status !== 'processing') return false;
+                await stageFace(trx, userId, verificationId, embedding);
+                if (newStatus !== 'pending_review') await decideFace(trx, userId, verificationId, newStatus === 'verified');
                 await trx('identity_verifications')
                     .where({ id: verificationId })
                     .update({
@@ -636,14 +596,21 @@ class VerificationController {
                         updated_at: new Date(),
                     });
 
+                const now = new Date();
                 await trx('users')
                     .where({ id: userId })
                     .update({
                         identity_status: userIdentityStatus,
+                        verification_status: newStatus === 'verified' ? 'approved' : userIdentityStatus,
                         identity_rejection_reason: rejectionReason,
-                        ...(newStatus === 'verified' ? { identity_verified_at: new Date() } : {}),
+                        ...(newStatus === 'verified' ? {
+                            identity_verified_at: now,
+                            first_verified_at: trx.raw('COALESCE(first_verified_at, ?)', [now]),
+                        } : {}),
                     });
+                return true;
             });
+            if (!applied) return;
 
             // Tell the user about the decision (push + in-app)
             try {
@@ -761,7 +728,8 @@ class VerificationController {
                     .whereIn('status', ['pending', 'pending_review', 'processing'])
                     .orderBy('created_at', 'desc')
                     .first();
-                if (!verif || !verif.id_card_front_url) nextStep = 'id_card';
+                if (verif && ['pending_review', 'processing'].includes(verif.status)) nextStep = null;
+                else if (!verif || !verif.id_card_front_url) nextStep = 'id_card';
                 else if (!verif.selfie_url) nextStep = 'face';
             }
 
@@ -961,14 +929,15 @@ class VerificationController {
             }
 
             await this.db.transaction(async trx => {
-                // Reset user status
-                await trx('users').where({ id: userId }).update({
+                // A concurrent submission may have already moved back to pending.
+                const reset = await trx('users').where({ id: userId, identity_status: 'rejected' }).update({
                     identity_status: 'unverified',
                     identity_rejection_reason: null,
                     verification_status: null,
                     updated_at: new Date(),
                 });
 
+                if (!reset) return;
                 // Mark latest rejected verification as reset
                 const latestRejected = await trx('identity_verifications')
                     .where({ user_id: userId, status: 'rejected' })
@@ -981,8 +950,7 @@ class VerificationController {
                         .update({ status: 'reset', updated_at: new Date() });
                 }
 
-                // Clean up old face embeddings
-                await trx('face_embeddings').where({ user_id: userId }).del();
+                await trx('face_embeddings').where({ user_id: userId }).whereNot('source', 'selfie').del();
             });
 
             ResponseUtil.success(res, { success: true }, 'Vérification réinitialisée');
@@ -999,16 +967,23 @@ class VerificationController {
             const found = await this.db.transaction(async trx => {
                 const ve = await trx('identity_verifications').where({ id }).first();
                 if (!ve) return null;
-
+                await trx('users').where({ id: ve.user_id }).forUpdate().first();
+                const current = await trx('identity_verifications').where({ user_id: ve.user_id })
+                    .orderBy('created_at', 'desc').first();
+                if (current.id !== id || !['pending_review', 'pending'].includes(current.status)
+                    || (!current.selfie_url && !current.video_url && current.status !== 'pending_review')) return null;
+                await decideFace(trx, ve.user_id, id, true);
                 await trx('identity_verifications').where({ id }).update({
                     status: 'verified',
                     reviewed_at: new Date(),
                     reviewed_by: req.user.userId
                 });
 
+                const now = new Date();
                 await trx('users').where({ id: ve.user_id }).update({
-                    identity_status: 'verified',
-                    identity_verified_at: new Date()
+                    identity_status: 'verified', verification_status: 'approved', is_verified: true,
+                    identity_verified_at: now,
+                    first_verified_at: trx.raw('COALESCE(first_verified_at, ?)', [now]),
                 });
                 return ve;
             });
@@ -1027,7 +1002,12 @@ class VerificationController {
             const found = await this.db.transaction(async trx => {
                 const ve = await trx('identity_verifications').where({ id }).first();
                 if (!ve) return null;
-
+                await trx('users').where({ id: ve.user_id }).forUpdate().first();
+                const current = await trx('identity_verifications').where({ user_id: ve.user_id })
+                    .orderBy('created_at', 'desc').first();
+                if (current.id !== id || !['pending_review', 'pending'].includes(current.status)
+                    || (!current.selfie_url && !current.video_url && current.status !== 'pending_review')) return null;
+                await decideFace(trx, ve.user_id, id, false);
                 await trx('identity_verifications').where({ id }).update({
                     status: 'rejected',
                     rejection_reason: reason,
@@ -1036,7 +1016,7 @@ class VerificationController {
                 });
 
                 await trx('users').where({ id: ve.user_id }).update({
-                    identity_status: 'rejected',
+                    identity_status: 'rejected', verification_status: 'rejected',
                     identity_rejection_reason: reason
                 });
                 return ve;
@@ -1060,7 +1040,8 @@ class VerificationController {
                     'u.first_name',
                     'u.last_name',
                     'u.email',
-                    'u.phone'
+                    'u.phone',
+                    this.db.raw('u.first_verified_at IS NOT NULL AS previously_verified')
                 );
             ResponseUtil.success(res, queue, 'Manual review queue');
         } catch (error) {

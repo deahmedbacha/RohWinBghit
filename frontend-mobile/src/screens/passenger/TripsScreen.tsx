@@ -180,7 +180,7 @@ const TripsScreen = () => {
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({ queryKey: ['my-bookings'] });
-      // wallet-paid bookings are refunded automatically
+      // Prepaid cancellations are refunded to the wallet
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
       queryClient.invalidateQueries({ queryKey: ['wallet-history'] });
     },
@@ -191,10 +191,11 @@ const TripsScreen = () => {
 
   const confirmCancelBooking = (item: any) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const wasWalletPaid = item.paymentMethod === 'wallet' || item.payment_method === 'wallet';
+    const wasPrepaid = ['wallet', 'cib', 'edahabia'].includes(item.paymentMethod ?? item.payment_method)
+      && (item.paymentStatus ?? item.payment_status) === 'paid';
     Alert.alert(
       'Annuler la réservation ?',
-      wasWalletPaid
+      wasPrepaid
         ? 'Le montant payé sera automatiquement remboursé sur votre portefeuille.'
         : 'Cette action est définitive. Le conducteur sera notifié.',
       [

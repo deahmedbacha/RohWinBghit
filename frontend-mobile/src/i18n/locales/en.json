@@ -44,6 +44,7 @@
   },
   "profile": {
     "title": "Profile",
+    "pendingIdentity": "Identity review pending",
     "verifiedAccount": "Verified account",
     "memberNew": "New",
     "memberPrivilege": "Privilege Member",
@@ -85,7 +86,7 @@
       "paymentMethods": "Payment methods",
       "paymentMethodsDesc": "CIB, Edahabia, Wallet",
       "referral": "Referral program",
-      "referralDesc": "Invite friends and earn 200 DZD",
+      "referralDesc": "Earn 200 DZD when each invited friend completes their first trip",
       "help": "Help Center",
       "helpDesc": "FAQ and common questions",
       "contactSupport": "Contact support",
@@ -181,7 +182,7 @@
     "earned": "Total earned",
     "invitedFriends": "Invited friends",
     "noInvites": "No invitations yet",
-    "reward": "Earn 200 DZD for every friend who signs up"
+    "reward": "Earn 200 DZD when each invited friend completes their first trip"
   },
   "help": {
     "title": "Help Center",

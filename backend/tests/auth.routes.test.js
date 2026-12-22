@@ -351,7 +351,7 @@ describe('Auth Routes (auth.controller)', () => {
                     .send({ phone: '+213661123456', role: 'passenger' });
                 expect(res.status).toBe(200);
                 
-                const otpRow = await db('otp_verifications').where({ phone: '+213661123456' }).first();
+                const otpRow = await db('otp_verifications').where({ phone: '661123456' }).first();
                 expect(otpRow).toBeDefined();
             });
         });
@@ -361,7 +361,7 @@ describe('Auth Routes (auth.controller)', () => {
                 await request(app).post('/api/auth/send-otp').send({ phone: '+213600000001' });
                 await request(app).post('/api/auth/send-otp').send({ phone: '+213600000001' });
                 
-                const recs = await db('otp_verifications').where({ phone: '+213600000001' });
+                const recs = await db('otp_verifications').where({ phone: '600000001' });
                 expect(recs.length).toBe(1);
             });
         });
@@ -382,7 +382,7 @@ describe('Auth Routes (auth.controller)', () => {
         let phone;
 
         beforeEach(async () => {
-            phone = '+21366' + Math.floor(100000 + Math.random() * 899999).toString();
+            phone = '66' + Math.floor(1000000 + Math.random() * 8999999).toString();
             await request(app).post('/api/auth/send-otp').send({ phone, role: 'passenger' });
             
             const otpHash = crypto.createHash('sha256').update('123456').digest('hex');
@@ -454,8 +454,8 @@ describe('Auth Routes (auth.controller)', () => {
     // Test that complete the cycle
     describe('POST /auth/complete-registration', () => {
         let registrationToken;
-        const phone1 = '+213661000044';
-        const phone2 = '+213661000045';
+        const phone1 = '661000044';
+        const phone2 = '661000045';
         
         describe('cas nominal', () => {
             it('POST /auth/complete-registration -> succès (utilisateur crée + tokens)', async () => {
@@ -512,7 +512,7 @@ describe('Auth Routes (auth.controller)', () => {
         });
 
         it('201 — converts DD/MM/YYYY dateOfBirth to YYYY-MM-DD during registration', async () => {
-            const phone3 = '+213661000046';
+            const phone3 = '661000046';
             await seedOtp(phone3);
             const vRes = await request(app).post('/api/auth/verify-otp').send({ phone: phone3, code: '482913' });
             const token = vRes.body.data.registrationToken;

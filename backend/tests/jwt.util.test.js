@@ -37,7 +37,7 @@ describe('JWT Utility', () => {
     });
 
     test('generateRegistrationToken should have correct flag', () => {
-        const token = JWTUtil.generateRegistrationToken({ phone: '123' });
+        const token = JWTUtil.generateRegistrationToken({ phone: '555123456' });
         const decoded = JWTUtil.decode(token);
         expect(decoded.registration).toBe(true);
     });

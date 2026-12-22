@@ -5,11 +5,12 @@ export interface User {
   firstName: string
   lastName: string
   fullName: string
-  phone: string
+  phone: string | null
   avatarUrl?: string
   role: 'passenger' | 'driver' | 'admin'
   isVerified: boolean
   identityStatus: 'unverified' | 'pending' | 'verified' | 'rejected'
+  identityLocked?: boolean
   identityRejectionReason?: string | null
   verificationStatus?: string
   vehicleId?: string
@@ -88,7 +89,7 @@ export interface DriverInfo {
   lastName: string
   fullName: string
   avatarUrl?: string
-  phone?: string
+  phone?: string | null
   rating?: number
   totalTrips?: number
 }
@@ -277,7 +278,6 @@ export interface RegisterFormData {
   firstName: string
   lastName: string
   email: string
-  phone: string
   password: string
   confirmPassword: string
   role: 'passenger' | 'driver'
@@ -323,7 +323,6 @@ export interface RegisterRequest {
   firstName: string
   lastName: string
   email: string
-  phone?: string
   password: string
   role?: 'passenger' | 'driver'
 }
@@ -449,6 +448,6 @@ export interface CreateReviewRequest {
 export interface UpdateProfileRequest {
   firstName?: string
   lastName?: string
-  phone?: string
+  bio?: string
   avatarUrl?: string
 }

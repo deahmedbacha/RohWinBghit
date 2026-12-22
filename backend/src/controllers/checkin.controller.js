@@ -40,17 +40,13 @@ function cosineSim(a, b) {
 class CheckinController {
     constructor({ db }) {
         this.db = db;
-        this._selfieEmbCache = new Map();
         // consecutive matched frames per (booking, side) — a single grazing
         // frame must not be enough to persist a verification
         this._matchStreak = new Map();
     }
 
-    // Verified KYC selfie embedding (memory cache, then DB)
+    // Verified KYC selfie embedding
     _getSelfieEmbedding = async (userId) => {
-        const cached = this._selfieEmbCache.get(userId);
-        if (cached) return cached;
-
         const row = await this.db('face_embeddings')
             .where({ user_id: userId, source: 'selfie' })
             .orderBy('created_at', 'desc')
@@ -59,7 +55,6 @@ class CheckinController {
 
         const buf = row.embedding;
         const f32 = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
-        this._selfieEmbCache.set(userId, f32);
         return f32;
     };
 
@@ -169,6 +164,9 @@ class CheckinController {
             const passenger = await this.db('users').where({ id: booking.passenger_id }).first();
             const driver = await this.db('users').where({ id: trip.driver_id }).first();
 
+            if (passenger?.identity_status !== 'verified' || driver?.identity_status !== 'verified') {
+                return ResponseUtil.forbidden(res, 'Les deux identités doivent être vérifiées.');
+            }
             if (booking.checked_in_at) {
                 return ResponseUtil.success(res, {
                     alreadyCheckedIn: true,
@@ -233,6 +231,13 @@ class CheckinController {
             const isPassenger = booking.passenger_id === uid;
             if (!isDriver && !isPassenger) {
                 return ResponseUtil.error(res, 'Vous ne participez pas à cette réservation.', 403);
+            }
+
+            const participants = [booking.passenger_id, trip.driver_id];
+            const verified = connection => connection('users').whereIn('id', participants)
+                .where({ identity_status: 'verified' }).orderBy('id').select('id');
+            if ((await verified(this.db)).length !== 2) {
+                return ResponseUtil.forbidden(res, 'Les deux identités doivent être vérifiées.');
             }
 
             // Already fully checked in — nothing left to verify
@@ -321,8 +326,9 @@ class CheckinController {
             // Persist this side; complete the check-in if both sides are done.
             // forUpdate guards the driver/passenger writing at the same moment.
             let bothVerified = false;
-            await this.db.transaction(async (trx) => {
+            const allowed = await this.db.transaction(async (trx) => {
                 const fresh = await trx('bookings').where({ id: booking.id }).forUpdate().first();
+                if ((await verified(trx).forShare()).length !== 2) return false;
                 const patch = { updated_at: new Date() };
                 if (!fresh[sideColumn]) patch[sideColumn] = new Date();
                 bothVerified = !!(patch[sideColumn] || fresh[sideColumn]) && !!fresh[otherColumn];
@@ -332,7 +338,9 @@ class CheckinController {
                     patch.checkin_token_expires_at = null;
                 }
                 await trx('bookings').where({ id: booking.id }).update(patch);
+                return true;
             });
+            if (!allowed) return ResponseUtil.forbidden(res, 'Les deux identités doivent être vérifiées.');
 
             const peerId = isDriver ? booking.passenger_id : trip.driver_id;
             if (bothVerified) {

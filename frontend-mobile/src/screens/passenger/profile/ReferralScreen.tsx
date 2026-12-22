@@ -27,6 +27,7 @@ interface ReferralEntry {
     firstName: string;
     lastName: string;
     joinedAt: string;
+    rewarded: boolean;
 }
 
 interface ReferralInfo {
@@ -239,7 +240,7 @@ const ReferralScreen: React.FC = () => {
                                         color={colors.success}
                                         style={{ fontWeight: '800' }}
                                     >
-                                        +200 DZD
+                                        {r.rewarded ? '+200 DZD' : '—'}
                                     </Typography>
                                 </View>
                             </View>

@@ -7,7 +7,6 @@ const registerSchema = z.object({
     firstName: z.string().min(2, 'First name must be at least 2 characters').max(50),
     lastName: z.string().min(2, 'Last name must be at least 2 characters').max(50),
     email: z.string().email('Invalid email address'),
-    phone: z.string().optional(),
     password: z.string().min(8, 'Password must be at least 8 characters').max(128),
     role: z.enum(['passenger', 'driver']).optional().default('passenger'),
 });
@@ -32,7 +31,7 @@ const resetPasswordSchema = z.object({
     newPassword: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
-const phoneSchema = z.string().trim().min(8, 'Phone number must be at least 8 characters').max(20);
+const phoneSchema = require('./phone.validator');
 
 const sendOtpSchema = z.object({
     phone: phoneSchema,

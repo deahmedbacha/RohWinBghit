@@ -55,7 +55,27 @@ class UsersController {
             if (req.body.hasLicenseTwoYears !== undefined) mapped.has_license_two_years = req.body.hasLicenseTwoYears;
 
             const safeData = pickAllowedFields(mapped, PROFILE_UPDATE_FIELDS);
-            const user = await this.userModel.update(req.user.userId, safeData);
+            const user = await this.db.transaction(async trx => {
+                const current = await trx('users').where({ id: req.user.userId }).forUpdate()
+                    .first('identity_status', 'first_verified_at', 'first_name', 'last_name', 'date_of_birth',
+                        trx.raw('date_of_birth::text AS birth_date'));
+                if (['verified', 'pending'].includes(current.identity_status) || current.first_verified_at) {
+                    // A client may echo the serialized PostgreSQL date from /me.
+                    const originalDate = current.date_of_birth instanceof Date
+                        ? current.date_of_birth.toISOString() : current.date_of_birth;
+                    if (safeData.date_of_birth !== undefined && req.body.dateOfBirth !== originalDate
+                        && safeData.date_of_birth !== current.birth_date) return null;
+                    delete safeData.date_of_birth;
+                    for (const key of ['first_name', 'last_name']) {
+                        if (safeData[key] !== undefined && safeData[key] !== current[key]) return null;
+                        delete safeData[key];
+                    }
+                }
+                return this.userModel.update(req.user.userId, safeData, trx);
+            });
+            if (!user) {
+                return ResponseUtil.forbidden(res, 'Le nom, le prénom et la date de naissance ne peuvent pas être modifiés pendant ou après la vérification de votre identité.');
+            }
             ResponseUtil.success(res, { user }, 'Profile updated successfully');
         } catch (error) {
             logger.error('Update profile error', { error: error.message, stack: error.stack });
@@ -70,9 +90,27 @@ class UsersController {
     becomeDriver = async (req, res) => {
         try {
             const userId = req.user.userId;
-            const updated = await this.db('users')
-                .where({ id: userId, role: 'passenger' })
-                .update({ role: 'driver', updated_at: new Date() });
+            const updated = await this.db.transaction(async trx => {
+                const current = await trx('users').where({ id: userId, role: 'passenger' }).forUpdate().first();
+                if (!current) return false;
+                const changes = { role: 'driver', updated_at: new Date() };
+                if (current.identity_status === 'verified') {
+                    changes.first_verified_at = trx.raw('COALESCE(first_verified_at, ?)', [current.identity_verified_at || new Date()]);
+                    const dossier = await trx('identity_verifications').where({ user_id: userId, status: 'verified' })
+                        .orderBy('created_at', 'desc').forUpdate().first();
+                    const threshold = require('../utils/identity-thresholds').driver.approve;
+                    if (!dossier?.reviewed_by && !(Number(dossier?.ai_score) >= threshold)) {
+                        Object.assign(changes, {
+                            identity_status: 'pending', verification_status: 'pending',
+                            identity_verified_at: null, is_verified: false,
+                        });
+                        const review = { status: 'pending_review', role: 'driver', updated_at: new Date() };
+                        if (dossier) await trx('identity_verifications').where({ id: dossier.id }).update(review);
+                        else await trx('identity_verifications').insert({ ...review, user_id: userId });
+                    }
+                }
+                return trx('users').where({ id: userId }).update(changes);
+            });
 
             const user = await this.userModel.findById(userId);
             if (!user) return ResponseUtil.notFound(res, 'User not found');
@@ -580,6 +618,9 @@ class UsersController {
                     .limit(50)
             ]);
 
+            const rewarded = new Set(await this.db('wallet_transactions')
+                .where({ wallet_id: wallet.id, type: 'referral_bonus' })
+                .whereIn('reference_id', referrals.map(r => r.id)).pluck('reference_id'));
             const rewardsAgg = await this.db('wallet_transactions')
                 .where({ wallet_id: wallet.id, type: 'referral_bonus' })
                 .select(
@@ -601,6 +642,7 @@ class UsersController {
                     firstName: r.first_name,
                     lastName: r.last_name,
                     joinedAt: r.created_at,
+                    rewarded: rewarded.has(r.id),
                 })),
             }, 'Referral info retrieved');
         } catch (error) {

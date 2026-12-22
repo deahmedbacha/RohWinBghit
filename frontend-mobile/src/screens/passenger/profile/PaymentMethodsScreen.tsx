@@ -1,5 +1,5 @@
 /**
- * Mon portefeuille — wallet-only payments.
+ * Mon portefeuille — paiements et remboursements.
  * Recharge via prepaid code (live) or Dahabiya/CIB (visible but disabled,
  * "Bientôt disponible"). Full recharge/spend history below.
  */

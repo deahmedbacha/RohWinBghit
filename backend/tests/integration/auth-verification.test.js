@@ -5,6 +5,7 @@ const { jpeg, mp4 } = require('../helpers/files');
 const { createTestApp } = require('../createTestApp');
 const { createTestUser, cleanDb } = require('../dbHelpers');
 const crypto = require('crypto');
+jest.mock('axios', () => ({ ...jest.requireActual('axios'), post: jest.fn().mockResolvedValue({ data: { global_score: 0.9, embedding: [1, 0] } }) }));
 
 let app, db;
 let adminToken, passengerId, passengerToken;
@@ -31,7 +32,7 @@ describe('Auth & Verification Flow', () => {
             firstName: 'John',
             lastName: 'Doe',
             email: `john.doe.${Date.now()}@test.com`,
-            phone: `+2136${Math.floor(10000000 + Math.random() * 89999999)}`,
+            phone: `6${Math.floor(10000000 + Math.random() * 89999999)}`,
             password: 'Password123!',
             role: 'passenger'
         };
@@ -59,6 +60,13 @@ describe('Auth & Verification Flow', () => {
         
         // Also keep phone for later steps if needed
         this.passengerPhone = payload.phone;
+        await request(app).post('/api/users/phone/confirm-change')
+            .set('Authorization', 'Bearer ' + res.body.data.accessToken)
+            .send({ newPhone: payload.phone, otp: otpCode }).expect(200);
+        await db('otp_verifications').insert({
+            phone: payload.phone, otp_hash: otpHash, role: 'passenger',
+            expires_at: new Date(Date.now() + 600000),
+        });
     });
 
     it('2 & 3. Read OTP from DB, POST /api/auth/verify-otp → expect 200 + accessToken', async () => {

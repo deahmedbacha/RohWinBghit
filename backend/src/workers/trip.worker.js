@@ -2,7 +2,7 @@ const { Worker } = require('bullmq');
 const { connection } = require('../config/queue');
 const { db } = require('../config/database'); // pool shared with the HTTP server
 const logger = require('../config/logger');
-const { refundWalletBooking } = require('../utils/wallet-refund.util');
+const { refundPrepaidBooking } = require('../utils/wallet-refund.util');
 const { emit } = require('../services/matching.service');
 const NotificationService = require('../services/notification.service');
 
@@ -49,8 +49,9 @@ async function closeOverdueTrip(tripId) {
             await trx('trips').where({ id: tripId }).update({ status: 'completed', completed_at: now, updated_at: now });
             // Same booking closure as POST /trips/:id/complete: riders who
             // boarded get 'completed' (unlocks mutual rating), no-shows close.
-            await trx('bookings').where({ trip_id: tripId, status: 'confirmed' }).whereNotNull('checked_in_at')
-                .update({ status: 'completed', updated_at: now });
+            const boarded = await trx('bookings').where({ trip_id: tripId, status: 'confirmed' }).whereNotNull('checked_in_at')
+                .update({ status: 'completed', updated_at: now }).returning('passenger_id');
+            await require('../utils/referral.util').rewardTripReferrals(trx, trip.driver_id, boarded);
             await trx('bookings').where({ trip_id: tripId, status: 'confirmed' }).whereNull('checked_in_at')
                 .update({ status: 'cancelled', cancel_reason: 'Passager absent au départ (no-show)', updated_at: now });
             return [];
@@ -63,7 +64,7 @@ async function closeOverdueTrip(tripId) {
         await trx('bookings').where({ trip_id: tripId }).whereIn('status', ['pending', 'confirmed'])
             .update({ status: 'cancelled', cancel_reason: NEVER_STARTED, updated_at: now });
         for (const booking of bookings) {
-            await refundWalletBooking(trx, booking, 'Remboursement — trajet jamais démarré par le conducteur');
+            await refundPrepaidBooking(trx, booking, 'Remboursement — trajet jamais démarré par le conducteur');
         }
         return bookings;
     });

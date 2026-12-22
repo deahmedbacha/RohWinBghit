@@ -48,7 +48,7 @@ describe('PUT /api/users/profile', () => {
     });
 
     it('200 — updates firstName and lastName successfully', async () => {
-        const { accessToken } = await createTestUser(db);
+        const { accessToken } = await createTestUser(db, { identity_status: 'unverified' });
 
         const res = await request(app)
             .put('/api/users/profile')
@@ -74,7 +74,7 @@ describe('PUT /api/users/profile', () => {
     });
 
     it('200 — converts DD/MM/YYYY dateOfBirth to YYYY-MM-DD in DB', async () => {
-        const { user, accessToken } = await createTestUser(db);
+        const { user, accessToken } = await createTestUser(db, { identity_status: 'unverified' });
 
         await request(app)
             .put('/api/users/profile')
@@ -86,7 +86,7 @@ describe('PUT /api/users/profile', () => {
     });
 
     it('200 — accepts YYYY-MM-DD dateOfBirth directly', async () => {
-        const { user, accessToken } = await createTestUser(db);
+        const { user, accessToken } = await createTestUser(db, { identity_status: 'unverified' });
         await request(app)
             .put('/api/users/profile')
             .set('Authorization', `Bearer ${accessToken}`)
@@ -120,7 +120,7 @@ describe('PUT /api/users/profile', () => {
     });
 
     it.each(['admin', 'driver'])('200 — role=%s in the body is ignored', async (role) => {
-        const { user, accessToken } = await createTestUser(db, { role: 'passenger' });
+        const { user, accessToken } = await createTestUser(db, { role: 'passenger', identity_status: 'unverified' });
 
         const res = await request(app)
             .put('/api/users/profile')
@@ -133,7 +133,7 @@ describe('PUT /api/users/profile', () => {
     });
 
     it('200 — handles non-3-part slash date (passes through)', async () => {
-        const { user, accessToken } = await createTestUser(db);
+        const { user, accessToken } = await createTestUser(db, { identity_status: 'unverified' });
         await request(app)
             .put('/api/users/profile')
             .set('Authorization', `Bearer ${accessToken}`)

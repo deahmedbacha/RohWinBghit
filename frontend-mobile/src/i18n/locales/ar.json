@@ -44,6 +44,7 @@
   },
   "profile": {
     "title": "الحساب",
+    "pendingIdentity": "الهوية قيد المراجعة",
     "verifiedAccount": "حساب موثق",
     "memberNew": "عضو جديد",
     "memberPrivilege": "عضو مميز",
@@ -85,7 +86,7 @@
       "paymentMethods": "وسائل الدفع",
       "paymentMethodsDesc": "CIB، Edahabia، المحفظة",
       "referral": "الإحالة",
-      "referralDesc": "ادعُ أصدقاءك، واربح 200 دج",
+      "referralDesc": "اربح 200 دج عندما يُكمل صديقك رحلته الأولى",
       "help": "مركز المساعدة",
       "helpDesc": "الأسئلة الشائعة",
       "contactSupport": "الاتصال بالدعم",
@@ -181,7 +182,7 @@
     "earned": "إجمالي الأرباح",
     "invitedFriends": "الأصدقاء المدعوون",
     "noInvites": "لا توجد دعوات بعد",
-    "reward": "اربح 200 دج مقابل كل صديق جديد"
+    "reward": "اربح 200 دج عندما يُكمل صديقك رحلته الأولى"
   },
   "help": {
     "title": "مركز المساعدة",

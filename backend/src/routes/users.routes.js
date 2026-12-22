@@ -4,7 +4,7 @@
 const { Router } = require('express');
 const validate = require('../middlewares/validate.middleware');
 const { authenticate } = require('../middlewares/auth.middleware');
-const { otpLimiter } = require('../middlewares/rate-limit.middleware');
+const { otpLimiter, userActionLimiter } = require('../middlewares/rate-limit.middleware');
 const {
     updateProfileSchema,
     changePasswordSchema,
@@ -39,14 +39,14 @@ module.exports = (controller, { upload }) => {
     router.post('/notifications/read-all', authenticate, controller.markAllNotificationsRead);
     router.post('/notifications/:id/read', authenticate, controller.markNotificationRead);
     router.get('/me/documents/:document', authenticate, controller.getMyDocument);
-    router.post('/verification/submit', authenticate, controller.submitVerification);
-    router.post('/upload-docs', authenticate, upload.fields([
+    router.post('/verification/submit', authenticate, userActionLimiter('verification-submit'), controller.submitVerification);
+    router.post('/upload-docs', authenticate, userActionLimiter('upload-docs'), upload.fields([
         { name: 'identity_front', maxCount: 1 },
         { name: 'identity_back', maxCount: 1 },
         { name: 'license_front', maxCount: 1 },
         { name: 'license_back', maxCount: 1 },
     ]), controller.uploadDocs);
-    router.post('/upload-passenger-docs', authenticate, upload.fields([
+    router.post('/upload-passenger-docs', authenticate, userActionLimiter('upload-passenger-docs'), upload.fields([
         { name: 'identity_doc', maxCount: 1 },
         { name: 'medical_cert', maxCount: 1 },
         { name: 'portrait_photo', maxCount: 1 },

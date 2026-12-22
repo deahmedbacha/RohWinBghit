@@ -1,6 +1,7 @@
 /**
  * Trips Controller
  */
+const { isAccountActive } = require('../utils/session.util');
 const ResponseUtil = require('../utils/response.util');
 const { getPagination } = require('../utils/pagination.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
@@ -501,10 +502,10 @@ class TripsController {
                     })
                     .returning(['id', 'passenger_id']);
 
-                // Wallet-paid bookings get their money back
-                const { refundWalletBooking } = require('../utils/wallet-refund.util');
+                // Prepaid bookings get their money back
+                const { refundPrepaidBooking } = require('../utils/wallet-refund.util');
                 for (const b of toCancel) {
-                    await refundWalletBooking(trx, b, 'Remboursement — trajet annulé par le conducteur');
+                    await refundPrepaidBooking(trx, b, 'Remboursement — trajet annulé par le conducteur');
                 }
 
                 return { updatedTrip, affectedBookings };
@@ -577,6 +578,9 @@ class TripsController {
                 const trip = await trx('trips').where({ id: tripId }).forUpdate().first();
                 if (!trip) throw new Error('TRIP_NOT_FOUND');
                 if (trip.driver_id !== driverId) throw new Error('UNAUTHORIZED_ACTION');
+
+                const driver = await trx('users').where({ id: driverId }).forShare().first();
+                if (!isAccountActive(driver) || driver.identity_status !== 'verified') throw new Error('DRIVER_NOT_VERIFIED');
 
                 // A fully-booked trip is stored as 'completed' (full ≠ finished —
                 // bookings controller reuses the status to hide it from search).
@@ -663,6 +667,9 @@ class TripsController {
             if (error.message === 'UNAUTHORIZED_ACTION') {
                 return ResponseUtil.forbidden(res, 'Unauthorized to start this trip');
             }
+            if (error.message === 'DRIVER_NOT_VERIFIED') {
+                return ResponseUtil.forbidden(res, 'Votre identité doit être vérifiée pour démarrer le trajet.');
+            }
             if (error.message === 'NO_CHECKED_IN_PASSENGERS') {
                 return ResponseUtil.error(res, 'Aucun passager embarqué — scannez au moins un billet avant de démarrer.', 400, { code: 'NO_CHECKED_IN_PASSENGERS' });
             }
@@ -711,6 +718,7 @@ class TripsController {
                         updated_at: new Date(),
                     });
 
+                await require('../utils/referral.util').rewardTripReferrals(trx, driverId, completedBookings);
                 return { updatedTrip, completedBookings };
             });
 

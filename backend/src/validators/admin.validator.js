@@ -12,7 +12,7 @@ const updateUserSchema = z.object({
     firstName: unlessEmpty(z.string().trim().min(2).max(50)),
     lastName: unlessEmpty(z.string().trim().min(2).max(50)),
     email: unlessEmpty(z.string().trim().email().max(255)),
-    phone: z.string().trim().min(8).max(20).optional(),
+    phone: require('./phone.validator').optional(),
     gender: unlessEmpty(z.enum(['male', 'female'])), // users_gender_check
 });
 

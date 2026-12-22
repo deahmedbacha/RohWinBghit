@@ -90,8 +90,8 @@ describe('UserModel', () => {
     });
 
     test('should get statistics', async () => {
-        await userModel.create({ email: 'p1@t.com', password: 'p', firstName: 'p', lastName: 'p', phone: '+1', role: 'passenger' });
-        await userModel.create({ email: 'd1@t.com', password: 'p', firstName: 'd', lastName: 'd', phone: '+2', role: 'driver' });
+        await userModel.create({ email: 'p1@t.com', password: 'p', firstName: 'p', lastName: 'p', phone: '700000011', role: 'passenger' });
+        await userModel.create({ email: 'd1@t.com', password: 'p', firstName: 'd', lastName: 'd', phone: '700000012', role: 'driver' });
         
         const stats = await userModel.getStatistics();
         expect(parseInt(stats.total_users)).toBe(2);
@@ -100,8 +100,8 @@ describe('UserModel', () => {
     });
 
     test('should search users', async () => {
-        await userModel.create({ email: 'search1@t.com', password: 'p', firstName: 'UniqueName', lastName: 'Alpha', phone: '+3' });
-        await userModel.create({ email: 'search2@t.com', password: 'p', firstName: 'Beta', lastName: 'Gamma', phone: '+4' });
+        await userModel.create({ email: 'search1@t.com', password: 'p', firstName: 'UniqueName', lastName: 'Alpha', phone: '700000013' });
+        await userModel.create({ email: 'search2@t.com', password: 'p', firstName: 'Beta', lastName: 'Gamma', phone: '700000014' });
         
         const results = await userModel.search('Unique');
         expect(results.length).toBe(1);
@@ -109,7 +109,7 @@ describe('UserModel', () => {
     });
 
     test('should find by role', async () => {
-        await userModel.create({ email: 'r1@t.com', password: 'p', firstName: 'r1', lastName: 'r1', phone: '+5', role: 'driver' });
+        await userModel.create({ email: 'r1@t.com', password: 'p', firstName: 'r1', lastName: 'r1', phone: '700000015', role: 'driver' });
         
         const drivers = await userModel.findByRole('driver');
         expect(drivers.length).toBe(1);

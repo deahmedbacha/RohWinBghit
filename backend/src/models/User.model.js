@@ -3,6 +3,7 @@
  * Represents users in the system (passengers, drivers, admins)
  */
 
+const { requirePhone, stripPhonePrefix } = require('../utils/phone.util');
 const bcrypt = require('bcryptjs');
 
 /**
@@ -37,7 +38,7 @@ class UserModel {
       .insert({
         email: userData.email.toLowerCase(),
         password: hashedPassword,
-        phone: userData.phone,
+        phone: userData.phone == null ? null : requirePhone(userData.phone),
         first_name: userData.firstName,
         last_name: userData.lastName,
         date_of_birth: userData.dateOfBirth,
@@ -88,7 +89,7 @@ class UserModel {
    */
   async findByPhone(phone) {
     const user = await this.knex(this.tableName)
-      .where({ phone, is_active: true })
+      .where({ phone: requirePhone(phone), is_active: true })
       .first();
     return user || null;
   }
@@ -99,7 +100,7 @@ class UserModel {
    * @param {Object} updateData - Data to update
    * @returns {Promise<Object>} Updated user
    */
-  async update(id, updateData) {
+  async update(id, updateData, connection = this.knex) {
     const data = {
       ...updateData,
       updated_at: new Date()
@@ -109,7 +110,7 @@ class UserModel {
       data.password = await bcrypt.hash(updateData.password, 12);
     }
 
-    const [user] = await this.knex(this.tableName)
+    const [user] = await connection(this.tableName)
       .where({ id })
       .update(data)
       .returning('*');
@@ -215,6 +216,7 @@ class UserModel {
    */
   async search(query, options = {}) {
     const { limit = 20, offset = 0 } = options;
+    const phoneDigits = stripPhonePrefix(query);
 
     const users = await this.knex(this.tableName)
       .where(function () {
@@ -222,6 +224,7 @@ class UserModel {
           .orWhere('last_name', 'ilike', `%${query}%`)
           .orWhere('email', 'ilike', `%${query}%`)
           .orWhere('phone', 'ilike', `%${query}%`);
+        if (phoneDigits) this.orWhere('phone', 'ilike', `%${phoneDigits}%`);
       })
       .andWhere({ is_active: true })
       .limit(limit)
@@ -276,6 +279,7 @@ class UserModel {
       hasLicenseTwoYears: sanitized.has_license_two_years,
       isVerified: sanitized.is_verified,
       identityStatus: sanitized.identity_status,
+      identityLocked: ['verified', 'pending'].includes(sanitized.identity_status) || Boolean(sanitized.first_verified_at),
       identityRejectionReason: sanitized.identity_rejection_reason,
       verificationStatus: sanitized.verification_status,
       identityCardFrontUrl: documentUrl('identity-card-front'),

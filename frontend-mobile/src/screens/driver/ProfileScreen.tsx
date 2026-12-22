@@ -265,19 +265,22 @@ const DriverProfileScreen = () => {
                             >
                                 {displayName}
                             </Typography>
-                            {user?.hasVerifiedIdentity && (
+                            {user?.identityStatus === 'verified' && (
                                 <View style={styles.verifiedBadge}>
                                     <ShieldCheck size={14} color="#34D399" fill="rgba(52,211,153,0.18)" />
                                 </View>
                             )}
                         </View>
 
-                        {user?.hasVerifiedIdentity && (
+                        {user?.identityStatus === 'verified' && (
                             <Typography variant="micro" color="white" style={{ opacity: 0.85, marginTop: 4 }}>
                                 {t('profile.verifiedAccount')}
                             </Typography>
                         )}
 
+                        {user?.identityStatus === 'pending' && (
+                            <Typography variant="micro" color="white">{t('profile.pendingIdentity')}</Typography>
+                        )}
                         <View style={styles.memberBadge}>
                             <Star size={11} color="#FBBF24" fill="#FBBF24" />
                             <Typography variant="micro" color="white" style={styles.memberText}>
