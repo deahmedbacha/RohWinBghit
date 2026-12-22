@@ -46,29 +46,96 @@
 
 ## Platform Preview
 
-### Mobile Experience & Emerald Zenith Design Language
-Designed around the **Emerald Zenith** palette (`#101413` obsidian surfaces, `#16A34A` / `#8CD7A5` emerald accents, and geometric **Zellige** motifs) across Web and Native Mobile.
+### Web Application — Discovery, Geospatial Search & Intermodal Rail/Coach
+
+<div align="center">
+  <img src="docs/screenshots/web-home.png" alt="RohWinBghit Web Landing & Intermodal Search" width="100%" />
+  <p><sub><b>Landing & Unified Mobility Search</b> — Intercity Carpooling, SOGRAL Coach, and SNTF Rail across 69 Wilayas</sub></p>
+</div>
 
 <div align="center">
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/mobile-hero.png" alt="RohWinBghit Brand Identity" width="320" /><br/>
-      <sub><b>Brand Identity & Zellige Visual System</b></sub>
+      <img src="docs/screenshots/web-map-search.png" alt="Interactive MapLibre Geospatial Search" width="100%" /><br/>
+      <sub><b>Interactive Geospatial Map Search</b> — Live DZD fare pins & corridor filtering across Northern Algeria</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/mobile-onboarding.png" alt="Mobile Onboarding Screen" width="320" /><br/>
-      <sub><b>Native Mobile Onboarding (Expo SDK 54 · React Native 0.81)</b></sub>
+      <img src="docs/screenshots/web-trip-results.png" alt="Intercity Carpooling Search Results" width="100%" /><br/>
+      <sub><b>Intercity Trip Results</b> — Verified driver ratings, dynamic filters & instant seat booking</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/screenshots/role-passenger.png" alt="Passenger Mode" width="210" /><br/>
-      <sub><b>Passenger Experience</b> — Intercity Waypoint Booking, Live Tracking, DZD Wallet & QR/Face Boarding</sub>
+      <img src="docs/screenshots/web-transport.png" alt="Live SNTF Train & SOGRAL Bus Hub" width="100%" /><br/>
+      <sub><b>Intermodal Rail & Coach Hub</b> — Live SNTF Coradia & SOGRAL schedules with class/fare filtering</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/screenshots/role-driver.png" alt="Driver Mode" width="210" /><br/>
-      <sub><b>Driver Experience</b> — Real-Time Geo Offers, Surge Heatmap, Fleet Docs & BaridiMob/CCP Payouts</sub>
+      <img src="docs/screenshots/web-auth.png" alt="Phone OTP Authentication" width="100%" /><br/>
+      <sub><b>Passwordless Phone OTP Flow</b> — Per-IP & normalized-phone Redis rate limiting with 5-attempt lockout</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+### Web Application — Passenger Fintech Wallet, Driver Operations & Super Admin Console
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/web-passenger-wallet.png" alt="Passenger DZD Wallet & Ledger" width="100%" /><br/>
+      <sub><b>Passenger DZD Wallet & Ledger</b> — Hosted Chargily V2 (CIB/Edahabia) top-ups, transaction audit trail & PDF export</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/web-passenger-bookings.png" alt="Passenger Reservations Workspace" width="100%" /><br/>
+      <sub><b>Passenger Reservations</b> — Real-time booking status, trip details & participant-isolated chat</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/web-driver-dashboard.png" alt="Driver Pilot Mode Dashboard" width="100%" /><br/>
+      <sub><b>Driver Pilot Dashboard</b> — Revenue analytics, reliability metrics, KYC badge & trip publishing</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/web-admin-dashboard.png" alt="Super Admin System Console" width="100%" /><br/>
+      <sub><b>Super Admin System Console</b> — Live booking activity stream, fleet/KYC counters & platform KPIs</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+<details>
+<summary><b>More Web Views — Super Admin User & Role Governance Console</b></summary>
+<br/>
+<div align="center">
+  <img src="docs/screenshots/web-admin-users.png" alt="Super Admin User Management Console" width="100%" /><br/>
+  <sub><b>RBAC & Account Governance</b> — Searchable user directory, verification status & formula-safe CSV export</sub>
+</div>
+</details>
+
+### Native Mobile Experience & Brand System (Expo SDK 54 · React Native 0.81)
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/mobile-onboarding.png" alt="Mobile Onboarding Screen" width="280" /><br/>
+      <sub><b>Native Mobile Onboarding</b> — Emerald Zenith dark UI & biometric-locked keychain sessions</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/mobile-hero.png" alt="RohWinBghit Brand Identity" width="280" /><br/>
+      <sub><b>Brand Identity & Zellige Visual System</b> — Built for iOS & Android with on-device MLKit CIN OCR</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/role-passenger.png" alt="Passenger Mode" width="180" /><br/>
+      <sub><b>Passenger Mobile Stack</b> — Live GPS tracking, DZD wallet & QR/Face boarding</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/role-driver.png" alt="Driver Mode" width="180" /><br/>
+      <sub><b>Driver Mobile Stack</b> — Real-time Redis GEO offers, surge heatmap & BaridiMob/CCP payouts</sub>
     </td>
   </tr>
 </table>
