@@ -1,9 +1,7 @@
-const { tripQueue, rideCleanupQueue, surgeQueue } = require('../config/queue');
+const { connection, tripQueue, rideCleanupQueue, surgeQueue } = require('../config/queue');
 
 // Load workers so they start processing jobs
-require('./trip.worker');
-require('./ride-cleanup.worker');
-require('./surge.worker');
+const workers = [require('./trip.worker'), require('./ride-cleanup.worker'), require('./surge.worker')];
 
 /**
  * Initializes all repeating jobs with BullMQ
@@ -32,4 +30,11 @@ async function initWorkers() {
     console.log('[BullMQ] Scheduled repeating jobs attached.');
 }
 
-module.exports = { initWorkers };
+/** Let running jobs finish, then release the Redis connections (graceful shutdown). */
+async function closeWorkers() {
+    await Promise.allSettled(workers.map(({ worker }) => worker.close()));
+    await Promise.allSettled([tripQueue, rideCleanupQueue, surgeQueue].map((queue) => queue.close()));
+    connection.disconnect();
+}
+
+module.exports = { initWorkers, closeWorkers };

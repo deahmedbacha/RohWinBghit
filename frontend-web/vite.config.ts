@@ -1,15 +1,33 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
+/**
+ * The CSP in vercel.json only lets the site talk to the listed hosts. Fail the
+ * build, rather than the site, when VITE_API_URL points to another one.
+ */
+const checkApiIsInCsp = (): Plugin => ({
+  name: 'check-api-is-in-csp',
+  apply: 'build',
+  configResolved({ mode, envDir }) {
+    const apiUrl = loadEnv(mode, envDir || __dirname, 'VITE_').VITE_API_URL
+    if (!apiUrl?.startsWith('https://')) return // relative or local
+    const { origin } = new URL(apiUrl)
+    if (!readFileSync(path.join(__dirname, 'vercel.json'), 'utf8').includes(`${origin} `)) {
+      throw new Error(`VITE_API_URL (${origin}) is missing from the Content-Security-Policy in vercel.json`)
+    }
+  },
+})
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), checkApiIsInCsp()],
 
   optimizeDeps: {
     esbuildOptions: {

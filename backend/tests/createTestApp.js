@@ -25,14 +25,16 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-rohwinbghit';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-rohwinbghit';
 process.env.JWT_EXPIRES_IN = '15m';
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-must-be-32-chars!!';
+// Uploaded files of the tests never land in the project
+process.env.UPLOADS_DIR = process.env.UPLOADS_DIR
+    || require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'rwb-uploads-'));
 
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
 const knex = require('knex');
-const multer = require('multer');
-const path = require('path');
 
 // ── DB (test config from database.js) ─────────────────────────────────────
 const dbConfig = require('../src/config/database');
@@ -55,6 +57,12 @@ const VerificationController = require('../src/controllers/verification.controll
 const AdminController = require('../src/controllers/admin.controller');
 const TripsController = require('../src/controllers/trips.controller');
 const BookingsController = require('../src/controllers/bookings.controller');
+const PaymentsController = require('../src/controllers/payments.controller');
+const DriverController = require('../src/controllers/driver.controller');
+const TransportController = require('../src/controllers/transport.controller');
+const RatingsController = require('../src/controllers/ratings.controller');
+const VehicleMediaController = require('../src/controllers/vehicle-media.controller');
+const DriverDocumentsController = require('../src/controllers/driver-documents.controller');
 
 // ── Routes ─────────────────────────────────────────────────────────────────
 const authRoutes = require('../src/routes/auth.routes');
@@ -65,18 +73,20 @@ const verificationRoutes = require('../src/routes/verification.routes');
 const adminRoutes = require('../src/routes/admin.routes');
 const tripsRoutes = require('../src/routes/trips.routes');
 const bookingsRoutes = require('../src/routes/bookings.routes');
+const paymentsRoutes = require('../src/routes/payments.routes');
+const driverRoutes = require('../src/routes/driver.routes');
+const transportRoutes = require('../src/routes/transport.routes');
+const ratingsRoutes = require('../src/routes/ratings.routes');
+const tripRequestsRoutes = require('../src/routes/trip-requests.routes');
+const vehicleMediaRoutes = require('../src/routes/vehicle-media.routes');
+const driverDocumentsRoutes = require('../src/routes/driver-documents.routes');
 
 // ── Error middleware ────────────────────────────────────────────────────────
 const { notFoundHandler, globalErrorHandler } = require('../src/middlewares/error.middleware');
 const ResponseUtil = require('../src/utils/response.util');
 
-const os = require('os');
-const upload = multer({ 
-    storage: multer.diskStorage({
-        destination: (req, file, cb) => cb(null, os.tmpdir()),
-        filename: (req, file, cb) => cb(null, file.fieldname + '-' + Date.now())
-    }) 
-});
+// ── Uploads: the real middleware (content checks included) ─────────────────
+const { upload } = require('../src/middlewares/upload.middleware');
 
 // ── Redis stub — prevents real Redis connection in tests ───────────────────
 const redisMock = {
@@ -126,7 +136,7 @@ async function createTestApp() {
 
     app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
     app.use(cors({ origin: true, credentials: true }));
-    app.use(express.json({ limit: '50mb' }));
+    app.use(express.json({ limit: '512kb' }));
     app.use(express.urlencoded({ extended: true }));
     app.use(compression());
 
@@ -151,6 +161,13 @@ async function createTestApp() {
     app.use('/api/admin', adminRoutes(adminController));
     app.use('/api/trips', tripsRoutes(tripsController, db));
     app.use('/api/bookings', bookingsRoutes(bookingsController, db));
+    app.use('/api/trip-requests', tripRequestsRoutes(db));
+    app.use('/api/payments', paymentsRoutes(new PaymentsController(deps)));
+    app.use('/api/driver/documents', driverDocumentsRoutes(new DriverDocumentsController(deps), { upload }));
+    app.use('/api/driver', driverRoutes(new DriverController(deps)));
+    app.use('/api/transport', transportRoutes(new TransportController(deps)));
+    app.use('/api/ratings', ratingsRoutes(new RatingsController(deps)));
+    app.use('/api/vehicles', vehicleMediaRoutes(new VehicleMediaController(deps), { upload }));
 
     app.use(notFoundHandler);
     app.use(globalErrorHandler);

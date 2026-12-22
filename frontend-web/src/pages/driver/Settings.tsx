@@ -3,10 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { userApi, authApi } from '../../services/api';
+import { logoutUser } from '../../services/session';
 import { cn } from '@/utils/cn';
+import { avatarSrc } from '../../utils/media';
 
 const Settings = () => {
-    const { user, setUser } = useAuthStore();
+    const { user, setUser, setTokens } = useAuthStore();
     const [activeSection, setActiveSection] = useState('profile');
     const [isLoading, setIsLoading] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -52,10 +54,12 @@ const Settings = () => {
 
         setIsLoading(true);
         try {
-            await userApi.changePassword({
+            // Every other session is closed: this one continues with new tokens
+            const { data } = await userApi.changePassword({
                 currentPassword: passwordData.currentPassword,
                 newPassword: passwordData.newPassword
             });
+            setTokens(data.data.accessToken, data.data.refreshToken);
             toast.success('Mot de passe changé !');
             setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
         } catch (error) {
@@ -132,7 +136,7 @@ const Settings = () => {
                     </div>
 
                     <div className="bg-red-50/50 rounded-[2rem] p-4 border border-red-50">
-                        <button className="w-full flex items-center gap-4 p-4 rounded-2xl text-red-500 hover:bg-red-100 transition-all group">
+                        <button onClick={() => logoutUser()} className="w-full flex items-center gap-4 p-4 rounded-2xl text-red-500 hover:bg-red-100 transition-all group">
                             <span className="material-symbols-outlined font-black group-hover:rotate-12 transition-transform">logout</span>
                             <span className="text-[10px] font-black uppercase tracking-widest">Déconnexion</span>
                         </button>
@@ -160,7 +164,7 @@ const Settings = () => {
                                             <div className="absolute inset-0 bg-brand-green rounded-[3rem] blur-2xl opacity-0 group-hover/avatar:opacity-20 transition-opacity"></div>
                                             <div className="relative w-40 h-40 rounded-[3rem] overflow-hidden border-4 border-white shadow-2xl">
                                                 <img
-                                                    src={user?.avatarUrl ? (user.avatarUrl.startsWith('http') ? user.avatarUrl : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${user.avatarUrl}`) : "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_1280.png"}
+                                                    src={avatarSrc(user?.avatarUrl, `${user?.firstName} ${user?.lastName}`)}
                                                     alt="Avatar"
                                                     className="w-full h-full object-cover group-hover/avatar:scale-110 transition-transform duration-700"
                                                 />

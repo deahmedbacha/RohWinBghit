@@ -11,16 +11,18 @@ const { encryptFileInPlace } = require('../src/utils/secure-file.util');
 
 const DIR = path.join(__dirname, '../uploads/verifications');
 
-let encrypted = 0, skipped = 0, failed = 0;
-for (const name of fs.readdirSync(DIR)) {
-    const p = path.join(DIR, name);
-    if (!fs.statSync(p).isFile()) continue;
-    try {
-        if (encryptFileInPlace(p)) encrypted++;
-        else skipped++;
-    } catch (e) {
-        failed++;
-        console.error(`FAILED ${name}: ${e.message}`);
+(async () => {
+    let encrypted = 0, skipped = 0, failed = 0;
+    for (const name of fs.readdirSync(DIR)) {
+        const p = path.join(DIR, name);
+        if (!fs.statSync(p).isFile()) continue;
+        try {
+            if (await encryptFileInPlace(p)) encrypted++;
+            else skipped++;
+        } catch (e) {
+            failed++;
+            console.error(`FAILED ${name}: ${e.message}`);
+        }
     }
-}
-console.log(`Done. encrypted=${encrypted} already-encrypted=${skipped} failed=${failed}`);
+    console.log(`Done. encrypted=${encrypted} already-encrypted=${skipped} failed=${failed}`);
+})();

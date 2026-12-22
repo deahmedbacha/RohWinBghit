@@ -3,7 +3,16 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { userApi } from '../../services/api';
+import { ProtectedImage } from '../../components/common/ProtectedFile';
 import { cn } from '@/utils/cn';
+
+// State key → multipart field expected by POST /users/upload-docs
+const UPLOAD_FIELDS: Record<string, string> = {
+    identityCardFrontUrl: 'identity_front',
+    identityCardBackUrl: 'identity_back',
+    licenseFrontUrl: 'license_front',
+    licenseBackUrl: 'license_back',
+};
 
 const Verification = () => {
     const { user, setUser } = useAuthStore();
@@ -21,6 +30,7 @@ const Verification = () => {
 
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [uploadType, setUploadType] = useState<string | null>(null);
+    const [version, setVersion] = useState(0);
 
     const steps = [
         { id: 1, title: 'Identité', icon: 'badge', description: 'Carte d\'identité' },
@@ -31,7 +41,13 @@ const Verification = () => {
 
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>, type: string) => {
         const file = event.target.files?.[0];
+        event.target.value = '';
         if (!file) return;
+
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            toast.error('Format non supporté. Utilisez JPG, PNG ou WebP.');
+            return;
+        }
 
         if (file.size > 5 * 1024 * 1024) {
             toast.error('Fichier trop volumineux (max 5MB)');
@@ -39,13 +55,14 @@ const Verification = () => {
         }
 
         const formData = new FormData();
-        formData.append(type, file);
+        formData.append(UPLOAD_FIELDS[type], file);
 
         setIsUploading(true);
         try {
             const response = await userApi.uploadVerificationDocs(formData);
             const newDocUrls = response.data.data;
             setDocs(prev => ({ ...prev, ...newDocUrls }));
+            setVersion(v => v + 1); // same address, new file
             toast.success('Document téléchargé !');
         } catch (error) {
             toast.error('Échec du téléchargement');
@@ -68,7 +85,7 @@ const Verification = () => {
 
         setIsSubmitting(true);
         try {
-            const response = await userApi.submitVerification(docs);
+            const response = await userApi.submitVerification();
             setUser(response.data.data.user);
             toast.success('Dossier soumis avec succès !');
             setCurrentStep(4);
@@ -85,7 +102,7 @@ const Verification = () => {
                 type="file"
                 ref={fileInputRef}
                 className="hidden"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => uploadType && handleFileUpload(e, uploadType)}
             />
 
@@ -191,8 +208,9 @@ const Verification = () => {
                                                 >
                                                     {url ? (
                                                         <>
-                                                            <img
-                                                                src={url.startsWith('http') ? url : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${url}`}
+                                                            <ProtectedImage
+                                                                path={url}
+                                                                version={version}
                                                                 alt={label}
                                                                 className="absolute inset-0 w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-700"
                                                             />
@@ -246,8 +264,9 @@ const Verification = () => {
                                                 >
                                                     {url ? (
                                                         <>
-                                                            <img
-                                                                src={url.startsWith('http') ? url : `${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${url}`}
+                                                            <ProtectedImage
+                                                                path={url}
+                                                                version={version}
                                                                 alt={label}
                                                                 className="absolute inset-0 w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-700"
                                                             />

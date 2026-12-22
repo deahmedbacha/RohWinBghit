@@ -7,15 +7,17 @@ const { authenticate, optionalAuth, checkRole } = require('../middlewares/auth.m
 const createRequireVerified = require('../middlewares/verification.middleware');
 const { createTripSchema, updateTripSchema, cancelTripSchema } = require('../validators/trip.validator');
 
+const { publishTripRequestSchema } = require('../validators/trip-request.validator');
+
 module.exports = (controller, db) => {
     const requireVerified = createRequireVerified(db);
     const router = Router();
 
     router.get('/search', optionalAuth, controller.search);
     router.get('/my-trips', authenticate, controller.myTrips);
-    router.get('/requests', authenticate, controller.getRequests);      // driver: see passenger requests on their route
+    router.get('/requests', authenticate, checkRole(['driver', 'admin']), controller.getRequests);      // driver: see passenger requests on their route
     router.get('/heatmap', authenticate, controller.getHeatmap);       // driver: demand heatmap overlay
-    router.post('/request', authenticate, controller.createRequest);    // passenger: publish a trip request
+    router.post('/request', authenticate, requireVerified, validate(publishTripRequestSchema), controller.createRequest);    // passenger: publish a trip request
     router.get('/:id', optionalAuth, controller.getById);
     router.post('/', authenticate, checkRole(['driver', 'admin']), requireVerified, validate(createTripSchema), controller.create);
     router.put('/:id', authenticate, validate(updateTripSchema), controller.update);

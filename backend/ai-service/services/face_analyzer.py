@@ -1,35 +1,69 @@
 # services/face_analyzer.py
-try:
-    import insightface
-    from insightface.app import FaceAnalysis
-    HAS_INSIGHTFACE = True
-except ImportError:
-    print("[WARNING] Insightface not found - running in mock mode for face features")
-    HAS_INSIGHTFACE = False
+"""
+Face detection and recognition (InsightFace antelopev2).
 
-import numpy as np
+There is no fallback: without the model the service must not start, because
+any made-up embedding would decide who gets verified. Unit tests can set
+ENV=test and AI_MOCK_MODE=true to run without the 350 MB model.
+"""
+import os
+
 import cv2
+import numpy as np
 from typing import Optional
+
+from services.video import sample_frames
+
+
+def _mock_mode() -> bool:
+    return os.environ.get("ENV") == "test" and os.environ.get("AI_MOCK_MODE") == "true"
+
+
+class _MockFace:
+    """One centred face, always the same person (tests only)."""
+
+    det_score = 1.0
+
+    def __init__(self, img: np.ndarray):
+        h, w = img.shape[:2]
+        self.bbox = np.array([w * 0.25, h * 0.25, w * 0.75, h * 0.75])
+        self.kps = np.array([[w * x, h * y] for x, y in ((.4, .4), (.6, .4), (.5, .5), (.42, .6), (.58, .6))])
+        self.embedding = np.ones(512, dtype=np.float32)
+
+
+class _MockApp:
+    def get(self, img: np.ndarray) -> list:
+        return [_MockFace(img)]
+
+
+def _area(face) -> float:
+    x1, y1, x2, y2 = face.bbox[:4]
+    return float((x2 - x1) * (y2 - y1))
 
 
 class FaceAnalyzer:
     def __init__(self):
-        if not HAS_INSIGHTFACE:
-            print("[InsightFace MOCK] Using dummy fallback...")
-            self.app = None
+        if _mock_mode():
+            print("[InsightFace] MOCK MODE (tests)")
+            self.app = _MockApp()
             return
 
         # antelopev2: ArcFace ResNet-100 (Glint360K) + SCRFD-10GF detector —
         # upgraded from buffalo_l (ResNet-50) for higher match accuracy
         print("[InsightFace] Loading antelopev2...")
-        self.app = FaceAnalysis(
-            name="antelopev2",
-            root="./models",
-            providers=["CPUExecutionProvider"]
-        )
-        # 640 detector: ID-card portraits are tiny in a full camera frame and
-        # 320 misses or poorly localizes them
-        self.app.prepare(ctx_id=0, det_size=(640, 640))
+        try:
+            from insightface.app import FaceAnalysis
+
+            self.app = FaceAnalysis(
+                name="antelopev2",
+                root="./models",
+                providers=["CPUExecutionProvider"]
+            )
+            # 640 detector: ID-card portraits are tiny in a full camera frame and
+            # 320 misses or poorly localizes them
+            self.app.prepare(ctx_id=0, det_size=(640, 640))
+        except Exception as e:
+            raise RuntimeError(f"InsightFace could not be loaded: {e}") from e
         print("[InsightFace] Ready.")
 
     def _decode(self, img_bytes: bytes) -> Optional[np.ndarray]:
@@ -39,16 +73,6 @@ class FaceAnalyzer:
 
     def _get_faces_with_rotation(self, img: np.ndarray):
         """Try 4 orientations — mobile images often lose EXIF rotation."""
-        if not HAS_INSIGHTFACE:
-            # Mock single fake face bounding box
-            h, w = img.shape[:2]
-            class DummyFace:
-                def __init__(self):
-                    self.bbox = [10, 10, w-10, h-10]
-                    self.embedding = np.random.rand(512).astype(np.float32)
-                    self.kps = np.array([[w/2-20, h/2], [w/2+20, h/2], [w/2, h/2+10], [w/2-10, h/2+30], [w/2+10, h/2+30]])
-            return [DummyFace()], img, 0
-
         rotations = {
             0: img,
             90: cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE),
@@ -89,11 +113,11 @@ class FaceAnalyzer:
         # Upscale so the face lands around 250px
         scale = max(2.0, 250.0 / max(h, 1))
         crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-        faces = self.app.get(crop) if HAS_INSIGHTFACE else []
+        faces = self.app.get(crop)
         if not faces:
             print(f"[{label}] zoom retry: no face in upscaled crop")
             return None
-        best = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        best = max(faces, key=_area)
         print(f"[{label}] zoom retry: re-extracted at {int(best.bbox[3] - best.bbox[1])}px (was {h}px)")
         return best.embedding
 
@@ -107,12 +131,11 @@ class FaceAnalyzer:
             print(f"[{label}] No face detected (all rotations)")
             return None
 
-        # BUG FIX: correct area calculation for [x1,y1,x2,y2] bbox
-        largest = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        largest = max(faces, key=_area)
 
         # Tiny face (ID-card portrait in a wide shot): redo on an upscaled crop
         face_h = largest.bbox[3] - largest.bbox[1]
-        if HAS_INSIGHTFACE and face_h < self.MIN_FACE_PX:
+        if face_h < self.MIN_FACE_PX:
             zoomed = self._zoomed_reextract(working_img, largest, label)
             if zoomed is not None:
                 return zoomed
@@ -134,7 +157,7 @@ class FaceAnalyzer:
         if not faces:
             return {"embedding": None, "bbox": None, "img": working_img}
 
-        largest = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        largest = max(faces, key=_area)
         return {
             "embedding": largest.embedding,
             "bbox": [float(v) for v in largest.bbox[:4]],
@@ -153,14 +176,16 @@ class FaceAnalyzer:
 
     def extract_embedding_from_frame(self, frame: np.ndarray) -> Optional[np.ndarray]:
         """For video frames — no rotation needed (front camera)."""
-        if not HAS_INSIGHTFACE:
-            return np.random.rand(512).astype(np.float32)
-            
         faces = self.app.get(frame)
         if not faces:
             return None
-        largest = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        largest = max(faces, key=_area)
         return largest.embedding
+
+    def largest_face_bbox(self, frame: np.ndarray) -> Optional[list]:
+        """Bounding box of the main face of a video frame."""
+        faces = self.app.get(frame)
+        return [float(v) for v in max(faces, key=_area).bbox[:4]] if faces else None
 
     def compare(self, emb1: np.ndarray, emb2: np.ndarray) -> float:
         """Returns cosine similarity (0=different, 1=identical)."""
@@ -172,26 +197,11 @@ class FaceAnalyzer:
         self, video_path: str, max_frames: int = 10
     ) -> Optional[np.ndarray]:
         """Extract and average embeddings from video frames."""
-        cap = cv2.VideoCapture(video_path)
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        if total == 0:
-            cap.release()
-            return None
-
-        # Sample evenly across the video
-        sample_indices = np.linspace(0, total - 1, min(max_frames, total), dtype=int)
         embeddings = []
-
-        for idx in sample_indices:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
-            ret, frame = cap.read()
-            if not ret:
-                continue
+        for frame in sample_frames(video_path, max_frames):
             emb = self.extract_embedding_from_frame(frame)
             if emb is not None:
                 embeddings.append(emb)
-
-        cap.release()
 
         if len(embeddings) < 2:
             print(f"[Video] Only {len(embeddings)} valid frames — insufficient")
@@ -231,10 +241,7 @@ class FaceAnalyzer:
 
             h, w = working_img.shape[:2]
             
-            if not HAS_INSIGHTFACE:
-                faces = []
-            else:
-                faces = self.app.get(working_img)
+            faces = self.app.get(working_img)
 
             if len(faces) > 0:
                 face = faces[0]

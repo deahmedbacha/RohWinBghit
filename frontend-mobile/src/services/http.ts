@@ -1,129 +1,100 @@
 import axios, { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { API_URL } from '../constants/config'
 
-const API_BASE_URL = API_URL
+// Loaded lazily: the store imports this module
+const authStore = () => require('../store/authStore').useAuthStore
 
-// Queue management for 401 token refresh race conditions
-let isRefreshing = false
-let failedQueue: any[] = []
-
-const processQueue = (error: any, token: string | null = null) => {
-    failedQueue.forEach(prom => {
-        if (error) {
-            prom.reject(error)
-        } else {
-            prom.resolve(token)
-        }
-    })
-    failedQueue = []
-}
-
-// Create axios instance
 const http: AxiosInstance = axios.create({
-    baseURL: API_BASE_URL,
+    baseURL: API_URL,
     headers: {
         'Content-Type': 'application/json',
     },
     timeout: 30000,
 })
 
-// Request interceptor
-http.interceptors.request.use(
-    (config: InternalAxiosRequestConfig) => {
-        const token = require('../store/authStore').useAuthStore.getState().accessToken
-        if (token && config.headers) {
-            config.headers.Authorization = `Bearer ${token}`
-        }
-        return config
-    },
-    (error) => {
-        return Promise.reject(error)
+http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+    const token = authStore().getState().accessToken
+    if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`
     }
-)
+    return config
+})
 
-// Response interceptor
+// ── Token refresh ────────────────────────────────────────────────────────────
+
+let refreshing: Promise<string> | null = null
+
+/**
+ * Exchange the refresh token for a new pair. Concurrent callers share a single
+ * request: refresh tokens are single-use, a second attempt would be rejected.
+ */
+export function refreshAccessToken(): Promise<string> {
+    if (!refreshing) {
+        refreshing = requestNewTokens().finally(() => {
+            refreshing = null
+        })
+    }
+    return refreshing
+}
+
+async function requestNewTokens(): Promise<string> {
+    const { refreshToken } = authStore().getState()
+    if (!refreshToken) throw new Error('Session expirée')
+
+    const isSameSession = () => authStore().getState().refreshToken === refreshToken
+
+    let tokens: { accessToken: string; refreshToken: string }
+    try {
+        const response = await axios.post(`${API_URL}/auth/refresh`, { refreshToken }, { timeout: 15000 })
+        tokens = response.data.data
+    } catch (error: any) {
+        // Only the server can end a session — being offline must not log anyone out
+        if ([400, 401, 403].includes(error?.response?.status) && isSameSession()) {
+            await authStore().getState().logout()
+        }
+        throw error
+    }
+
+    // Logged out (or switched account) while the request was in flight
+    if (!isSameSession()) throw new Error('Session expirée')
+
+    await authStore().getState().setTokens(tokens.accessToken, tokens.refreshToken)
+    return tokens.accessToken
+}
+
+const AUTH_ROUTES = [
+    '/auth/login',
+    '/auth/verify-otp',
+    '/auth/send-otp',
+    '/auth/complete-registration',
+    '/auth/logout',
+    '/auth/refresh',
+]
+
 http.interceptors.response.use(
     (response) => response,
     async (error: AxiosError) => {
-        const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+        const request = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined
+        const canRetry = error.response?.status === 401
+            && request
+            && !request._retry
+            && !AUTH_ROUTES.some((route) => request.url?.includes(route))
+            && authStore().getState().refreshToken
 
-        // Handle 401 Unauthorized
-        const isAuthRoute = originalRequest.url?.includes('/auth/login') ||
-            originalRequest.url?.includes('/auth/verify-otp') ||
-            originalRequest.url?.includes('/auth/send-otp') ||
-            originalRequest.url?.includes('/auth/complete-registration') ||
-            originalRequest.url?.includes('/auth/logout') ||
-            originalRequest.url?.includes('/auth/refresh');
+        if (!canRetry) return Promise.reject(error)
 
-        if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
+        request._retry = true
 
-            if (isRefreshing) {
-                // If already refreshing, queue this request
-                return new Promise(function (resolve, reject) {
-                    failedQueue.push({ resolve, reject })
-                })
-                    .then(token => {
-                        if (originalRequest.headers) {
-                            originalRequest.headers.Authorization = `Bearer ${token}`
-                        }
-                        return http(originalRequest)
-                    })
-                    .catch(err => Promise.reject(err))
-            }
-
-            originalRequest._retry = true
-            isRefreshing = true
-
-            const { refreshToken, logout, setTokens } = require('../store/authStore').useAuthStore.getState()
-
-            if (refreshToken) {
-                try {
-                    console.log('[http] Attempting to refresh token');
-                    // Try to refresh token
-                    const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-                        refreshToken,
-                    })
-
-                    const { accessToken, refreshToken: newRefreshToken } = response.data.data
-
-                    await setTokens(accessToken, newRefreshToken)
-
-                    // Process all queued requests
-                    processQueue(null, accessToken)
-
-                    // Retry original request
-                    if (originalRequest.headers) {
-                        originalRequest.headers.Authorization = `Bearer ${accessToken}`
-                    }
-
-                    console.log('[http] Token refreshed successfully');
-                    return http(originalRequest)
-                } catch (refreshError) {
-                    console.log('[http] Refresh failed, calling logout()... type of logout:', typeof logout);
-                    // Refresh failed, logout user and empty queue
-                    processQueue(refreshError, null)
-                    if (typeof logout === 'function') {
-                        logout()
-                        console.log('[http] logout() execution completed');
-                    } else {
-                        console.error('[http] logout is not a function! Circular dependency issue?');
-                    }
-                    return Promise.reject(refreshError)
-                } finally {
-                    isRefreshing = false
-                }
-            } else {
-                console.log('[http] No refresh token, calling logout()... type of logout:', typeof logout);
-                // No refresh token available, logout user
-                isRefreshing = false
-                if (typeof logout === 'function') {
-                    logout()
-                }
+        // Another request may already have refreshed the token since this one left
+        const current = authStore().getState().accessToken
+        if (!current || request.headers?.Authorization === `Bearer ${current}`) {
+            try {
+                await refreshAccessToken()
+            } catch {
                 return Promise.reject(error)
             }
         }
-
-        return Promise.reject(error)
+        return http(request)
     }
 )
 

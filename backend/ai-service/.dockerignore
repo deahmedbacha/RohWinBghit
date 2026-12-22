@@ -17,3 +17,8 @@ models/models/
 
 # Tests
 test_ai_endpoint.py
+tests/
+
+# Secrets never enter the image
+.env
+.env.*

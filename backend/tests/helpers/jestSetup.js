@@ -22,3 +22,10 @@ global.console.log = jest.fn();
 global.console.info = jest.fn();
 // Keep console.error — useful for debugging test failures
 // global.console.error = jest.fn();
+
+afterAll(async () => {
+  const dbConfig = require('../../src/config/database');
+  if (dbConfig.closeDb) {
+    await dbConfig.closeDb();
+  }
+});

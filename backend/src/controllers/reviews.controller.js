@@ -1,6 +1,7 @@
 /**
  * Reviews Controller
  */
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 
@@ -69,8 +70,8 @@ class ReviewsController {
 
             ResponseUtil.created(res, review, 'Review created successfully');
         } catch (error) {
-            console.error('Create review error:', error);
-            ResponseUtil.error(res, 'Failed to create review: ' + error.message);
+            logger.error('Create review error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to create review');
         }
     };
 
@@ -99,7 +100,7 @@ class ReviewsController {
             });
             ResponseUtil.success(res, reviews, 'Reviews retrieved');
         } catch (error) {
-            console.error('Get reviews error:', error);
+            logger.error('Get reviews error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get reviews');
         }
     };

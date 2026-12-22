@@ -64,15 +64,17 @@ describe('PUT /api/users/profile', () => {
         expect(res.body.data.user.lastName).toBe('Boumediene');
     });
 
-    it('200 — updates phone number successfully', async () => {
-        const { accessToken } = await createTestUser(db);
+    it('422 — phone cannot be changed through the profile (OTP flow only)', async () => {
+        const { user, accessToken } = await createTestUser(db);
 
         const res = await request(app)
             .put('/api/users/profile')
             .set('Authorization', `Bearer ${accessToken}`)
             .send({ phone: '+213661999888' });
 
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(422);
+        const row = await db('users').where({ id: user.id }).first('phone');
+        expect(row.phone).toBe(user.phone);
     });
 
     it('200 — converts DD/MM/YYYY dateOfBirth to YYYY-MM-DD in DB', async () => {
@@ -121,18 +123,17 @@ describe('PUT /api/users/profile', () => {
         expect(parseInt(res.body.data.user.wilayaCode, 10)).toBe(16);
     });
 
-    it('200 — injection field (role=admin via body) is still processed through pickAllowedFields', async () => {
-        // role IS in PROFILE_UPDATE_FIELDS — this test documents the current behavior.
-        // If security policy changes to block role updates, update this test.
-        const { accessToken } = await createTestUser(db, { role: 'passenger' });
+    it.each(['admin', 'driver'])('200 — role=%s in the body is ignored', async (role) => {
+        const { user, accessToken } = await createTestUser(db, { role: 'passenger' });
 
         const res = await request(app)
             .put('/api/users/profile')
             .set('Authorization', `Bearer ${accessToken}`)
-            .send({ role: 'driver' });
+            .send({ firstName: 'Khalid', role, phone: '+213661999888' });
 
-        // Should succeed (role update allowed per current controller)
         expect(res.status).toBe(200);
+        const row = await db('users').where({ id: user.id }).first('role', 'phone');
+        expect(row).toEqual({ role: 'passenger', phone: user.phone });
     });
 
     it('200 — handles non-3-part slash date (passes through)', async () => {
@@ -285,44 +286,47 @@ describe('GET /api/users/notifications', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('POST /api/users/verification/submit', () => {
-    const verificationBody = {
-        identityCardFrontUrl: 'https://cdn.rwb/id_front.jpg',
-        identityCardBackUrl: 'https://cdn.rwb/id_back.jpg',
-        licenseFrontUrl: 'https://cdn.rwb/license_front.jpg',
-        licenseBackUrl: 'https://cdn.rwb/license_back.jpg',
+    const STORED = {
+        identity_card_front_url: '/uploads/verifications/a.jpg',
+        identity_card_back_url: '/uploads/verifications/b.jpg',
+        license_front_url: '/uploads/verifications/c.jpg',
+        license_back_url: '/uploads/verifications/d.jpg',
     };
+    const forgedBody = {
+        identityCardFrontUrl: 'https://evil.example/id_front.jpg',
+        identityCardBackUrl: 'https://evil.example/id_back.jpg',
+        licenseFrontUrl: 'https://evil.example/license_front.jpg',
+        licenseBackUrl: 'https://evil.example/license_back.jpg',
+    };
+    const submit = (token) => request(app)
+        .post('/api/users/verification/submit')
+        .set('Authorization', `Bearer ${token}`)
+        .send(forgedBody);
 
     it('401 — unauthenticated request returns unauthorized', async () => {
-        const res = await request(app)
-            .post('/api/users/verification/submit')
-            .send(verificationBody);
+        const res = await request(app).post('/api/users/verification/submit').send(forgedBody);
         expect(res.status).toBe(401);
     });
 
-    it('200 — sets verification_status to pending', async () => {
+    it('400 — URLs sent by the client do not count as documents', async () => {
         const { user, accessToken } = await createTestUser(db);
+        const res = await submit(accessToken);
+        expect(res.status).toBe(400);
 
-        const res = await request(app)
-            .post('/api/users/verification/submit')
-            .set('Authorization', `Bearer ${accessToken}`)
-            .send(verificationBody);
+        const updated = await db('users').where({ id: user.id }).first();
+        expect(updated.verification_status).not.toBe('pending');
+        expect(updated.identity_card_front_url).toBeNull();
+    });
 
+    it('200 — queues the review once the documents were really uploaded', async () => {
+        const { user, accessToken } = await createTestUser(db, STORED);
+        const res = await submit(accessToken);
         expect(res.status).toBe(200);
 
         const updated = await db('users').where({ id: user.id }).first();
         expect(updated.verification_status).toBe('pending');
-    });
-
-    it('200 — stores document URLs in correct DB columns', async () => {
-        const { user, accessToken } = await createTestUser(db);
-
-        await request(app)
-            .post('/api/users/verification/submit')
-            .set('Authorization', `Bearer ${accessToken}`)
-            .send(verificationBody);
-
-        const updated = await db('users').where({ id: user.id }).first();
-        expect(updated.identity_card_front_url).toBe(verificationBody.identityCardFrontUrl);
-        expect(updated.identity_card_back_url).toBe(verificationBody.identityCardBackUrl);
+        expect(updated.identity_card_front_url).toBe(STORED.identity_card_front_url);
+        // Where the file lives on the server is never disclosed
+        expect(JSON.stringify(res.body)).not.toContain('/uploads/verifications');
     });
 });

@@ -1,13 +1,24 @@
 /**
  * Token Blacklist — Redis-backed with in-memory fallback
  *
- * Production: REDIS_URL env var → ioredis connection
- * Development: automatic in-memory fallback (no Redis required)
+ * Production: REDIS_URL is mandatory; when Redis is unreachable the blacklist
+ *             fails CLOSED (every token is treated as revoked) and recovers by
+ *             itself as soon as the connection is ready again.
+ * Development / test: automatic in-memory fallback (no Redis required)
+ *
+ * Only the SHA-256 of a token is stored: reading Redis never yields a usable JWT.
  *
  * Interface:
- *   add(token, expirySeconds)  → void  (blacklists a JWT)
- *   has(token)                  → bool  (if blacklisted)
+ *   add(token, expirySeconds)      → void  (blacklists a JWT)
+ *   has(token)                     → bool  (is it blacklisted?)
+ *   consume(token, expirySeconds)  → bool  (atomic single use: true the first time only)
  */
+
+const crypto = require('crypto');
+
+const KEY_PREFIX = 'bl:';
+const keyFor = (token) => KEY_PREFIX + crypto.createHash('sha256').update(String(token)).digest('hex');
+const isProduction = () => process.env.NODE_ENV === 'production';
 
 class TokenBlacklist {
     constructor() {
@@ -27,54 +38,65 @@ class TokenBlacklist {
 
         const redisUrl = process.env.REDIS_URL;
         if (!redisUrl) {
+            if (isProduction()) {
+                throw new Error('FATAL: REDIS_URL environment variable is required in production (token revocation)');
+            }
             console.log('[TokenBlacklist] No REDIS_URL — using in-memory fallback (NOT safe for multi-instance)');
             return;
         }
 
-        try {
-            const Redis = require('ioredis');
-            this.redis = new Redis(redisUrl, {
-                maxRetriesPerRequest: 3,
-                retryStrategy: (times) => {
-                    if (times > 5) {
-                        console.error('[TokenBlacklist] Redis retry limit reached — falling back to memory');
-                        this.redis = null;
-                        return null;              // stop retrying
-                    }
-                    return Math.min(times * 200, 2000);
-                },
-                lazyConnect: true,            // don't crash on import
-            });
-
-            this.redis.connect().catch((err) => {
-                console.error('[TokenBlacklist] Redis connection failed:', err.message);
-                if (process.env.NODE_ENV === 'production') {
-                    console.error('[TokenBlacklist] Redis unavailable — FAIL CLOSED');
-                    this._failClosed = true;
-                } else {
-                    console.warn('[TokenBlacklist] Redis unavailable — in-memory fallback (dev only)');
+        const production = isProduction();
+        const Redis = require('ioredis');
+        const client = new Redis(redisUrl, {
+            maxRetriesPerRequest: 3,
+            retryStrategy: (times) => {
+                // Production never gives up: a Redis blip must heal by itself.
+                if (!production && times > 5) {
+                    console.error('[TokenBlacklist] Redis retry limit reached — falling back to memory');
                     this.redis = null;
+                    return null;
                 }
-            });
+                return Math.min(times * 200, 2000);
+            },
+            lazyConnect: true,            // don't crash on import
+        });
+        this.redis = client;
 
-            this.redis.on('error', (err) => {
-                console.error('[TokenBlacklist] Redis error:', err.message);
-                if (process.env.NODE_ENV === 'production') {
-                    console.error('[TokenBlacklist] Redis unavailable — FAIL CLOSED');
-                    this._failClosed = true;
-                } else {
-                    console.warn('[TokenBlacklist] Redis unavailable — in-memory fallback (dev only)');
-                    this.redis = null;
-                }
-            });
+        const onFailure = (label, err) => {
+            console.error(`[TokenBlacklist] ${label}:`, err.message);
+            if (production) {
+                this._failClosed = true;
+            } else {
+                console.warn('[TokenBlacklist] Redis unavailable — in-memory fallback (dev only)');
+                this.redis = null;
+            }
+        };
 
-            this.redis.on('connect', () => {
-                console.log('[TokenBlacklist] Redis connected ✓');
-            });
-        } catch (err) {
-            console.error('[TokenBlacklist] ioredis init error:', err.message);
-            this.redis = null;
-        }
+        client.on('error', (err) => onFailure('Redis error', err));
+        client.on('ready', () => {
+            // Connection (re)established: stop rejecting everyone.
+            this._failClosed = false;
+            this.redis = client;
+            console.log('[TokenBlacklist] Redis ready ✓');
+        });
+        client.connect().catch((err) => onFailure('Redis connection failed', err));
+    }
+
+    /** False while Redis is down in production (every token is then refused). */
+    isAvailable() {
+        return !this._failClosed;
+    }
+
+    _addToMemory(token, ttl) {
+        const previous = this.fallbackTimers.get(token);
+        if (previous) clearTimeout(previous);
+        this.fallbackSet.add(token);
+        const timerId = setTimeout(() => {
+            this.fallbackSet.delete(token);
+            this.fallbackTimers.delete(token);
+        }, Math.min(ttl * 1000, 2 ** 31 - 1));
+        timerId.unref?.();               // don't keep process alive
+        this.fallbackTimers.set(token, timerId);
     }
 
     /**
@@ -84,25 +106,39 @@ class TokenBlacklist {
      */
     async add(token, expirySeconds = 900) {
         const ttl = Math.ceil(expirySeconds);
-        if (ttl <= 0) return;
+        if (!token || ttl <= 0) return;
 
         if (this.redis) {
             try {
-                await this.redis.set(`bl:${token}`, '1', 'EX', ttl);
+                await this.redis.set(keyFor(token), '1', 'EX', ttl);
                 return;
-            } catch {
-                // fall through to memory
+            } catch (err) {
+                // Keep the revocation effective on this instance at least
+                console.error('[TokenBlacklist] add failed, kept in memory:', err.message);
             }
         }
+        this._addToMemory(token, ttl);
+    }
 
-        // In-memory fallback
-        this.fallbackSet.add(token);
-        const timerId = setTimeout(() => {
-            this.fallbackSet.delete(token);
-            this.fallbackTimers.delete(token);
-        }, ttl * 1000);
-        timerId.unref?.();               // don't keep process alive
-        this.fallbackTimers.set(token, timerId);
+    /**
+     * Atomically mark a single-use token as spent.
+     * @returns {Promise<boolean>} true if this call was the first use
+     */
+    async consume(token, expirySeconds = 900) {
+        const ttl = Math.ceil(expirySeconds);
+        if (!token || ttl <= 0 || this._failClosed) return false;
+        if (this.fallbackSet.has(token)) return false;
+
+        if (this.redis) {
+            try {
+                return (await this.redis.set(keyFor(token), '1', 'EX', ttl, 'NX')) === 'OK';
+            } catch (err) {
+                console.error('[TokenBlacklist] consume failed:', err.message);
+                if (isProduction()) return false; // fail closed
+            }
+        }
+        this._addToMemory(token, ttl);
+        return true;
     }
 
     /**
@@ -112,23 +148,29 @@ class TokenBlacklist {
      */
     async has(token) {
         if (this._failClosed) return true; // treat all tokens as blacklisted — fail closed
+        if (this.fallbackSet.has(token)) return true;
         if (this.redis) {
             try {
-                const exists = await this.redis.exists(`bl:${token}`);
-                return exists === 1;
+                return (await this.redis.exists(keyFor(token))) === 1;
             } catch {
-                if (process.env.NODE_ENV === 'production') return true; // fail closed on Redis error
+                if (isProduction()) return true; // fail closed on Redis error
             }
         }
-        return this.fallbackSet ? this.fallbackSet.has(token) : false;
+        return false;
     }
 
-    /** Number of blacklisted tokens (monitoring). */
+    /** Number of blacklisted tokens (monitoring). SCAN never blocks Redis, unlike KEYS. */
     async size() {
         if (this.redis) {
             try {
-                const keys = await this.redis.keys('bl:*');
-                return keys.length;
+                let cursor = '0';
+                const keys = new Set();
+                do {
+                    const [next, batch] = await this.redis.scan(cursor, 'MATCH', `${KEY_PREFIX}*`, 'COUNT', 500);
+                    cursor = next;
+                    batch.forEach((k) => keys.add(k));
+                } while (cursor !== '0');
+                return keys.size;
             } catch {
                 // fall through
             }

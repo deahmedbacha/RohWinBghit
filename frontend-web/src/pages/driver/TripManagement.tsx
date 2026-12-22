@@ -7,7 +7,7 @@ import DateUtil from '../../utils/dateUtil';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/cn';
 import { motion, AnimatePresence } from 'framer-motion';
-import { resolveMediaUrl } from '../../utils/media';
+import { avatarSrc, fallbackToInitials } from '../../utils/media';
 
 const TripManagement = () => {
     const { id } = useParams<{ id: string }>();
@@ -284,14 +284,10 @@ const TripManagement = () => {
                                     <div className="flex items-center gap-6 lg:w-1/3 min-w-0">
                                         <div className="w-20 h-20 lg:w-24 lg:h-24 rounded-3xl ring-4 ring-slate-50 dark:ring-slate-800 border-2 border-white dark:border-white/10 shadow-xl dark:shadow-none overflow-hidden shrink-0">
                                             <img
-                                                src={(booking.passenger?.avatarUrl && booking.passenger.avatarUrl !== 'null' && booking.passenger.avatarUrl !== 'undefined') ? resolveMediaUrl(booking.passenger.avatarUrl) : `https://ui-avatars.com/api/?name=${encodeURIComponent(booking.passenger?.firstName || 'User')}&background=random`}
+                                                src={avatarSrc(booking.passenger?.avatarUrl, booking.passenger?.firstName)}
                                                 alt="Avatar"
                                                 className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                                                onError={(e) => {
-                                                    const target = e.target as HTMLImageElement;
-                                                    target.onerror = null;
-                                                    target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(booking.passenger?.firstName || 'User')}&background=random`;
-                                                }}
+                                                onError={fallbackToInitials(booking.passenger?.firstName)}
                                             />
                                         </div>
                                         <div className="space-y-2 min-w-0">

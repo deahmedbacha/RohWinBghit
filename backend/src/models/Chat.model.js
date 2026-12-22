@@ -3,6 +3,22 @@
  * Represents chat conversations between users
  */
 
+const fs = require('fs');
+const { MEDIA_TYPES, parseMediaRef, mediaFilePath } = require('../utils/chat-media.util');
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MESSAGE_TYPES = ['text', 'image', 'audio', 'location', 'system'];
+const MAX_CONTENT_LENGTH = 5000;
+const MAX_METADATA_LENGTH = 4096;
+
+/** Business error whose message is safe to show to the client. */
+class MessageError extends Error {
+    constructor(code, message) {
+        super(message);
+        this.code = code;
+    }
+}
+
 class ChatModel {
     constructor(knex) {
         this.knex = knex;
@@ -142,9 +158,85 @@ class ChatModel {
     }
 
     /**
-     * Send a message with type support
+     * Chat row if the user takes part in it, otherwise null.
+     * Every read or write on a conversation must go through this check.
+     */
+    async findForParticipant(chatId, userId) {
+        if (!UUID_REGEX.test(chatId || '') || !userId) return null;
+        const chat = await this.knex(this.tableName).where({ id: chatId }).first();
+        if (!chat || (chat.user1_id !== userId && chat.user2_id !== userId)) return null;
+        return chat;
+    }
+
+    /**
+     * Folder of a media file that was really posted in this chat, or null.
+     * Being in one conversation must not open the files of the others.
+     */
+    async findMediaFolder(chatId, filename) {
+        for (const folder of ['chats', 'audio']) {
+            if (!mediaFilePath(folder, filename)) return null;
+            // strpos: exact substring, no LIKE wildcards. Old rows hold absolute URLs.
+            const needle = `/uploads/${folder}/${filename}`;
+            const row = await this.knex('messages')
+                .where({ chat_id: chatId })
+                .whereIn('type', MEDIA_TYPES)
+                .whereRaw("(strpos(content, ?) > 0 OR strpos(COALESCE(media_url, ''), ?) > 0)", [needle, needle])
+                .first('id');
+            if (row) return folder;
+        }
+        return null;
+    }
+
+    /** The other participant — always derived from the DB row, never from the client. */
+    static otherParticipant(chat, userId) {
+        return chat.user1_id === userId ? chat.user2_id : chat.user1_id;
+    }
+
+    /**
+     * Media attached to a message → canonical private paths.
+     * Throws MessageError for anything that is not a file uploaded to this server.
+     */
+    async _resolveMedia(type, content, mediaUrl) {
+        const resolve = async (value) => {
+            const ref = parseMediaRef(value);
+            if (!ref) return null;
+            const [, , folder, filename] = ref.split('/');
+            return fs.promises.access(mediaFilePath(folder, filename)).then(() => ref, () => null);
+        };
+
+        if (!MEDIA_TYPES.includes(type)) {
+            if (mediaUrl) throw new MessageError('INVALID_MEDIA', 'Media not allowed for this message type');
+            return { content, mediaUrl: null };
+        }
+
+        // Clients send the uploaded URL either in `content` or in `mediaUrl`
+        const mediaRef = mediaUrl ? await resolve(mediaUrl) : null;
+        const contentRef = await resolve(content);
+        const contentIsLink = /^\s*(https?:)?\/\//i.test(content || '');
+        if ((mediaUrl && !mediaRef) || (!contentRef && (contentIsLink || !mediaRef))) {
+            throw new MessageError('INVALID_MEDIA', 'Only media uploaded to this server can be sent');
+        }
+        return { content: contentRef || content, mediaUrl: mediaRef };
+    }
+
+    /**
+     * Send a message with type support.
+     * @throws {MessageError} CHAT_NOT_FOUND | INVALID_MESSAGE | INVALID_MEDIA
      */
     async sendMessage(chatId, senderId, content, type = 'text', mediaUrl = null, metadata = null) {
+        const chat = await this.findForParticipant(chatId, senderId);
+        if (!chat) throw new MessageError('CHAT_NOT_FOUND', 'Chat not found');
+
+        if (!MESSAGE_TYPES.includes(type)) throw new MessageError('INVALID_MESSAGE', 'Unknown message type');
+        if (typeof content !== 'string' || content.length > MAX_CONTENT_LENGTH) {
+            throw new MessageError('INVALID_MESSAGE', 'Message too long');
+        }
+        const metadataJson = metadata && typeof metadata === 'object' ? JSON.stringify(metadata) : null;
+        if (metadataJson && metadataJson.length > MAX_METADATA_LENGTH) {
+            throw new MessageError('INVALID_MESSAGE', 'Message metadata too large');
+        }
+        ({ content, mediaUrl } = await this._resolveMedia(type, content, mediaUrl));
+
         const [message] = await this.knex('messages')
             .insert({
                 chat_id: chatId,
@@ -152,6 +244,7 @@ class ChatModel {
                 content,
                 type,
                 media_url: mediaUrl,
+                metadata: metadataJson,
             })
             .returning('*');
 
@@ -273,3 +366,4 @@ class ChatModel {
 }
 
 module.exports = ChatModel;
+module.exports.MessageError = MessageError;

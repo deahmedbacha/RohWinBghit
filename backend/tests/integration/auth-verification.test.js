@@ -1,6 +1,7 @@
 'use strict';
 
 const request = require('supertest');
+const { jpeg, mp4 } = require('../helpers/files');
 const { createTestApp } = require('../createTestApp');
 const { createTestUser, cleanDb } = require('../dbHelpers');
 const crypto = require('crypto');
@@ -47,13 +48,13 @@ describe('Auth & Verification Flow', () => {
         
         // Emulate sending OTP (since register doesn't create OTP in our app, we call send-otp or manually seed)
         // We will seed OTP directly to match prompt step 2 logic
-        const otpCode = '000000';
+        const otpCode = '482913';
         const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
         await db('otp_verifications').insert({
             phone: payload.phone,
             otp_hash: otpHash,
             role: 'passenger',
-            expires_at: new Date(Date.now() + 60 * 60 * 1000)
+            expires_at: new Date(Date.now() + 10 * 60 * 1000)
         });
         
         // Also keep phone for later steps if needed
@@ -72,7 +73,7 @@ describe('Auth & Verification Flow', () => {
 
         const res = await request(app)
             .post('/api/auth/verify-otp')
-            .send({ phone: this.passengerPhone, code: '000000' }) // Bypass code matching hash
+            .send({ phone: this.passengerPhone, code: '482913' }) // matches the seeded hash
             .expect(200);
 
         expect(res.body.success).toBe(true);
@@ -81,8 +82,9 @@ describe('Auth & Verification Flow', () => {
     });
 
     it('4. POST /api/verification/submit-video (multipart) → expect 202 or 200', async () => {
-        const fakeImageBuffer = Buffer.from('fake-image');
-        const fakeVideoBuffer = Buffer.from('fake-video');
+        // Real file contents: the upload middleware checks them
+        const fakeImageBuffer = await jpeg();
+        const fakeVideoBuffer = mp4();
 
         const res = await request(app)
             .post('/api/verification/submit-video')

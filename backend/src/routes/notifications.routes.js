@@ -7,6 +7,7 @@
  * PATCH  /api/notifications/read-all  — mark all as read
  * PATCH  /api/notifications/:id/read  — mark one as read
  * POST   /api/notifications/token     — register / refresh FCM device token
+ * DELETE /api/notifications/token     — forget the device token (app logout)
  */
 
 const express = require('express');
@@ -23,6 +24,7 @@ module.exports = (notificationsController) => {
     router.get('/unread',      notificationsController.unreadCount);
     router.patch('/read-all',  notificationsController.markAllRead);
     router.post('/token',      notificationsController.registerToken);
+    router.delete('/token',    notificationsController.unregisterToken);
 
     // Parameterised routes
     router.get('/',            notificationsController.list);

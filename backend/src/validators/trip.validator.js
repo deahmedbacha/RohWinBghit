@@ -4,12 +4,12 @@
 const { z } = require('zod');
 
 const createTripSchema = z.object({
-    fromWilayaId: z.number().int().min(1).max(58),
+    fromWilayaId: z.number().int().min(1).max(69),
     fromCity: z.string().min(1).max(100),
     fromAddress: z.string().max(255).optional(),
     fromLatitude: z.number().optional(),
     fromLongitude: z.number().optional(),
-    toWilayaId: z.number().int().min(1).max(58),
+    toWilayaId: z.number().int().min(1).max(69),
     toCity: z.string().min(1).max(100),
     toAddress: z.string().max(255).optional(),
     toLatitude: z.number().optional(),

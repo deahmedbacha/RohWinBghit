@@ -16,7 +16,10 @@
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://rohwinbghit-production.up.railway.app/api"
+      }
     }
   },
   "submit": {

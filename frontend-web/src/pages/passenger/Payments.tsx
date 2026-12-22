@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { redirectToCheckout } from '../../utils/safeUrl';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { bookingsApi, paymentsApi, authApi } from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
@@ -86,8 +87,7 @@ const Payments: React.FC = () => {
                     amount: Number(rechargeAmount),
                 });
                 const checkoutUrl = res.data?.data?.checkoutUrl || res.data?.checkoutUrl;
-                if (!checkoutUrl) throw new Error('URL de paiement manquante');
-                window.location.href = checkoutUrl;
+                redirectToCheckout(checkoutUrl);
             } catch (err: any) {
                 console.error(err);
                 setErrorMsg(err.response?.data?.message || 'Erreur lors de la création du paiement');

@@ -8,30 +8,52 @@ raises `assert 'detection' in self.models`. We download, extract, and flatten
 the .onnx files ourselves to avoid that.
 """
 import os
-import glob
 import shutil
-import zipfile
+import tempfile
 import urllib.request
+import zipfile
 
 URL = "https://github.com/deepinsight/insightface/releases/download/v0.7/antelopev2.zip"
 DEST = "./models/models/antelopev2"
-ZIP_PATH = "/tmp/antelopev2.zip"
-TMP_DIR = "/tmp/antelopev2_extract"
 
-os.makedirs(DEST, exist_ok=True)
 
-print("Downloading antelopev2 model...")
-urllib.request.urlretrieve(URL, ZIP_PATH)
+def safe_extract(zf: zipfile.ZipFile, target_dir: str) -> None:
+    """extractall() that refuses archives writing outside target_dir (ZipSlip)."""
+    root = os.path.realpath(target_dir)
+    for member in zf.infolist():
+        path = os.path.realpath(os.path.join(root, member.filename))
+        is_symlink = (member.external_attr >> 16) & 0o170000 == 0o120000
+        if os.path.commonpath([root, path]) != root or is_symlink or "\\" in member.filename:
+            raise RuntimeError(f"Unsafe path in archive: {member.filename!r}")
+    zf.extractall(root)
 
-print("Extracting...")
-with zipfile.ZipFile(ZIP_PATH) as zf:
-    zf.extractall(TMP_DIR)
 
-# Move every .onnx found (at any nesting depth) flat into DEST
-moved = 0
-for f in glob.glob(os.path.join(TMP_DIR, "**", "*.onnx"), recursive=True):
-    shutil.move(f, os.path.join(DEST, os.path.basename(f)))
-    moved += 1
+def main() -> None:
+    os.makedirs(DEST, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        zip_path = os.path.join(tmp, "antelopev2.zip")
+        extract_dir = os.path.join(tmp, "extract")
+        os.makedirs(extract_dir)
 
-print(f"Placed {moved} model file(s) in {DEST}: {sorted(os.listdir(DEST))}")
-assert moved >= 5, f"Expected >=5 antelopev2 onnx models, got {moved}"
+        print("Downloading antelopev2 model...")
+        urllib.request.urlretrieve(URL, zip_path)
+
+        print("Extracting...")
+        with zipfile.ZipFile(zip_path) as zf:
+            safe_extract(zf, extract_dir)
+
+        # Move every .onnx found (at any nesting depth) flat into DEST
+        moved = 0
+        for folder, _, names in os.walk(extract_dir):
+            for name in names:
+                if name.endswith(".onnx"):
+                    shutil.move(os.path.join(folder, name), os.path.join(DEST, name))
+                    moved += 1
+
+    print(f"Placed {moved} model file(s) in {DEST}: {sorted(os.listdir(DEST))}")
+    if moved < 5:
+        raise RuntimeError(f"Expected >=5 antelopev2 onnx models, got {moved}")
+
+
+if __name__ == "__main__":
+    main()

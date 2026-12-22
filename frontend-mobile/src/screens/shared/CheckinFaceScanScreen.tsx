@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useSocket, socketOn, socketOff } from '../../hooks/useSocket';
 import { checkinApi } from '../../services/api';
+import { deleteTempFiles } from '../../utils/tempFiles';
 
 const { width, height } = Dimensions.get('window');
 const OVAL_WIDTH = 280;
@@ -90,8 +91,10 @@ export const CheckinFaceScanScreen = () => {
     const sendFrame = useCallback(async () => {
         if (isPollingRef.current || !cameraRef.current || !isMountedRef.current || doneRef.current || completeRef.current) return;
         isPollingRef.current = true;
+        let frameUri: string | undefined;
         try {
             const photo = await cameraRef.current.takePictureAsync({ quality: 0.5, skipProcessing: true });
+            frameUri = photo?.uri;
             if (!photo || !isMountedRef.current) return;
 
             const formData = new FormData();
@@ -100,7 +103,6 @@ export const CheckinFaceScanScreen = () => {
             if (!isMountedRef.current) return;
 
             const data = res.data?.data;
-            console.log('[CheckinScan] face=', data?.faceDetected, 'matchRaw=', typeof data?.matchRaw === 'number' ? data.matchRaw.toFixed(3) : '-', 'side=', data?.sideVerified, 'both=', data?.bothVerified);
             setMatchScore(typeof data?.matchScore === 'number' ? data.matchScore : 0);
 
             if (data?.bothVerified) { finish(); return; }
@@ -142,6 +144,7 @@ export const CheckinFaceScanScreen = () => {
             console.warn('[CheckinScan] frame failed:', e?.message, e?.response?.status);
         } finally {
             isPollingRef.current = false;
+            await deleteTempFiles(frameUri);
         }
     }, [bookingId, peerLabel, navigation, finish]);
 

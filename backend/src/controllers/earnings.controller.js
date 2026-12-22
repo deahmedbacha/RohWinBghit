@@ -10,6 +10,7 @@
 
 'use strict';
 
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 
 // Algeria is UTC+1 — always lock earnings queries to local date
@@ -92,7 +93,7 @@ class EarningsController {
                 hourly,
             });
         } catch (err) {
-            console.error('[EarningsController.getToday]', err);
+            logger.error('[EarningsController.getToday]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch today\'s earnings');
         }
     }
@@ -158,7 +159,7 @@ class EarningsController {
                 },
             });
         } catch (err) {
-            console.error('[EarningsController.getRides]', err);
+            logger.error('[EarningsController.getRides]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch ride earnings');
         }
     }
@@ -186,7 +187,7 @@ class EarningsController {
                 lastUpdated: row.last_updated,
             });
         } catch (err) {
-            console.error('[EarningsController.getSummary]', err);
+            logger.error('[EarningsController.getSummary]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch earnings summary');
         }
     }
@@ -221,7 +222,7 @@ class EarningsController {
 
             return ResponseUtil.success(res, { data });
         } catch (err) {
-            console.error('[EarningsController.getWeekly]', err);
+            logger.error('[EarningsController.getWeekly]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch weekly earnings');
         }
     }

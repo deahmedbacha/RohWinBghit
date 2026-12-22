@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 // is incompatible with SDK 54 and throws at runtime, killing the liveness loop.
 // We control upload size via takePictureAsync quality instead.
 import http from '../../services/http';
+import { deleteTempFiles } from '../../utils/tempFiles';
 
 const { width, height } = Dimensions.get('window');
 const OVAL_WIDTH = 280;
@@ -65,8 +66,10 @@ export const FaceCaptureScreen = () => {
     const checkLiveness = useCallback(async () => {
         if (isPollingRef.current || !cameraRef.current || !isMountedRef.current || isProcessing || impostorRef.current) return;
         isPollingRef.current = true;
+        let frameUri: string | undefined;
         try {
             const photo = await cameraRef.current.takePictureAsync({ quality: 0.5, skipProcessing: true });
+            frameUri = photo?.uri;
             if (!photo || !isMountedRef.current) return;
 
             const formData = new FormData();
@@ -84,7 +87,6 @@ export const FaceCaptureScreen = () => {
             // Trust the server's decision; require an actual detected face
             const frameLive = !!(data?.live && data?.faceDetected);
             const matchRaw: number | null = typeof data?.matchRaw === 'number' ? data.matchRaw : null;
-            console.log('[FaceCapture] score=', score.toFixed(2), 'live=', frameLive, 'faceDetected=', data?.faceDetected, 'matchRaw=', matchRaw === null ? '-' : matchRaw.toFixed(3));
             setLivenessScore(score);
 
             // Debounce: 2 consecutive live frames to validate; a single borderline
@@ -148,9 +150,10 @@ export const FaceCaptureScreen = () => {
                 setStatusMsg('Vérification...');
             }
         } catch (e: any) {
-            console.warn('[FaceCapture] checkLiveness failed:', e?.message, e?.response?.status, e?.response?.data);
+            console.warn('[FaceCapture] checkLiveness failed:', e?.message, e?.response?.status);
         } finally {
             isPollingRef.current = false;
+            await deleteTempFiles(frameUri);
         }
     }, [isProcessing]);
 
@@ -185,6 +188,7 @@ export const FaceCaptureScreen = () => {
         setIsProcessing(true);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+        let selfieUri: string | undefined;
         try {
             // Wait for any in-flight liveness frame to release the camera —
             // two concurrent takePictureAsync calls can fail or hang
@@ -194,6 +198,7 @@ export const FaceCaptureScreen = () => {
             }
 
             const finalPhoto = await cameraRef.current.takePictureAsync({ quality: 0.8 });
+            selfieUri = finalPhoto?.uri;
             if (finalPhoto) {
                 const formData = new FormData();
                 formData.append('selfie', {
@@ -211,7 +216,7 @@ export const FaceCaptureScreen = () => {
                 navigation.navigate('VerificationPending');
             }
         } catch (e: any) {
-            console.error("Upload face error:", e?.response?.data || e?.message);
+            console.error("Upload face error:", e?.response?.status, e?.message);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
             const code = e?.response?.data?.errors?.code;

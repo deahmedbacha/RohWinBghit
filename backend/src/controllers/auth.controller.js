@@ -6,7 +6,10 @@ const bcrypt = require('bcryptjs');
 const ResponseUtil = require('../utils/response.util');
 const JWTUtil = require('../utils/jwt.util');
 const emailService = require('../services/email.service');
-const redis = require('../config/redis');
+const otpService = require('../services/otp.service');
+const logger = require('../config/logger');
+const { isTokenPreLogoutAll, isAccountActive, revokeUserSessions } = require('../utils/session.util');
+const { setRefreshCookie, clearRefreshCookie, readRefreshToken } = require('../utils/refresh-cookie.util');
 
 const RESET_TOKEN_EXPIRY_MINUTES = 60; // 1 hour
 const REFERRAL_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -27,6 +30,13 @@ class AuthController {
         this.userModel = userModel;
         this.db = db;
         this.emailService = emailService;
+    }
+
+    /** Issue a token pair and mirror the refresh token in the web cookie. */
+    _issueTokens(res, user) {
+        const tokens = JWTUtil.generateTokenPair(user);
+        setRefreshCookie(res, tokens.refreshToken);
+        return tokens;
     }
 
     register = async (req, res) => {
@@ -56,11 +66,14 @@ class AuthController {
             }
             await this.db('wallets').insert({ user_id: user.id }).onConflict('user_id').ignore();
 
-            const tokens = JWTUtil.generateTokenPair(user);
+            const tokens = this._issueTokens(res, user);
             ResponseUtil.created(res, { user, ...tokens }, 'Registration successful');
         } catch (error) {
-            console.error('Registration error:', error);
-            ResponseUtil.error(res, 'Registration failed: ' + error.message);
+            logger.error('Registration error', { error: error.message, stack: error.stack });
+            if (error.code === '23505') {
+                return ResponseUtil.conflict(res, 'User with this email or phone already exists');
+            }
+            ResponseUtil.error(res, 'Registration failed');
         }
     };
 
@@ -77,34 +90,62 @@ class AuthController {
             if (!isPasswordValid) {
                 return ResponseUtil.unauthorized(res, 'Invalid email or password');
             }
+            if (!isAccountActive(user)) {
+                return ResponseUtil.forbidden(res, 'Compte suspendu. Contactez le support.');
+            }
 
             await this.userModel.updateLastLogin(user.id);
 
             const sanitizedUser = this.userModel.sanitize(user);
-            const tokens = JWTUtil.generateTokenPair(sanitizedUser);
+            const tokens = this._issueTokens(res, sanitizedUser);
             ResponseUtil.success(res, { user: sanitizedUser, ...tokens }, 'Login successful');
         } catch (error) {
-            console.error('Login error:', error);
-            ResponseUtil.error(res, 'Login failed: ' + error.message);
+            logger.error('Login error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Login failed');
         }
     };
 
+    /**
+     * POST /auth/refresh
+     * Rotates the refresh token: each one can be exchanged exactly once.
+     */
     refresh = async (req, res) => {
+        const refreshToken = readRefreshToken(req);
+        const reject = (message) => {
+            clearRefreshCookie(res);
+            return ResponseUtil.unauthorized(res, message);
+        };
+
         try {
-            const { refreshToken } = req.body;
+            if (!refreshToken) return reject('Refresh token is required');
 
-            const decoded = JWTUtil.verifyRefreshToken(refreshToken);
-            const user = await this.userModel.findById(decoded.userId);
-
-            if (!user) {
-                return ResponseUtil.unauthorized(res, 'User not found');
+            let decoded;
+            try {
+                decoded = JWTUtil.verifyRefreshToken(refreshToken);
+            } catch {
+                return reject('Invalid refresh token');
             }
 
-            const tokens = JWTUtil.generateTokenPair(user);
-            ResponseUtil.success(res, tokens, 'Token refreshed successfully');
+            // Outage ≠ revoked: do not make clients drop a valid session
+            if (!JWTUtil.isRevocationAvailable()) {
+                return ResponseUtil.error(res, 'Authentication temporarily unavailable', 503);
+            }
+            if (await JWTUtil.isBlacklisted(refreshToken)) return reject('Refresh token has been revoked');
+            if (await isTokenPreLogoutAll(decoded.userId, decoded.iat, decoded.ims)) {
+                return reject('Session revoked — please log in again');
+            }
+
+            const user = await this.db('users').where({ id: decoded.userId }).first();
+            if (!isAccountActive(user)) return reject('Account disabled');
+
+            // Atomic: two concurrent refreshes with the same token cannot both win
+            if (!(await JWTUtil.consume(refreshToken))) return reject('Refresh token has been revoked');
+
+            const tokens = this._issueTokens(res, user);
+            return ResponseUtil.success(res, tokens, 'Token refreshed successfully');
         } catch (error) {
-            console.error('Token refresh error:', error);
-            ResponseUtil.unauthorized(res, 'Invalid refresh token');
+            logger.error('Token refresh error', { error: error.message, stack: error.stack });
+            return ResponseUtil.error(res, 'Authentication temporarily unavailable', 503);
         }
     };
 
@@ -116,7 +157,7 @@ class AuthController {
             }
             ResponseUtil.success(res, { user }, 'User profile retrieved');
         } catch (error) {
-            console.error('Get profile error:', error);
+            logger.error('Get profile error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get profile');
         }
     };
@@ -154,15 +195,16 @@ class AuthController {
             const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}&email=${encodeURIComponent(email)}`;
 
             // Send email (logs in dev, sends via SendGrid/SES in prod)
-            await this.emailService.send(email, 'passwordReset', {
+            // Not awaited: the response time must not reveal whether the account exists
+            this.emailService.send(email, 'passwordReset', {
                 resetUrl,
                 expiresIn: `${RESET_TOKEN_EXPIRY_MINUTES} minutes`,
                 userName: user.first_name || user.firstName || 'User',
-            });
+            }).catch((err) => logger.error('Password reset email failed', { error: err.message }));
 
             ResponseUtil.success(res, null, 'If the email exists, a password reset link has been sent');
         } catch (error) {
-            console.error('Forgot password error:', error);
+            logger.error('Forgot password error', { error: error.message, stack: error.stack });
             // Still return success to prevent enumeration
             ResponseUtil.success(res, null, 'If the email exists, a password reset link has been sent');
         }
@@ -185,7 +227,7 @@ class AuthController {
 
             const user = await this.db('users')
                 .where({
-                    email,
+                    email: email.toLowerCase(), // stored lowercase
                     reset_token_hash: tokenHash,
                 })
                 .where('reset_token_expires_at', '>', new Date())
@@ -205,9 +247,13 @@ class AuthController {
                     updated_at: new Date(),
                 });
 
+            // Whoever knew the old password must not keep a live session
+            await revokeUserSessions(this.db, user.id);
+            clearRefreshCookie(res);
+
             ResponseUtil.success(res, null, 'Password reset successfully');
         } catch (error) {
-            console.error('Reset password error:', error);
+            logger.error('Reset password error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to reset password');
         }
     };
@@ -218,31 +264,19 @@ class AuthController {
      */
     sendOtp = async (req, res) => {
         try {
-            const { phone, firstName, lastName, role } = req.body;
+            const { phone, role } = req.body;
+            const { code } = await otpService.issue(this.db, { phone, role });
 
-            // 1. Generate OTP
-            const otpCode = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
-            const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
-            const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 60 minutes
-
-            const effectiveRole = role || 'passenger';
-
-            // 2. Store in otp_verifications (Decoupled from User creation)
-            await this.db('otp_verifications').where({ phone }).del(); // Clear previous
-            await this.db('otp_verifications').insert({
-                phone,
-                otp_hash: otpHash,
-                role: effectiveRole,
-                expires_at: expiresAt
-            });
-            // 3. Send SMS (Simulated)
+            // Send SMS (simulated — no SMS provider is wired yet)
             if (process.env.NODE_ENV === 'development') {
-              console.debug(`[DEV] OTP for ${phone}: ${otpCode}`);
+                console.debug(`[DEV] OTP for ${phone}: ${code}`);
+            } else if (process.env.NODE_ENV === 'production') {
+                logger.error('OTP generated but not delivered: no SMS provider is configured');
             }
 
             ResponseUtil.success(res, null, 'OTP sent successfully');
         } catch (error) {
-            console.error('Send OTP error:', error);
+            logger.error('Send OTP error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to send OTP');
         }
     };
@@ -253,47 +287,16 @@ class AuthController {
      */
     verifyOtp = async (req, res) => {
         try {
-            const phone = req.body.phone?.toString().trim();
-            const code = req.body.code?.toString().trim();
+            const { phone, code } = req.body;
 
-            if (!phone || !code) {
-                return ResponseUtil.badRequest(res, 'Phone and code are required');
+            const { ok, expired, entry: otpEntry } = await otpService.verify(this.db, { phone, code });
+            if (!ok) {
+                return ResponseUtil.unauthorized(res, expired
+                    ? 'OTP expiré'
+                    : 'Code OTP incorrect. Veuillez vérifier le code reçu.');
             }
 
-            // 1. Hash the incoming code to compare against the stored hash
-            const otpHash = crypto.createHash('sha256').update(code).digest('hex');
-
-            // 2. Look up OTP entry using computed hash
-            let otpEntry = await this.db('otp_verifications')
-                .where({ phone: phone, otp_hash: otpHash })
-                .first();
-
-            // Demo login bypass: code 000000 logs in an EXISTING user without real SMS.
-            // Always on outside production; in production gate it behind OTP_BYPASS=true
-            // (hosted demo has no SMS provider configured). Disable for real launch.
-            const isBypass = (process.env.NODE_ENV !== 'production' || process.env.OTP_BYPASS === 'true')
-                && code === '000000';
-
-            if (!otpEntry && !isBypass) {
-                return ResponseUtil.unauthorized(res, 'Code OTP incorrect. Veuillez vérifier le code reçu.');
-            }
-
-            if (otpEntry && new Date(otpEntry.expires_at) < new Date()) {
-                return ResponseUtil.unauthorized(res, 'OTP expiré');
-            }
-
-            // If bypass is active and no exact match found, fetch the role from the latest request
-            if (!otpEntry && isBypass) {
-                const latestOtp = await this.db('otp_verifications').where({ phone }).orderBy('created_at', 'desc').first();
-                otpEntry = { id: null, role: latestOtp ? latestOtp.role : 'passenger' };
-            }
-
-            // 3. Invalidate/Delete the OTP to prevent replay attacks
-            if (otpEntry && otpEntry.id) {
-                await this.db('otp_verifications').where({ id: otpEntry.id }).del();
-            }
-
-            let user = await this.userModel.findByPhone(phone);
+            const user = await this.db('users').where({ phone }).first();
 
             if (!user) {
                 // Return a special registration token that allows access only to complete-registration
@@ -304,11 +307,15 @@ class AuthController {
                 }, 'OTP verified. Please complete registration.');
             }
 
+            if (!isAccountActive(user)) {
+                return ResponseUtil.forbidden(res, 'Compte suspendu. Contactez le support.');
+            }
+
             // Generate normal tokens for existing user
-            const tokens = JWTUtil.generateTokenPair(user);
+            const tokens = this._issueTokens(res, user);
             return ResponseUtil.success(res, { user: this.userModel.sanitize(user), ...tokens }, 'OTP verified successfully');
         } catch (error) {
-            console.error('Verify OTP error:', error);
+            logger.error('Verify OTP error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to verify OTP');
         }
     };
@@ -319,26 +326,29 @@ class AuthController {
      */
     completeRegistration = async (req, res) => {
         try {
-            const { registrationToken, firstName, lastName, wilayaCode, hasCar, hasLicenseTwoYears, gender, dateOfBirth, referredByCode } = req.body;
+            const { registrationToken, firstName, lastName, role: requestedRole, wilayaCode, hasCar, hasLicenseTwoYears, gender, dateOfBirth, referredByCode } = req.body;
 
             // 1. Verify token safely to avoid uncaught jwt malformed errors
             let decoded;
             try {
-                decoded = JWTUtil.verifyAccessToken(registrationToken);
+                decoded = JWTUtil.verifyRegistrationToken(registrationToken);
             } catch (jwtError) {
                 return ResponseUtil.unauthorized(res, 'Invalid registration token');
             }
 
-            if (!decoded.registration) {
-                return ResponseUtil.unauthorized(res, 'Invalid registration token');
-            }
-
-            const { phone, role } = decoded;
+            const { phone } = decoded;
+            // Validated to passenger|driver; the token's role is only a default
+            const role = requestedRole || (decoded.role === 'driver' ? 'driver' : 'passenger');
 
             // 2. Final check if user was created in the meantime
-            const existing = await this.userModel.findByPhone(phone);
+            const existing = await this.db('users').where({ phone }).first('id');
             if (existing) {
                 return ResponseUtil.conflict(res, 'Un compte existe déjà avec ce numéro.');
+            }
+
+            // Single use, even if two requests race with the same token
+            if (!(await JWTUtil.consume(registrationToken))) {
+                return ResponseUtil.unauthorized(res, 'Registration token already used');
             }
 
             // 3. Create User
@@ -425,7 +435,7 @@ class AuthController {
             });
 
             // 4. Generate Tokens
-            const tokens = JWTUtil.generateTokenPair(user);
+            const tokens = this._issueTokens(res, user);
             
             // 5. Welcome Notification
             const NotificationService = require('../services/notification.service');
@@ -442,8 +452,8 @@ class AuthController {
 
             ResponseUtil.created(res, { user, ...tokens }, 'Bienvenue ! Inscription terminée.');
         } catch (error) {
-            console.error('Complete registration error:', error);
-            ResponseUtil.error(res, 'Échec de l\'inscription: ' + error.message);
+            logger.error('Complete registration error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Échec de l\'inscription');
         }
     };
 
@@ -453,14 +463,8 @@ class AuthController {
      */
     logoutAllDevices = async (req, res) => {
         try {
-            const userId = req.user.userId;
-            const now = new Date();
-
-            await this.db('users')
-                .where({ id: userId })
-                .update({ last_logout_all_at: now, updated_at: now });
-
-            try { await redis.del(`user:logout_all:${userId}`); } catch (e) { /* best-effort */ }
+            const now = await revokeUserSessions(this.db, req.user.userId);
+            clearRefreshCookie(res);
 
             if (req.token) {
                 try { await JWTUtil.blacklist(req.token); } catch (e) { /* ignore */ }
@@ -468,21 +472,37 @@ class AuthController {
 
             ResponseUtil.success(res, { loggedOutAt: now }, 'All sessions terminated');
         } catch (error) {
-            console.error('logoutAllDevices error:', error);
+            logger.error('logoutAllDevices error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to log out all devices');
         }
     };
 
+    /**
+     * POST /auth/logout
+     * Revokes the access token AND the refresh token of this session.
+     */
     logout = async (req, res) => {
         try {
-            const authHeader = req.headers.authorization;
-            if (authHeader && authHeader.startsWith('Bearer ')) {
-                const token = authHeader.split(' ')[1];
-                await JWTUtil.blacklist(token);
+            const refreshToken = readRefreshToken(req);
+            let refreshValid = false;
+            if (refreshToken) {
+                try {
+                    JWTUtil.verifyRefreshToken(refreshToken);
+                    refreshValid = true;
+                } catch { /* forged or expired — nothing to revoke */ }
             }
-            ResponseUtil.success(res, null, 'Logged out successfully');
+            clearRefreshCookie(res);
+
+            if (!req.token && !refreshValid) {
+                return ResponseUtil.unauthorized(res, 'Access token required');
+            }
+            if (req.token) await JWTUtil.blacklist(req.token);
+            if (refreshValid) await JWTUtil.blacklist(refreshToken);
+
+            return ResponseUtil.success(res, null, 'Logged out successfully');
         } catch (error) {
-            ResponseUtil.error(res, 'Logout failed');
+            logger.error('Logout error', { error: error.message });
+            return ResponseUtil.error(res, 'Logout failed');
         }
     };
 }

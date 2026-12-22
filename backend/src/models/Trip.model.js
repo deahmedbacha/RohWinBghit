@@ -3,6 +3,8 @@
  * Represents trips/carpool rides published by drivers
  */
 
+const SORTABLE_COLUMNS = ['departure_time', 'price_per_seat', 'created_at'];
+
 class TripModel {
   constructor(knex) {
     this.knex = knex;
@@ -304,7 +306,10 @@ class TripModel {
       petsAllowed
     } = filters;
 
-    const { limit = 20, offset = 0, sortBy = 'departure_date', sortOrder = 'asc' } = options;
+    const { limit = 20, offset = 0 } = options;
+    // Column names cannot be bound as parameters: only known values go through
+    const sortBy = SORTABLE_COLUMNS.includes(options.sortBy) ? options.sortBy : 'departure_time';
+    const sortOrder = String(options.sortOrder).toLowerCase() === 'desc' ? 'desc' : 'asc';
 
     let query = this.knex(this.tableName)
       .where('status', 'active')
@@ -361,7 +366,7 @@ class TripModel {
     const trips = await query
       .limit(limit)
       .offset(offset)
-      .orderBy(sortBy, sortOrder);
+      .orderBy(`trips.${sortBy}`, sortOrder);
 
     const tripIds = trips.map(t => t.id);
     let waypointsMap = {};
@@ -424,9 +429,10 @@ class TripModel {
    * Update trip
    * @param {string} id - Trip ID
    * @param {Object} updateData - Data to update
+   * @param {Object} [trx] - Optional transaction
    * @returns {Promise<Object>} Updated trip
    */
-  async update(id, updateData) {
+  async update(id, updateData, trx = this.knex) {
     const data = {
       updated_at: new Date()
     };
@@ -434,6 +440,7 @@ class TripModel {
     // Map fields
     const fieldMapping = {
       availableSeats: 'available_seats',
+      totalSeats: 'total_seats',
       pricePerSeat: 'price_per_seat',
       status: 'status',
       description: 'description',
@@ -448,7 +455,7 @@ class TripModel {
       }
     }
 
-    const [trip] = await this.knex(this.tableName)
+    const [trip] = await trx(this.tableName)
       .where({ id })
       .update(data)
       .returning('*');

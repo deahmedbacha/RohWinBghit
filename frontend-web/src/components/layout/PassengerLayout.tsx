@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
-import { resolveMediaUrl } from '../../utils/media';
+import { logoutUser } from '../../services/session';
+import { avatarSrc } from '../../utils/media';
 import ThemeToggle from '../common/ThemeToggle';
 import NotificationPanel from '../common/NotificationPanel';
 
 const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
-    const { user, logout } = useAuthStore();
+    const { user } = useAuthStore();
     const navigate = useNavigate();
     const location = useLocation();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -41,7 +42,7 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
     ];
 
     const handleLogout = () => {
-        logout();
+        logoutUser();
         navigate('/login');
     };
 
@@ -117,7 +118,7 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                                     <img
                                         alt="avatar"
                                         className="w-full h-full object-cover"
-                                        src={resolveMediaUrl(user?.avatarUrl) || `https://ui-avatars.com/api/?name=${user?.firstName || 'U'}&background=16a34a&color=fff&bold=true`}
+                                        src={avatarSrc(user?.avatarUrl, user?.firstName)}
                                     />
                                 </div>
                                 <div className="min-w-0">
@@ -198,7 +199,7 @@ const PassengerLayout: React.FC<{ children?: React.ReactNode }> = ({ children })
                                     <img
                                         alt="Profile"
                                         className="w-full h-full rounded-full object-cover border-2 border-white"
-                                        src={resolveMediaUrl(user?.avatarUrl) || `https://ui-avatars.com/api/?name=${user?.firstName || 'U'}&background=16a34a&color=fff&bold=true`}
+                                        src={avatarSrc(user?.avatarUrl, user?.firstName)}
                                     />
                                 </div>
                             </button>

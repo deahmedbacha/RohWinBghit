@@ -9,7 +9,7 @@ import ReviewModal from '@components/common/ReviewModal';
 import ConfirmModal from '@components/common/ConfirmModal';
 import { cn } from '@/utils/cn';
 import DateUtil from '../../utils/dateUtil';
-import { resolveMediaUrl } from '../../utils/media';
+import { avatarSrc, fallbackToInitials } from '../../utils/media';
 
 /* ── Status config ─────────────────────────────────────────────── */
 const STATUS_CONFIG: Record<string, { label: string; dot: string; bg: string; text: string; border: string }> = {
@@ -80,8 +80,7 @@ const BookingCard = ({
     }
 
     const driverAvatarRaw = booking.trip?.driver?.avatarUrl || booking.trip?.driver?.avatar_url || booking.trip?.driver_avatar;
-    const driverAvatar = (driverAvatarRaw && driverAvatarRaw !== 'null') ? resolveMediaUrl(driverAvatarRaw) :
-        `https://ui-avatars.com/api/?name=${encodeURIComponent(driverName)}&background=10b981&color=fff&size=80`;
+    const driverAvatar = avatarSrc(driverAvatarRaw, driverName);
 
     const isUpcoming = booking.status === 'confirmed' || booking.status === 'pending';
     const isCompleted = booking.status === 'completed';
@@ -110,11 +109,7 @@ const BookingCard = ({
                         <div className="relative shrink-0">
                             <img src={driverAvatar} alt={driverName}
                                 className="w-11 h-11 rounded-2xl object-cover ring-2 ring-white dark:ring-slate-900 shadow-md"
-                                onError={(e) => {
-                                    const target = e.target as HTMLImageElement;
-                                    target.onerror = null;
-                                    target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(driverName)}&background=10b981&color=fff&size=80`;
-                                }}
+                                onError={fallbackToInitials(driverName)}
                             />
                             <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-400 rounded-full border-2 border-white dark:border-slate-900" />
                         </div>

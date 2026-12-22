@@ -2,14 +2,10 @@ import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { adminApi } from '../../services/api'
+import { DocumentPreviewModal, ProtectedImage } from '../../components/common/ProtectedFile'
 import toast from 'react-hot-toast'
 
-const resolveMediaUrl = (path: string) => {
-    if (!path) return ''
-    if (path.startsWith('http')) return path
-    const base = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace('/api', '')
-    return `${base}${path.startsWith('/') ? '' : '/'}${path}`
-}
+const docPath = (doc: any) => `/vehicles/${doc.vehicle_id}/documents/${doc.id}/file`
 
 const STATUS_TABS = [
     { key: 'pending', label: 'En attente', icon: 'pending' },
@@ -27,7 +23,7 @@ const DocumentsReview = () => {
     const [activeTab, setActiveTab] = useState('pending')
     const [rejectingId, setRejectingId] = useState<string | null>(null)
     const [rejectionReason, setRejectionReason] = useState('')
-    const [previewUrl, setPreviewUrl] = useState<{ url: string, type: 'image' | 'pdf' } | null>(null)
+    const [previewPath, setPreviewPath] = useState<string | null>(null)
     const queryClient = useQueryClient()
 
     const { data: documents, isLoading } = useQuery({
@@ -57,12 +53,6 @@ const DocumentsReview = () => {
             case 'rejected': return 'text-red-500'
             default: return 'text-slate-400'
         }
-    }
-
-    const openPreview = (url: string) => {
-        const fullUrl = resolveMediaUrl(url);
-        const isPdf = fullUrl.toLowerCase().endsWith('.pdf');
-        setPreviewUrl({ url: fullUrl, type: isPdf ? 'pdf' : 'image' });
     }
 
     return (
@@ -113,9 +103,6 @@ const DocumentsReview = () => {
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                     <AnimatePresence>
                         {documents?.map((doc: any, i: number) => {
-                            const isImage = doc.file_url?.match(/\.(jpg|jpeg|png|webp)$/i);
-                            const isPdf = doc.file_url?.match(/\.pdf$/i);
-                            
                             return (
                                 <motion.div
                                     key={doc.id}
@@ -158,26 +145,13 @@ const DocumentsReview = () => {
                                     <div className="p-6 flex flex-col sm:flex-row gap-6">
                                         {/* Large Thumbnail */}
                                         <div 
-                                            onClick={() => openPreview(doc.file_url)}
+                                            onClick={() => setPreviewPath(docPath(doc))}
                                             className="w-full sm:w-48 h-36 bg-slate-100 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center cursor-pointer hover:border-blue-400 group overflow-hidden relative flex-shrink-0 shadow-inner"
                                         >
-                                            {isImage ? (
-                                                <>
-                                                    <img src={resolveMediaUrl(doc.file_url)} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity group-hover:scale-105 duration-500" alt="Document" />
-                                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                                                        <span className="material-symbols-outlined text-white opacity-0 group-hover:opacity-100 drop-shadow-md text-3xl">zoom_in</span>
-                                                    </div>
-                                                </>
-                                            ) : isPdf ? (
-                                                <>
-                                                    <div className="w-12 h-12 bg-red-100 text-red-500 rounded-xl flex items-center justify-center mb-2 group-hover:scale-110 transition-transform">
-                                                        <span className="material-symbols-outlined text-3xl">picture_as_pdf</span>
-                                                    </div>
-                                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Voir le PDF</p>
-                                                </>
-                                            ) : (
-                                                <span className="material-symbols-outlined text-4xl text-slate-400 group-hover:text-blue-500 transition-colors">description</span>
-                                            )}
+                                            <ProtectedImage path={docPath(doc)} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity group-hover:scale-105 duration-500" alt="Document" />
+                                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                                                <span className="material-symbols-outlined text-white opacity-0 group-hover:opacity-100 drop-shadow-md text-3xl">zoom_in</span>
+                                            </div>
                                         </div>
 
                                         {/* Meta & Actions */}
@@ -271,39 +245,7 @@ const DocumentsReview = () => {
 
             {/* Document Preview Modal */}
             <AnimatePresence>
-                {previewUrl && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
-                        <button 
-                            onClick={() => setPreviewUrl(null)}
-                            className="absolute top-6 right-6 w-12 h-12 bg-white/10 hover:bg-white/20 text-white rounded-full flex items-center justify-center transition-all z-10"
-                        >
-                            <span className="material-symbols-outlined text-2xl">close</span>
-                        </button>
-                        
-                        <motion.div 
-                            initial={{ opacity: 0, scale: 0.9, y: 20 }} 
-                            animate={{ opacity: 1, scale: 1, y: 0 }} 
-                            exit={{ opacity: 0, scale: 0.9, y: 20 }} 
-                            className="relative z-10 w-full max-w-5xl h-[85vh] bg-slate-900 rounded-[2rem] shadow-2xl border border-white/10 overflow-hidden flex flex-col"
-                        >
-                            {previewUrl.type === 'image' ? (
-                                <div className="flex-1 w-full h-full p-2 bg-black/50 flex items-center justify-center overflow-auto">
-                                    <img 
-                                        src={previewUrl.url} 
-                                        className="max-w-full max-h-full object-contain rounded-xl" 
-                                        alt="Document Preview" 
-                                    />
-                                </div>
-                            ) : (
-                                <iframe 
-                                    src={previewUrl.url} 
-                                    className="w-full h-full bg-white"
-                                    title="Document Preview"
-                                />
-                            )}
-                        </motion.div>
-                    </div>
-                )}
+                {previewPath && <DocumentPreviewModal path={previewPath} onClose={() => setPreviewPath(null)} />}
             </AnimatePresence>
         </div>
     )

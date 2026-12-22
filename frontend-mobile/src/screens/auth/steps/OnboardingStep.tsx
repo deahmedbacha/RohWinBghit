@@ -154,7 +154,7 @@ const OnboardingStep: React.FC<OnboardingStepProps> = ({ onNext }) => {
                         </Typography>
                         <Typography variant="body" style={{ 
                             color: 'rgba(255,255,255,0.75)', 
-                            fontFamily: Fonts.medium,
+                            fontFamily: Fonts.regular,
                             fontSize: 16,
                             lineHeight: 24
                         }}>

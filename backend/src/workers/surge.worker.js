@@ -1,8 +1,6 @@
 const { Worker } = require('bullmq');
 const { connection } = require('../config/queue');
-const knex = require('knex');
-const dbConfig = require('../config/database');
-const db = knex(dbConfig);
+const { db } = require('../config/database'); // pool shared with the HTTP server
 const SurgeService = require('../services/surge.service');
 
 const surgeWorker = new Worker('SurgeQueue', async (job) => {
@@ -19,4 +17,4 @@ surgeWorker.on('failed', (job, err) => {
     console.error(`[SurgeWorker] Job ${job.id} failed:`, err.message);
 });
 
-module.exports = surgeWorker;
+module.exports = { worker: surgeWorker };

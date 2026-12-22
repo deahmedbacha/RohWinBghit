@@ -4,91 +4,79 @@
 
 const JWTUtil = require('../utils/jwt.util');
 const ResponseUtil = require('../utils/response.util');
-const knex = require('knex')(require('../config/database'));
-const redis = require('../config/redis');
+const { isTokenPreLogoutAll, getAccountState } = require('../utils/session.util');
 
-const LOGOUT_ALL_CACHE_TTL = 60; // seconds
+const bearerToken = (req) => {
+    const header = req.headers.authorization;
+    return header && header.startsWith('Bearer ') ? header.slice(7).trim() : null;
+};
 
 /**
- * Check whether the token was issued before the user's last global logout.
- * Cached in Redis for 60s to avoid a DB hit per request.
+ * Full access-token check: signature, revocation, account state.
+ * Shared by REST and Socket.IO so both enforce exactly the same rules.
+ * @returns {Promise<{user: Object|null, reason: string|null}>}
  */
-async function isTokenPreLogoutAll(userId, tokenIatSeconds) {
-    if (!userId || !tokenIatSeconds) return false;
-
-    const cacheKey = `user:logout_all:${userId}`;
-    let cached;
+async function resolveSession(token) {
+    let decoded;
     try {
-        cached = await redis.get(cacheKey);
-    } catch (e) {
-        cached = null;
+        decoded = JWTUtil.verifyAccessToken(token);
+    } catch {
+        return { user: null, reason: 'Invalid or expired token' };
     }
-
-    let lastLogoutMs;
-    if (cached !== null && cached !== undefined) {
-        lastLogoutMs = parseInt(cached, 10);
-    } else {
-        const row = await knex('users').where({ id: userId }).first('last_logout_all_at');
-        lastLogoutMs = row && row.last_logout_all_at ? new Date(row.last_logout_all_at).getTime() : 0;
-        try {
-            await redis.set(cacheKey, String(lastLogoutMs), 'EX', LOGOUT_ALL_CACHE_TTL);
-        } catch (e) { /* cache best-effort */ }
+    if (await JWTUtil.isBlacklisted(token)) {
+        return { user: null, reason: 'Token has been revoked' };
     }
-
-    if (!lastLogoutMs) return false;
-    return tokenIatSeconds * 1000 < lastLogoutMs;
+    if (await isTokenPreLogoutAll(decoded.userId, decoded.iat, decoded.ims)) {
+        return { user: null, reason: 'Session revoked — please log in again' };
+    }
+    const account = await getAccountState(decoded.userId);
+    if (!account.active) {
+        return { user: null, reason: 'Account disabled' };
+    }
+    // The database role wins over the one frozen in the token
+    return { user: { ...decoded, role: account.role }, reason: null };
 }
 
 /**
  * Require valid JWT — sets req.user
  */
 const authenticate = async (req, res, next) => {
-    try {
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
-            return ResponseUtil.unauthorized(res, 'Access token required');
-        }
-
-        const token = authHeader.split(' ')[1];
-
-        if (await JWTUtil.isBlacklisted(token)) {
-            return ResponseUtil.unauthorized(res, 'Token has been revoked');
-        }
-
-        const decoded = JWTUtil.verifyAccessToken(token);
-
-        if (await isTokenPreLogoutAll(decoded.userId, decoded.iat)) {
-            console.error('[auth.middleware] Session revoked for user:', decoded.userId);
-            return ResponseUtil.unauthorized(res, 'Session revoked — please log in again');
-        }
-
-        req.user = decoded;
-        req.token = token;
-        next();
-    } catch (error) {
-        console.error('[auth.middleware] Token validation failed:', error.message);
-        return ResponseUtil.unauthorized(res, 'Invalid or expired token');
+    const token = bearerToken(req);
+    if (!token) {
+        return ResponseUtil.unauthorized(res, 'Access token required');
     }
+    try {
+        // Outage ≠ bad credentials: 503 keeps clients from discarding valid sessions
+        if (!JWTUtil.isRevocationAvailable()) {
+            return ResponseUtil.error(res, 'Authentication temporarily unavailable', 503);
+        }
+        const { user, reason } = await resolveSession(token);
+        if (!user) return ResponseUtil.unauthorized(res, reason);
+
+        req.user = user;
+        req.token = token;
+    } catch (error) {
+        console.error('[auth.middleware] session check failed:', error.message);
+        return ResponseUtil.error(res, 'Authentication temporarily unavailable', 503);
+    }
+    return next();
 };
 
 /**
  * Optional JWT — sets req.user if valid token present, continues otherwise
  */
 const optionalAuth = async (req, res, next) => {
-    try {
-        const authHeader = req.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            const token = authHeader.split(' ')[1];
-            if (!(await JWTUtil.isBlacklisted(token))) {
-                const decoded = JWTUtil.verifyAccessToken(token);
-                if (!(await isTokenPreLogoutAll(decoded.userId, decoded.iat))) {
-                    req.user = decoded;
-                    req.token = token;
-                }
+    const token = bearerToken(req);
+    if (token) {
+        try {
+            const { user } = await resolveSession(token);
+            if (user) {
+                req.user = user;
+                req.token = token;
             }
+        } catch {
+            // Session cannot be checked — continue without auth
         }
-    } catch (error) {
-        // Token invalid — continue without auth
     }
     next();
 };
@@ -104,4 +92,4 @@ const checkRole = (roles) => (req, res, next) => {
     next();
 };
 
-module.exports = { authenticate, optionalAuth, checkRole };
+module.exports = { authenticate, optionalAuth, checkRole, resolveSession, isTokenPreLogoutAll };

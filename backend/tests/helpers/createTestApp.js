@@ -25,14 +25,16 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-rohwinbghit';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-rohwinbghit';
 process.env.JWT_EXPIRES_IN = '15m';
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-must-be-32-chars!!';
+// Uploaded files of the tests never land in the project
+process.env.UPLOADS_DIR = process.env.UPLOADS_DIR
+    || require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'rwb-uploads-'));
 
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
 const knex = require('knex');
-const multer = require('multer');
-const path = require('path');
 
 // ── DB (test config from database.js) ─────────────────────────────────────
 const dbConfig = require('../../src/config/database');
@@ -62,8 +64,8 @@ const ridesRoutes = require('../../src/routes/rides.routes');
 const { notFoundHandler, globalErrorHandler } = require('../../src/middlewares/error.middleware');
 const ResponseUtil = require('../../src/utils/response.util');
 
-// ── Multer (memory storage — no disk writes during tests) ──────────────────
-const upload = multer({ storage: multer.memoryStorage() });
+// ── Uploads: the real middleware (content checks included) ─────────────────
+const { upload } = require('../../src/middlewares/upload.middleware');
 
 // ── Redis stub — prevents real Redis connection in tests ───────────────────
 const redisMock = {
@@ -127,7 +129,7 @@ async function createTestApp() {
 
     app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
     app.use(cors({ origin: true, credentials: true }));
-    app.use(express.json({ limit: '50mb' }));
+    app.use(express.json({ limit: '512kb' }));
     app.use(express.urlencoded({ extended: true }));
     app.use(compression());
 

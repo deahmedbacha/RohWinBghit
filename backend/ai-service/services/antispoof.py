@@ -3,6 +3,8 @@ import cv2
 import numpy as np
 from typing import Tuple
 
+from services.video import sample_frames
+
 
 class AntiSpoofDetector:
     """
@@ -13,20 +15,7 @@ class AntiSpoofDetector:
     """
 
     def analyze(self, video_path: str) -> Tuple[float, dict]:
-        cap = cv2.VideoCapture(video_path)
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        results = []
-
-        sample_indices = np.linspace(0, total - 1, min(6, total), dtype=int)
-
-        for idx in sample_indices:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
-            ret, frame = cap.read()
-            if not ret:
-                continue
-            results.append(self._analyze_frame(frame))
-
-        cap.release()
+        results = [self._analyze_frame(frame) for frame in sample_frames(video_path, 6)]
 
         if not results:
             return 0.0, {}

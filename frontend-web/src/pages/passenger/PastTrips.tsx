@@ -1,4 +1,5 @@
 import React from 'react';
+import { initialsAvatar } from '../../utils/media';
 import { useQuery } from '@tanstack/react-query';
 import { bookingsApi } from '../../services/api';
 import { format } from 'date-fns';
@@ -83,7 +84,7 @@ const History: React.FC = () => {
 
                                             <div className="flex items-center gap-3 pt-4 border-t border-slate-50 dark:border-slate-800/50">
                                                 <img
-                                                    src={`https://ui-avatars.com/api/?name=${booking.trip?.driver?.firstName || 'D'}&background=random&bold=true`}
+                                                    src={initialsAvatar(booking.trip?.driver?.firstName)}
                                                     className="w-8 h-8 rounded-xl object-cover ring-2 ring-white dark:ring-slate-900 shadow-sm"
                                                     alt="Driver"
                                                 />

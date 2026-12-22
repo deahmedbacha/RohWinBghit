@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { avatarSrc } from '../../utils/media'
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { tripsApi, reviewsApi, bookingsApi } from '../../services/api';
@@ -175,7 +176,7 @@ const TripDetails = () => {
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-4">
                                         <div className="relative">
-                                            <img src={driverAvatar || `https://ui-avatars.com/api/?name=${driverName}&background=22c55e&color=fff&size=80`}
+                                            <img src={avatarSrc(driverAvatar, driverName)}
                                                 className="w-16 h-16 rounded-2xl object-cover border-2 border-gray-100 dark:border-slate-700" alt={driverName} />
                                             <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-brand-green rounded-lg border-2 border-white dark:border-slate-900 flex items-center justify-center">
                                                 <span className="material-symbols-outlined text-white text-xs">check</span>
@@ -322,7 +323,7 @@ const TripDetails = () => {
                                             <div className="flex items-center justify-between mb-2">
                                                 <div className="flex items-center gap-3">
                                                     <img className="w-9 h-9 rounded-xl object-cover border border-gray-100 dark:border-slate-700"
-                                                        src={review.reviewer_avatar || `https://ui-avatars.com/api/?name=${review.reviewer_name}&size=36&background=22c55e&color=fff`} alt={review.reviewer_name} />
+                                                        src={avatarSrc(review.reviewer_avatar, review.reviewer_name)} alt={review.reviewer_name} />
                                                     <div>
                                                         <p className="text-sm font-bold text-gray-900 dark:text-white">{review.reviewer_name}</p>
                                                         <p className="text-[11px] text-gray-400 dark:text-slate-500 font-medium">{format(new Date(review.created_at), 'dd MMM yyyy', { locale: fr })}</p>

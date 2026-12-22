@@ -11,10 +11,10 @@
  */
 'use strict';
 
-const path = require('path');
-const fs = require('fs');
 const ResponseUtil = require('../utils/response.util');
+const logger = require('../config/logger');
 const NotificationService = require('../services/notification.service');
+const { sealUploads, documentRef, deleteDocuments, sendDocument } = require('../utils/protected-file.util');
 
 const VALID_TYPES = ['permis_recto', 'permis_verso', 'carte_grise', 'assurance'];
 
@@ -24,8 +24,6 @@ const TYPE_LABELS = {
     carte_grise: 'Carte grise',
     assurance: 'Assurance',
 };
-
-const PROTECTED_DIR = path.join(__dirname, '../../uploads/verifications');
 
 const formatDoc = (d) => ({
     id: d.id,
@@ -61,7 +59,8 @@ class DriverDocumentsController {
                 return ResponseUtil.badRequest(res, 'Aucun fichier envoyé');
             }
 
-            const fileUrl = `/uploads/verifications/${req.file.filename}`;
+            await sealUploads([req.file]);
+            const fileUrl = documentRef(req.file);
 
             const existing = await this.db('driver_documents')
                 .where({ driver_id: driverId, type })
@@ -69,12 +68,6 @@ class DriverDocumentsController {
 
             let doc;
             if (existing) {
-                // Replace the previous file on disk to avoid orphans
-                try {
-                    const oldPath = path.join(__dirname, '../../', existing.file_url);
-                    if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-                } catch { /* ignore fs errors */ }
-
                 [doc] = await this.db('driver_documents')
                     .where({ id: existing.id })
                     .update({
@@ -88,6 +81,7 @@ class DriverDocumentsController {
                         updated_at: new Date(),
                     })
                     .returning('*');
+                await deleteDocuments([existing.file_url]); // no orphans on disk
             } else {
                 [doc] = await this.db('driver_documents')
                     .insert({
@@ -102,7 +96,7 @@ class DriverDocumentsController {
 
             return ResponseUtil.created(res, formatDoc(doc), 'Document envoyé — en attente de vérification');
         } catch (error) {
-            console.error('[DriverDocuments.upload]', error);
+            logger.error('[DriverDocuments.upload]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, "Échec de l'envoi du document");
         }
     };
@@ -115,7 +109,7 @@ class DriverDocumentsController {
                 .orderBy('uploaded_at', 'desc');
             return ResponseUtil.success(res, docs.map(formatDoc), 'Documents récupérés');
         } catch (error) {
-            console.error('[DriverDocuments.getMine]', error);
+            logger.error('[DriverDocuments.getMine]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération des documents');
         }
     };
@@ -135,15 +129,11 @@ class DriverDocumentsController {
                 return ResponseUtil.forbidden(res, 'Accès refusé');
             }
 
-            // Resolve from the basename only — never trust a stored path for traversal
-            const filePath = path.join(PROTECTED_DIR, path.basename(doc.file_url));
-            if (!filePath.startsWith(PROTECTED_DIR) || !fs.existsSync(filePath)) {
+            if (!(await sendDocument(res, doc.file_url))) {
                 return ResponseUtil.notFound(res, 'Fichier introuvable');
             }
-
-            return res.sendFile(filePath);
         } catch (error) {
-            console.error('[DriverDocuments.streamFile]', error);
+            logger.error('[DriverDocuments.streamFile]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération du fichier');
         }
     };
@@ -169,7 +159,7 @@ class DriverDocumentsController {
             const docs = await q.orderBy('dd.uploaded_at', 'desc');
             return ResponseUtil.success(res, docs, 'Documents récupérés');
         } catch (error) {
-            console.error('[DriverDocuments.getAllForAdmin]', error);
+            logger.error('[DriverDocuments.getAllForAdmin]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération');
         }
     };
@@ -222,7 +212,7 @@ class DriverDocumentsController {
 
             return ResponseUtil.success(res, formatDoc(doc), `Document ${status === 'approved' ? 'approuvé' : 'rejeté'}`);
         } catch (error) {
-            console.error('[DriverDocuments.review]', error);
+            logger.error('[DriverDocuments.review]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la review');
         }
     };

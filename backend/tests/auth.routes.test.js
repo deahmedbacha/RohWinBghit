@@ -400,15 +400,16 @@ describe('Auth Routes (auth.controller)', () => {
                 expect(res.body.data.registrationToken).toBeDefined();
             });
             
-            it('POST /auth/verify-otp en mode Bypass developpement (000000) -> Succès rapide', async () => {
-                 const res = await request(app)
-                    .post('/api/auth/verify-otp')
-                    .send({ phone, code: '000000' });
-                expect(res.status).toBe(200);
-            });
         });
 
         describe('cas d\'erreur', () => {
+            it('POST /auth/verify-otp avec l\'ancien code maître 000000 -> erreur 401', async () => {
+                const res = await request(app)
+                    .post('/api/auth/verify-otp')
+                    .send({ phone, code: '000000' });
+                expect(res.status).toBe(401);
+            });
+
             it('POST /auth/verify-otp avec OTP incorrect -> erreur 401', async () => {
                 const res = await request(app)
                     .post('/api/auth/verify-otp')
@@ -442,6 +443,14 @@ describe('Auth Routes (auth.controller)', () => {
         });
     });
     
+    /** Deterministic OTP: written straight to the DB, no backdoor in the app. */
+    const seedOtp = (phone, code = '482913') => db('otp_verifications').insert({
+        phone,
+        otp_hash: crypto.createHash('sha256').update(code).digest('hex'),
+        role: 'passenger',
+        expires_at: new Date(Date.now() + 10 * 60 * 1000),
+    });
+
     // Test that complete the cycle
     describe('POST /auth/complete-registration', () => {
         let registrationToken;
@@ -450,8 +459,8 @@ describe('Auth Routes (auth.controller)', () => {
         
         describe('cas nominal', () => {
             it('POST /auth/complete-registration -> succès (utilisateur crée + tokens)', async () => {
-                await request(app).post('/api/auth/send-otp').send({ phone: phone1, role: 'passenger' });
-                const vRes = await request(app).post('/api/auth/verify-otp').send({ phone: phone1, code: '000000' });
+                await seedOtp(phone1);
+                const vRes = await request(app).post('/api/auth/verify-otp').send({ phone: phone1, code: '482913' });
                 const token = vRes.body.data.registrationToken;
 
                 const res = await request(app)
@@ -477,8 +486,8 @@ describe('Auth Routes (auth.controller)', () => {
 
             it('POST /auth/complete-registration alors que le numéro est déjà pris -> conflit 409', async () => {
                 // 1. First registration
-                await request(app).post('/api/auth/send-otp').send({ phone: phone2, role: 'passenger' });
-                const vRes = await request(app).post('/api/auth/verify-otp').send({ phone: phone2, code: '000000' });
+                await seedOtp(phone2);
+                const vRes = await request(app).post('/api/auth/verify-otp').send({ phone: phone2, code: '482913' });
                 const token = vRes.body.data.registrationToken;
 
                 await request(app)
@@ -504,8 +513,8 @@ describe('Auth Routes (auth.controller)', () => {
 
         it('201 — converts DD/MM/YYYY dateOfBirth to YYYY-MM-DD during registration', async () => {
             const phone3 = '+213661000046';
-            await request(app).post('/api/auth/send-otp').send({ phone: phone3, role: 'passenger' });
-            const vRes = await request(app).post('/api/auth/verify-otp').send({ phone: phone3, code: '000000' });
+            await seedOtp(phone3);
+            const vRes = await request(app).post('/api/auth/verify-otp').send({ phone: phone3, code: '482913' });
             const token = vRes.body.data.registrationToken;
 
             const res = await request(app)

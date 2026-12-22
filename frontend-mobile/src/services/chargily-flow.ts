@@ -26,12 +26,20 @@ interface RunParams {
     amount?: number
 }
 
+// Chargily's own hosts. Matched on the raw string: whatever follows the host
+// must be a port-less path, so "https://pay.chargily.net@evil.dz" is refused.
+const CHARGILY_URL = /^https:\/\/(?:pay\.chargily\.net|(?:[a-z0-9-]+\.)+chargily\.(?:com|dz))(?:[/?#]|$)/i
+
+export const isChargilyUrl = (url: unknown): url is string =>
+    typeof url === 'string' && CHARGILY_URL.test(url)
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export async function runChargilyCheckout(params: RunParams): Promise<{ status: ChargilyStatus; sessionId: string }> {
     // 1. Créer la session de paiement côté serveur
     const res = await paymentsApi.createChargilyCheckout(params)
     const { sessionId, checkoutUrl } = res.data.data
+    if (!isChargilyUrl(checkoutUrl)) throw new Error('URL de paiement invalide')
 
     const pollOnce = async (): Promise<ChargilyStatus> => {
         try {

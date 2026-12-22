@@ -1,7 +1,15 @@
-const { createTripRequestSchema } = require('../validators/trip-request.validator');
 const ResponseUtil = require('../utils/response.util');
+const logger = require('../config/logger');
 const NotificationService = require('../services/notification.service');
-const { broadcastToDrivers, emit, emitToRoom } = require('../services/matching.service');
+const { emit, emitToRoom } = require('../services/matching.service');
+
+/** Rule violation whose message is meant for the user. */
+class RequestRuleError extends Error {
+    constructor(message, statusCode = 400) {
+        super(message);
+        this.statusCode = statusCode;
+    }
+}
 
 class TripRequestsController {
     constructor(db) {
@@ -10,17 +18,12 @@ class TripRequestsController {
 
     async create(req, res) {
         try {
-            const validation = createTripRequestSchema.safeParse(req.body);
-            if (!validation.success) {
-                return ResponseUtil.validationError(res, validation.error.format());
-            }
-
             const passengerId = req.user.userId;
             if (req.user.role !== 'passenger') {
                 return ResponseUtil.forbidden(res, 'Only passengers can create trip requests');
             }
 
-            const data = validation.data;
+            const data = req.body; // validated by the route
 
             const [request] = await this.db('trip_requests').insert({
                 passenger_id: passengerId,
@@ -30,7 +33,7 @@ class TripRequestsController {
                 seats: data.seats,
                 time_preference: data.timePreference || 'Matin',
                 note: data.note || null,
-                status: 'open'
+                status: 'pending'
             }).returning('*');
 
             // Notify drivers in the departure wilaya via Socket.IO
@@ -45,7 +48,7 @@ class TripRequestsController {
 
             return ResponseUtil.created(res, request, 'Trip request created successfully');
         } catch (error) {
-            console.error('[TripRequestsController.create]', error);
+            logger.error('[TripRequestsController.create]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Failed to create trip request');
         }
     }
@@ -67,7 +70,8 @@ class TripRequestsController {
                     'users.avatar_url as passenger_avatar_url',
                     'users.rating_avg as passenger_rating'
                 )
-                .where('trip_requests.status', 'open');
+                .where('trip_requests.status', 'pending')
+                .where('trip_requests.expires_at', '>', new Date());
 
             if (from_wilaya_code) query = query.where('trip_requests.from_wilaya_code', parseInt(from_wilaya_code));
             if (to_wilaya_code) query = query.where('trip_requests.to_wilaya_code', parseInt(to_wilaya_code));
@@ -78,7 +82,7 @@ class TripRequestsController {
 
             return ResponseUtil.success(res, requests);
         } catch (error) {
-            console.error('[TripRequestsController.getAvailable]', error);
+            logger.error('[TripRequestsController.getAvailable]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Failed to fetch available requests');
         }
     }
@@ -105,7 +109,7 @@ class TripRequestsController {
 
             return ResponseUtil.success(res, requests);
         } catch (error) {
-            console.error('[TripRequestsController.getMyRequests]', error);
+            logger.error('[TripRequestsController.getMyRequests]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Failed to fetch requests');
         }
     }
@@ -115,41 +119,51 @@ class TripRequestsController {
             const { id } = req.params;
             const passengerId = req.user.userId;
 
-            const request = await this.db('trip_requests').where({ id, passenger_id: passengerId }).first();
+            const { request, trip } = await this.db.transaction(async (trx) => {
+                // Request then trip, always in this order (as in TripsController.create)
+                const request = await trx('trip_requests').where({ id, passenger_id: passengerId }).forUpdate().first();
+                if (!request) throw new RequestRuleError('Trip request not found', 404);
+                if (request.status !== 'trip_proposed' || !request.proposed_trip_id) {
+                    throw new RequestRuleError('This request does not have a trip proposal to confirm');
+                }
 
-            if (!request) {
-                return ResponseUtil.notFound(res, 'Trip request not found');
-            }
+                const trip = await trx('trips').where({ id: request.proposed_trip_id }).forUpdate().first();
+                if (!trip || trip.status !== 'active' || new Date(trip.departure_time) <= new Date()
+                    || trip.available_seats < request.seats) {
+                    throw new RequestRuleError('Trip is no longer available or does not have enough seats');
+                }
 
-            if (request.status !== 'trip_proposed' || !request.proposed_trip_id) {
-                return ResponseUtil.badRequest(res, 'This request does not have a trip proposal to confirm');
-            }
-
-            const trip = await this.db('trips').where({ id: request.proposed_trip_id }).first();
-            if (!trip || trip.available_seats < request.seats) {
-                return ResponseUtil.badRequest(res, 'Trip is no longer available or does not have enough seats');
-            }
-
-            // Transaction: create booking, update trip seats, update request status
-            await this.db.transaction(async (trx) => {
-                const totalPrice = trip.price_per_seat * request.seats;
-
-                await trx('bookings').insert({
+                // One row per passenger and trip: a cancelled booking is reused
+                const previous = await trx('bookings').where({ trip_id: trip.id, passenger_id: passengerId }).first();
+                if (previous && ['pending', 'confirmed'].includes(previous.status)) {
+                    throw new RequestRuleError('Vous avez déjà une réservation active pour ce trajet');
+                }
+                const booking = {
                     trip_id: trip.id,
                     passenger_id: passengerId,
                     num_seats: request.seats,
-                    total_price: totalPrice,
+                    total_price: trip.price_per_seat * request.seats,
+                    boarding_waypoint_id: null,
                     status: 'pending',
-                    payment_status: 'unpaid'
-                });
+                    payment_status: 'unpaid',
+                    payment_method: 'cash',
+                    checkin_token: null,
+                    checked_in_at: null,
+                    driver_face_verified_at: null,
+                    passenger_face_verified_at: null,
+                    cancel_reason: null,
+                    updated_at: new Date(),
+                };
+                if (previous) await trx('bookings').where({ id: previous.id }).update(booking);
+                else await trx('bookings').insert(booking);
 
-                await trx('trips')
-                    .where({ id: trip.id })
-                    .decrement('available_seats', request.seats);
+                await trx('trips').where({ id: trip.id })
+                    .update({ available_seats: trip.available_seats - request.seats, updated_at: new Date() });
+                await trx('trip_waypoints').where({ trip_id: trip.id })
+                    .decrement('available_seats_from_here', request.seats);
+                await trx('trip_requests').where({ id }).update({ status: 'confirmed', updated_at: new Date() });
 
-                await trx('trip_requests')
-                    .where({ id })
-                    .update({ status: 'confirmed', updated_at: new Date() });
+                return { request, trip };
             });
 
             // Notify Driver
@@ -169,7 +183,8 @@ class TripRequestsController {
 
             return ResponseUtil.success(res, null, 'Trip request confirmed successfully');
         } catch (error) {
-            console.error('[TripRequestsController.confirm]', error);
+            if (error instanceof RequestRuleError) return ResponseUtil.error(res, error.message, error.statusCode);
+            logger.error('[TripRequestsController.confirm]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Failed to confirm request');
         }
     }
@@ -191,12 +206,14 @@ class TripRequestsController {
 
             const driverId = request.proposed_by_driver_id;
 
-            await this.db('trip_requests').where({ id }).update({
-                status: 'open',
+            // Conditional: the request may have been confirmed in the meantime
+            const reopened = await this.db('trip_requests').where({ id, status: 'trip_proposed' }).update({
+                status: 'pending',
                 proposed_trip_id: null,
                 proposed_by_driver_id: null,
                 updated_at: new Date()
             });
+            if (!reopened) return ResponseUtil.badRequest(res, 'Request is not in proposed state');
 
             // Notify Driver
             await NotificationService.dispatch(this.db, {
@@ -209,13 +226,13 @@ class TripRequestsController {
 
             // Emit realtime updates
             if (typeof emit === 'function') {
-                emit(passengerId, 'trip_request:updated', { requestId: id, status: 'open' });
+                emit(passengerId, 'trip_request:updated', { requestId: id, status: 'pending' });
                 emit(driverId, 'trip_request:rejected', { requestId: id });
             }
 
             return ResponseUtil.success(res, null, 'Trip request rejected and reverted to open');
         } catch (error) {
-            console.error('[TripRequestsController.reject]', error);
+            logger.error('[TripRequestsController.reject]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Failed to reject request');
         }
     }
@@ -235,18 +252,21 @@ class TripRequestsController {
                 return ResponseUtil.badRequest(res, 'Cannot cancel a confirmed request from here. Cancel the booking instead.');
             }
 
-            await this.db('trip_requests').where({ id }).update({
+            const cancelled = await this.db('trip_requests').where({ id }).whereNot({ status: 'confirmed' }).update({
                 status: 'cancelled',
                 updated_at: new Date()
             });
-            
+            if (!cancelled) {
+                return ResponseUtil.badRequest(res, 'Cannot cancel a confirmed request from here. Cancel the booking instead.');
+            }
+
             if (typeof emit === 'function') {
                 emit(passengerId, 'trip_request:updated', { requestId: id, status: 'cancelled' });
             }
 
             return ResponseUtil.success(res, null, 'Trip request cancelled');
         } catch (error) {
-            console.error('[TripRequestsController.cancel]', error);
+            logger.error('[TripRequestsController.cancel]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Failed to cancel request');
         }
     }

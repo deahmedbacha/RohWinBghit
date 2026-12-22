@@ -1,6 +1,7 @@
 /**
  * Wilayas Controller
  */
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 
 class WilayasController {
@@ -13,8 +14,8 @@ class WilayasController {
             const wilayas = await this.db('wilayas').orderBy('code', 'asc');
             ResponseUtil.success(res, wilayas, 'Wilayas retrieved');
         } catch (error) {
-            console.error('Get wilayas error:', error);
-            ResponseUtil.error(res, 'Failed to get wilayas: ' + error.message);
+            logger.error('Get wilayas error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get wilayas');
         }
     };
 

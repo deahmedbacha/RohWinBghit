@@ -13,7 +13,9 @@ const axios = require('axios');
 const FormData = require('form-data');
 const fs = require('fs');
 const crypto = require('crypto');
+const logger = require('../config/logger');
 const NotificationService = require('../services/notification.service');
+const { fitForAi } = require('../utils/ai-image.util');
 const { emit } = require('../services/matching.service');
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
@@ -135,7 +137,7 @@ class CheckinController {
                 ...state,
             }, 'Jeton d\'embarquement');
         } catch (error) {
-            console.error('[Checkin] getTicketToken error:', error);
+            logger.error('[Checkin] getTicketToken error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Impossible de générer le billet');
         }
     };
@@ -213,7 +215,7 @@ class CheckinController {
                 passengerFaceVerifiedAt: booking.passenger_face_verified_at,
             }, 'Billet scanné — vérification mutuelle des visages');
         } catch (error) {
-            console.error('[Checkin] scan error:', error);
+            logger.error('[Checkin] scan error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec du scan du billet');
         }
     };
@@ -225,31 +227,27 @@ class CheckinController {
     // ─────────────────────────────────────────────────────────────
     verifyFace = async (req, res) => {
         const framePath = req.file?.path;
-        const cleanup = () => { if (framePath) fs.unlink(framePath, () => {}); };
         try {
             if (!framePath) return ResponseUtil.error(res, 'Image requise', 400);
 
             const booking = await this.db('bookings').where({ id: req.params.bookingId }).first();
-            if (!booking) { cleanup(); return ResponseUtil.notFound(res, 'Réservation non trouvée'); }
+            if (!booking) { return ResponseUtil.notFound(res, 'Réservation non trouvée'); }
             const trip = await this.db('trips').where({ id: booking.trip_id }).first();
 
             const uid = req.user.userId;
             const isDriver = trip?.driver_id === uid;
             const isPassenger = booking.passenger_id === uid;
             if (!isDriver && !isPassenger) {
-                cleanup();
                 return ResponseUtil.error(res, 'Vous ne participez pas à cette réservation.', 403);
             }
 
             // Already fully checked in — nothing left to verify
             if (booking.checked_in_at) {
-                cleanup();
                 return ResponseUtil.success(res, { sideVerified: true, bothVerified: true, matched: true }, 'Déjà embarqué');
             }
 
             // A scan session must be active (token issued and unexpired)
             if (!booking.checkin_token || (booking.checkin_token_expires_at && new Date(booking.checkin_token_expires_at).getTime() < Date.now())) {
-                cleanup();
                 return ResponseUtil.error(res, 'Aucune session d\'embarquement active — rescannez le billet.', 400, { code: 'NO_ACTIVE_SESSION' });
             }
 
@@ -258,7 +256,6 @@ class CheckinController {
 
             // This side already verified — let the client move on
             if (booking[sideColumn]) {
-                cleanup();
                 return ResponseUtil.success(res, {
                     sideVerified: true,
                     bothVerified: !!booking[otherColumn],
@@ -270,7 +267,6 @@ class CheckinController {
             const targetUserId = isDriver ? booking.passenger_id : trip.driver_id;
             const targetEmb = await this._getSelfieEmbedding(targetUserId);
             if (!targetEmb) {
-                cleanup();
                 return ResponseUtil.error(res, 'Aucun visage vérifié en base pour cette personne.', 403, {
                     code: 'NO_FACE_EMBEDDING',
                     who: isDriver ? 'passenger' : 'driver',
@@ -281,7 +277,7 @@ class CheckinController {
             let faceDetected = false, live = null, matchRaw = null;
             try {
                 const form = new FormData();
-                form.append('image', fs.createReadStream(framePath));
+                form.append('image', await fitForAi(await fs.promises.readFile(framePath)), { filename: 'frame.jpg', contentType: 'image/jpeg' });
                 const aiRes = await axios.post(`${AI_SERVICE_URL}/check-liveness`, form, {
                     headers: { ...form.getHeaders(), 'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '' },
                     timeout: 15000,
@@ -295,8 +291,7 @@ class CheckinController {
                     matchRaw = cosineSim(Float32Array.from(data.embedding), targetEmb);
                 }
             } catch (aiError) {
-                cleanup();
-                if (process.env.MOCK_AI === 'true') {
+                if (process.env.MOCK_AI === 'true' && process.env.NODE_ENV !== 'production') {
                     console.warn('[Checkin] MOCK_AI fallback used for verify-face!');
                     faceDetected = true; live = true; matchRaw = 0.99;
                 } else {
@@ -308,17 +303,6 @@ class CheckinController {
             const matched = matchRaw !== null && matchRaw >= MATCH_RAW_THRESHOLD;
             const matchScore = matchRaw === null ? null : Math.round((1 / (1 + Math.exp(-12 * (matchRaw - 0.30)))) * 1000) / 1000;
             console.log(`[Checkin] booking=${booking.id} side=${isDriver ? 'driver' : 'passenger'} face=${faceDetected} matchRaw=${matchRaw === null ? '-' : matchRaw.toFixed(3)} matched=${matched}`);
-
-            // Debug evidence: keep every MATCHED frame on disk so "it verified
-            // without a face" claims can be checked visually
-            if (matched) {
-                try {
-                    const dbgDir = 'uploads/debug-checkin';
-                    if (!fs.existsSync(dbgDir)) fs.mkdirSync(dbgDir, { recursive: true });
-                    fs.copyFileSync(framePath, `${dbgDir}/${booking.id.slice(0, 8)}-${isDriver ? 'driver' : 'passenger'}-raw${matchRaw.toFixed(2)}-${Date.now()}.jpg`);
-                } catch { /* debug only — never block the flow */ }
-            }
-            cleanup();
 
             const streakKey = `${booking.id}:${sideColumn}`;
             if (!matched) {
@@ -380,9 +364,11 @@ class CheckinController {
                 matched: true, sideVerified: true, bothVerified,
             }, bothVerified ? 'Embarquement confirmé' : 'Visage vérifié');
         } catch (error) {
-            cleanup();
-            console.error('[Checkin] verifyFace error:', error);
+            logger.error('[Checkin] verifyFace error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec de la vérification du visage');
+        } finally {
+            // Biometric frame: never outlives the request
+            if (framePath) await fs.promises.unlink(framePath).catch(() => {});
         }
     };
 }

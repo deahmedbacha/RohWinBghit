@@ -1,10 +1,11 @@
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import React, { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import ProtectedRoute from './components/common/ProtectedRoute'
 import LoadingSpinner from './components/common/LoadingSpinner'
 import AdminLayout from './components/layout/AdminLayout'
 import DriverLayout from './components/layout/DriverLayout'
 import PassengerLayout from './components/layout/PassengerLayout'
+import { restoreSession } from './services/session'
 import { useAuthStore } from './store/authStore'
 
 // ─── Public Pages ───────────────────────────────────────────
@@ -134,13 +135,12 @@ function BookingRedirect() {
 
 // ─── App ─────────────────────────────────────────────────────
 function App() {
-  const [isHydrated, setIsHydrated] = React.useState(false)
+  const isLoading = useAuthStore((state) => state.isLoading)
 
-  React.useEffect(() => {
-    setIsHydrated(true)
-  }, [])
+  // Who is this? Asked to the server on every page load, never read from storage
+  useEffect(() => { restoreSession() }, [])
 
-  if (!isHydrated) {
+  if (isLoading) {
     return <LoadingSpinner fullScreen />
   }
 

@@ -1,4 +1,5 @@
 const redisClient = require('../config/redis');
+const { revokeUserSessions } = require('../utils/session.util');
 
 /**
  * Real-Time Fraud Detection Engine (Production Grade)
@@ -62,6 +63,10 @@ class FraudDetectionService {
         }
 
         await this.db('users').where({ id: userId }).update(updatePayload);
+        if (updatePayload.is_suspended) {
+            // A banned account must not keep its live tokens and sockets
+            await revokeUserSessions(this.db, userId);
+        }
         
         // If driver, trigger score recalculation
         try {

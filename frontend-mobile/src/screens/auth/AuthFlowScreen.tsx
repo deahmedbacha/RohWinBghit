@@ -157,9 +157,9 @@ const AuthFlowScreen: React.FC = () => {
             }
             
             // Login immediately. New accounts will have firstName='Utilisateur', which AppNavigator catches, forcing AuthStack Profile Step.
-            login(dbUser, accessToken, refreshToken);
+            await login(dbUser, accessToken, refreshToken);
         } catch (e: any) {
-            Alert.alert('Erreur', e.message || 'OTP Invalide');
+            Alert.alert('Erreur', e.response?.data?.message || e.message || 'OTP Invalide');
         } finally {
             setIsLoading(false);
         }
@@ -182,14 +182,20 @@ const AuthFlowScreen: React.FC = () => {
                 });
                 
                 const { user: dbUser, accessToken, refreshToken } = response.data.data;
-                login(dbUser, accessToken, refreshToken);
+                await login(dbUser, accessToken, refreshToken);
             } else {
                 // Profile Update for heavily an existing user
+                // The role has its own endpoint and comes back in a new access token
+                const session = useAuthStore.getState();
+                if (selectedRole === 'driver' && session.user?.role === 'passenger' && session.refreshToken) {
+                    const res = await userApi.becomeDriver();
+                    await session.setTokens(res.data.data.accessToken, session.refreshToken);
+                }
+
                 const { data } = await userApi.updateProfile({
                     firstName: profile.firstName.trim(),
                     lastName: profile.lastName.trim(),
                     gender: profile.gender || undefined,
-                    role: selectedRole || 'passenger',
                     wilayaCode: profile.wilayaCode.trim() || undefined,
                     hasCar: profile.hasCar,
                     hasLicenseTwoYears: profile.hasLicenseTwoYears,

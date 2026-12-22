@@ -8,10 +8,10 @@ const ALGERIAN_PHONE_REGEX = /^[567]\d{8}$/;
 const updateProfileSchema = z.object({
     firstName: z.string().min(2).max(50).optional(),
     lastName: z.string().min(2).max(50).optional(),
-    phone: z.string().max(20).optional(),
+    // `role` and `phone` are deliberately absent (unknown keys are stripped):
+    // see POST /users/become-driver and /users/phone/request-change.
     dateOfBirth: z.string().optional(),
-    gender: z.enum(['male', 'female', 'other']).optional(),
-    role: z.enum(['passenger', 'driver', 'admin']).optional(),
+    gender: z.enum(['male', 'female']).optional(), // users_gender_check
     wilayaCode: z.union([z.string(), z.number()]).optional(),
     city: z.string().max(100).optional(),
     bio: z.string().max(500).optional(),
@@ -26,13 +26,6 @@ const changePasswordSchema = z.object({
     newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128),
 });
 
-const verificationSubmitSchema = z.object({
-    identityCardFrontUrl: z.string().url().optional(),
-    identityCardBackUrl: z.string().url().optional(),
-    licenseFrontUrl: z.string().url().optional(),
-    licenseBackUrl: z.string().url().optional(),
-});
-
 const updatePreferencesSchema = z.object({
     notificationsEnabled: z.boolean().optional(),
     language: z.enum(['fr', 'ar', 'en']).optional(),
@@ -42,18 +35,17 @@ const updatePreferencesSchema = z.object({
 });
 
 const changePhoneRequestSchema = z.object({
-    newPhone: z.string().regex(ALGERIAN_PHONE_REGEX, 'Invalid Algerian phone number'),
+    newPhone: z.string().trim().regex(ALGERIAN_PHONE_REGEX, 'Invalid Algerian phone number'),
 });
 
 const changePhoneConfirmSchema = z.object({
-    newPhone: z.string().regex(ALGERIAN_PHONE_REGEX, 'Invalid Algerian phone number'),
-    otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+    newPhone: z.string().trim().regex(ALGERIAN_PHONE_REGEX, 'Invalid Algerian phone number'),
+    otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be 6 digits'),
 });
 
 module.exports = {
     updateProfileSchema,
     changePasswordSchema,
-    verificationSubmitSchema,
     updatePreferencesSchema,
     changePhoneRequestSchema,
     changePhoneConfirmSchema,

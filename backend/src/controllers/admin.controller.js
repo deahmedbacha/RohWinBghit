@@ -2,6 +2,10 @@
  * Admin Controller — Full-featured admin endpoints
  */
 const ResponseUtil = require('../utils/response.util');
+const logger = require('../config/logger');
+const { clearAccountCache, revokeUserSessions } = require('../utils/session.util');
+const { toCsvRow } = require('../utils/csv.util');
+const { sendDocument, deleteDocuments } = require('../utils/protected-file.util');
 
 class AdminController {
     constructor({ db, userModel, tripModel, vehicleModel }) {
@@ -10,6 +14,12 @@ class AdminController {
         this.tripModel = tripModel;
         this.vehicleModel = vehicleModel;
     }
+
+    /** Suspension kills live sessions; reactivation only drops the cached state. */
+    _applyActivationChange = async (user) => {
+        if (user.is_active) await clearAccountCache(user.id);
+        else await revokeUserSessions(this.db, user.id);
+    };
 
     /* ════════════════════════════════════════════════════════════
      *  DASHBOARD STATS
@@ -87,8 +97,8 @@ class AdminController {
                 },
             }, 'Admin statistics retrieved');
         } catch (error) {
-            console.error('Stats error:', error);
-            ResponseUtil.error(res, 'Failed to get admin statistics: ' + error.message);
+            logger.error('Admin: failed to get admin statistics', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get admin statistics');
         }
     };
 
@@ -162,7 +172,7 @@ class AdminController {
 
             ResponseUtil.success(res, activities.slice(0, 15), 'Recent activity retrieved');
         } catch (error) {
-            console.error('Activity error:', error);
+            logger.error('Activity error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get recent activity');
         }
     };
@@ -273,8 +283,8 @@ class AdminController {
                 },
             }, 'Users retrieved');
         } catch (error) {
-            console.error('getUsers error:', error);
-            ResponseUtil.error(res, 'Failed to get users: ' + error.message);
+            logger.error('Admin: failed to get users', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get users');
         }
     };
 
@@ -327,7 +337,8 @@ class AdminController {
                 tripCount, bookingCount, recentTrips,
             }, 'User detail retrieved');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to get user detail: ' + error.message);
+            logger.error('Admin: failed to get user detail', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get user detail');
         }
     };
 
@@ -352,7 +363,8 @@ class AdminController {
                 fullName: `${updated.first_name} ${updated.last_name}`,
             }, 'User updated');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to update user: ' + error.message);
+            logger.error('Admin: failed to update user', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to update user');
         }
     };
 
@@ -363,9 +375,11 @@ class AdminController {
             if (user.role === 'admin') return ResponseUtil.badRequest(res, 'Cannot delete an admin');
             await this.db('users').where({ id: req.params.id })
                 .update({ deleted_at: new Date(), is_active: false, updated_at: new Date() });
+            await revokeUserSessions(this.db, req.params.id);
             ResponseUtil.success(res, null, 'Utilisateur supprimé');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to delete user: ' + error.message);
+            logger.error('Admin: failed to delete user', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to delete user');
         }
     };
 
@@ -386,18 +400,19 @@ class AdminController {
                 });
             }
             const users = await q.orderBy('created_at', 'desc');
-            const header = 'ID,Prénom,Nom,Email,Téléphone,Rôle,Vérifié,Actif,Inscrit le';
-            const rows = users.map(u =>
-                [u.id, u.first_name, u.last_name, u.email, u.phone || '', u.role,
-                    u.is_verified ? 'Oui' : 'Non', u.is_active ? 'Oui' : 'Non',
-                    new Date(u.created_at).toLocaleDateString('fr-FR')].join(',')
-            );
-            const csv = [header, ...rows].join('\n');
+            const header = ['ID', 'Prénom', 'Nom', 'Email', 'Téléphone', 'Rôle', 'Vérifié', 'Actif', 'Inscrit le'];
+            const rows = users.map(u => [
+                u.id, u.first_name, u.last_name, u.email, u.phone, u.role,
+                u.is_verified ? 'Oui' : 'Non', u.is_active ? 'Oui' : 'Non',
+                new Date(u.created_at).toLocaleDateString('fr-FR'),
+            ]);
+            const csv = [header, ...rows].map(toCsvRow).join('\n');
             res.setHeader('Content-Type', 'text/csv; charset=utf-8');
             res.setHeader('Content-Disposition', 'attachment; filename="utilisateurs.csv"');
             res.send('\uFEFF' + csv);
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to export users: ' + error.message);
+            logger.error('Admin: failed to export users', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to export users');
         }
     };
 
@@ -414,6 +429,8 @@ class AdminController {
                 .where({ id: req.params.id })
                 .update({ role, updated_at: new Date() })
                 .returning(['id', 'first_name', 'last_name', 'email', 'role']);
+            if (!user) return ResponseUtil.notFound(res, 'User not found');
+            await clearAccountCache(user.id); // the new role applies to live tokens at once
 
             ResponseUtil.success(res, user, 'User role updated');
         } catch (error) {
@@ -436,7 +453,7 @@ class AdminController {
 
             ResponseUtil.success(res, user, 'User verified');
         } catch (error) {
-            console.error('Verify user error:', error);
+            logger.error('Verify user error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to verify user');
         }
     };
@@ -456,7 +473,7 @@ class AdminController {
 
             ResponseUtil.success(res, user, 'User verification rejected');
         } catch (error) {
-            console.error('Reject user error:', error);
+            logger.error('Reject user error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to reject user');
         }
     };
@@ -470,6 +487,7 @@ class AdminController {
                 .where({ id: req.params.id })
                 .update({ is_active: !user.is_active, updated_at: new Date() })
                 .returning(['id', 'first_name', 'last_name', 'is_active']);
+            await this._applyActivationChange(updated);
 
             ResponseUtil.success(res, updated,
                 updated.is_active ? 'Compte réactivé' : 'Compte suspendu');
@@ -520,8 +538,8 @@ class AdminController {
             };
             ResponseUtil.success(res, { drivers: enriched, counts }, 'Drivers retrieved');
         } catch (error) {
-            console.error('getDrivers error:', error);
-            ResponseUtil.error(res, 'Failed to get drivers: ' + error.message);
+            logger.error('Admin: failed to get drivers', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get drivers');
         }
     };
 
@@ -555,8 +573,8 @@ class AdminController {
                 .select(this.db.raw("COUNT(*) FILTER (WHERE status = 'completed') as completed"), this.db.raw('COUNT(*) as total')).first();
             ResponseUtil.success(res, { ...driver, vehicles, recentTrips, avgRating, reviewCount, completedTrips: parseInt(tripStats?.completed || 0), totalTrips: parseInt(tripStats?.total || 0) }, 'Driver detail retrieved');
         } catch (error) {
-            console.error('getDriverDetail error:', error);
-            ResponseUtil.error(res, 'Failed to get driver detail: ' + error.message);
+            logger.error('Admin: failed to get driver detail', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get driver detail');
         }
     };
 
@@ -568,7 +586,8 @@ class AdminController {
             if (!user) return ResponseUtil.notFound(res, 'Driver not found');
             ResponseUtil.success(res, user, 'Conducteur vérifié');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to verify driver: ' + error.message);
+            logger.error('Admin: failed to verify driver', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to verify driver');
         }
     };
 
@@ -579,9 +598,11 @@ class AdminController {
             const [updated] = await this.db('users').where({ id: req.params.id })
                 .update({ is_active: !user.is_active, updated_at: new Date() })
                 .returning(['id', 'first_name', 'last_name', 'is_active']);
+            await this._applyActivationChange(updated);
             ResponseUtil.success(res, updated, updated.is_active ? 'Conducteur réactivé' : 'Conducteur suspendu');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to update driver status: ' + error.message);
+            logger.error('Admin: failed to update driver status', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to update driver status');
         }
     };
 
@@ -590,9 +611,11 @@ class AdminController {
             const user = await this.db('users').where({ id: req.params.id, role: 'driver' }).first();
             if (!user) return ResponseUtil.notFound(res, 'Driver not found');
             await this.db('users').where({ id: req.params.id }).update({ is_active: false, updated_at: new Date() });
+            await revokeUserSessions(this.db, req.params.id);
             ResponseUtil.success(res, null, 'Conducteur désactivé');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to delete driver: ' + error.message);
+            logger.error('Admin: failed to delete driver', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to delete driver');
         }
     };
 
@@ -648,7 +671,8 @@ class AdminController {
 
             ResponseUtil.success(res, formatted, 'Vehicles retrieved');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to get vehicles: ' + error.message);
+            logger.error('Admin: failed to get vehicles', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get vehicles');
         }
     };
 
@@ -663,8 +687,8 @@ class AdminController {
 
             ResponseUtil.success(res, this.vehicleModel.format(vehicle), 'Vehicle verified successfully');
         } catch (error) {
-            console.error('Vehicle verify error:', error);
-            ResponseUtil.error(res, 'Failed to verify vehicle: ' + error.message);
+            logger.error('Admin: failed to verify vehicle', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to verify vehicle');
         }
     };
 
@@ -679,8 +703,8 @@ class AdminController {
 
             ResponseUtil.success(res, this.vehicleModel.format(vehicle), 'Vehicle rejected and deactivated');
         } catch (error) {
-            console.error('Vehicle reject error:', error);
-            ResponseUtil.error(res, 'Failed to reject vehicle: ' + error.message);
+            logger.error('Admin: failed to reject vehicle', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to reject vehicle');
         }
     };
 
@@ -717,7 +741,8 @@ class AdminController {
 
             ResponseUtil.success(res, formatted, 'Trips retrieved');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to get trips: ' + error.message);
+            logger.error('Admin: failed to get trips', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get trips');
         }
     };
 
@@ -771,8 +796,8 @@ class AdminController {
                 total: Object.values(statusCounts).reduce((a, b) => a + b, 0),
             }, 'Bookings retrieved');
         } catch (error) {
-            console.error('Bookings error:', error);
-            ResponseUtil.error(res, 'Failed to get bookings: ' + error.message);
+            logger.error('Admin: failed to get bookings', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get bookings');
         }
     };
     /* ════════════════════════════════════════════════════════════
@@ -806,8 +831,8 @@ class AdminController {
 
             ResponseUtil.success(res, pendingUsers, 'Pending KYC users retrieved');
         } catch (error) {
-            console.error('getPendingKYC error:', error);
-            ResponseUtil.error(res, 'Failed to get pending KYC users: ' + error.message);
+            logger.error('Admin: failed to get pending KYC users', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get pending KYC users');
         }
     };
 
@@ -815,24 +840,12 @@ class AdminController {
     // encryption on the fly. Files live flat in uploads/verifications/.
     getKYCFile = async (req, res) => {
         try {
-            const path = require('path');
-            const fs = require('fs');
-            const { readDecrypted } = require('../utils/secure-file.util');
-
-            // path.basename neutralizes any traversal attempt
-            const filename = path.basename(req.params.filename || '');
-            if (!filename) return ResponseUtil.badRequest(res, 'Filename required');
-
-            const filePath = path.join(__dirname, '../../uploads/verifications', filename);
-            if (!fs.existsSync(filePath)) return ResponseUtil.notFound(res, 'File not found');
-
-            const buf = readDecrypted(filePath);
-            const isPng = buf.length > 4 && buf[0] === 0x89 && buf[1] === 0x50;
-            res.setHeader('Content-Type', isPng ? 'image/png' : 'image/jpeg');
-            res.setHeader('Cache-Control', 'private, max-age=300');
-            return res.end(buf);
+            // Only the basename is used: the file is always read from private storage
+            if (!(await sendDocument(res, req.params.filename))) {
+                return ResponseUtil.notFound(res, 'File not found');
+            }
         } catch (error) {
-            console.error('getKYCFile error:', error.message);
+            logger.error('getKYCFile error', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Failed to read document');
         }
     };
@@ -889,14 +902,14 @@ class AdminController {
                       actionUrl: '/passenger/profile',
                   });
             } catch (notifyErr) {
-                 console.error('Failed to dispatch KYC approval:', notifyErr);
+                 logger.error('Failed to dispatch KYC approval', { error: notifyErr.message, stack: notifyErr.stack });
             }
 
             ResponseUtil.success(res, result, 'KYC Approved');
         } catch (error) {
             if (error.message === 'User not found') return ResponseUtil.notFound(res, error.message);
-            console.error('approveKYC error:', error);
-            ResponseUtil.error(res, 'Failed to approve KYC: ' + error.message);
+            logger.error('Admin: failed to approve KYC', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to approve KYC');
         }
     };
 
@@ -905,8 +918,8 @@ class AdminController {
             const { userId } = req.params;
             const { reason } = req.body;
             const rejectionReason = reason || 'Non conforme';
-            const fs = require('fs');
 
+            let filesToDelete = [];
             const result = await this.db.transaction(async trx => {
                 // Snapshot document paths BEFORE nulling references —
                 // retention policy: rejected dossiers are wiped from disk
@@ -919,7 +932,7 @@ class AdminController {
                     .orderBy('created_at', 'desc')
                     .first();
 
-                const filesToDelete = [
+                filesToDelete = [
                     userRow.identity_card_front_url,
                     userRow.identity_card_back_url,
                     userRow.portrait_photo_url,
@@ -963,19 +976,13 @@ class AdminController {
                 // Derived biometric data goes too
                 await trx('face_embeddings').where({ user_id: userId }).del();
 
-                // Wipe the documents from disk (scores + fraud trail stay in DB).
-                // Done after the DB updates succeed, inside the trx callback so
-                // a DB failure never leaves dangling null references.
-                const uniqueFiles = [...new Set(filesToDelete)];
-                for (const f of uniqueFiles) {
-                    fs.unlink(f, (err) => {
-                        if (err && err.code !== 'ENOENT') console.error(`[KYC] failed to delete ${f}:`, err.message);
-                    });
-                }
-                console.log(`[KYC] rejection: deleted ${uniqueFiles.length} document file(s) for user ${userId}`);
-
                 return updated;
             });
+
+            // Wipe the documents from disk once the transaction is committed
+            // (scores + fraud trail stay in DB)
+            const deleted = await deleteDocuments(filesToDelete);
+            logger.info(`[KYC] rejection: deleted ${deleted} document file(s) for user ${userId}`);
 
             // Notify user
             const NotificationService = require('../services/notification.service');
@@ -988,14 +995,14 @@ class AdminController {
                       actionUrl: '/passenger/profile',
                   });
             } catch (notifyErr) {
-                 console.error('Failed to dispatch KYC rejection:', notifyErr);
+                 logger.error('Failed to dispatch KYC rejection', { error: notifyErr.message, stack: notifyErr.stack });
             }
 
             ResponseUtil.success(res, result, 'KYC Rejected');
         } catch (error) {
             if (error.message === 'User not found') return ResponseUtil.notFound(res, error.message);
-            console.error('rejectKYC error:', error);
-            ResponseUtil.error(res, 'Failed to reject KYC: ' + error.message);
+            logger.error('Admin: failed to reject KYC', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to reject KYC');
         }
     };
 
@@ -1068,7 +1075,7 @@ class AdminController {
 
             ResponseUtil.created(res, { amount, codes }, `${codes.length} code(s) généré(s)`);
         } catch (error) {
-            console.error('generateRechargeCodes error:', error);
+            logger.error('generateRechargeCodes error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec de la génération des codes');
         }
     };

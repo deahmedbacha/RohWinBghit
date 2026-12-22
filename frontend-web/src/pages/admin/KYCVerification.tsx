@@ -1,7 +1,8 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../../services/api'
+import { ProtectedImage } from '../../components/common/ProtectedFile'
 import toast from 'react-hot-toast'
 
 /* ─── types ─────────────────────────────────────────────────── */
@@ -29,37 +30,14 @@ interface KYCUser {
 /* ─── helpers ───────────────────────────────────────────────── */
 /**
  * KYC documents are encrypted at rest and only readable through the
- * authenticated admin endpoint — fetch as a blob and render an object URL.
+ * authenticated admin endpoint.
  */
-const useSecureImage = (fileUrl: string | null | undefined): string => {
-    const [src, setSrc] = useState('')
-    useEffect(() => {
-        if (!fileUrl) { setSrc(''); return }
-        let objectUrl = ''
-        let cancelled = false
-        const filename = fileUrl.split('/').pop() || ''
-        adminApi.getKYCFile(filename)
-            .then((res) => {
-                if (cancelled) return
-                objectUrl = URL.createObjectURL(res.data)
-                setSrc(objectUrl)
-            })
-            .catch(() => { if (!cancelled) setSrc('') })
-        return () => {
-            cancelled = true
-            if (objectUrl) URL.revokeObjectURL(objectUrl)
-        }
-    }, [fileUrl])
-    return src
-}
+const kycPath = (fileUrl: string | null | undefined) =>
+    fileUrl ? `/admin/kyc/file/${encodeURIComponent(fileUrl.split('/').pop() || '')}` : null
 
-const SecureImage = ({ fileUrl, alt, className }: { fileUrl: string; alt: string; className?: string }) => {
-    const src = useSecureImage(fileUrl)
-    if (!src) {
-        return <div className={`${className ?? ''} bg-slate-100 dark:bg-slate-800/60 animate-pulse`} />
-    }
-    return <img src={src} alt={alt} className={className} />
-}
+const SecureImage = ({ fileUrl, alt, className }: { fileUrl: string; alt: string; className?: string }) => (
+    <ProtectedImage path={kycPath(fileUrl)} alt={alt} className={className} />
+)
 
 const getInitials = (first: string, last: string) =>
     `${(first || '')[0] || ''}${(last || '')[0] || ''}`.toUpperCase()

@@ -2,9 +2,11 @@ const ResponseUtil = require('../utils/response.util');
 const axios = require('axios');
 const FormData = require('form-data');
 const fs = require('fs');
-const path = require('path');
+const logger = require('../config/logger');
 const NotificationService = require('../services/notification.service');
-const { encryptFileInPlace, readDecrypted } = require('../utils/secure-file.util');
+const { fitForAi } = require('../utils/ai-image.util');
+const { readDecrypted } = require('../utils/secure-file.util');
+const { sealUploads, documentRef, resolveDocumentPath } = require('../utils/protected-file.util');
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
@@ -13,6 +15,29 @@ const SCORE_THRESHOLDS = {
     driver:    { approve: 0.80, manual_review: 0.60 },
     passenger: { approve: 0.70, manual_review: 0.60 },
 };
+
+/** Decrypted content of a stored document reference. */
+const readDocument = (ref) => {
+    const filePath = resolveDocumentPath(ref);
+    if (!filePath) throw new Error('Invalid document reference');
+    return readDecrypted(filePath);
+};
+
+/** POST a form to the AI service, always authenticated with the internal secret. */
+const postToAi = (endpoint, form, options = {}) => axios.post(`${AI_SERVICE_URL}${endpoint}`, form, {
+    ...options,
+    headers: { ...form.getHeaders(), 'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '' },
+});
+
+/** Send one camera frame to the AI service. */
+const postFrame = async (endpoint, framePath, timeout) => {
+    const form = new FormData();
+    form.append('image', await fitForAi(await fs.promises.readFile(framePath)), { filename: 'frame.jpg', contentType: 'image/jpeg' });
+    return postToAi(endpoint, form, { timeout });
+};
+
+/** Biometric frames are temporary: they never outlive the request. */
+const discard = (file) => (file?.path ? fs.promises.unlink(file.path).catch(() => {}) : undefined);
 
 // Cosine similarity between two Float32Array embeddings
 function cosineSim(a, b) {
@@ -74,8 +99,8 @@ class VerificationController {
 
             ResponseUtil.success(res, { verificationId }, 'Verification started');
         } catch (error) {
-            console.error('Start verification error:', error);
-            ResponseUtil.error(res, 'Failed to start verification: ' + error.message);
+            logger.error('Start verification error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to start verification');
         }
     };
 
@@ -105,8 +130,11 @@ class VerificationController {
                 return ResponseUtil.error(res, 'CIN recto and verso are required', 400);
             }
 
-            const cinRectoPath = req.files.cin_recto[0].path;
-            const cinVersoPath = req.files.cin_verso[0].path;
+            // Seal the documents at rest BEFORE they are referenced anywhere —
+            // every consumer goes through readDocument()
+            await sealUploads([req.files.cin_recto[0], req.files.cin_verso[0]]);
+            const cinRectoPath = documentRef(req.files.cin_recto[0]);
+            const cinVersoPath = documentRef(req.files.cin_verso[0]);
 
             // Extract optional parsed card data from ML Kit OCR on mobile
             const cardData = {};
@@ -183,15 +211,6 @@ class VerificationController {
                 verificationId = newVerif.id || newVerif;
             }
 
-            // Seal the documents at rest BEFORE responding — from here on,
-            // every consumer goes through readDecrypted()
-            try {
-                encryptFileInPlace(cinRectoPath);
-                encryptFileInPlace(cinVersoPath);
-            } catch (encErr) {
-                console.error('[SecureFile] CIN encryption failed:', encErr.message);
-            }
-
             ResponseUtil.success(res, { success: true }, 'CIN uploaded successfully, pending face capture');
 
             // Fire-and-forget: screen-photo detection on both card sides.
@@ -205,8 +224,8 @@ class VerificationController {
             this._extractIdFaceEmbedding(userId, cinRectoPath)
                 .catch(err => console.error('[IDFace] extraction failed (non-blocking):', err.message));
         } catch (error) {
-            console.error('Upload CIN error:', error);
-            ResponseUtil.error(res, 'Failed to upload CIN: ' + error.message);
+            logger.error('Upload CIN error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to upload CIN');
         }
     };
 
@@ -216,13 +235,9 @@ class VerificationController {
     // ─────────────────────────────────────────────────────────────
     _extractIdFaceEmbedding = async (userId, cinRectoPath) => {
         const form = new FormData();
-        form.append('image', readDecrypted(cinRectoPath), { filename: 'id.jpg', contentType: 'image/jpeg' });
+        form.append('image', await fitForAi(await readDocument(cinRectoPath)), { filename: 'id.jpg', contentType: 'image/jpeg' });
 
-        const res = await axios.post(`${AI_SERVICE_URL}/extract-face`, form, {
-            headers: {
-                ...form.getHeaders(),
-                'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-            },
+        const res = await postToAi('/extract-face', form, {
             timeout: 30000,
         });
 
@@ -262,15 +277,11 @@ class VerificationController {
     _checkDocumentAuthenticity = async (verificationId, imagePaths) => {
         let maxScore = null;
         for (const imgPath of imagePaths) {
-            if (!imgPath || !fs.existsSync(imgPath)) continue;
+            if (!imgPath) continue;
             try {
                 const form = new FormData();
-                form.append('image', readDecrypted(imgPath), { filename: 'doc.jpg', contentType: 'image/jpeg' });
-                const res = await axios.post(`${AI_SERVICE_URL}/check-document`, form, {
-                    headers: {
-                        ...form.getHeaders(),
-                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-                    },
+                form.append('image', await fitForAi(await readDocument(imgPath)), { filename: 'doc.jpg', contentType: 'image/jpeg' });
+                const res = await postToAi('/check-document', form, {
                     timeout: 20000,
                 });
                 const score = res.data?.screen_score;
@@ -306,7 +317,9 @@ class VerificationController {
                 return ResponseUtil.error(res, 'Selfie image is required', 400);
             }
 
-            const selfiePath = req.file.path;
+            // Sealed right away: the selfie is never stored in clear
+            await sealUploads([req.file]);
+            const selfiePath = documentRef(req.file);
 
             const existing = await this.db('identity_verifications')
                 .where({ user_id: userId, status: 'pending' })
@@ -316,17 +329,13 @@ class VerificationController {
             // ── AI face match BEFORE committing anything: an impostor selfie
             // must bounce immediately and never reach the admin queue ──
             let match = null;
-            if (existing && existing.id_card_front_url && fs.existsSync(existing.id_card_front_url)) {
+            if (existing && existing.id_card_front_url) {
                 try {
                     const matchForm = new FormData();
-                    matchForm.append('id_card_image', readDecrypted(existing.id_card_front_url), { filename: 'id.jpg', contentType: 'image/jpeg' });
-                    matchForm.append('selfie_image', readDecrypted(selfiePath), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
+                    matchForm.append('id_card_image', await fitForAi(await readDocument(existing.id_card_front_url)), { filename: 'id.jpg', contentType: 'image/jpeg' });
+                    matchForm.append('selfie_image', await fitForAi(await readDocument(selfiePath)), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
 
-                    const matchRes = await axios.post(`${AI_SERVICE_URL}/verify-face`, matchForm, {
-                        headers: {
-                            ...matchForm.getHeaders(),
-                            'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-                        },
+                    const matchRes = await postToAi('/verify-face', matchForm, {
                         timeout: 30000,
                     });
                     match = matchRes.data;
@@ -334,7 +343,7 @@ class VerificationController {
                     const detail = matchErr.response?.data?.detail;
                     if (detail?.code === 'NO_FACE_ON_SELFIE') {
                         // Bad capture — ask the user to retake, nothing committed
-                        fs.unlink(selfiePath, () => {});
+                        await discard(req.file);
                         return ResponseUtil.error(res, 'Aucun visage détecté sur le selfie. Reprenez la photo.', 422,
                             { code: 'NO_FACE' });
                     }
@@ -342,7 +351,7 @@ class VerificationController {
                         // Unreadable ID photo (glare, blur, screen) — without a
                         // readable portrait there is nothing to verify against;
                         // send the user back to rescan instead of queueing junk
-                        fs.unlink(selfiePath, () => {});
+                        await discard(req.file);
                         return ResponseUtil.error(res, 'Photo de la pièce illisible — rescannez votre pièce d\'identité.', 422,
                             { code: 'ID_UNREADABLE' });
                     }
@@ -358,8 +367,7 @@ class VerificationController {
             if (match && typeof rawSim === 'number' && rawSim < 0.25) {
                 const reason = 'Le visage ne correspond pas à la pièce d\'identité';
 
-                // The selfie is kept as fraud evidence — seal it at rest
-                try { encryptFileInPlace(selfiePath); } catch (e) { console.error('[SecureFile] selfie encryption failed:', e.message); }
+                // The selfie is kept (sealed) as fraud evidence
 
                 await this.db.transaction(async trx => {
                     if (existing) {
@@ -414,16 +422,13 @@ class VerificationController {
 
             // ── LIVENESS FAILED on the final selfie: retake, nothing committed ──
             if (match && match.isLive === false) {
-                fs.unlink(selfiePath, () => {});
+                await discard(req.file);
                 return ResponseUtil.error(res, 'Vérification de vie échouée. Reprenez le selfie avec un meilleur éclairage.', 422,
                     { code: 'LIVENESS_FAILED' });
             }
 
             // ── OK (verified, ambiguous, or AI unavailable) → commit and queue
             // for admin review with whatever scores we have ──
-            // Seal the selfie at rest before it becomes referenced anywhere
-            try { encryptFileInPlace(selfiePath); } catch (e) { console.error('[SecureFile] selfie encryption failed:', e.message); }
-
             await this.db('users')
                 .where({ id: userId })
                 .update({
@@ -462,8 +467,8 @@ class VerificationController {
             this._storeFaceEmbedding(userId, selfiePath)
                 .catch(err => console.error('Face embedding extraction failed (non-blocking):', err.message));
         } catch (error) {
-            console.error('Upload Face error:', error);
-            ResponseUtil.error(res, 'Failed to upload face: ' + error.message);
+            logger.error('Upload Face error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to upload face');
         }
     };
 
@@ -472,13 +477,9 @@ class VerificationController {
     // ─────────────────────────────────────────────────────────────
     _storeFaceEmbedding = async (userId, selfiePath) => {
         const form = new FormData();
-        form.append('image', readDecrypted(selfiePath), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
+        form.append('image', await fitForAi(await readDocument(selfiePath)), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
 
-        const aiRes = await axios.post(`${AI_SERVICE_URL}/check-liveness`, form, {
-            headers: {
-                ...form.getHeaders(),
-                'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-            },
+        const aiRes = await postToAi('/check-liveness', form, {
             timeout: 15000,
         });
 
@@ -505,7 +506,9 @@ class VerificationController {
         try {
             console.log(`[Verification] POST /submit-video - User: ${req.user.userId}`);
             const userId = req.user.userId;
-            const role = req.body.role || 'passenger'; // 'driver' | 'passenger'
+            // The role sets the approval threshold: it comes from the DB, never from the client
+            const account = await this.db('users').where({ id: userId }).first('role');
+            const role = account?.role === 'driver' ? 'driver' : 'passenger';
 
             if (!req.files || !req.files.cin_recto) {
                 return ResponseUtil.error(res, 'CIN recto required', 400);
@@ -517,10 +520,6 @@ class VerificationController {
                 return ResponseUtil.error(res, 'CIN verso (back side) required', 400);
             }
 
-            const cinRectoPath = req.files.cin_recto[0].path;
-            const cinVersoPath = req.files.cin_verso ? req.files.cin_verso[0].path : null;
-            const videoPath = req.files.liveness_video[0].path;
-
             // Block if a processing verification already exists
             const existing = await this.db('identity_verifications')
                 .where({ user_id: userId })
@@ -528,8 +527,14 @@ class VerificationController {
                 .first();
 
             if (existing && existing.status === 'processing') {
+                await Promise.all(Object.values(req.files).flat().map(discard));
                 return ResponseUtil.error(res, 'Vérification déjà en cours', 400);
             }
+
+            await sealUploads([req.files.cin_recto[0], req.files.cin_verso[0], req.files.liveness_video[0]]);
+            const cinRectoPath = documentRef(req.files.cin_recto[0]);
+            const cinVersoPath = documentRef(req.files.cin_verso[0]);
+            const videoPath = documentRef(req.files.liveness_video[0]);
 
             // Create or update verification record
             let verificationId;
@@ -581,8 +586,8 @@ class VerificationController {
                 });
 
         } catch (error) {
-            console.error('Submit video error:', error);
-            ResponseUtil.error(res, 'Failed to submit verification: ' + error.message);
+            logger.error('Submit video error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to submit verification');
         }
     };
 
@@ -592,18 +597,18 @@ class VerificationController {
     _runAIPipeline = async (verificationId, userId, role, cinRectoPath, cinVersoPath, videoPath) => {
         try {
             const form = new FormData();
-            form.append('cin_recto', fs.createReadStream(cinRectoPath));
-            form.append('liveness_video', fs.createReadStream(videoPath));
+            const isMov = videoPath.endsWith('.mov');
+            form.append('cin_recto', await fitForAi(await readDocument(cinRectoPath)), { filename: 'cin_recto.jpg', contentType: 'image/jpeg' });
+            form.append('liveness_video', await readDocument(videoPath), {
+                filename: isMov ? 'liveness.mov' : 'liveness.mp4',
+                contentType: isMov ? 'video/quicktime' : 'video/mp4',
+            });
             if (cinVersoPath) {
-                form.append('cin_verso', fs.createReadStream(cinVersoPath));
+                form.append('cin_verso', await fitForAi(await readDocument(cinVersoPath)), { filename: 'cin_verso.jpg', contentType: 'image/jpeg' });
             }
             form.append('role', role);
 
-            const response = await axios.post(`${AI_SERVICE_URL}/verify-full`, form, {
-                headers: {
-                    ...form.getHeaders(),
-                    'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-                },
+            const response = await postToAi('/verify-full', form, {
                 timeout: 90000, // 90s — video processing
                 maxContentLength: Infinity,
                 maxBodyLength: Infinity,
@@ -791,7 +796,7 @@ class VerificationController {
                 attemptCount: 1,
             });
         } catch (error) {
-            console.error('Get status error:', error);
+            logger.error('Get status error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get status');
         }
     };
@@ -803,29 +808,18 @@ class VerificationController {
         try {
             if (!req.file) return ResponseUtil.error(res, 'Image required', 400);
 
-            const framePath = req.file.path;
-            const form = new FormData();
-            form.append('image', fs.createReadStream(framePath));
-
             try {
-                const response = await axios.post(`${AI_SERVICE_URL}/detect-face`, form, {
-                    headers: form.getHeaders(),
-                    timeout: 5000
-                });
-
-                fs.unlink(framePath, (err) => {
-                    if (err) console.error('Failed to clear temp frame:', err);
-                });
-
+                const response = await postFrame('/detect-face', req.file.path, 5000);
                 return ResponseUtil.success(res, response.data, 'Face detection result');
             } catch (aiError) {
-                fs.unlink(framePath, () => { });
                 console.error('AI Service Error (Detect):', aiError.message);
                 return ResponseUtil.error(res, 'Face analysis service unreachable', 503);
             }
         } catch (error) {
-            console.error('Detect face error:', error);
+            logger.error('Detect face error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to detect face');
+        } finally {
+            await discard(req.file);
         }
     };
 
@@ -837,29 +831,32 @@ class VerificationController {
             const userId = req.user.userId;
             if (!req.file) return ResponseUtil.error(res, 'Selfie image required', 400);
 
-            const selfiePath = req.file.path;
-
             const verification = await this.db('identity_verifications')
                 .where({ user_id: userId, status: 'pending' })
                 .orderBy('created_at', 'desc')
                 .first();
 
-            if (!verification) return ResponseUtil.error(res, 'No pending verification found', 404);
-            if (!verification.id_card_front_url) return ResponseUtil.error(res, 'ID card not uploaded yet', 400);
+            if (!verification?.id_card_front_url) {
+                await discard(req.file);
+                return verification
+                    ? ResponseUtil.error(res, 'ID card not uploaded yet', 400)
+                    : ResponseUtil.error(res, 'No pending verification found', 404);
+            }
+
+            await sealUploads([req.file]);
+            const selfiePath = documentRef(req.file);
 
             const form = new FormData();
-            form.append('id_card_image', fs.createReadStream(verification.id_card_front_url));
-            form.append('selfie_image', fs.createReadStream(selfiePath));
+            form.append('id_card_image', await fitForAi(await readDocument(verification.id_card_front_url)), { filename: 'id.jpg', contentType: 'image/jpeg' });
+            form.append('selfie_image', await fitForAi(await readDocument(selfiePath)), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
 
             let aiResult;
             try {
-                const response = await axios.post(`${AI_SERVICE_URL}/verify-face`, form, {
-                    headers: form.getHeaders(),
-                    timeout: 20000
-                });
+                const response = await postToAi('/verify-face', form, { timeout: 20000 });
                 aiResult = response.data;
             } catch (aiError) {
-                console.error('AI Service Error:', aiError.message);
+                await discard(req.file);
+                logger.error('AI Service Error', { error: aiError.message });
                 return ResponseUtil.error(res, 'Face analysis service unreachable', 503);
             }
 
@@ -888,7 +885,7 @@ class VerificationController {
 
             ResponseUtil.success(res, aiResult, 'Selfie submitted');
         } catch (error) {
-            console.error('Submit selfie error:', error);
+            logger.error('Submit selfie error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to submit selfie');
         }
     };
@@ -903,36 +900,18 @@ class VerificationController {
                 return ResponseUtil.error(res, 'Image required', 400);
             }
 
-            const framePath = req.file.path;
-            console.log(`[validateCardFrame] Received file: ${framePath} (${req.file.size} bytes)`);
-            const form = new FormData();
-            form.append('image', fs.createReadStream(framePath));
-
             try {
-                console.log(`[validateCardFrame] Sending to AI service: ${AI_SERVICE_URL}/validate-card-frame`);
-                const response = await axios.post(`${AI_SERVICE_URL}/validate-card-frame`, form, {
-                    headers: {
-                        ...form.getHeaders(),
-                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-                    },
-                    timeout: 5000,
-                });
-
-                console.log(`[validateCardFrame] AI response:`, JSON.stringify(response.data));
-                fs.unlink(framePath, () => {});
+                const response = await postFrame('/validate-card-frame', req.file.path, 5000);
                 return ResponseUtil.success(res, response.data, 'Card validation result');
             } catch (aiError) {
-                fs.unlink(framePath, () => {});
                 console.error('[validateCardFrame] AI Service Error:', aiError.message);
-                if (aiError.response) {
-                    console.error('[validateCardFrame] AI response status:', aiError.response.status);
-                    console.error('[validateCardFrame] AI response data:', JSON.stringify(aiError.response.data));
-                }
                 return ResponseUtil.error(res, 'Card validation service unreachable', 503);
             }
         } catch (error) {
-            console.error('[validateCardFrame] Unexpected error:', error);
+            logger.error('[validateCardFrame] Unexpected error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to validate card frame');
+        } finally {
+            await discard(req.file);
         }
     };
 
@@ -943,21 +922,8 @@ class VerificationController {
         try {
             if (!req.file) return ResponseUtil.error(res, 'Image required', 400);
 
-            const framePath = req.file.path;
-            const form = new FormData();
-            form.append('image', fs.createReadStream(framePath));
-
             try {
-                const response = await axios.post(`${AI_SERVICE_URL}/check-liveness`, form, {
-                    headers: {
-                        ...form.getHeaders(),
-                        'X-Internal-Secret': process.env.AI_INTERNAL_SECRET || '',
-                    },
-                    timeout: 8000,
-                });
-
-                fs.unlink(framePath, () => {});
-
+                const response = await postFrame('/check-liveness', req.file.path, 8000);
                 const data = response.data;
 
                 // Real-time match against the ID-card portrait: lets the app
@@ -987,12 +953,11 @@ class VerificationController {
                     matchScore: matchScore === null ? null : Math.round(matchScore * 1000) / 1000,
                 }, 'Liveness check result');
             } catch (aiError) {
-                fs.unlink(framePath, () => {});
                 console.error('AI Service Error (Liveness):', aiError.message);
 
                 // Mock only when explicitly enabled — a dead AI service must not
                 // silently pass the liveness check (see KYC mock bypass removal)
-                if (process.env.MOCK_AI === 'true') {
+                if (process.env.MOCK_AI === 'true' && process.env.NODE_ENV !== 'production') {
                     console.warn('[checkLiveness] Development fallback used!');
                     return ResponseUtil.success(res, {
                         live: true,
@@ -1004,8 +969,10 @@ class VerificationController {
                 return ResponseUtil.error(res, 'Liveness service unreachable', 503);
             }
         } catch (error) {
-            console.error('Check liveness error:', error);
+            logger.error('Check liveness error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to check liveness');
+        } finally {
+            await discard(req.file);
         }
     };
 
@@ -1051,8 +1018,8 @@ class VerificationController {
 
             ResponseUtil.success(res, { success: true }, 'Vérification réinitialisée');
         } catch (error) {
-            console.error('Reset verification error:', error);
-            ResponseUtil.error(res, 'Failed to reset verification: ' + error.message);
+            logger.error('Reset verification error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to reset verification');
         }
     };
 
@@ -1062,9 +1029,9 @@ class VerificationController {
     adminApprove = async (req, res) => {
         try {
             const { id } = req.params;
-            await this.db.transaction(async trx => {
+            const found = await this.db.transaction(async trx => {
                 const ve = await trx('identity_verifications').where({ id }).first();
-                if (!ve) throw new Error('Not found');
+                if (!ve) return null;
 
                 await trx('identity_verifications').where({ id }).update({
                     status: 'verified',
@@ -1076,10 +1043,13 @@ class VerificationController {
                     identity_status: 'verified',
                     identity_verified_at: new Date()
                 });
+                return ve;
             });
+            if (!found) return ResponseUtil.notFound(res, 'Verification not found');
             ResponseUtil.success(res, { success: true }, 'Approved');
         } catch (error) {
-            ResponseUtil.error(res, error.message);
+            logger.error('Admin approve verification error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to approve verification');
         }
     };
 
@@ -1087,9 +1057,9 @@ class VerificationController {
         try {
             const { id } = req.params;
             const { reason } = req.body;
-            await this.db.transaction(async trx => {
+            const found = await this.db.transaction(async trx => {
                 const ve = await trx('identity_verifications').where({ id }).first();
-                if (!ve) throw new Error('Not found');
+                if (!ve) return null;
 
                 await trx('identity_verifications').where({ id }).update({
                     status: 'rejected',
@@ -1102,10 +1072,13 @@ class VerificationController {
                     identity_status: 'rejected',
                     identity_rejection_reason: reason
                 });
+                return ve;
             });
+            if (!found) return ResponseUtil.notFound(res, 'Verification not found');
             ResponseUtil.success(res, { success: true }, 'Rejected');
         } catch (error) {
-            ResponseUtil.error(res, error.message);
+            logger.error('Admin reject verification error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to reject verification');
         }
     };
 
@@ -1124,7 +1097,8 @@ class VerificationController {
                 );
             ResponseUtil.success(res, queue, 'Manual review queue');
         } catch (error) {
-            ResponseUtil.error(res, error.message);
+            logger.error('Admin review queue error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to load review queue');
         }
     };
 }

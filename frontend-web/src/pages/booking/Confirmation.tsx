@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
+import { avatarSrc } from '../../utils/media'
 import { useEffect, useState } from 'react'
 import DateUtil from '../../utils/dateUtil'
 
@@ -173,7 +174,7 @@ const BookingConfirmation = () => {
                                     <img
                                         alt={driverName}
                                         className="w-16 h-16 rounded-2xl object-cover border-2 border-white dark:border-slate-900 shadow-lg"
-                                        src={driverAvatar || `https://ui-avatars.com/api/?name=${driverName}&background=random`}
+                                        src={avatarSrc(driverAvatar, driverName)}
                                     />
                                     <div className="absolute -bottom-1 -right-1 bg-brand-green text-white rounded-full p-[3px] border-2 border-white dark:border-slate-900 shadow-sm">
                                         <span className="material-symbols-outlined text-[10px] font-bold block">check</span>

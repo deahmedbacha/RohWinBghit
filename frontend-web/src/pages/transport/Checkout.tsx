@@ -1,4 +1,4 @@
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { transportApi } from '../../services/api';
 import { format } from 'date-fns';
@@ -7,19 +7,11 @@ import { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
 
-type PaymentMethodType = 'cash' | 'wallet';
-
-const PAYMENT_METHODS: { id: PaymentMethodType; label: string; desc: string; icon: string; badge?: string }[] = [
-  { id: 'cash', label: 'Espèces', desc: 'Paiement au guichet ou à bord', icon: 'payments' },
-  { id: 'wallet', label: 'Portefeuille', desc: 'Payer avec le solde de votre compte', icon: 'account_balance_wallet', badge: 'Solde' },
-];
-
 const TransportCheckout = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user, setUser } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('cash');
 
   const scheduleId = searchParams.get('scheduleId');
   const seats = Number(searchParams.get('seats') || '1');
@@ -38,6 +30,8 @@ const TransportCheckout = () => {
   const platformFee = Math.round(totalPrice * 0.05);
   const walletBalance = parseFloat((user as any)?.walletBalance || (user as any)?.wallet_balance || '0');
 
+  const insufficientBalance = walletBalance < totalPrice;
+
   const typeLabel = schedule?.type === 'train' ? '🚂 Train' : '🚌 Bus';
   const typeIcon = schedule?.type === 'train' ? 'train' : 'directions_bus';
 
@@ -45,17 +39,17 @@ const TransportCheckout = () => {
     if (!schedule) return;
     setIsSubmitting(true);
 
-    if (paymentMethod === 'wallet' && walletBalance < totalPrice) {
+    if (insufficientBalance) {
       toast.error('Solde insuffisant pour cette réservation.');
       setIsSubmitting(false);
       return;
     }
 
     try {
-      const res = await transportApi.book({ schedule_id: schedule.id, seats, payment_method: paymentMethod });
+      const res = await transportApi.book({ schedule_id: schedule.id, seats, payment_method: 'wallet' });
       const booking = res.data?.data?.booking;
 
-      if (paymentMethod === 'wallet' && user) {
+      if (user) {
         const newBal = walletBalance - totalPrice;
         setUser({ ...user, walletBalance: newBal, wallet_balance: newBal } as any);
       }
@@ -188,28 +182,24 @@ const TransportCheckout = () => {
           <div className="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-100 dark:border-slate-800 p-8 shadow-sm">
             <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mb-6 italic uppercase tracking-tight">Mode de <span className="text-brand-green">paiement</span></h3>
             <div className="grid gap-4">
-              {PAYMENT_METHODS.map(method => {
-                const isWallet = method.id === 'wallet';
-                const disabled = isWallet && walletBalance < totalPrice;
-                return (
-                  <button key={method.id} onClick={() => setPaymentMethod(method.id)} disabled={disabled}
-                    className={`flex items-center gap-5 p-5 rounded-[1.5rem] border-2 transition-all text-left relative overflow-hidden group
-                      ${disabled ? 'opacity-50 cursor-not-allowed grayscale' : ''}
-                      ${paymentMethod === method.id ? 'bg-brand-green border-brand-green' : 'bg-slate-50 dark:bg-slate-900/50 border-transparent hover:border-slate-200 dark:hover:border-slate-700'}`}>
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all shrink-0 shadow-sm ${paymentMethod === method.id ? 'bg-white text-brand-green' : 'bg-white dark:bg-slate-800 text-slate-500 border border-slate-100 dark:border-slate-700'}`}>
-                      <span className="material-symbols-outlined font-black">{method.icon}</span>
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className={`font-black uppercase text-[11px] tracking-widest ${paymentMethod === method.id ? 'text-white' : 'text-slate-900 dark:text-white'}`}>{method.label}</p>
-                        {isWallet && <span className={`px-2 py-0.5 rounded-md text-[9px] font-black ${paymentMethod === method.id ? 'bg-white/20 text-white' : 'bg-brand-green/10 text-brand-green'}`}>{walletBalance.toLocaleString()} DZD</span>}
-                      </div>
-                      <p className={`text-[10px] font-bold mt-1 ${paymentMethod === method.id ? 'text-white/80' : 'text-slate-500'}`}>{disabled ? 'Solde insuffisant' : method.desc}</p>
-                    </div>
-                    {paymentMethod === method.id && <span className="material-symbols-outlined text-white font-black shrink-0">check_circle</span>}
-                  </button>
-                );
-              })}
+              <div className={`flex items-center gap-5 p-5 rounded-[1.5rem] border-2 bg-brand-green border-brand-green ${insufficientBalance ? 'opacity-50 grayscale' : ''}`}>
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0 shadow-sm bg-white text-brand-green">
+                  <span className="material-symbols-outlined font-black">account_balance_wallet</span>
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="font-black uppercase text-[11px] tracking-widest text-white">Portefeuille</p>
+                    <span className="px-2 py-0.5 rounded-md text-[9px] font-black bg-white/20 text-white">{walletBalance.toLocaleString()} DZD</span>
+                  </div>
+                  <p className="text-[10px] font-bold mt-1 text-white/80">{insufficientBalance ? 'Solde insuffisant' : 'Payer avec le solde de votre compte'}</p>
+                </div>
+                <span className="material-symbols-outlined text-white font-black shrink-0">check_circle</span>
+              </div>
+              {insufficientBalance && (
+                <Link to="/passenger/payments" className="text-xs font-bold text-brand-green hover:underline">
+                  Recharger mon portefeuille
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -242,7 +232,7 @@ const TransportCheckout = () => {
                 <span className="text-slate-900 dark:text-white">{totalPrice.toLocaleString()} DA</span>
               </div>
 
-              <button onClick={handleConfirm} disabled={isSubmitting || (paymentMethod === 'wallet' && walletBalance < totalPrice)}
+              <button onClick={handleConfirm} disabled={isSubmitting || insufficientBalance}
                 className="w-full py-4 mt-4 bg-brand-green text-white rounded-xl font-bold text-xs uppercase tracking-[0.2em] hover:scale-[1.02] active:scale-95 transition-all shadow-lg shadow-brand-green/20 disabled:opacity-50 disabled:grayscale disabled:hover:scale-100">
                 {isSubmitting ? 'Traitement...' : 'Confirmer la réservation'}
               </button>

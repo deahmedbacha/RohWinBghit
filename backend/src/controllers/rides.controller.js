@@ -9,11 +9,14 @@
 'use strict';
 
 const FareService = require('../services/fare.service');
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
-const encryptionService = require('../services/encryption.service');
+const { decryptPlate } = require('../utils/plate.util');
+const { isValidCoordinate } = require('../utils/geo.util');
 
 const MAPBOX_URL = 'https://api.mapbox.com/directions/v5/mapbox/driving';
 const SURGE_CAP = 3.0;
+const MAX_ESTIMATE_WAYPOINTS = 5;
 const ACTIVE_STATUSES = ['searching', 'matched', 'driver_arriving', 'in_progress'];
 const TERMINAL_STATUSES = ['completed', 'cancelled'];
 
@@ -100,23 +103,6 @@ function rideQuery(db) {
         );
 }
 
-function decryptPlateInline(row) {
-    if (!row.license_plate_encrypted) return null;
-    try {
-        if (!row.license_plate_iv || !row.license_plate_auth_tag) {
-            return row.license_plate_encrypted;
-        }
-        return encryptionService.decrypt({
-            encrypted: row.license_plate_encrypted,
-            iv: row.license_plate_iv,
-            authTag: row.license_plate_auth_tag,
-            salt: row.license_plate_salt || ''
-        });
-    } catch (e) {
-        return row.license_plate_encrypted;
-    }
-}
-
 /** Shape a raw DB row into the canonical API ride object */
 function formatRide(row) {
     return {
@@ -151,7 +137,7 @@ function formatRide(row) {
             vehicle: {
                 label: row.vehicle_label,
                 color: row.vehicle_color,
-                plate: decryptPlateInline(row),
+                plate: decryptPlate(row),
             },
         } : null,
         passenger: row.passenger_id ? {
@@ -229,7 +215,7 @@ class RidesController {
                 },
             });
         } catch (err) {
-            console.error('[RidesController.getHistory]', err);
+            logger.error('[RidesController.getHistory]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch ride history.');
         }
     }
@@ -249,36 +235,31 @@ class RidesController {
                 return ResponseUtil.badRequest(res, 'pickupLat, pickupLng, dropoffLat, dropoffLng are required.');
 
             const coords = [pickupLat, pickupLng, dropoffLat, dropoffLng].map(Number);
-            if (coords.some(isNaN))
+            if (!isValidCoordinate(coords[0], coords[1]) || !isValidCoordinate(coords[2], coords[3]))
                 return ResponseUtil.badRequest(res, 'Coordinates must be valid numbers.');
 
             let pts = [
                 `${parseFloat(pickupLng)},${parseFloat(pickupLat)}`
             ];
             
-            if (waypoints && Array.isArray(waypoints)) {
-                waypoints.forEach(wp => {
-                    const lat = parseFloat(wp.lat);
-                    const lng = parseFloat(wp.lng);
-                    if (!isNaN(lat) && !isNaN(lng)) {
-                        pts.push(`${lng},${lat}`);
-                    }
-                });
+            let stops = [];
+            if (Array.isArray(waypoints)) {
+                stops = waypoints;
             } else if (typeof waypoints === 'string') {
                 try {
                     const parsed = JSON.parse(waypoints);
-                    if (Array.isArray(parsed)) {
-                        parsed.forEach(wp => {
-                            const lat = parseFloat(wp.lat);
-                            const lng = parseFloat(wp.lng);
-                            if (!isNaN(lat) && !isNaN(lng)) {
-                                pts.push(`${lng},${lat}`);
-                            }
-                        });
-                    }
+                    if (Array.isArray(parsed)) stops = parsed;
                 } catch (e) { /* ignore */ }
             }
-            
+            if (stops.length > MAX_ESTIMATE_WAYPOINTS) {
+                return ResponseUtil.badRequest(res, `A maximum of ${MAX_ESTIMATE_WAYPOINTS} waypoints is allowed.`);
+            }
+            stops.forEach((wp) => {
+                const lat = parseFloat(wp?.lat);
+                const lng = parseFloat(wp?.lng);
+                if (isValidCoordinate(lat, lng)) pts.push(`${lng},${lat}`);
+            });
+
             pts.push(`${parseFloat(dropoffLng)},${parseFloat(dropoffLat)}`);
             const coordinatesString = pts.join(';');
 
@@ -309,7 +290,7 @@ class RidesController {
         } catch (err) {
             if (err.status === 503)
                 return ResponseUtil.error(res, 'Route service temporarily unavailable. Try again.', 503);
-            console.error('[RidesController.getEstimate]', err);
+            logger.error('[RidesController.getEstimate]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to compute fare estimate.');
         }
     }
@@ -336,7 +317,7 @@ class RidesController {
 
             return ResponseUtil.success(res, { ride: row ? formatRide(row) : null });
         } catch (err) {
-            console.error('[RidesController.getActive]', err);
+            logger.error('[RidesController.getActive]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch active ride.');
         }
     }
@@ -362,7 +343,7 @@ class RidesController {
 
             return ResponseUtil.success(res, { ride: formatRide(row) });
         } catch (err) {
-            console.error('[RidesController.getById]', err);
+            logger.error('[RidesController.getById]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch ride.');
         }
     }

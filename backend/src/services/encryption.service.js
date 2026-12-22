@@ -9,7 +9,7 @@ class EncryptionService {
   constructor() {
     this.algorithm = 'aes-256-gcm';
     this.keyLength = 32;
-    this.ivLength = 16;
+    this.ivLength = 12; // GCM standard nonce; 16-byte IVs of older rows still decrypt
     this.authTagLength = 16;
     this.saltLength = 64;
     this.iterations = 100000;
@@ -61,7 +61,7 @@ class EncryptionService {
       const iv = crypto.randomBytes(this.ivLength);
 
       // Create cipher
-      const cipher = crypto.createCipheriv(this.algorithm, key, iv);
+      const cipher = crypto.createCipheriv(this.algorithm, key, iv, { authTagLength: this.authTagLength });
 
       // Encrypt
       let encrypted = cipher.update(text, 'utf8', 'hex');
@@ -78,7 +78,7 @@ class EncryptionService {
         salt: salt.toString('hex')
       };
     } catch (error) {
-      console.error('Encryption error:', error);
+      console.error('Encryption error:', error.message);
       throw new Error('Encryption failed');
     }
   }
@@ -100,11 +100,16 @@ class EncryptionService {
       const authTagBuffer = Buffer.from(authTag, 'hex');
       const saltBuffer = Buffer.from(salt, 'hex');
 
+      // GCM accepts truncated tags, which are far easier to forge
+      if (authTagBuffer.length !== this.authTagLength) {
+        throw new Error('Invalid authentication tag length');
+      }
+
       // Derive key
       const key = this.deriveKey(keyOverride || this.masterKey, saltBuffer);
 
       // Create decipher
-      const decipher = crypto.createDecipheriv(this.algorithm, key, ivBuffer);
+      const decipher = crypto.createDecipheriv(this.algorithm, key, ivBuffer, { authTagLength: this.authTagLength });
       decipher.setAuthTag(authTagBuffer);
 
       // Decrypt
@@ -113,7 +118,7 @@ class EncryptionService {
 
       return decrypted;
     } catch (error) {
-      console.error('Decryption error:', error);
+      console.error('Decryption error:', error.message);
       throw new Error('Decryption failed - data may be corrupted or key is incorrect');
     }
   }
@@ -161,14 +166,8 @@ class EncryptionService {
    */
   generateRandomString(length = 16) {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    let result = '';
-    const randomBytes = crypto.randomBytes(length);
-
-    for (let i = 0; i < length; i++) {
-      result += chars[randomBytes[i] % chars.length];
-    }
-
-    return result;
+    // randomInt has no modulo bias
+    return Array.from({ length }, () => chars[crypto.randomInt(chars.length)]).join('');
   }
 
   /**
@@ -187,29 +186,40 @@ class EncryptionService {
 
     // Create a signed hash to prevent tampering
     const dataString = JSON.stringify(data);
-    const signature = this.hash(dataString + this.masterKey);
-
     return Buffer.from(JSON.stringify({
       d: data,
-      s: signature.substring(0, 16) // Short signature for QR
+      s: this.signQRCodeData(dataString)
     })).toString('base64');
+  }
+
+  /** Full HMAC-SHA256, with a key derived for this single purpose */
+  signQRCodeData(dataString) {
+    const key = crypto.createHmac('sha256', this.masterKey).update('booking-qr-v1').digest();
+    return crypto.createHmac('sha256', key).update(dataString).digest('hex');
   }
 
   /**
    * Verify QR code data
    * @param {string} qrData - QR code data
+   * @param {number} maxAgeMs - Oldest accepted code
    * @returns {Object|null} Verified data or null
    */
-  verifyQRCodeData(qrData) {
+  verifyQRCodeData(qrData, maxAgeMs = 24 * 60 * 60 * 1000) {
     try {
       const parsed = JSON.parse(Buffer.from(qrData, 'base64').toString());
       const { d, s } = parsed;
 
       // Verify signature
       const dataString = JSON.stringify(d);
-      const expectedSignature = this.hash(dataString + this.masterKey).substring(0, 16);
+      const expected = Buffer.from(this.signQRCodeData(dataString), 'hex');
+      const received = Buffer.from(String(s), 'hex');
+      if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
+        return null;
+      }
 
-      if (s !== expectedSignature) {
+      // Signed but stale (or post-dated) codes cannot be replayed
+      const age = Date.now() - Number(d.ts);
+      if (!Number.isFinite(age) || age > maxAgeMs || age < -5 * 60 * 1000) {
         return null;
       }
 

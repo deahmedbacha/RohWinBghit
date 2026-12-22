@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, Link, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+import { logoutUser } from '../../services/session';
+import { avatarSrc } from '../../utils/media';
 import ThemeToggle from '../common/ThemeToggle';
 
 const AdminLayout: React.FC = () => {
-    const { user, logout } = useAuthStore();
+    const { user } = useAuthStore();
     const navigate = useNavigate();
     const location = useLocation();
     const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -32,7 +34,7 @@ const AdminLayout: React.FC = () => {
     const activeItem = menuItems.find(item => location.pathname === item.path)?.id || 'dashboard';
 
     const handleLogout = () => {
-        logout();
+        logoutUser();
         navigate('/login');
     };
 
@@ -156,7 +158,7 @@ const AdminLayout: React.FC = () => {
                                 </div>
                                 <div className="w-9 h-9 rounded-full p-0.5 bg-gradient-to-br from-blue-600 to-slate-800 shadow-md ring-2 ring-white">
                                     <img
-                                        src={user?.avatarUrl || `https://ui-avatars.com/api/?name=${user?.firstName}&background=random`}
+                                        src={avatarSrc(user?.avatarUrl, user?.firstName)}
                                         alt="Admin"
                                         className="w-full h-full rounded-full object-cover border-2 border-white bg-slate-100"
                                     />

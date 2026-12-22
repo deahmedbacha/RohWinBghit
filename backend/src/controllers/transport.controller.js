@@ -5,7 +5,18 @@
 const ResponseUtil = require('../utils/response.util');
 const NotificationService = require('../services/notification.service');
 const crypto = require('crypto');
-const { fetchLiveTrains, getStationCities } = require('../services/sntf.service');
+const logger = require('../config/logger');
+const { fetchLiveTrains } = require('../services/sntf.service');
+
+const COMMISSION_RATE = 0.12;
+const SCHEDULE_COLUMNS = [
+    'from_station', 'to_station', 'arrival_time', 'duration_minutes', 'price', 'seats_available',
+];
+
+/** Natural key of a departure: the same bus or train found by two scrapes. */
+const scheduleKey = (s) => [
+    s.type, s.from_city, s.to_city, new Date(s.departure_time).getTime(), s.company_name || '', s.train_class || '',
+].join('|');
 
 class TransportController {
     constructor({ db }) {
@@ -65,7 +76,7 @@ class TransportController {
 
             return ResponseUtil.success(res, { results, empty: false, pagination: { page: parseInt(page), limit: parseInt(limit), total, totalPages: Math.ceil(total / parseInt(limit)) } }, 'Schedules retrieved');
         } catch (error) {
-            console.error('[TransportController.searchSchedules]', error);
+            logger.error('[TransportController.searchSchedules]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la recherche de trajets');
         }
     };
@@ -76,17 +87,15 @@ class TransportController {
             if (!schedule) return ResponseUtil.notFound(res, 'Trajet introuvable');
             return ResponseUtil.success(res, schedule, 'Schedule retrieved');
         } catch (error) {
-            console.error('[TransportController.getScheduleById]', error);
+            logger.error('[TransportController.getScheduleById]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération du trajet');
         }
     };
 
     bookSchedule = async (req, res) => {
         try {
-            const { schedule_id, seats = 1, payment_method = 'cash' } = req.body;
-            if (!schedule_id) return ResponseUtil.badRequest(res, 'schedule_id est requis');
-            const numSeats = parseInt(seats);
-            if (numSeats <= 0 || numSeats > 10) return ResponseUtil.badRequest(res, 'Nombre de places invalide (1-10)');
+            // Validated by bookScheduleSchema: a ticket is only issued once paid by wallet
+            const { schedule_id, seats: numSeats, payment_method } = req.body;
 
             const result = await this.db.transaction(async (trx) => {
                 const schedule = await trx('transport_schedules').where({ id: schedule_id }).forUpdate().first();
@@ -95,20 +104,21 @@ class TransportController {
                 if (new Date(schedule.departure_time) <= new Date()) throw new Error('SCHEDULE_DEPARTED');
                 if (schedule.seats_available !== null && schedule.seats_available < numSeats) throw new Error('NOT_ENOUGH_SEATS');
 
-                const unitPrice = parseFloat(schedule.price) || 0;
+                const unitPrice = parseFloat(schedule.price);
+                if (!(unitPrice > 0)) throw new Error('PRICE_UNAVAILABLE'); // never issue a free ticket
                 const totalPrice = unitPrice * numSeats;
 
                 // Wallet payment
-                let walletDebit = null;
-                if (payment_method === 'wallet') {
-                    let wallet = await trx('wallets').where({ user_id: req.user.userId }).forUpdate().first();
-                    if (!wallet) { [wallet] = await trx('wallets').insert({ user_id: req.user.userId }).returning('*'); }
-                    const currentBalance = parseFloat(wallet.balance || 0);
-                    if (currentBalance < totalPrice) throw new Error('INSUFFICIENT_BALANCE');
-                    const newBalance = currentBalance - totalPrice;
-                    await trx('wallets').where({ id: wallet.id }).update({ balance: newBalance, updated_at: new Date() });
-                    walletDebit = { walletId: wallet.id, amount: totalPrice, newBalance };
-                }
+                let wallet = await trx('wallets').where({ user_id: req.user.userId }).forUpdate().first();
+                if (!wallet) { [wallet] = await trx('wallets').insert({ user_id: req.user.userId }).returning('*'); }
+                const currentBalance = parseFloat(wallet.balance || 0);
+                if (currentBalance < totalPrice) throw new Error('INSUFFICIENT_BALANCE');
+                const newBalance = currentBalance - totalPrice;
+                await trx('wallets').where({ id: wallet.id }).update({ balance: newBalance, updated_at: new Date() });
+
+                // Platform commission, kept on the booking: it is the platform's
+                // revenue, not a movement of the customer's wallet
+                const commission = Math.round(totalPrice * COMMISSION_RATE);
 
                 // Generate reference
                 const prefix = schedule.type === 'train' ? 'TR' : 'BS';
@@ -118,32 +128,15 @@ class TransportController {
                 // QR data
                 const ticketQrData = JSON.stringify({ ref: bookingReference, type: schedule.type, from: schedule.from_city, to: schedule.to_city, fromStation: schedule.from_station, toStation: schedule.to_station, departure: schedule.departure_time, arrival: schedule.arrival_time, seats: numSeats, totalPrice, company: schedule.company_name, trainClass: schedule.train_class, bookedAt: new Date().toISOString() });
 
-                const [booking] = await trx('transport_bookings').insert({ user_id: req.user.userId, schedule_id, seats_booked: numSeats, total_price: totalPrice, status: 'confirmed', booking_reference: bookingReference, payment_method, ticket_qr_data: ticketQrData }).returning('*');
+                const [booking] = await trx('transport_bookings').insert({ user_id: req.user.userId, schedule_id, seats_booked: numSeats, total_price: totalPrice, status: 'confirmed', booking_reference: bookingReference, payment_method, ticket_qr_data: ticketQrData, commission_amount: commission }).returning('*');
 
-                if (walletDebit) {
-                    await trx('wallet_transactions').insert({ wallet_id: walletDebit.walletId, type: 'booking_debit', amount: -walletDebit.amount, balance_after: walletDebit.newBalance, description: `Réservation ${schedule.type === 'train' ? 'train' : 'bus'} ${schedule.from_city} → ${schedule.to_city}`, reference_id: booking.id, reference_type: 'transport_booking' });
-                }
-
-                // 12% platform commission
-                const commission = Math.round(totalPrice * 0.12);
-                if (commission > 0) {
-                    // Find or create platform wallet (user_id = null convention or a dedicated admin user)
-                    await trx('wallet_transactions').insert({
-                        wallet_id: walletDebit ? walletDebit.walletId : null,
-                        type: 'transport_commission',
-                        amount: commission,
-                        balance_after: 0,
-                        description: `Commission 12% transport ${schedule.type} ${schedule.from_city} → ${schedule.to_city} (Réf: ${bookingReference})`,
-                        reference_id: booking.id,
-                        reference_type: 'transport_booking',
-                    }).catch(() => {}); // Non-critical — don't fail booking if commission insert fails
-                }
+                await trx('wallet_transactions').insert({ wallet_id: wallet.id, type: 'booking_debit', amount: -totalPrice, balance_after: newBalance, description: `Réservation ${schedule.type === 'train' ? 'train' : 'bus'} ${schedule.from_city} → ${schedule.to_city}`, reference_id: booking.id, reference_type: 'transport_booking' });
 
                 if (schedule.seats_available !== null) {
                     await trx('transport_schedules').where({ id: schedule_id }).update({ seats_available: Math.max(0, schedule.seats_available - numSeats), updated_at: new Date() });
                 }
 
-                return { booking, schedule, commission };
+                return { booking, schedule };
             });
 
             // Notification
@@ -155,13 +148,14 @@ class TransportController {
 
             ResponseUtil.created(res, { booking: result.booking, schedule: result.schedule }, 'Réservation confirmée avec succès');
         } catch (error) {
-            console.error('[TransportController.bookSchedule]', error);
+            logger.error('[TransportController.bookSchedule]', { error: error.message, stack: error.stack });
             if (error.message === 'SCHEDULE_NOT_FOUND') return ResponseUtil.notFound(res, 'Trajet introuvable');
             if (error.message === 'SCHEDULE_UNAVAILABLE') return ResponseUtil.badRequest(res, 'Ce trajet n\'est plus disponible');
             if (error.message === 'SCHEDULE_DEPARTED') return ResponseUtil.badRequest(res, 'Ce trajet a déjà démarré');
             if (error.message === 'NOT_ENOUGH_SEATS') return ResponseUtil.badRequest(res, 'Pas assez de places disponibles');
+            if (error.message === 'PRICE_UNAVAILABLE') return ResponseUtil.badRequest(res, 'Le prix de ce trajet n\'est pas disponible');
             if (error.message === 'INSUFFICIENT_BALANCE') return ResponseUtil.badRequest(res, 'Solde insuffisant');
-            ResponseUtil.error(res, 'Échec de la réservation : ' + error.message);
+            ResponseUtil.error(res, 'Échec de la réservation');
         }
     };
 
@@ -180,7 +174,7 @@ class TransportController {
             const bookings = await query.orderBy('ts.departure_time', 'desc').limit(parseInt(limit)).offset(offset);
             return ResponseUtil.success(res, bookings, 'Transport bookings retrieved');
         } catch (error) {
-            console.error('[TransportController.getMyTransportBookings]', error);
+            logger.error('[TransportController.getMyTransportBookings]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération des réservations');
         }
     };
@@ -224,12 +218,12 @@ class TransportController {
 
             ResponseUtil.success(res, result.booking, 'Réservation annulée avec succès');
         } catch (error) {
-            console.error('[TransportController.cancelBooking]', error);
+            logger.error('[TransportController.cancelBooking]', { error: error.message, stack: error.stack });
             if (error.message === 'BOOKING_NOT_FOUND') return ResponseUtil.notFound(res, 'Réservation introuvable');
             if (error.message === 'ALREADY_CANCELLED') return ResponseUtil.badRequest(res, 'Cette réservation est déjà annulée');
             if (error.message === 'SCHEDULE_NOT_FOUND') return ResponseUtil.notFound(res, 'Trajet associé introuvable');
             if (error.message === 'TOO_LATE_TO_CANCEL') return ResponseUtil.badRequest(res, 'Annulation impossible : le départ est dans moins de 2 heures');
-            ResponseUtil.error(res, 'Échec de l\'annulation : ' + error.message);
+            ResponseUtil.error(res, 'Échec de l\'annulation');
         }
     };
 
@@ -253,7 +247,7 @@ class TransportController {
 
             return ResponseUtil.success(res, { schedules, pagination: { page: parseInt(page), limit: parseInt(limit), total, totalPages: Math.ceil(total / parseInt(limit)) } });
         } catch (error) {
-            console.error('[TransportController.adminGetSchedules]', error);
+            logger.error('[TransportController.adminGetSchedules]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération des horaires');
         }
     };
@@ -277,7 +271,7 @@ class TransportController {
 
             return ResponseUtil.success(res, { bookings, total, pagination: { page: parseInt(page), limit: parseInt(limit), total, totalPages: Math.ceil(total / parseInt(limit)) } });
         } catch (error) {
-            console.error('[TransportController.adminGetBookings]', error);
+            logger.error('[TransportController.adminGetBookings]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération des réservations');
         }
     };
@@ -292,7 +286,7 @@ class TransportController {
 
             return ResponseUtil.success(res, updated, `Horaire ${updated.is_available ? 'activé' : 'désactivé'}`);
         } catch (error) {
-            console.error('[TransportController.adminToggleSchedule]', error);
+            logger.error('[TransportController.adminToggleSchedule]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la mise à jour');
         }
     };
@@ -319,18 +313,13 @@ class TransportController {
             const [totalBookings] = await this.db('transport_bookings').count('* as count');
             const [confirmedBookings] = await this.db('transport_bookings').where('status', 'confirmed').count('* as count');
 
-            // Revenue from 12% commission
-            const commissionResult = await this.db('wallet_transactions')
-                .where('type', 'transport_commission')
-                .sum('amount as total');
-            const totalCommission = parseFloat(commissionResult[0]?.total || 0);
-
-            // Today's commission
-            const todayCommission = await this.db('wallet_transactions')
-                .where('type', 'transport_commission')
-                .where('created_at', '>=', today)
-                .sum('amount as total');
-            const todayCommissionTotal = parseFloat(todayCommission[0]?.total || 0);
+            // Revenue from the commission on tickets that were not cancelled
+            const { total: totalCommission, today: todayCommissionTotal } = await this.db('transport_bookings')
+                .where('status', 'confirmed')
+                .first(
+                    this.db.raw('COALESCE(SUM(commission_amount), 0)::float as total'),
+                    this.db.raw('COALESCE(SUM(commission_amount) FILTER (WHERE created_at >= ?), 0)::float as today', [today]),
+                );
 
             return ResponseUtil.success(res, {
                 busBookingsToday: parseInt(busToday?.count || 0),
@@ -343,103 +332,79 @@ class TransportController {
                 todayCommission: todayCommissionTotal,
             });
         } catch (error) {
-            console.error('[TransportController.adminGetStats]', error);
+            logger.error('[TransportController.adminGetStats]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération des statistiques');
         }
+    };
+
+    /**
+     * Replace the published departures of one type by a fresh scrape.
+     * Rows are never deleted: sold tickets point to them. Departures missing from
+     * the scrape are taken off sale, known ones updated, new ones inserted.
+     */
+    _importSchedules = async (type, scraped, defaultCompany) => {
+        const now = new Date();
+        const rows = new Map();
+        for (const s of scraped) {
+            const row = {
+                type,
+                from_city: s.from_city,
+                to_city: s.to_city,
+                departure_time: s.departure_time,
+                company_name: s.company_name || defaultCompany,
+                train_class: s.train_class || null,
+                is_available: true,
+                scraped_at: now,
+                updated_at: now,
+                raw_data: JSON.stringify(s.raw_data || {}),
+            };
+            for (const column of SCHEDULE_COLUMNS) row[column] = s[column] || null;
+            rows.set(scheduleKey(row), row); // a scrape may list the same departure twice
+        }
+
+        await this.db.transaction(async (trx) => {
+            const known = new Map();
+            const existing = await trx('transport_schedules').where({ type }).forUpdate()
+                .select('id', 'type', 'from_city', 'to_city', 'departure_time', 'company_name', 'train_class', 'seats_available');
+            for (const row of existing) known.set(scheduleKey(row), row);
+
+            await trx('transport_schedules').where({ type }).update({ is_available: false, updated_at: now });
+
+            const inserts = [];
+            for (const [key, row] of rows) {
+                const previous = known.get(key);
+                if (!previous) {
+                    inserts.push(row);
+                    continue;
+                }
+                // Our own counter already takes sold seats into account
+                const seats = previous.seats_available ?? row.seats_available;
+                await trx('transport_schedules').where({ id: previous.id }).update({ ...row, seats_available: seats });
+            }
+            await trx.batchInsert('transport_schedules', inserts, 100);
+        });
+        return rows.size;
     };
 
     /** POST /admin/transport/scrape — trigger scraper manually */
     adminTriggerScrape = async (_req, res) => {
         try {
-            const db = this.db;
-            const winston = require('winston');
-
-            // Create a simple logger for the scrapers
-            const logger = winston.createLogger({
-                level: 'info',
-                format: winston.format.combine(
-                    winston.format.timestamp(),
-                    winston.format.simple()
-                ),
-                transports: [new winston.transports.Console()],
-            });
-
-            // Import the actual scrapers
             const { scrapeSogral } = require('../../scraper/scrapers/sogral.scraper');
             const { scrapeSntf } = require('../../scraper/scrapers/sntf.scraper');
 
-            logger.info('[AdminScrape] Starting live scraping...');
-
-            // Clear ALL existing schedules (remove seed/static data)
-            const deleted = await db('transport_schedules').del();
-            logger.info(`[AdminScrape] Cleared ${deleted} old schedules`);
-
-            let busCount = 0;
-            let trainCount = 0;
-
-            // ── Run SOGRAL scraper (bus) ─────────────────────────────
-            try {
-                logger.info('[AdminScrape] Running SOGRAL bus scraper...');
-                const busSchedules = await scrapeSogral(logger);
-                if (busSchedules && busSchedules.length > 0) {
-                    for (let i = 0; i < busSchedules.length; i += 100) {
-                        const batch = busSchedules.slice(i, i + 100).map(s => ({
-                            type: s.type || 'bus',
-                            from_city: s.from_city,
-                            to_city: s.to_city,
-                            from_station: s.from_station || null,
-                            to_station: s.to_station || null,
-                            departure_time: s.departure_time,
-                            arrival_time: s.arrival_time || null,
-                            duration_minutes: s.duration_minutes || null,
-                            price: s.price || null,
-                            company_name: s.company_name || 'SOGRAL',
-                            train_class: null,
-                            seats_available: s.seats_available || null,
-                            is_available: true,
-                            scraped_at: new Date().toISOString(),
-                            raw_data: JSON.stringify(s.raw_data || {}),
-                        }));
-                        await db('transport_schedules').insert(batch);
-                    }
-                    busCount = busSchedules.length;
-                    logger.info(`[AdminScrape] SOGRAL: ${busCount} bus schedules saved`);
+            // One source being down must not take the other one's departures off sale
+            const importFrom = async (type, scrape, company) => {
+                try {
+                    const schedules = await scrape(logger);
+                    if (!schedules?.length) return 0;
+                    return await this._importSchedules(type, schedules, company);
+                } catch (err) {
+                    logger.error(`[AdminScrape] ${company} scraper error`, { error: err.message });
+                    return 0;
                 }
-            } catch (err) {
-                logger.error(`[AdminScrape] SOGRAL scraper error: ${err.message}`);
-            }
-
-            // ── Run SNTF scraper (train) ────────────────────────────
-            try {
-                logger.info('[AdminScrape] Running SNTF train scraper...');
-                const trainSchedules = await scrapeSntf(logger);
-                if (trainSchedules && trainSchedules.length > 0) {
-                    for (let i = 0; i < trainSchedules.length; i += 100) {
-                        const batch = trainSchedules.slice(i, i + 100).map(s => ({
-                            type: 'train',
-                            from_city: s.from_city,
-                            to_city: s.to_city,
-                            from_station: s.from_station || null,
-                            to_station: s.to_station || null,
-                            departure_time: s.departure_time,
-                            arrival_time: s.arrival_time || null,
-                            duration_minutes: s.duration_minutes || null,
-                            price: s.price || null,
-                            company_name: s.company_name || 'SNTF',
-                            train_class: s.train_class || null,
-                            seats_available: s.seats_available || null,
-                            is_available: true,
-                            scraped_at: new Date().toISOString(),
-                            raw_data: JSON.stringify(s.raw_data || {}),
-                        }));
-                        await db('transport_schedules').insert(batch);
-                    }
-                    trainCount = trainSchedules.length;
-                    logger.info(`[AdminScrape] SNTF: ${trainCount} train schedules saved`);
-                }
-            } catch (err) {
-                logger.error(`[AdminScrape] SNTF scraper error: ${err.message}`);
-            }
+            };
+            const busCount = await importFrom('bus', scrapeSogral, 'SOGRAL');
+            const trainCount = await importFrom('train', scrapeSntf, 'SNTF');
 
             const total = busCount + trainCount;
             return ResponseUtil.success(res, {
@@ -450,7 +415,7 @@ class TransportController {
                 message: `Scraping terminé: ${busCount} bus (SOGRAL) + ${trainCount} trains (SNTF) = ${total} horaires importés.`,
             }, 'Scraping terminé');
         } catch (err) {
-            console.error('[adminTriggerScrape] error:', err);
+            logger.error('[adminTriggerScrape] error', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Erreur lors du scraping', 500);
         }
     };

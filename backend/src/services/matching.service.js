@@ -19,10 +19,15 @@
 const { Server } = require('socket.io');
 const { createAdapter } = require('@socket.io/redis-adapter');
 const Redis = require('ioredis');
-const JWTUtil = require('../utils/jwt.util');
+const logger = require('../config/logger');
+const { resolveSession } = require('../middlewares/auth.middleware');
+const { onSessionsRevoked } = require('../utils/session.util');
+const { isValidCoordinate, haversineMeters } = require('../utils/geo.util');
+const { decryptPlate } = require('../utils/plate.util');
+const { presentMessage } = require('../utils/chat-media.util');
+const ChatModel = require('../models/Chat.model');
 const LocationService = require('./location.service');
 const FareService = require('./fare.service');
-const SurgeService = require('./surge.service');
 const DriverScoreService = require('./driver-score.service');
 const FraudDetectionService = require('./fraud-detection.service');
 const HeatmapService = require('./heatmap.service');
@@ -35,7 +40,7 @@ async function fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
     if (!token) throw new Error('MAPBOX_TOKEN not configured');
     const url = `${MAPBOX_DIRECTIONS_URL}/${pickupLng},${pickupLat};${dropoffLng},${dropoffLat}` +
         `?access_token=${token}&overview=false&annotations=duration,distance`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     const data = await res.json();
     if (data.code !== 'Ok' || !data.routes?.length)
         throw new Error('Mapbox route unavailable');
@@ -45,11 +50,26 @@ async function fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
     };
 }
 
+/** Route computed by the server only: the fare is based on it. */
+async function computeRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
+    try {
+        return await fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat);
+    } catch (err) {
+        logger.warn('[Matching] Mapbox unreachable, estimating the route', { error: err.message });
+        const distanceMeters = Math.round(haversineMeters(pickupLat, pickupLng, dropoffLat, dropoffLng) * ROAD_FACTOR);
+        return { distanceMeters, durationSeconds: Math.round(distanceMeters / FALLBACK_SPEED_MPS) };
+    }
+}
+
 // ── Constants ──────────────────────────────────────────────────────────────
 const OFFER_TIMEOUT_MS = 30_000;
 const SEARCH_RADIUS_KM = 10;
 const SEARCH_RADIUS_EXPAND = 15;
 const MAX_SEARCH_ATTEMPTS = 3;
+const ROAD_FACTOR = 1.3;                // straight line → road distance
+const FALLBACK_SPEED_MPS = 40 / 3.6;    // 40 km/h, urban average
+const RIDE_PAYMENT_METHODS = ['cash', 'cib', 'edahabia'];
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Active offer timeouts — cleared when driver accepts/declines.
@@ -74,9 +94,49 @@ function broadcastToDrivers(event, payload) {
     if (io) io.to('drivers').emit(event, payload);
 }
 
+/** Conditional update: only succeeds from the expected state, so it runs once. */
+async function transitionRide(db, { rideId, driverId, from, changes }) {
+    if (!UUID_REGEX.test(rideId || '')) return null;
+    const [ride] = await db('rides')
+        .where({ id: rideId, driver_id: driverId, status: from })
+        .update({ ...changes, updated_at: new Date() })
+        .returning('*');
+    return ride || null;
+}
+
+const invalidTransition = (userId) => emit(userId, 'app:error', {
+    code: 'INVALID_RIDE_STATE',
+    message: 'Cette action n\'est pas possible dans l\'état actuel de la course.',
+});
+
+/**
+ * Other participant of a chat, or null if the user is not in it. Always read
+ * from the DB (participants never change, so it is cached per connection).
+ */
+async function getChatPeer(socket, db, chatId) {
+    if (!socket.data.chatPeers) socket.data.chatPeers = new Map();
+    const cached = socket.data.chatPeers.get(chatId);
+    if (cached) return cached;
+    const chat = await new ChatModel(db).findForParticipant(chatId, socket.data.userId);
+    if (!chat) return null;
+    const peer = ChatModel.otherParticipant(chat, socket.data.userId);
+    socket.data.chatPeers.set(chatId, peer);
+    return peer;
+}
+
+function apiBaseUrl(socket) {
+    if (process.env.BASE_URL) return process.env.BASE_URL;
+    const { headers, secure } = socket.handshake;
+    const proto = String(headers['x-forwarded-proto'] || (secure ? 'https' : 'http')).split(',')[0];
+    return `${proto}://${headers.host}`;
+}
+
 // ── Matching Logic ─────────────────────────────────────────────────────────
 
 async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCount = 0, db) {
+    // Cancelled by the passenger, or already taken, while we were waiting
+    if (!(await db('rides').where({ id: rideId, status: 'searching' }).first('id'))) return;
+
     const radius = attemptCount === 0 ? SEARCH_RADIUS_KM : SEARCH_RADIUS_EXPAND;
 
     const nearbyDrivers = await LocationService.getNearbyDrivers(
@@ -91,13 +151,17 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
     if (candidates.length === 0) {
         if (attemptCount < MAX_SEARCH_ATTEMPTS - 1) {
             console.log(`[Matching] No drivers within ${radius}km for ride ${rideId}. Expanding...`);
-            setTimeout(() => matchNextDriver(rideId, rideData, triedDriverIds, attemptCount + 1, db), 5000);
+            setTimeout(() => {
+                matchNextDriver(rideId, rideData, triedDriverIds, attemptCount + 1, db)
+                    .catch((e) => logger.error('[Matching] search error', { error: e.message }));
+            }, 5000);
             return;
         }
 
         console.log(`[Matching] No drivers found for ride ${rideId}. Cancelling.`);
-        await db('rides').where({ id: rideId }).update({ status: 'cancelled', cancelled_by: 'system' });
-        emit(rideData.passengerId, 'ride:no_drivers', { rideId });
+        const cancelled = await db('rides').where({ id: rideId, status: 'searching' })
+            .update({ status: 'cancelled', cancelled_by: 'system', updated_at: new Date() });
+        if (cancelled) emit(rideData.passengerId, 'ride:no_drivers', { rideId });
         return;
     }
 
@@ -150,16 +214,23 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
         console.log(`[Matching] Driver ${driver.driverId} did not respond to ride ${rideId}. Moving on.`);
         offerTimeouts.delete(rideId);
         emit(driver.driverId, 'ride:offer_expired', { rideId });
-        await matchNextDriver(rideId, rideData, [...triedDriverIds, driver.driverId], attemptCount, db);
+        await matchNextDriver(rideId, rideData, [...triedDriverIds, driver.driverId], attemptCount, db)
+            .catch((e) => logger.error('[Matching] search error', { error: e.message }));
     }, OFFER_TIMEOUT_MS);
+    timeout.unref?.();
 
-    offerTimeouts.set(rideId, { timeout, currentDriverId: driver.driverId, rideData });
+    offerTimeouts.set(rideId, {
+        timeout,
+        currentDriverId: driver.driverId,
+        vehicleId: driver.vehicleId,
+        triedDriverIds,
+        rideData,
+    });
 }
 
 // ── Message Handler ────────────────────────────────────────────────────────
 
 async function handleMessage(socket, userId, role, event, payload, db) {
-    console.log(`[DEBUG] handleMessage triggered - User: ${userId}, Role: ${role}, Event: ${event}`);
     try {
         // --- GLOBAL FRAUD MIDDLEWARE (REDIS BACKED) ---
         const isSuspended = await redisClient.get(`fraud:suspended:${userId}`);
@@ -186,16 +257,29 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     return;
                 }
 
+                // Checked in the DB, not in the token: a suspended or unverified
+                // driver must never be offered to passengers
                 const user = await db('users').where({ id: userId }).first();
-                const vehicle = await db('vehicles').where({ id: vehicleId, owner_id: userId }).first();
+                const canDrive = user && user.role === 'driver' && user.is_active && !user.is_suspended
+                    && !user.deleted_at && user.identity_status === 'verified';
+                if (!canDrive) {
+                    emit(userId, 'app:error', { code: 'DRIVER_NOT_VERIFIED', message: 'Votre compte conducteur doit être actif et vérifié pour passer en ligne.' });
+                    return;
+                }
+                const vehicle = UUID_REGEX.test(vehicleId)
+                    && await db('vehicles').where({ id: vehicleId, owner_id: userId }).whereNull('deleted_at').first();
                 if (!vehicle) {
                     emit(userId, 'app:error', { code: 'VEHICLE_NOT_FOUND', message: 'Vehicle not found or not owned by you.' });
+                    return;
+                }
+                if (!vehicle.is_verified || !vehicle.is_active) {
+                    emit(userId, 'app:error', { code: 'VEHICLE_NOT_VERIFIED', message: 'Ce véhicule doit être vérifié et actif pour passer en ligne.' });
                     return;
                 }
 
                 socket.join('drivers'); // Add to drivers room
 
-                if (lat && lng) {
+                if (isValidCoordinate(lat, lng)) {
                     await LocationService.setOnline({
                         driverId: userId, lat, lng,
                         vehicleId,
@@ -203,10 +287,18 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                         rating: parseFloat(user.rating_avg) || 5.0,
                     });
                     
+                    // Reconnection in the middle of a ride: keep the driver busy
+                    const activeRide = await db('rides').where({ driver_id: userId })
+                        .whereIn('status', ['matched', 'driver_arriving', 'in_progress']).first('id');
+                    if (activeRide) {
+                        await LocationService.setBusy(userId);
+                        await redisClient.set(`rwb:driver:${userId}:active_ride`, activeRide.id, 'EX', 7200);
+                    }
+
                     // Update activity tracker
                     await db('users').where({ id: userId }).update({ last_active_at: new Date() });
                     
-                    console.log(`[WS] Driver ${userId} went online at (${lat}, ${lng})`);
+                    console.log(`[WS] Driver ${userId} went online`);
                 } else {
                     console.log(`[WS] Driver ${userId} went online (no GPS coords yet).`);
                 }
@@ -219,8 +311,9 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             }
 
             else if (event === 'driver:location_update') {
-                const { lat, lng, heading } = payload;
-                if (!lat || !lng) return;
+                const { lat, lng } = payload;
+                if (!isValidCoordinate(lat, lng)) return;
+                const heading = Number.isFinite(payload.heading) ? payload.heading : 0;
 
                 // Fire-and-forget telemetry check (non-blocking)
                 const fraudService = new FraudDetectionService(db);
@@ -238,7 +331,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                         const etaSec = Math.round(distM / (30000 / 3600));
                         emit(ride.passenger_id, 'ride:driver_location', {
                             lat, lng,
-                            heading: heading ?? 0,
+                            heading,
                             etaSec,
                         });
                     }
@@ -287,7 +380,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                         const progress = Math.min(Math.max(1 - remainingM / activeTrip.totalDistM, 0), 1);
                         const etaSec = Math.round(remainingM / (60000 / 3600)); // intercity ~60 km/h
 
-                        const locPayload = { lat, lng, heading: heading ?? 0, ts: Date.now(), etaSec, progress, remainingM: Math.round(remainingM) };
+                        const locPayload = { lat, lng, heading, ts: Date.now(), etaSec, progress, remainingM: Math.round(remainingM) };
                         await redisClient.set(`rwb:trip:${activeTrip.tripId}:loc`, JSON.stringify(locPayload), 'EX', 300);
 
                         const passengerIds = await redisClient.smembers(`rwb:trip:${activeTrip.tripId}:passengers`);
@@ -308,11 +401,22 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 clearTimeout(offerEntry.timeout);
                 offerTimeouts.delete(rideId);
 
-                const ride = await db('rides')
+                // The vehicle announced when going online, still verified and owned
+                const vehicle = await db('vehicles')
+                    .where({ owner_id: userId, is_verified: true, is_active: true })
+                    .modify((query) => { if (offerEntry.vehicleId) query.where({ id: offerEntry.vehicleId }); })
+                    .whereNull('deleted_at')
+                    .first();
+                if (!vehicle) {
+                    emit(userId, 'app:error', { code: 'VEHICLE_NOT_VERIFIED', message: 'Aucun véhicule vérifié pour cette course.' });
+                    await matchNextDriver(rideId, offerEntry.rideData, [...offerEntry.triedDriverIds, userId], 0, db);
+                    return;
+                }
+
+                const [ride] = await db('rides')
                     .where({ id: rideId, status: 'searching' })
-                    .update({ driver_id: userId, status: 'matched', updated_at: new Date() })
-                    .returning('*')
-                    .then(rows => rows[0]);
+                    .update({ driver_id: userId, vehicle_id: vehicle.id, status: 'matched', updated_at: new Date() })
+                    .returning('*');
 
                 if (!ride) {
                     emit(userId, 'app:error', { code: 'RIDE_TAKEN', message: 'This ride is no longer available.' });
@@ -325,9 +429,8 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 await LocationService.setBusy(userId);
                 await redisClient.set(`rwb:driver:${userId}:active_ride`, rideId, 'EX', 7200);
 
-                const driverLoc = await LocationService.getDriverLocation(userId);
+                const driverLoc = await LocationService.getDriverPosition(userId);
                 const driver = await db('users').where({ id: userId }).first();
-                const vehicle = await db('vehicles').where({ id: ride.vehicle_id }).first();
 
                 emit(ride.passenger_id, 'ride:matched', {
                     rideId,
@@ -338,12 +441,12 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                         avatarUrl: driver.avatar_url ?? null,
                         rating: parseFloat(driver.rating_avg) || 5.0,
                     },
-                    vehicle: vehicle ? {
+                    vehicle: {
                         make: vehicle.make,
                         model: vehicle.model,
                         color: vehicle.color,
-                        plateNumber: vehicle.plate_number,
-                    } : null,
+                        plateNumber: decryptPlate(vehicle),
+                    },
                     driverLoc: driverLoc ? { lat: driverLoc.lat, lng: driverLoc.lng } : null,
                     fareDa: offerEntry.rideData.finalFare / 100,
                     etaSec: 0,
@@ -367,54 +470,61 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 clearTimeout(offerEntry.timeout);
                 offerTimeouts.delete(rideId);
 
-                await matchNextDriver(rideId, offerEntry.rideData, [userId], 0, db);
+                await matchNextDriver(rideId, offerEntry.rideData, [...offerEntry.triedDriverIds, userId], 0, db);
             }
 
             else if (event === 'ride:arrived') {
                 const { rideId } = payload;
-                await db('rides').where({ id: rideId, driver_id: userId })
-                    .update({ status: 'driver_arriving', driver_arrived_at: new Date(), updated_at: new Date() });
-
-                const ride = await db('rides').where({ id: rideId }).first();
-                if (ride) emit(ride.passenger_id, 'ride:driver_arrived', { rideId, arrivedAt: new Date() });
+                const ride = await transitionRide(db, {
+                    rideId, driverId: userId, from: 'matched',
+                    changes: { status: 'driver_arriving', driver_arrived_at: new Date() },
+                });
+                if (!ride) return invalidTransition(userId);
+                emit(ride.passenger_id, 'ride:driver_arrived', { rideId, arrivedAt: ride.driver_arrived_at });
             }
 
             else if (event === 'ride:start') {
                 const { rideId } = payload;
-                await db('rides').where({ id: rideId, driver_id: userId })
-                    .update({ status: 'in_progress', started_at: new Date(), updated_at: new Date() });
-
-                const ride = await db('rides').where({ id: rideId }).first();
-                if (ride) emit(ride.passenger_id, 'ride:started', { rideId, startedAt: new Date() });
+                const ride = await transitionRide(db, {
+                    rideId, driverId: userId, from: 'driver_arriving',
+                    changes: { status: 'in_progress', started_at: new Date() },
+                });
+                if (!ride) return invalidTransition(userId);
+                emit(ride.passenger_id, 'ride:started', { rideId, startedAt: ride.started_at });
             }
 
             else if (event === 'ride:complete') {
                 const { rideId, finalLat, finalLng } = payload;
 
-                const ride = await db('rides').where({ id: rideId, driver_id: userId, status: 'in_progress' }).first();
-                if (!ride) return;
-
+                // Ride and earnings are written together, exactly once: the update is
+                // conditional and earnings(ride_id) is unique
                 const completedAt = new Date();
-                await db('rides').where({ id: rideId }).update({
-                    status: 'completed',
-                    completed_at: completedAt,
-                    dropoff_lat: finalLat || ride.dropoff_lat,
-                    dropoff_lng: finalLng || ride.dropoff_lng,
-                    updated_at: completedAt,
-                });
+                const done = await db.transaction(async (trx) => {
+                    const ride = await transitionRide(trx, {
+                        rideId, driverId: userId, from: 'in_progress',
+                        changes: {
+                            status: 'completed',
+                            completed_at: completedAt,
+                            ...(isValidCoordinate(finalLat, finalLng) ? { dropoff_lat: finalLat, dropoff_lng: finalLng } : {}),
+                        },
+                    });
+                    if (!ride) return null;
 
-                const { grossAmount, platformFee, netAmount } = FareService.calculateEarnings(ride.final_fare);
-                await db('earnings').insert({
-                    driver_id: userId,
-                    ride_id: rideId,
-                    gross_amount: grossAmount,
-                    platform_fee: platformFee,
-                    net_amount: netAmount,
-                    earned_at: completedAt,
+                    const { grossAmount, platformFee, netAmount } = FareService.calculateEarnings(ride.final_fare);
+                    await trx('earnings').insert({
+                        driver_id: userId,
+                        ride_id: rideId,
+                        gross_amount: grossAmount,
+                        platform_fee: platformFee,
+                        net_amount: netAmount,
+                        earned_at: completedAt,
+                    }).onConflict('ride_id').ignore();
+                    await trx('users').where({ id: userId }).increment('completed_rides', 1);
+                    return { ride, netAmount };
                 });
+                if (!done) return invalidTransition(userId);
+                const { ride, netAmount } = done;
 
-                // Track completions and trigger score update
-                await db('users').where({ id: userId }).increment('completed_rides', 1);
                 const scoreService = new DriverScoreService(db);
                 await scoreService.updateDriverScore(userId);
 
@@ -435,25 +545,25 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             else if (event === 'ride:cancel') {
                 const { rideId, reason } = payload;
 
-                const ride = await db('rides')
+                const cancelReason = typeof reason === 'string' ? reason.slice(0, 500) : null;
+                const [ride] = UUID_REGEX.test(rideId || '') ? await db('rides')
                     .where({ id: rideId, driver_id: userId })
                     .whereIn('status', ['matched', 'driver_arriving', 'in_progress'])
-                    .first();
+                    .update({
+                        status: 'cancelled',
+                        cancelled_by: 'driver',
+                        cancel_reason: cancelReason || 'Annulé par le chauffeur.',
+                        updated_at: new Date(),
+                    })
+                    .returning('*') : [];
 
                 if (!ride) {
                     emit(userId, 'app:error', { code: 'RIDE_NOT_FOUND', message: 'Course introuvable ou déjà terminée.' });
                     return;
                 }
 
-                await db('rides').where({ id: rideId }).update({
-                    status: 'cancelled',
-                    cancelled_by: 'driver',
-                    cancel_reason: reason || 'Annulé par le chauffeur.',
-                    updated_at: new Date(),
-                });
-
                 emit(ride.passenger_id, 'ride:cancelled', {
-                    rideId, by: 'driver', reason: reason || 'Le chauffeur a annulé la course.',
+                    rideId, by: 'driver', reason: cancelReason || 'Le chauffeur a annulé la course.',
                 });
 
                 // Track completions and trigger score update
@@ -468,8 +578,8 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             }
 
             else if (event === 'driver:subscribe_requests') {
-                const { wilayaCode } = payload;
-                if (wilayaCode) {
+                const wilayaCode = Number(payload.wilayaCode);
+                if (Number.isInteger(wilayaCode) && wilayaCode >= 1 && wilayaCode <= 69) {
                     socket.join(`requests:${wilayaCode}`);
                     console.log(`[WS] Driver ${userId} subscribed to requests:${wilayaCode}`);
                 }
@@ -489,10 +599,13 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     dropoffLat, dropoffLng,
                     paymentMethod,
                 } = payload;
-                const pickupAddress = payload.pickupAddress ?? payload.pickupAddr ?? null;
-                const dropoffAddress = payload.dropoffAddress ?? payload.dropoffAddr ?? null;
+                const address = (value, lat, lng) => (
+                    typeof value === 'string' && value.trim() ? value.trim().slice(0, 300) : `${lat}, ${lng}`
+                );
+                const pickupAddress = address(payload.pickupAddress ?? payload.pickupAddr, pickupLat, pickupLng);
+                const dropoffAddress = address(payload.dropoffAddress ?? payload.dropoffAddr, dropoffLat, dropoffLng);
 
-                if (!pickupLat || !pickupLng || !dropoffLat || !dropoffLng) {
+                if (!isValidCoordinate(pickupLat, pickupLng) || !isValidCoordinate(dropoffLat, dropoffLng)) {
                     emit(userId, 'app:error', { code: 'MISSING_COORDS', message: 'Pickup and dropoff coordinates are required.' });
                     return;
                 }
@@ -527,21 +640,10 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 HeatmapService.recordRequest(userId, pickupLat, pickupLng)
                     .catch(e => console.error('[HEATMAP] Record Error:', e));
 
-                let distanceMeters = payload.distanceMeters;
-                let durationSeconds = payload.durationSeconds;
-                if (!distanceMeters || !durationSeconds) {
-                    try {
-                        const route = await fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat);
-                        distanceMeters = route.distanceMeters;
-                        durationSeconds = route.durationSeconds;
-                    } catch (routeErr) {
-                        console.error('[Matching] Mapbox route error:', routeErr.message);
-                        emit(userId, 'app:error', { code: 'ROUTE_UNAVAILABLE', message: 'Route service unavailable. Please try again.' });
-                        return;
-                    }
-                }
+                // payload.distanceMeters / durationSeconds are ignored on purpose:
+                // a client could otherwise choose its own fare
+                const { distanceMeters, durationSeconds } = await computeRoute(pickupLng, pickupLat, dropoffLng, dropoffLat);
 
-                const surgeMultiplier = await SurgeService.getMultiplier(db);
                 const fareCalc = await FareService.calculateEstimate({ distanceMeters, lat: pickupLat, lon: pickupLng });
 
                 const [ride] = await db('rides').insert({
@@ -558,7 +660,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     base_fare: fareCalc.baseFareCentimes,
                     surge_multiplier: fareCalc.surgeMultiplier,
                     final_fare: fareCalc.finalFareCentimes,
-                    payment_method: paymentMethod || 'cash',
+                    payment_method: RIDE_PAYMENT_METHODS.includes(paymentMethod) ? paymentMethod : 'cash',
                 }).returning('*');
 
                 emit(userId, 'ride:searching', {
@@ -581,22 +683,26 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             else if (event === 'ride:cancel') {
                 const { rideId, reason } = payload;
                 const offerEntry = offerTimeouts.get(rideId);
-                if (offerEntry) {
+                if (offerEntry && offerEntry.rideData.passengerId === userId) {
                     clearTimeout(offerEntry.timeout);
                     offerTimeouts.delete(rideId);
                     emit(offerEntry.currentDriverId, 'ride:offer_cancelled', { rideId });
                 }
 
-                await db('rides').where({ id: rideId, passenger_id: userId }).update({
-                    status: 'cancelled',
-                    cancelled_by: 'passenger',
-                    cancel_reason: reason || null,
-                    updated_at: new Date(),
-                });
+                const cancelReason = typeof reason === 'string' ? reason.slice(0, 500) : null;
+                const [ride] = UUID_REGEX.test(rideId || '') ? await db('rides')
+                    .where({ id: rideId, passenger_id: userId })
+                    .whereIn('status', ['searching', 'matched', 'driver_arriving', 'in_progress'])
+                    .update({
+                        status: 'cancelled',
+                        cancelled_by: 'passenger',
+                        cancel_reason: cancelReason,
+                        updated_at: new Date(),
+                    })
+                    .returning('*') : [];
 
-                const ride = await db('rides').where({ id: rideId }).first();
                 if (ride?.driver_id) {
-                    emit(ride.driver_id, 'ride:cancelled', { rideId, by: 'passenger', reason });
+                    emit(ride.driver_id, 'ride:cancelled', { rideId, by: 'passenger', reason: cancelReason });
                     await LocationService.setAvailable(ride.driver_id);
                     await redisClient.del(`rwb:driver:${ride.driver_id}:active_ride`);
                 }
@@ -605,50 +711,47 @@ async function handleMessage(socket, userId, role, event, payload, db) {
 
         // ── UNIVERSAL EVENTS (Both Driver & Passenger) ──────────────────────
         if (event === 'chat:send') {
-            const { chatId, receiverId, content, message, tempId, type, metadata } = payload;
+            const { chatId, content, message, mediaUrl, tempId, type, metadata } = payload;
             const msgContent = content || message; // support both keys
-            const msgType = type || 'text';
 
-            if (chatId && receiverId && msgContent) {
+            if (chatId && msgContent) {
                 try {
-                    const ChatModel = require('../models/Chat.model');
-                    const chatModel = new ChatModel(db);
-                    const savedMsg = await chatModel.sendMessage(chatId, userId, msgContent, msgType, null, metadata);
+                    // Persisted first: checks participation, type and media origin
+                    const savedMsg = presentMessage(
+                        await new ChatModel(db).sendMessage(chatId, userId, msgContent, type || 'text', mediaUrl || null, metadata),
+                        apiBaseUrl(socket),
+                    );
+                    const receiverId = await getChatPeer(socket, db, chatId);
 
-                    // 1. Relay the ACTUAL database-persisted message to the receiver
+                    // 1. Relay the persisted message to the other participant
                     emit(receiverId, 'chat:receive', { ...savedMsg, metadata });
 
                     // 2. Acknowledge back to sender
                     emit(userId, 'chat:sent', { ...savedMsg, tempId, metadata });
-                    
                 } catch (e) {
-                    console.error('[Socket.io] chat:send persistence error:', e.message);
-                    emit(receiverId, 'chat:receive', { 
-                        id: tempId || `chat-live-${Date.now()}`,
-                        chat_id: chatId,
-                        sender_id: userId,
-                        content: msgContent,
-                        type: msgType,
-                        metadata,
-                        created_at: new Date().toISOString()
+                    // Never relayed when it could not be stored: tell the sender instead
+                    const isRule = e instanceof ChatModel.MessageError;
+                    if (!isRule) logger.error('[Socket.io] chat:send error', { error: e.message, stack: e.stack });
+                    emit(userId, 'chat:error', {
+                        chatId, tempId,
+                        code: isRule ? e.code : 'SEND_FAILED',
+                        message: isRule ? e.message : 'Le message n\'a pas pu être envoyé.',
                     });
                 }
-            } else {
-                console.warn('[Socket.io] chat:send invalid payload:', { chatId, receiverId, hasContent: !!msgContent });
             }
         }
         else if (event === 'chat:location:update') {
-            const { chatId, receiverId: locReceiverId, lat, lng } = payload;
-            if (lat && lng) {
+            const { chatId, lat, lng } = payload;
+            if (isValidCoordinate(lat, lng)) {
+                const peerId = await getChatPeer(socket, db, chatId);
+                if (!peerId) return;
                 await redisClient.set(`location:${userId}`, JSON.stringify({ lat, lng, ts: Date.now() }), 'EX', 1800);
-                if (locReceiverId) emit(locReceiverId, 'chat:location:update', { senderId: userId, chatId, lat, lng });
+                emit(peerId, 'chat:location:update', { senderId: userId, chatId, lat, lng });
             }
         }
-        else if (event === 'chat:typing') {
-            if (payload.receiverId) emit(payload.receiverId, 'chat:typing', { chatId: payload.chatId, senderId: userId });
-        }
-        else if (event === 'chat:stopTyping') {
-            if (payload.receiverId) emit(payload.receiverId, 'chat:stopTyping', { chatId: payload.chatId, senderId: userId });
+        else if (event === 'chat:typing' || event === 'chat:stopTyping') {
+            const peerId = await getChatPeer(socket, db, payload.chatId);
+            if (peerId) emit(peerId, event, { chatId: payload.chatId, senderId: userId });
         }
         else if (event === 'heartbeat') {
             await redisClient.set(`user:online:${userId}`, '1', 'EX', 30);
@@ -662,7 +765,13 @@ async function handleMessage(socket, userId, role, event, payload, db) {
 
 // ── Server Bootstrap ───────────────────────────────────────────────────────
 
-function initWebSocketServer(httpServer, db) {
+let stopRevocationListener = null;
+
+/**
+ * @param {Object} [config]
+ * @param {Object} [config.corsOptions] CORS policy of the REST API (config/cors.js)
+ */
+function initWebSocketServer(httpServer, db, { corsOptions = require('../config/cors').corsOptions } = {}) {
     let adapter;
     if (process.env.NODE_ENV !== 'test') {
         const pubClient = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
@@ -671,11 +780,8 @@ function initWebSocketServer(httpServer, db) {
     }
 
     const options = {
-        cors: {
-            origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*',
-            methods: ['GET', 'POST'],
-            credentials: true
-        }
+        cors: { ...corsOptions, methods: ['GET', 'POST'] },
+        maxHttpBufferSize: 256 * 1024, // text events only: media goes through HTTP uploads
     };
 
     if (adapter) {
@@ -686,20 +792,31 @@ function initWebSocketServer(httpServer, db) {
 
     console.log('[Socket.io] Real-time server attached with Redis pub/sub adapter');
 
-    // Authentication middleware
-    io.use((socket, next) => {
+    // Same checks as REST: signature, revocation, account state, role from the DB.
+    // The token is only accepted in the auth payload — query strings end up in logs.
+    io.use(async (socket, next) => {
         try {
-            const token = socket.handshake.auth.token || socket.handshake.query.token;
-            if (!token) return next(new Error('Authentication error'));
-            
-            const decoded = JWTUtil.verifyAccessToken(token);
-            socket.data.userId = decoded.userId;
-            socket.data.role = decoded.role;
+            const token = socket.handshake.auth?.token;
+            if (typeof token !== 'string' || !token) return next(new Error('Authentication error'));
+
+            const { user } = await resolveSession(token);
+            if (!user) return next(new Error('Authentication error'));
+
+            socket.data.userId = user.userId;
+            socket.data.role = user.role;
             next();
         } catch (err) {
+            logger.error('[Socket.io] authentication check failed', { error: err.message });
             next(new Error('Authentication error'));
         }
     });
+
+    // Logout everywhere, suspension, password change: open sockets close too
+    if (stopRevocationListener) stopRevocationListener();
+    stopRevocationListener = onSessionsRevoked((revokedUserId) => {
+        io.in(`user:${revokedUserId}`).disconnectSockets(true);
+    });
+
     io.on('connection', async (socket) => {
         const { userId, role } = socket.data;
         console.log(`[Socket.io] Connected: userId=${userId} role=${role}`);
@@ -708,10 +825,11 @@ function initWebSocketServer(httpServer, db) {
         socket.join(`user:${userId}`);
 
         // Join specific room if requested (e.g. Chat)
-        socket.on('join', (data) => {
-            if (data?.chatId) {
-                socket.join(`chat:${data.chatId}`);
-                console.log(`[Socket.io] User ${userId} joined room: chat:${data.chatId}`);
+        socket.on('join', async (data) => {
+            try {
+                if (data?.chatId && await getChatPeer(socket, db, data.chatId)) socket.join(`chat:${data.chatId}`);
+            } catch (e) {
+                logger.error('[Socket.io] join error', { error: e.message });
             }
         });
 
@@ -720,9 +838,8 @@ function initWebSocketServer(httpServer, db) {
 
         // Handle generic message schema wrapper for backwards compatibility
         socket.on('message', async (data) => {
-            let event = data.event;
-            let payload = data.payload || {};
-            await handleMessage(socket, userId, role, event, payload, db);
+            if (typeof data?.event !== 'string') return;
+            await handleMessage(socket, userId, role, data.event, data.payload || {}, db);
         });
 
         // Or direct named events
@@ -740,16 +857,16 @@ function initWebSocketServer(httpServer, db) {
             await redisClient.set(`user:last_seen:${userId}`, Date.now());
 
             if (role === 'driver') {
-                setTimeout(async () => {
+                const disconnectTimer = setTimeout(async () => {
                     const room = io.sockets.adapter.rooms.get(`user:${userId}`);
                     if (!room || room.size === 0) {
                         try {
-                            const LocationService = require('./location.service');
                             await LocationService.setOffline(userId);
                         } catch (e) { /* ignore */ }
                         await redisClient.del(`rwb:driver:${userId}:active_ride`);
                     }
                 }, 30_000); // 30s grace period
+                disconnectTimer.unref?.();
             }
         });
 
@@ -759,7 +876,6 @@ function initWebSocketServer(httpServer, db) {
 
         // ── DELIVERED: bulk mark pending messages as delivered on connect ───
         try {
-            const ChatModel = require('../models/Chat.model');
             const chatModel = new ChatModel(db);
             const delivered = await chatModel.bulkMarkDelivered(userId);
             // Notify each sender that their messages have been delivered

@@ -1,6 +1,5 @@
 import http from './http'
-import { useAuthStore } from '../store/authStore'
-import { API_URL } from '../constants/config'
+import { uploadMultipart } from './upload'
 
 export const userApi = {
     // ─── Profile ─────────────────────────────────────────────
@@ -13,21 +12,15 @@ export const userApi = {
         city?: string
         wilayaCode?: string
         gender?: string
-        role?: string
         hasCar?: boolean
         hasLicenseTwoYears?: boolean
     }) => http.put('/users/profile', data),
 
-    uploadAvatar: async (formData: FormData) => {
-        const token = useAuthStore.getState().accessToken;
-        const res = await fetch(`${API_URL}/users/avatar`, {
-            method: 'POST',
-            body: formData,
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!res.ok) throw new Error('Upload failed');
-        return { data: await res.json() };
-    },
+    // Passenger → driver, the only role change an account can make itself.
+    // Returns { user, accessToken }: the role is part of the access token.
+    becomeDriver: () => http.post('/users/become-driver'),
+
+    uploadAvatar: (formData: FormData) => uploadMultipart('/users/avatar', formData),
 
     // ─── Preferences ────────────────────────────────────────
     updatePreferences: (data: {
@@ -66,16 +59,7 @@ export const userApi = {
         licenseBackUrl?: string
     }) => http.post('/users/verification/submit', data),
 
-    uploadVerificationDocs: async (formData: FormData) => {
-        const token = useAuthStore.getState().accessToken;
-        const res = await fetch(`${API_URL}/users/upload-docs`, {
-            method: 'POST',
-            body: formData,
-            headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!res.ok) throw new Error('Upload failed');
-        return { data: await res.json() };
-    },
+    uploadVerificationDocs: (formData: FormData) => uploadMultipart('/users/upload-docs', formData),
 
     getPublicProfile: (id: string) => http.get(`/users/public/${id}`),
 }
@@ -105,21 +89,5 @@ export const chatApi = {
     initiate: (targetUserId: string, tripId: string) =>
         http.post('/chats/initiate', { targetUserId, tripId }),
 
-    uploadMedia: async (formData: FormData) => {
-        // Axios has heavy bugs with React Native FormData boundary generation, causing "Network Error".
-        // Using native fetch is the 100% reliable way to upload files in Expo.
-        const token = useAuthStore.getState().accessToken;
-
-        const res = await fetch(`${API_URL}/chats/upload`, {
-            method: 'POST',
-            body: formData,
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
-            // Do NOT put Content-Type here, let fetch set the boundary!
-        });
-
-        if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-        return { data: await res.json() };
-    },
+    uploadMedia: (formData: FormData) => uploadMultipart('/chats/upload', formData),
 }

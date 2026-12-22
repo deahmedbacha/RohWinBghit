@@ -4,13 +4,15 @@ import { LogBox } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { NavigationContainer } from '@react-navigation/native'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import * as SplashScreen from 'expo-splash-screen'
 import * as Font from 'expo-font'
 import { PaperProvider } from 'react-native-paper'
 import { theme } from './src/constants/theme'
 import AppNavigator from './src/navigation/AppNavigator'
 import { useAuthStore } from './src/store/authStore'
+import { queryClient } from './src/services/queryClient'
+import { scrubBreadcrumb, scrubEvent } from './src/utils/sentryScrub'
 import { usePushNotifications } from './src/hooks/usePushNotifications'
 import { ErrorBoundary } from './src/components/common/ErrorBoundary'
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet'
@@ -18,7 +20,7 @@ import * as Sentry from '@sentry/react-native'
 import { ThemeProvider, useTheme } from './src/context/ThemeContext'
 import { initI18n } from './src/i18n'
 
-const SENTRY_DSN = ''; // Add your Sentry DSN here for production
+const SENTRY_DSN = process.env.EXPO_PUBLIC_SENTRY_DSN
 
 LogBox.ignoreLogs(['[expo-av]']);
 
@@ -27,20 +29,14 @@ if (SENTRY_DSN) {
     dsn: SENTRY_DSN,
     debug: __DEV__,
     tracesSampleRate: 1.0,
+    sendDefaultPii: false,
+    beforeSend: (event) => scrubEvent(event),
+    beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb),
   })
 }
 
 // Keep splash screen visible while loading
 SplashScreen.preventAutoHideAsync()
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5 * 60 * 1000,
-      retry: 2,
-    },
-  },
-})
 
 function App() {
   const [appIsReady, setAppIsReady] = useState(false)

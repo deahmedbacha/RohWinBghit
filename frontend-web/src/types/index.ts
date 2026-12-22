@@ -330,10 +330,6 @@ export interface RegisterRequest {
   role?: 'passenger' | 'driver'
 }
 
-export interface RefreshTokenRequest {
-  refreshToken: string
-}
-
 // Trip - driverId is optional since backend adds it from auth token
 export interface CreateTripRequest {
   driverId?: string
@@ -403,11 +399,6 @@ export interface CreateBookingRequest {
   payment_method?: string
 }
 
-export interface ConfirmPaymentRequest {
-  paymentMethod: string
-  paymentIntentId?: string
-}
-
 // Vehicle - accepts both camelCase and snake_case for backend compatibility
 export interface CreateVehicleRequest {
   owner_id?: string
@@ -445,21 +436,6 @@ export interface UpdateVehicleRequest {
   image_url?: string
   imageUrl?: string
   condition?: string
-}
-
-// Payment
-export interface ProcessPaymentRequest {
-  amount: number
-  currency?: string
-  paymentMethod: string
-  bookingId: string
-  customerId?: string
-}
-
-export interface CreatePaymentIntentRequest {
-  amount: number
-  currency?: string
-  bookingId: string
 }
 
 // Review

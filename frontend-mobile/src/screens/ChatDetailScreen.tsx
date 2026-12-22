@@ -281,6 +281,16 @@ const ChatDetailScreen = () => {
             });
         };
 
+        // Refused by the server (blocked content, chat closed…): don't wait for the timeout
+        const handleError = (d: any) => {
+            if (!d?.tempId || String(d.chatId) !== String(chatId)) return;
+            clearTimeout(sendTimeouts.current.get(d.tempId));
+            sendTimeouts.current.delete(d.tempId);
+            updateCache(prev => prev.map(m =>
+                String(m.id) === String(d.tempId) ? { ...m, status: 'failed' } : m
+            ));
+        };
+
         const handleTyping = (d: any) => { if (String(d.senderId) === String(otherUser?.id)) setIsTyping(true); };
         const handleStopTyping = (d: any) => { if (String(d.senderId) === String(otherUser?.id)) setIsTyping(false); };
 
@@ -310,6 +320,7 @@ const ChatDetailScreen = () => {
 
         socketOn('chat:receive', handleReceive);
         socketOn('chat:sent', handleSent);
+        socketOn('chat:error', handleError);
         socketOn('chat:typing', handleTyping);
         socketOn('chat:stopTyping', handleStopTyping);
         socketOn('chat:read', handleRead);
@@ -320,6 +331,7 @@ const ChatDetailScreen = () => {
         return () => {
             socketOff('chat:receive', handleReceive);
             socketOff('chat:sent', handleSent);
+            socketOff('chat:error', handleError);
             socketOff('chat:typing', handleTyping);
             socketOff('chat:stopTyping', handleStopTyping);
             socketOff('chat:read', handleRead);

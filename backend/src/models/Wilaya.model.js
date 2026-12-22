@@ -149,7 +149,7 @@ class WilayaModel {
       .where(function() {
         this.where('name', 'ilike', `%${query}%`)
           .orWhere('name_ar', 'ilike', `%${query}%`)
-          .orWhere('code::text', 'like', `%${query}%`);
+          .orWhereRaw('CAST(code AS text) LIKE ?', [`%${query}%`]);
       })
       .where({ is_active: true })
       .orderBy('code', 'asc');

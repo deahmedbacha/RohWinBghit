@@ -1,10 +1,9 @@
 // hooks/useVerificationV2.ts
 import { useState, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
-import { useAuthStore } from '../store/authStore';
 import { useUserStore } from '../store/userStore';
 import http from '../services/http';
-import { API_URL } from '../constants/config';
+import { uploadMultipart } from '../services/upload';
 
 type VerificationStep = 'idle' | 'uploading' | 'processing' | 'done' | 'error';
 
@@ -103,25 +102,11 @@ export function useVerificationV2(userRole: 'driver' | 'passenger' = 'passenger'
 
             formData.append('role', userRole);
 
-            const token = useAuthStore.getState().accessToken;
-
             setState(s => ({ ...s, progress: 30 }));
 
-            const response = await fetch(`${API_URL}/verification/submit-video`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                },
-                body: formData,
+            const { data: responseData } = await uploadMultipart('/verification/submit-video', formData, {
                 signal: abortRef.current.signal,
             });
-
-            if (!response.ok) {
-                const errBody = await response.json().catch(() => ({}));
-                throw new Error(errBody.message || `Erreur serveur (${response.status})`);
-            }
-
-            const responseData = await response.json();
             const verificationId = responseData?.data?.verificationId;
 
             if (!verificationId) {

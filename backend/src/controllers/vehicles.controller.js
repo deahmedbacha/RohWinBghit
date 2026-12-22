@@ -1,6 +1,7 @@
 /**
  * Vehicles Controller
  */
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 
@@ -25,7 +26,7 @@ class VehiclesController {
             const formatted = vehicles.map(v => this.vehicleModel.format(v));
             ResponseUtil.success(res, formatted, 'Vehicles retrieved');
         } catch (error) {
-            console.error('[MyVehicles Error]', error);
+            logger.error('[MyVehicles Error]', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get vehicles');
         }
     };
@@ -41,7 +42,7 @@ class VehiclesController {
             const vehicle = await this.vehicleModel.create(vehicleData);
             ResponseUtil.created(res, vehicle, 'Vehicle added successfully');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to add vehicle: ' + error.message);
+            ResponseUtil.error(res, 'Failed to add vehicle');
         }
     };
 
@@ -69,8 +70,8 @@ class VehiclesController {
 
             ResponseUtil.success(res, updatedVehicle, 'Véhicule mis à jour avec succès');
         } catch (error) {
-            console.error('[VehicleUpdate Error]', error);
-            ResponseUtil.error(res, 'Échec de la mise à jour du véhicule : ' + error.message);
+            logger.error('[VehicleUpdate Error]', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Échec de la mise à jour du véhicule');
         }
     };
 
@@ -88,7 +89,7 @@ class VehiclesController {
 
             ResponseUtil.success(res, null, 'Véhicule principal configuré avec succès');
         } catch (error) {
-            console.error('[SetPrimary Error]', error);
+            logger.error('[SetPrimary Error]', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec de la configuration du véhicule principal');
         }
     };
@@ -116,7 +117,7 @@ class VehiclesController {
             const imageUrl = `/uploads/vehicles/${req.file.filename}`;
             ResponseUtil.success(res, { imageUrl }, 'Image uploaded successfully');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to upload image: ' + error.message);
+            ResponseUtil.error(res, 'Failed to upload image');
         }
     };
 }

@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 16,
-    fontFamily: Fonts.medium,
+    fontFamily: Fonts.regular,
     letterSpacing: 0.5,
   },
 });

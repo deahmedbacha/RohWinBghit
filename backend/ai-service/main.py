@@ -1,40 +1,33 @@
-from fastapi import FastAPI, File, UploadFile, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from typing import Optional
 import tempfile
 import os
 
+import numpy as np
+
+from security import InternalGate, copy_video, load_secret, read_image
 from services.face_analyzer import FaceAnalyzer
 from services.liveness_detector import LivenessDetector
 from services.antispoof import AntiSpoofDetector
 from services.card_validator import CardValidator
 from services.fas_model import FASModel, PR_MODEL_PATH
 from services.document_checker import DocumentChecker
+from services.video import sample_frames
 import uvicorn
 
-app = FastAPI(title="RohWinBghit AI Verification v2")
+# "production" unless told otherwise: a forgotten variable must not open anything
+ENV = os.environ.get("ENV", "production")
+DOCS_ENABLED = ENV in ("development", "test")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+app = FastAPI(
+    title="RohWinBghit AI Verification v2",
+    docs_url="/docs" if DOCS_ENABLED else None,
+    redoc_url="/redoc" if DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if DOCS_ENABLED else None,
 )
 
-# --- Security middleware (optional: enable in production) ---
-INTERNAL_SECRET = os.environ.get("AI_INTERNAL_SECRET", "")
-
-
-@app.middleware("http")
-async def verify_internal_secret(request: Request, call_next):
-    # Only enforce if a secret is configured
-    if INTERNAL_SECRET and request.url.path not in ["/health", "/docs", "/openapi.json"]:
-        secret = request.headers.get("X-Internal-Secret", "")
-        if secret != INTERNAL_SECRET:
-            from fastapi.responses import JSONResponse
-            return JSONResponse(status_code=403, content={"detail": "Forbidden"})
-    return await call_next(request)
+# No CORS: browsers never call this service, only the backend does
+app.add_middleware(InternalGate, secret=load_secret(ENV))
 
 
 # --- Service instances ---
@@ -42,24 +35,47 @@ analyzer = FaceAnalyzer()
 liveness = LivenessDetector()
 antispoof = AntiSpoofDetector()
 card_validator = CardValidator()
-# CNN anti-spoofing ensemble (primary liveness signal when loaded).
-# The bin model over-rejects some genuine phone cameras; the print-replay
-# model compensates. Spoofs score near zero on both, so we take the max.
+# CNN anti-spoofing ensemble (primary liveness signal). A face must look live to
+# BOTH models: an attack that fools only one of them is still an attack.
 fas = FASModel()
 fas_pr = FASModel(PR_MODEL_PATH)
 doc_checker = DocumentChecker()
 
+if ENV != "test" and not (fas.available and fas_pr.available):
+    raise RuntimeError("Anti-spoofing models missing or unreadable in models/antispoof")
+
 
 def fas_live_prob(img, bbox) -> float:
+    """P(live) for one face, or -1 when no model could run."""
     probs = [m.live_probability(img, bbox) for m in (fas, fas_pr) if m.available]
     probs = [p for p in probs if p >= 0.0]
-    return max(probs) if probs else -1.0
+    return min(probs) if probs else -1.0
+
+
+def fas_video_prob(video_path: str) -> float:
+    """
+    P(live) over a whole clip, or -1 when no model could run.
+    A low percentile rather than the mean: a few seconds of a real face spliced
+    into a replayed clip must not hide it, while one blurred frame is forgiven.
+    """
+    probs = []
+    for frame in sample_frames(video_path, 8):
+        bbox = analyzer.largest_face_bbox(frame)
+        if bbox is not None:
+            prob = fas_live_prob(frame, bbox)
+            if prob >= 0.0:
+                probs.append(prob)
+    return float(np.percentile(probs, 20)) if probs else -1.0
+
 
 # --- Thresholds per role ---
 THRESHOLDS = {
     "driver":    {"face": 0.65, "liveness": 0.65, "antispoof": 0.60},
     "passenger": {"face": 0.60, "liveness": 0.55, "antispoof": 0.50},
 }
+
+# Below any of these a verification is refused outright
+HARD_FAIL = {"face": 0.45, "liveness": 0.30, "antispoof": 0.45}
 
 
 # ============================================================
@@ -68,11 +84,11 @@ THRESHOLDS = {
 # ============================================================
 
 @app.post("/verify-full")
-async def verify_full(
+def verify_full(
     cin_recto: UploadFile = File(...),
     liveness_video: UploadFile = File(...),
     cin_verso: Optional[UploadFile] = File(None),
-    role: str = "passenger",
+    role: str = Form("passenger"),
 ):
     """
     Full identity verification pipeline:
@@ -83,13 +99,12 @@ async def verify_full(
     thresholds = THRESHOLDS.get(role, THRESHOLDS["passenger"])
 
     # Read CIN recto bytes
-    cin_bytes = await cin_recto.read()
+    cin_bytes = read_image(cin_recto)
 
     # Save video to temp file
     video_tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
     try:
-        video_tmp.write(await liveness_video.read())
-        video_tmp.flush()
+        copy_video(liveness_video, video_tmp)
         video_tmp.close()
         video_path = video_tmp.name
 
@@ -116,7 +131,12 @@ async def verify_full(
         liveness_score, liveness_details = liveness.check_video(video_path)
 
         # --- Step 5: Anti-spoof ---
-        antispoof_score, antispoof_details = antispoof.analyze(video_path)
+        # CNN on the faces of sampled frames; the texture heuristic only
+        # decides when no model could run
+        heuristic_score, antispoof_details = antispoof.analyze(video_path)
+        fas_prob = fas_video_prob(video_path)
+        antispoof_score = fas_prob if fas_prob >= 0.0 else heuristic_score
+        antispoof_details = {**antispoof_details, "fas_prob": fas_prob, "heuristic": heuristic_score}
 
         # --- Step 6: Global score ---
         global_score = (
@@ -131,16 +151,14 @@ async def verify_full(
         antispoof_ok = antispoof_score >= thresholds["antispoof"]
 
         # Hard fail: if ANY critical check fails completely
-        hard_fail = face_score < 0.45 or liveness_score < 0.30
-
-        if hard_fail:
-            rejection_reason = (
-                "Visage ne correspond pas à la CIN"
-                if face_score < 0.45
-                else "Vérification de vie échouée"
-            )
-        else:
-            rejection_reason = None
+        rejection_reason = None
+        if face_score < HARD_FAIL["face"]:
+            rejection_reason = "Visage ne correspond pas à la CIN"
+        elif liveness_score < HARD_FAIL["liveness"]:
+            rejection_reason = "Vérification de vie échouée"
+        elif antispoof_score < HARD_FAIL["antispoof"]:
+            rejection_reason = "Photo, écran ou masque détecté"
+        hard_fail = rejection_reason is not None
 
         def to_python(v):
             if hasattr(v, "item"): return v.item() # converts np to python
@@ -166,6 +184,7 @@ async def verify_full(
         }
 
     finally:
+        video_tmp.close()
         if os.path.exists(video_tmp.name):
             os.unlink(video_tmp.name)
 
@@ -175,15 +194,15 @@ async def verify_full(
 # ============================================================
 
 @app.post("/verify-face")
-async def verify_face(
+def verify_face(
     id_card_image: UploadFile = File(...),
     selfie_image: UploadFile = File(...)
 ):
     """
     Compare face on ID card vs selfie (legacy endpoint).
     """
-    id_bytes = await id_card_image.read()
-    selfie_bytes = await selfie_image.read()
+    id_bytes = read_image(id_card_image)
+    selfie_bytes = read_image(selfie_image)
 
     id_embedding = analyzer.extract_embedding(id_bytes, label="id_card")
     if id_embedding is None:
@@ -249,9 +268,9 @@ async def verify_face(
 # ============================================================
 
 @app.post("/detect-face")
-async def detect_face(image: UploadFile = File(...)):
+def detect_face(image: UploadFile = File(...)):
     """Quick check: does this image contain a detectable face?"""
-    img_bytes = await image.read()
+    img_bytes = read_image(image)
     res = analyzer.detect_only(img_bytes)
     
     # Helper to convert numpy tags to native python tags
@@ -274,15 +293,11 @@ async def detect_face(image: UploadFile = File(...)):
 # ============================================================
 
 @app.post("/validate-card-frame")
-async def validate_card_frame(image: UploadFile = File(...)):
+def validate_card_frame(image: UploadFile = File(...)):
     """Check if camera frame contains a valid ID card."""
-    img_bytes = await image.read()
-    print(f"\n{'='*60}")
-    print(f"[/validate-card-frame] Received image: {len(img_bytes)} bytes, filename={image.filename}")
+    img_bytes = read_image(image)
     result = card_validator.validate_frame(img_bytes)
-    print(f"[/validate-card-frame] Result: valid={result['valid']}, confidence={result['confidence']}")
-    print(f"[/validate-card-frame] Details: {result['details']}")
-    print(f"{'='*60}\n")
+    print(f"[CARD] valid={result['valid']} confidence={result['confidence']}", flush=True)
     return result
 
 
@@ -291,12 +306,12 @@ async def validate_card_frame(image: UploadFile = File(...)):
 # ============================================================
 
 @app.post("/check-liveness")
-async def check_liveness(image: UploadFile = File(...)):
+def check_liveness(image: UploadFile = File(...)):
     """
     Real-time liveness check on a single selfie frame.
     Returns live/not-live decision, score, and optionally the face embedding.
     """
-    img_bytes = await image.read()
+    img_bytes = read_image(image)
 
     # Heuristic texture analysis (fallback / secondary signal)
     liveness_score, liveness_details = liveness.check_image(img_bytes)
@@ -366,12 +381,12 @@ async def check_liveness(image: UploadFile = File(...)):
 # ============================================================
 
 @app.post("/extract-face")
-async def extract_face(image: UploadFile = File(...)):
+def extract_face(image: UploadFile = File(...)):
     """
     Extract the face embedding from an image (used for the ID card portrait
     right after upload, so the live face loop can match against it).
     """
-    img_bytes = await image.read()
+    img_bytes = read_image(image)
     emb = analyzer.extract_embedding(img_bytes, label="id_card")
     if emb is None:
         raise HTTPException(status_code=422, detail={
@@ -387,9 +402,9 @@ async def extract_face(image: UploadFile = File(...)):
 # ============================================================
 
 @app.post("/check-document")
-async def check_document(image: UploadFile = File(...)):
+def check_document(image: UploadFile = File(...)):
     """Detect whether an ID document was photographed from a screen."""
-    img_bytes = await image.read()
+    img_bytes = read_image(image)
     result = doc_checker.analyze(img_bytes)
     print(
         f"[DOCUMENT] screen_suspected={'YES' if result['screen_suspected'] else 'no '} "
@@ -409,4 +424,4 @@ def health():
 
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=8001, reload=ENV == "development")

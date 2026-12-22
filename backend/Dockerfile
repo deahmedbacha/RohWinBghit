@@ -1,45 +1,34 @@
-# Build stage
 # Use Debian-slim (glibc), NOT alpine (musl): native modules like sharp and
 # @sentry/profiling-node ship glibc prebuilt binaries and crash on musl.
-FROM node:18-slim AS builder
+FROM node:20-slim AS builder
 
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
-
-# Install dependencies (including devDependencies for build steps if any exist)
-RUN npm ci
-
-# Copy source code
-COPY . .
-
-# Ensure uploads directory exists in the builder stage
-RUN mkdir -p /app/uploads
+RUN npm ci --omit=dev
 
 # Production stage
-FROM node:18-slim
+FROM node:20-slim
 
 WORKDIR /app
 
 # Set Node environment strictly to production
 ENV NODE_ENV=production
 
-# Copy built node_modules (production only)
 COPY package*.json ./
-RUN npm ci --only=production
+COPY --from=builder /app/node_modules ./node_modules
+COPY src ./src
 
-# Copy source from builder
-COPY --from=builder /app/src ./src
+# Migration tooling so `knex migrate:latest` can run on deploy.
+# Seeds stay out: they wipe tables and create accounts with known passwords.
+COPY knexfile.js ./
+COPY migrations ./migrations
 
-# Copy migration tooling so `knex migrate:latest` can run on deploy
-COPY --from=builder /app/knexfile.js ./knexfile.js
-COPY --from=builder /app/migrations ./migrations
-COPY --from=builder /app/seeds ./seeds
+# The app itself is read-only for the runtime user; only these are writable.
+# A volume mounted on /app/uploads must belong to uid 1000 (node) as well.
+RUN mkdir -p uploads logs && chown node:node uploads logs
 
-# Copy uploads dir (may be empty, but must exist for the server to start)
-RUN mkdir -p /app/uploads
-COPY --from=builder /app/uploads ./uploads
+USER node
 
 # Expose HTTP port
 EXPOSE 8080

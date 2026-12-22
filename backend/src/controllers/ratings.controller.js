@@ -13,6 +13,7 @@
 'use strict';
 
 const ResponseUtil = require('../utils/response.util');
+const logger = require('../config/logger');
 
 const MIN_SCORE = 1;
 const MAX_SCORE = 5;
@@ -140,7 +141,7 @@ class RatingsController {
             );
         } catch (err) {
             if (err.status) return ResponseUtil.error(res, err.message, err.status);
-            console.error('[RatingsController.submit]', err);
+            logger.error('[RatingsController.submit]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to submit rating.');
         }
     }
@@ -154,6 +155,12 @@ class RatingsController {
         try {
             const { rideId } = req.params;
             const reviewerId = req.user.userId;
+
+            const ride = await this.db('rides').where({ id: rideId }).first('passenger_id', 'driver_id');
+            if (!ride) return ResponseUtil.notFound(res, 'Ride not found.');
+            if (![ride.passenger_id, ride.driver_id].includes(reviewerId) && req.user.role !== 'admin') {
+                return ResponseUtil.forbidden(res, 'You did not take part in this ride.');
+            }
 
             const rows = await this.db('ratings as r')
                 .where('r.ride_id', rideId)
@@ -185,7 +192,7 @@ class RatingsController {
                     : null,
             });
         } catch (err) {
-            console.error('[RatingsController.getRide]', err);
+            logger.error('[RatingsController.getRide]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch ride ratings.');
         }
     }
@@ -246,7 +253,7 @@ class RatingsController {
                 },
             });
         } catch (err) {
-            console.error('[RatingsController.getUser]', err);
+            logger.error('[RatingsController.getUser]', { error: err.message, stack: err.stack });
             return ResponseUtil.error(res, 'Failed to fetch user ratings.');
         }
     }

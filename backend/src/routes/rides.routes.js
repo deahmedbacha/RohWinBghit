@@ -9,14 +9,16 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, checkRole } = require('../middlewares/auth.middleware');
+const { authenticate, optionalAuth, checkRole } = require('../middlewares/auth.middleware');
+const { userActionLimiter } = require('../middlewares/rate-limit.middleware');
 
 module.exports = (controller) => {
     const router = Router();
 
     // GET /api/rides/estimate  — fare estimate (Mapbox + surge), open to all roles
     // Moved before authenticate to allow preview without session
-    router.get('/estimate', controller.getEstimate);
+    // Each call hits the paid Mapbox API → strictly limited (per user when signed in)
+    router.get('/estimate', optionalAuth, userActionLimiter('ride-estimate'), controller.getEstimate);
 
     // All other rides endpoints require auth
     router.use(authenticate);

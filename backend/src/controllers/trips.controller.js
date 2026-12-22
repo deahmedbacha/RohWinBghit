@@ -4,6 +4,7 @@
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { assertTransition, terminalStatuses } = require('../utils/trip-state-machine');
+const logger = require('../config/logger');
 const { broadcastToDrivers } = require('../services/matching.service');
 const crypto = require('crypto');
 
@@ -17,9 +18,19 @@ const TRIP_CREATE_FIELDS = [
 ];
 
 const TRIP_UPDATE_FIELDS = [
-    'availableSeats', 'totalSeats', 'pricePerSeat', 'description',
+    'availableSeats', 'pricePerSeat', 'description',
     'instantBooking', 'smokingAllowed', 'petsAllowed',
 ];
+
+const MAX_SEATS = 8;
+
+/** Business rule violation whose message is meant for the user. */
+class TripRuleError extends Error {
+    constructor(code, message) {
+        super(message);
+        this.code = code;
+    }
+}
 
 class TripsController {
     constructor({ db, redis, tripModel }) {
@@ -167,8 +178,8 @@ class TripsController {
                 total: parseInt(totalResult?.count || 0),
             });
         } catch (error) {
-            console.error('Trip search error:', error);
-            ResponseUtil.error(res, 'Failed to search trips: ' + error.message);
+            logger.error('Trip search error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to search trips');
         }
     };
 
@@ -222,9 +233,19 @@ class TripsController {
 
             ResponseUtil.success(res, formattedTrips, 'My trips retrieved');
         } catch (error) {
-            console.error('Get my trips error:', error);
+            logger.error('Get my trips error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get trips');
         }
+    };
+
+    _canSeeDriverPhone = async (trip, user) => {
+        if (!user) return false;
+        if (user.role === 'admin' || user.userId === trip.driverId) return true;
+        const booking = await this.db('bookings')
+            .where({ trip_id: trip.id, passenger_id: user.userId })
+            .whereIn('status', ['confirmed', 'completed'])
+            .first('id');
+        return !!booking;
     };
 
     getById = async (req, res) => {
@@ -234,8 +255,11 @@ class TripsController {
             if (!trip) {
                 return ResponseUtil.notFound(res, 'Trip not found');
             }
+            // The driver's number is for people who actually travel together
+            if (!(await this._canSeeDriverPhone(trip, req.user))) trip.driver.phone = null;
             ResponseUtil.success(res, trip, 'Trip retrieved');
         } catch (error) {
+            logger.error('Get trip error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get trip');
         }
     };
@@ -251,6 +275,8 @@ class TripsController {
             }
             const verifiedVehicle = await this.db('vehicles')
                 .where({ owner_id: req.user.userId, is_verified: true, is_active: true })
+                // the vehicle announced to passengers must itself be a verified one
+                .modify((query) => { if (req.body.vehicleId) query.where({ id: req.body.vehicleId }); })
                 .whereNull('deleted_at')
                 .first();
             if (!verifiedVehicle) {
@@ -267,6 +293,24 @@ class TripsController {
             };
 
             const result = await this.db.transaction(async (trx) => {
+                // 0. Answering a passenger request: it must still be open, and
+                // this trip must really cover it
+                if (tripRequestId) {
+                    const request = await trx('trip_requests').where({ id: tripRequestId }).forUpdate().first();
+                    if (!request || request.status !== 'pending' || new Date(request.expires_at) <= new Date()) {
+                        throw new TripRuleError('REQUEST_UNAVAILABLE', 'Cette demande de trajet n\'est plus disponible.');
+                    }
+                    if (request.passenger_id === req.user.userId) {
+                        throw new TripRuleError('OWN_REQUEST', 'Vous ne pouvez pas répondre à votre propre demande.');
+                    }
+                    if (request.from_wilaya_code !== tripData.fromWilayaId || request.to_wilaya_code !== tripData.toWilayaId) {
+                        throw new TripRuleError('ROUTE_MISMATCH', 'Le trajet ne correspond pas à l\'itinéraire demandé.');
+                    }
+                    if (tripData.availableSeats < request.seats) {
+                        throw new TripRuleError('NOT_ENOUGH_SEATS', 'Le trajet n\'offre pas assez de places pour cette demande.');
+                    }
+                }
+
                 // 1. Create the main trip
                 const trip = await this.tripModel.createWithinTransaction(tripData, trx);
 
@@ -325,73 +369,81 @@ class TripsController {
 
             ResponseUtil.created(res, result, 'Trip created successfully');
         } catch (error) {
-            console.error('Create trip error:', error);
-            ResponseUtil.error(res, 'Failed to create trip: ' + error.message);
+            if (error instanceof TripRuleError) {
+                return ResponseUtil.error(res, error.message, 400, { code: error.code });
+            }
+            logger.error('Create trip error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to create trip');
         }
     };
 
     update = async (req, res) => {
         try {
-            // Don't allow updates to completed/cancelled trips
-            const existing = await this.db('trips')
-                .where({ id: req.params.id, driver_id: req.user.userId })
-                .first();
-
-            if (!existing) {
-                return ResponseUtil.notFound(res, 'Trip not found or unauthorized');
-            }
-
-            if (terminalStatuses().includes(existing.status)) {
-                return ResponseUtil.badRequest(res, `Cannot update a ${existing.status} trip`);
-            }
-
+            const { id } = req.params;
             const safeData = pickAllowedFields(req.body, TRIP_UPDATE_FIELDS);
 
-            // Validation: Cannot reduce totalSeats below reserved count
-            if (safeData.totalSeats !== undefined) {
-                const reservedSeats = existing.total_seats - existing.available_seats;
-                if (safeData.totalSeats < reservedSeats) {
-                    return ResponseUtil.badRequest(res, `Impossible de réduire la capacité en dessous du nombre de places déjà réservées (${reservedSeats})`);
+            const trip = await this.db.transaction(async (trx) => {
+                const existing = await trx('trips').where({ id, driver_id: req.user.userId }).forUpdate().first();
+                if (!existing) throw new TripRuleError('NOT_FOUND', 'Trip not found or unauthorized');
+                // Don't allow updates to completed/cancelled trips
+                if (terminalStatuses().includes(existing.status)) {
+                    throw new TripRuleError('TERMINAL', `Cannot update a ${existing.status} trip`);
                 }
 
-                // If increasing capacity, we might need to update available_seats and status
-                const seatDiff = safeData.totalSeats - existing.total_seats;
-                if (seatDiff > 0) {
-                    safeData.availableSeats = existing.available_seats + seatDiff;
-                    if (existing.status === 'completed') {
-                        safeData.status = 'active';
+                // `availableSeats` = seats still for sale. Seats already booked stay
+                // booked, so the capacity follows and nothing can be sold twice.
+                if (safeData.availableSeats !== undefined) {
+                    const booked = existing.total_seats - existing.available_seats;
+                    const totalSeats = booked + safeData.availableSeats;
+                    if (totalSeats < 1 || totalSeats > MAX_SEATS) {
+                        throw new TripRuleError('INVALID_SEATS', `Capacité invalide : ${booked} place(s) déjà réservée(s), ${MAX_SEATS} au maximum.`);
                     }
+                    safeData.totalSeats = totalSeats;
+                    const diff = safeData.availableSeats - existing.available_seats;
+                    await trx('trip_waypoints').where({ trip_id: id }).update({
+                        available_seats_from_here: trx.raw('GREATEST(0, LEAST(available_seats_from_here + ?, ?))', [diff, totalSeats]),
+                        updated_at: new Date(),
+                    });
                 }
-            }
-
-            const [trip] = await this.db('trips')
-                .where({ id: req.params.id, driver_id: req.user.userId })
-                .update({ ...safeData, updated_at: new Date() })
-                .returning('*');
+                return this.tripModel.update(id, safeData, trx);
+            });
 
             ResponseUtil.success(res, trip, 'Trip updated successfully');
         } catch (error) {
+            if (error instanceof TripRuleError) {
+                return error.code === 'NOT_FOUND'
+                    ? ResponseUtil.notFound(res, error.message)
+                    : ResponseUtil.badRequest(res, error.message);
+            }
+            logger.error('Update trip error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to update trip');
         }
     };
 
     delete = async (req, res) => {
         try {
-            const trip = await this.db('trips')
-                .where({ id: req.params.id, driver_id: req.user.userId })
-                .first();
-
-            if (!trip) {
-                return ResponseUtil.notFound(res, 'Trip not found or unauthorized');
-            }
-
-            if (terminalStatuses().includes(trip.status)) {
-                return ResponseUtil.badRequest(res, `Cannot delete a ${trip.status} trip`);
-            }
-
-            await this.db('trips').where({ id: req.params.id }).del();
+            const { id } = req.params;
+            await this.db.transaction(async (trx) => {
+                // Same lock as a booking in progress, so none can slip in
+                const trip = await trx('trips').where({ id, driver_id: req.user.userId }).forUpdate().first();
+                if (!trip) throw new TripRuleError('NOT_FOUND', 'Trip not found or unauthorized');
+                if (terminalStatuses().includes(trip.status)) {
+                    throw new TripRuleError('TERMINAL', `Cannot delete a ${trip.status} trip`);
+                }
+                // Deleting would erase paid bookings without refunding them
+                if (await trx('bookings').where({ trip_id: id }).first('id')) {
+                    throw new TripRuleError('HAS_BOOKINGS', 'Ce trajet a des réservations : annulez-le (POST /api/trips/:id/cancel) pour que les passagers soient remboursés.');
+                }
+                await trx('trips').where({ id }).del();
+            });
             ResponseUtil.success(res, null, 'Trip deleted successfully');
         } catch (error) {
+            if (error instanceof TripRuleError) {
+                if (error.code === 'NOT_FOUND') return ResponseUtil.notFound(res, error.message);
+                if (error.code === 'HAS_BOOKINGS') return ResponseUtil.error(res, error.message, 409, { code: error.code });
+                return ResponseUtil.badRequest(res, error.message);
+            }
+            logger.error('Delete trip error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to delete trip');
         }
     };
@@ -486,14 +538,14 @@ class TripsController {
                             actionUrl: `/passenger/bookings`,
                         });
                     } catch (e) {
-                         console.error('Failed to dispatch cancellation notification:', e);
+                         logger.error('Failed to dispatch cancellation notification', { error: e.message, stack: e.stack });
                     }
                 })).catch(err => console.error('Error in background notification task:', err));
             }
 
             ResponseUtil.success(res, result.updatedTrip, 'Trip cancelled successfully');
         } catch (error) {
-            console.error('Cancel trip error:', error);
+            logger.error('Cancel trip error', { error: error.message, stack: error.stack });
             if (error.message === 'TRIP_NOT_FOUND') {
                 return ResponseUtil.notFound(res, 'Trip not found');
             }
@@ -601,7 +653,7 @@ class TripsController {
                 notCheckedIn,
             }, 'Trajet démarré');
         } catch (error) {
-            console.error('Start trip error:', error);
+            logger.error('Start trip error', { error: error.message, stack: error.stack });
             if (error.message === 'TRIP_NOT_FOUND') {
                 return ResponseUtil.notFound(res, 'Trip not found');
             }
@@ -694,7 +746,7 @@ class TripsController {
                 ratableBookings: result.completedBookings.map((b) => b.id),
             }, 'Trajet terminé');
         } catch (error) {
-            console.error('Complete trip error:', error);
+            logger.error('Complete trip error', { error: error.message, stack: error.stack });
             if (error.message === 'TRIP_NOT_FOUND') return ResponseUtil.notFound(res, 'Trip not found');
             if (error.message === 'UNAUTHORIZED_ACTION') return ResponseUtil.forbidden(res, 'Unauthorized to complete this trip');
             if (error.message.startsWith('Invalid trip transition')) return ResponseUtil.badRequest(res, error.message);
@@ -733,7 +785,7 @@ class TripsController {
                 token: trip.tracking_token,
             }, 'Lien de suivi');
         } catch (error) {
-            console.error('Share link error:', error);
+            logger.error('Share link error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get share link');
         }
     };
@@ -755,7 +807,7 @@ class TripsController {
                     'users.avatar_url',
                     'users.rating_avg',
                 )
-                .where('trip_requests.status', 'open')
+                .where('trip_requests.status', 'pending')
                 .where('trip_requests.expires_at', '>', new Date());
 
             if (fromWilayaCode) query = query.where('trip_requests.from_wilaya_code', fromWilayaCode);
@@ -783,8 +835,8 @@ class TripsController {
 
             ResponseUtil.success(res, formatted, 'Trip requests retrieved');
         } catch (error) {
-            console.error('Get trip requests error:', error);
-            ResponseUtil.error(res, 'Failed to get trip requests: ' + error.message);
+            logger.error('Get trip requests error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get trip requests');
         }
     };
 
@@ -798,10 +850,6 @@ class TripsController {
             const { fromWilayaCode, toWilayaCode, date, seats = 1 } = req.body;
             const passengerId = req.user.userId;
 
-            if (!fromWilayaCode || !toWilayaCode || !date) {
-                return ResponseUtil.badRequest(res, 'fromWilayaCode, toWilayaCode and date are required');
-            }
-
             // Prevent duplicate open requests for the same passenger + route + date
             const existing = await this.db('trip_requests')
                 .where({
@@ -809,7 +857,7 @@ class TripsController {
                     from_wilaya_code: fromWilayaCode,
                     to_wilaya_code: toWilayaCode,
                     date,
-                    status: 'open',
+                    status: 'pending',
                 })
                 .first();
 
@@ -823,8 +871,8 @@ class TripsController {
                     from_wilaya_code: fromWilayaCode,
                     to_wilaya_code: toWilayaCode,
                     date,
-                    seats: Math.min(Math.max(parseInt(seats) || 1, 1), 8),
-                    status: 'open',
+                    seats,
+                    status: 'pending',
                     expires_at: this.db.raw("NOW() + INTERVAL '7 days'"),
                 })
                 .returning('*');
@@ -842,8 +890,8 @@ class TripsController {
 
             ResponseUtil.created(res, request, 'Demande publiée avec succès');
         } catch (error) {
-            console.error('Create trip request error:', error);
-            ResponseUtil.error(res, 'Failed to create trip request: ' + error.message);
+            logger.error('Create trip request error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to create trip request');
         }
     };
     /**
@@ -880,8 +928,8 @@ class TripsController {
 
             ResponseUtil.success(res, heatmap, 'Heatmap data retrieved');
         } catch (error) {
-            console.error('Heatmap error:', error);
-            ResponseUtil.error(res, 'Failed to fetch heatmap data: ' + error.message);
+            logger.error('Heatmap error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to fetch heatmap data');
         }
     };
 }

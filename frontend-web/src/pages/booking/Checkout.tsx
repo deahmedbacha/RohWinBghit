@@ -1,4 +1,5 @@
 import { useSearchParams, useNavigate } from 'react-router-dom'
+import { redirectToCheckout } from '../../utils/safeUrl';
 import { useQuery } from '@tanstack/react-query'
 import { tripsApi, bookingsApi, wilayasApi, paymentsApi } from '../../services/api'
 import DateUtil from '../../utils/dateUtil'
@@ -80,9 +81,8 @@ const BookingCheckout = () => {
                         bookingId: bookingData.id,
                     })
                     const checkoutUrl = chargilyRes.data?.data?.checkoutUrl || chargilyRes.data?.checkoutUrl
-                    if (!checkoutUrl) throw new Error('URL de paiement manquante')
                     toast.success('Redirection en cours...', { id: loadingToast })
-                    window.location.href = checkoutUrl
+                    redirectToCheckout(checkoutUrl)
                     return
                 } catch (err: any) {
                     toast.error(err.response?.data?.message || 'Erreur lors de la création du paiement', { id: loadingToast })

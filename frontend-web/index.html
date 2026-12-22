@@ -10,24 +10,7 @@
     <meta name="theme-color" content="#0a0b0e" />
 
     <title>RohWinBghit — Transport Inter-wilayas Intelligent</title>
-    <script>
-      (function() {
-        try {
-          var localTheme = localStorage.getItem('theme-storage');
-          var theme = 'light';
-          if (localTheme) {
-            var parsed = JSON.parse(localTheme);
-            if (parsed && parsed.state && parsed.state.theme) {
-              theme = parsed.state.theme;
-            }
-          }
-          if (theme === 'system') {
-            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-          }
-          document.documentElement.classList.add(theme);
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div class="page-bg"></div>

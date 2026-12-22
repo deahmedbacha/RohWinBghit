@@ -27,6 +27,11 @@ const globalErrorHandler = (err, req, res, next) => {
         return ResponseUtil.badRequest(res, err.message || 'File upload error');
     }
 
+    // Malformed or oversized body (body-parser): the client's fault, not ours
+    if (err.expose && err.status >= 400 && err.status < 500) {
+        return ResponseUtil.error(res, err.status === 413 ? 'Request body too large' : 'Invalid request', err.status);
+    }
+
     ResponseUtil.error(
         res,
         process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message,

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { resolveMediaUrl } from '../../utils/media'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
@@ -219,7 +220,7 @@ const PublishTrip = () => {
         const wilaya = wilayas.find((w: any) => w.code === formData.fromWilayaId);
         if (wilaya) {
           try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${formData.fromCity}, ${wilaya.name}, Algeria&format=json&limit=1`);
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(`${formData.fromCity}, ${wilaya.name}, Algeria`)}&format=json&limit=1`);
             const data = await res.json();
             if (active) {
               if (data && data.length > 0) {
@@ -246,7 +247,7 @@ const PublishTrip = () => {
         const wilaya = wilayas.find((w: any) => w.code === formData.toWilayaId);
         if (wilaya) {
           try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${formData.toCity}, ${wilaya.name}, Algeria&format=json&limit=1`);
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(`${formData.toCity}, ${wilaya.name}, Algeria`)}&format=json&limit=1`);
             const data = await res.json();
             if (active) {
               if (data && data.length > 0) {
@@ -579,7 +580,7 @@ const PublishTrip = () => {
                                 >
                                   {vehicle.image_url ? (
                                     <img
-                                      src={`${(import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace('/api', '')}${vehicle.image_url}`}
+                                      src={resolveMediaUrl(vehicle.image_url)}
                                       className="w-16 h-16 rounded-xl object-cover shadow-sm bg-slate-100"
                                       alt=""
                                       onError={(e) => {

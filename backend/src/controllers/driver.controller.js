@@ -3,6 +3,9 @@
  */
 const crypto = require('crypto');
 const ResponseUtil = require('../utils/response.util');
+const logger = require('../config/logger');
+const LocationService = require('../services/location.service');
+const { isValidCoordinate } = require('../utils/geo.util');
 
 // Driver keeps 95% of each booking; the platform takes a 5% fee.
 const PLATFORM_NET_RATE = 0.95;
@@ -11,6 +14,18 @@ const MIN_WITHDRAWAL = 1000;       // DZD
 const EXPRESS_FEE_RATE = 0.02;     // 2% for instant payouts
 const EXPRESS_FEE_MIN = 50;        // DZD floor on the express fee
 const PAYOUT_METHODS = ['baridimob', 'ccp', 'cash'];
+// Payments collected by the platform. Cash goes straight to the driver.
+const PLATFORM_PAYMENT_METHODS = ['wallet', 'cib', 'edahabia'];
+
+/** Bookings the platform owes money for: ride done, and paid through the platform. */
+const withdrawableBookings = (query, driverId) => query('bookings')
+    .join('trips', 'bookings.trip_id', 'trips.id')
+    .where({
+        'trips.driver_id': driverId,
+        'bookings.status': 'completed',
+        'bookings.payment_status': 'paid',
+    })
+    .whereIn('bookings.payment_method', PLATFORM_PAYMENT_METHODS);
 
 class DriverController {
     constructor({ db }) {
@@ -37,27 +52,26 @@ class DriverController {
                 updated_at: new Date(),
             };
 
-            if (online && latitude != null && longitude != null) {
-                updates.current_latitude = latitude;
-                updates.current_longitude = longitude;
-            }
-
-            if (!online) {
-                updates.current_latitude = null;
-                updates.current_longitude = null;
-            }
-
             await this.db('users')
                 .where({ id: driverId })
                 .update(updates);
+
+            // Positions live in Redis only. Going online for matching is done over
+            // the socket (driver:go_online), which checks the vehicle and identity.
+            try {
+                if (!online) await LocationService.setOffline(driverId);
+                else if (isValidCoordinate(latitude, longitude)) await LocationService.updateLocation(driverId, latitude, longitude);
+            } catch (redisErr) {
+                logger.warn('Driver location update failed', { error: redisErr.message });
+            }
 
             ResponseUtil.success(res, {
                 isOnline: online,
                 lastSeenAt: updates.last_seen_at,
             }, online ? 'Driver is now online' : 'Driver is now offline');
         } catch (error) {
-            console.error('Driver updateStatus error:', error);
-            ResponseUtil.error(res, 'Failed to update driver status: ' + error.message);
+            logger.error('Driver updateStatus error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to update driver status');
         }
     };
 
@@ -65,11 +79,8 @@ class DriverController {
         try {
             const driverId = req.user.userId;
 
-            // Revenue from confirmed bookings
-            const revenueResult = await this.db('bookings')
-                .join('trips', 'bookings.trip_id', 'trips.id')
-                .where('trips.driver_id', driverId)
-                .where('bookings.status', 'confirmed')
+            // Revenue collected by the platform on completed rides
+            const revenueResult = await withdrawableBookings(this.db, driverId)
                 .select(this.db.raw('SUM(bookings.total_price) as total_revenue'))
                 .first();
 
@@ -125,10 +136,7 @@ class DriverController {
             const availableBalance = Math.max(0, Math.round((totalNet - committedWithdrawals) * 100) / 100);
 
             // ── This-week / this-month net (booked income) ──
-            const periodRows = await this.db('bookings')
-                .join('trips', 'bookings.trip_id', 'trips.id')
-                .where('trips.driver_id', driverId)
-                .where('bookings.status', 'confirmed')
+            const periodRows = await withdrawableBookings(this.db, driverId)
                 .select(
                     this.db.raw("COALESCE(SUM(CASE WHEN bookings.created_at >= date_trunc('week', NOW()) THEN bookings.total_price ELSE 0 END), 0) as week"),
                     this.db.raw("COALESCE(SUM(CASE WHEN bookings.created_at >= date_trunc('month', NOW()) THEN bookings.total_price ELSE 0 END), 0) as month")
@@ -143,10 +151,7 @@ class DriverController {
             const ALGIERS_OFFSET_MS = 60 * 60 * 1000;
             const localDateKey = (d) => new Date(new Date(d).getTime() + ALGIERS_OFFSET_MS).toISOString().slice(0, 10);
 
-            const weeklyRows = await this.db('bookings')
-                .join('trips', 'bookings.trip_id', 'trips.id')
-                .where('trips.driver_id', driverId)
-                .where('bookings.status', 'confirmed')
+            const weeklyRows = await withdrawableBookings(this.db, driverId)
                 .whereRaw("bookings.created_at >= (NOW() - INTERVAL '7 days')")
                 .select('bookings.created_at', 'bookings.total_price');
 
@@ -178,8 +183,8 @@ class DriverController {
                 upcomingTrips,
             }, 'Driver statistics retrieved');
         } catch (error) {
-            console.error('Driver stats error:', error);
-            ResponseUtil.error(res, 'Failed to get driver statistics: ' + error.message);
+            logger.error('Driver stats error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get driver statistics');
         }
     };
 
@@ -187,10 +192,7 @@ class DriverController {
         try {
             const driverId = req.user.userId;
 
-            const earnings = await this.db('bookings')
-                .join('trips', 'bookings.trip_id', 'trips.id')
-                .where('trips.driver_id', driverId)
-                .where('bookings.status', 'confirmed')
+            const earnings = await withdrawableBookings(this.db, driverId)
                 .select(
                     'bookings.id',
                     'bookings.created_at as date',
@@ -205,18 +207,15 @@ class DriverController {
 
             ResponseUtil.success(res, earnings, 'Driver transactions retrieved');
         } catch (error) {
-            console.error('Driver transactions error:', error);
-            ResponseUtil.error(res, 'Failed to get transactions: ' + error.message);
+            logger.error('Driver transactions error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get transactions');
         }
     };
 
     /** Recompute the driver's currently withdrawable balance from scratch. */
     async _computeAvailableBalance(driverId, trx) {
         const q = trx || this.db;
-        const revenueResult = await q('bookings')
-            .join('trips', 'bookings.trip_id', 'trips.id')
-            .where('trips.driver_id', driverId)
-            .where('bookings.status', 'confirmed')
+        const revenueResult = await withdrawableBookings(q, driverId)
             .select(q.raw('COALESCE(SUM(bookings.total_price), 0) as total_revenue'))
             .first();
         const totalNet = parseFloat(revenueResult?.total_revenue || 0) * PLATFORM_NET_RATE;
@@ -260,8 +259,8 @@ class DriverController {
 
             ResponseUtil.success(res, data, 'Withdrawals retrieved');
         } catch (error) {
-            console.error('Driver getWithdrawals error:', error);
-            ResponseUtil.error(res, 'Failed to get withdrawals: ' + error.message);
+            logger.error('Driver getWithdrawals error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to get withdrawals');
         }
     };
 
@@ -295,6 +294,10 @@ class DriverController {
             const netAmount = Math.round((amt - fee) * 100) / 100;
 
             const result = await this.db.transaction(async (trx) => {
+                // One withdrawal at a time per driver: without this lock two
+                // concurrent requests would both see the same balance
+                await trx('users').where({ id: driverId }).forUpdate().first();
+
                 const available = await this._computeAvailableBalance(driverId, trx);
                 if (amt > available) {
                     return { error: `Solde insuffisant. Disponible: ${available.toLocaleString('fr-DZ')} DZD` };
@@ -337,8 +340,8 @@ class DriverController {
                 availableBalance: result.newAvailable,
             }, 'Demande de retrait enregistrée');
         } catch (error) {
-            console.error('Driver createWithdrawal error:', error);
-            ResponseUtil.error(res, 'Failed to create withdrawal: ' + error.message);
+            logger.error('Driver createWithdrawal error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to create withdrawal');
         }
     };
 }

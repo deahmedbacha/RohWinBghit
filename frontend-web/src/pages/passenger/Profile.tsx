@@ -3,7 +3,8 @@ import { useAuthStore } from '../../store/authStore';
 import { userApi } from '../../services/api';
 import { toast } from 'react-hot-toast';
 import { cn } from '@/utils/cn';
-import { resolveMediaUrl } from '../../utils/media';
+import { avatarSrc } from '../../utils/media';
+import { DocumentPreviewModal } from '../../components/common/ProtectedFile';
 
 const Profile: React.FC = () => {
     const { user, setUser } = useAuthStore();
@@ -11,6 +12,7 @@ const Profile: React.FC = () => {
     const [isEditing, setIsEditing] = useState(false);
     const [loading, setLoading] = useState(false);
     const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
+    const [previewPath, setPreviewPath] = useState<string | null>(null);
 
     const identityDocRef = useRef<HTMLInputElement>(null);
     const medicalCertRef = useRef<HTMLInputElement>(null);
@@ -35,7 +37,7 @@ const Profile: React.FC = () => {
         setLoading(true);
         try {
             const response = await userApi.updateProfile(formData);
-            setUser(response.data.data);
+            setUser(response.data.data.user);
             setIsEditing(false);
             toast.success('Profil mis à jour avec succès');
         } catch (error: any) {
@@ -114,6 +116,8 @@ const Profile: React.FC = () => {
 
     return (
         <div className="max-w-5xl mx-auto px-4 py-10 pb-24">
+            {previewPath && <DocumentPreviewModal path={previewPath} onClose={() => setPreviewPath(null)} />}
+
             {/* ── Header ── */}
             <div className="mb-8">
                 <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight italic">
@@ -134,7 +138,7 @@ const Profile: React.FC = () => {
                     {/* Avatar */}
                     <div className="relative group/avatar shrink-0">
                         <img
-                            src={resolveMediaUrl(user?.avatarUrl) || `https://ui-avatars.com/api/?name=${displayName}&background=16a34a&color=fff&bold=true&size=128`}
+                            src={avatarSrc(user?.avatarUrl, displayName)}
                             alt="Avatar"
                             className="w-24 h-24 rounded-2xl object-cover ring-4 ring-white/10 shadow-2xl transition-transform group-hover/avatar:scale-105"
                         />
@@ -461,6 +465,15 @@ const Profile: React.FC = () => {
                                                 <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mb-3">{desc}</p>
 
                                                 {statusBadge && <div className="mb-3">{statusBadge}</div>}
+
+                                                {docUrl && (
+                                                    <button
+                                                        onClick={() => setPreviewPath(docUrl)}
+                                                        className="mb-2 text-xs font-bold text-brand-green hover:underline"
+                                                    >
+                                                        Voir
+                                                    </button>
+                                                )}
 
                                                 <button
                                                     onClick={() => ref.current?.click()}

@@ -2,18 +2,19 @@
  * Driver Routes
  */
 const { Router } = require('express');
-const { authenticate } = require('../middlewares/auth.middleware');
+const { authenticate, checkRole } = require('../middlewares/auth.middleware');
 
 module.exports = (controller) => {
     const router = Router();
+    router.use(authenticate, checkRole(['driver']));
 
-    router.get('/stats', authenticate, controller.getStats);
-    router.get('/transactions', authenticate, controller.getTransactions);
-    router.patch('/status', authenticate, controller.updateStatus);
+    router.get('/stats', controller.getStats);
+    router.get('/transactions', controller.getTransactions);
+    router.patch('/status', controller.updateStatus);
 
     // Cash-out / withdrawals
-    router.get('/withdrawals', authenticate, controller.getWithdrawals);
-    router.post('/withdrawals', authenticate, controller.createWithdrawal);
+    router.get('/withdrawals', controller.getWithdrawals);
+    router.post('/withdrawals', controller.createWithdrawal);
 
     return router;
 };

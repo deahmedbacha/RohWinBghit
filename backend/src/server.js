@@ -24,6 +24,9 @@ process.on('unhandledRejection', (err) => {
     console.error('[FATAL] unhandledRejection during boot:', err);
 });
 
+// Refuse to boot with a configuration that would weaken security
+require('./config/env').assertSafeEnv();
+
 // Default configuration for AI service
 process.env.AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
 
@@ -61,26 +64,26 @@ const morgan = require('morgan');
 const compression = require('compression');
 const rateLimit = require('express-rate-limit'); // rate limiting
 const { createServer } = require('http');
-const knex = require('knex');
-const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
 
 // ---------------------------------------------
 // Real-Time Services
 // ---------------------------------------------
 const { initWebSocketServer } = require('./services/matching.service');
 const redis = require('./config/redis');
-const { initWorkers } = require('./workers');
+const { initWorkers, closeWorkers } = require('./workers');
 const HeatmapService = require('./services/heatmap.service');
 
 // ---------------------------------------------
 // Configuration & Utilities
 // ---------------------------------------------
-const dbConfig = require('./config/database');
+const databaseConfig = require('./config/database');
+const { corsOptions } = require('./config/cors');
+const { AVATARS_DIR, VEHICLES_DIR } = require('./config/uploads');
 const ResponseUtil = require('./utils/response.util');
 const { notFoundHandler, globalErrorHandler } = require('./middlewares/error.middleware');
-const { authenticate } = require('./middlewares/auth.middleware');
+const { upload } = require('./middlewares/upload.middleware');
+const { setSafeFileHeaders } = require('./utils/protected-file.util');
 
 // ---------------------------------------------
 // Models
@@ -157,7 +160,7 @@ const app = express();
 app.set('trust proxy', 1);
 
 const httpServer = createServer(app);
-const db = knex(dbConfig);
+const db = databaseConfig.db; // one pool shared with the workers
 
 // Initialize models
 const userModel = new UserModel(db);
@@ -183,41 +186,17 @@ app.use(helmet({
     },
 }));
 
-// CORS
-const corsOptions = {
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-};
-
-const allowedOrigins = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
-    : [];
+// CORS (same policy as Socket.IO)
 const isProduction = process.env.NODE_ENV === 'production';
-
-corsOptions.origin = (origin, callback) => {
-    // No Origin header → mobile apps, curl, server-to-server, health checks
-    if (!origin) return callback(null, true);
-    // Explicit allowlist from CORS_ORIGIN
-    if (allowedOrigins.includes(origin)) return callback(null, true);
-    // Any Vercel deployment domain (preview + production URLs all end in .vercel.app)
-    if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) return callback(null, true);
-    // Outside production, allow everything (local dev)
-    if (!isProduction) return callback(null, true);
-    console.warn(`[CORS] blocked origin: ${origin}`);
-    return callback(new Error('Not allowed by CORS'));
-};
 app.use(cors(corsOptions));
 
 // Chargily webhook must receive the RAW body to verify HMAC-SHA256 signature.
 // Must be mounted BEFORE express.json — once json() runs, the request stream is consumed.
 app.use(`${process.env.API_PREFIX || '/api'}/payments/chargily/webhook`, express.raw({ type: '*/*', limit: '1mb' }));
 
-// Body parsing
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
-
-
+// Body parsing (files go through multer, which has its own limits)
+app.use(express.json({ limit: '512kb' }));
+app.use(express.urlencoded({ extended: true, limit: '512kb' }));
 
 // Compression
 app.use(compression());
@@ -246,75 +225,21 @@ const writeLimiter = rateLimit({
 app.use('/api/bookings', writeLimiter);
 app.use('/api/chats', writeLimiter);
 
-// Static files — public uploads (avatars, chats, audio, vehicles) served cross-origin
-app.use('/uploads/avatars',  express.static(path.join(__dirname, '../uploads/avatars')));
-app.use('/uploads/chats',    express.static(path.join(__dirname, '../uploads/chats')));
-app.use('/uploads/audio',    express.static(path.join(__dirname, '../uploads/audio')));
-app.use('/uploads/vehicles', express.static(path.join(__dirname, '../uploads/vehicles')));
+const decodeURIComponentSafe = (value) => {
+    try { return decodeURIComponent(value); } catch { return value; }
+};
 
-// Sensitive uploads — KYC/CNI/liveness docs are NOT served statically.
-// They are encrypted at rest and only readable by admins through the
-// authenticated endpoint GET /api/admin/kyc/file/:filename (decrypts on the fly).
+// Static files — only avatars and vehicle photos are public. Everything else is
+// private: chat media (signed URLs, see chats.routes), KYC and vehicle documents
+// (encrypted at rest, decrypted by authenticated endpoints).
+const publicFiles = (dir) => express.static(dir, { index: false, dotfiles: 'deny', setHeaders: setSafeFileHeaders });
+app.use('/uploads/avatars', publicFiles(AVATARS_DIR));
+// Vehicle papers were once stored next to the photos: never serve those
+app.use('/uploads/vehicles', (req, res, next) => (
+    /^(document|vehicle_document)/i.test(path.basename(decodeURIComponentSafe(req.path))) ? res.status(403).end() : next()
+), publicFiles(VEHICLES_DIR));
 app.use('/uploads/verifications', (_req, res) => {
     res.status(403).json({ success: false, message: 'KYC documents are not publicly accessible' });
-});
-
-app.use(
-    '/uploads/general',
-    (_req, res, next) => {
-        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-        next();
-    },
-    express.static(path.join(__dirname, '../uploads/general'))
-);
-
-// =============================================
-// Multer Configuration
-// =============================================
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        let dir = 'uploads/general/';
-        if (file.fieldname === 'avatar') dir = 'uploads/avatars/';
-        if (file.fieldname.includes('vehicle') || file.fieldname === 'photos' || file.fieldname === 'document') dir = 'uploads/vehicles/';
-        if (file.fieldname === 'chat_media') {
-            const isAudio = /audio/.test(file.mimetype) || /m4a|mp3|aac|ogg|webm/.test(file.originalname);
-            dir = isAudio ? 'uploads/audio/' : 'uploads/chats/';
-        }
-        if (
-            file.fieldname.includes('identity') ||
-            file.fieldname.includes('license') ||
-            file.fieldname.includes('cin') ||
-            file.fieldname.includes('liveness') ||
-            file.fieldname.includes('medical') ||
-            file.fieldname.includes('portrait') ||
-            file.fieldname.includes('selfie') ||
-            file.fieldname === 'driver_document'
-        ) dir = 'uploads/verifications/';
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        cb(null, dir);
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-        cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
-    },
-});
-
-const upload = multer({
-    storage,
-    limits: { fileSize: 50 * 1024 * 1024 }, // 50MB — covers liveness videos
-    fileFilter: (req, file, cb) => {
-        const imageTypes = /jpeg|jpg|png|webp/;
-        const videoTypes = /mp4|mov|mpeg|quicktime/;
-        const audioTypes = /m4a|mp3|aac|ogg|webm|mpeg/;
-        const pdfOk = file.mimetype === 'application/pdf' || /\.pdf$/i.test(path.extname(file.originalname));
-        // mime OR extension: phone galleries report the original asset's mime
-        // (e.g. image/heif) even when the exported file is a re-encoded .jpeg
-        const imageOk = imageTypes.test(file.mimetype) || imageTypes.test(path.extname(file.originalname).toLowerCase());
-        const videoOk = (videoTypes.test(file.mimetype) || file.mimetype === 'video/mp4') && videoTypes.test(path.extname(file.originalname).toLowerCase());
-        const audioOk = file.mimetype.startsWith('audio/') || audioTypes.test(path.extname(file.originalname).toLowerCase().replace('.', ''));
-        if (imageOk || videoOk || pdfOk || audioOk) return cb(null, true);
-        cb(new Error(`File type not allowed: ${file.mimetype} / ${path.extname(file.originalname)}`));
-    },
 });
 
 // =============================================
@@ -433,7 +358,7 @@ httpServer.listen(PORT, '0.0.0.0', async () => {
                         platform_fee: platformFee,
                         net_amount: netAmount,
                         earned_at: ride.completed_at || new Date(),
-                    });
+                    }).onConflict('ride_id').ignore();
                     console.log(`[RECONCILE] Backfilled earnings for ride ${ride.id} → driver ${ride.driver_id} (net: ${netAmount / 100} DA)`);
                 }
             }
@@ -443,7 +368,7 @@ httpServer.listen(PORT, '0.0.0.0', async () => {
     })();
 
     // Attach WebSocket server for real-time ride matching
-    initWebSocketServer(httpServer, db);
+    initWebSocketServer(httpServer, db, { corsOptions });
 
     // Boot the global async Demand Heatmap Clustering engine
     HeatmapService.startBackgroundWorker();
@@ -461,19 +386,28 @@ httpServer.listen(PORT, '0.0.0.0', async () => {
   `);
 });
 
-// Graceful shutdown
-process.on('SIGTERM', async () => {
-    console.log('SIGTERM received. Shutting down gracefully...');
-    await db.destroy();
-    redis.disconnect();
-    httpServer.close(() => { console.log('Server closed.'); process.exit(0); });
-});
+// Graceful shutdown: stop taking work, let jobs finish, then close connections
+let shuttingDown = false;
+async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received. Shutting down gracefully...`);
+    setTimeout(() => process.exit(1), 15000).unref(); // never hang on an open socket
 
-process.on('SIGINT', async () => {
-    console.log('SIGINT received. Shutting down...');
-    await db.destroy();
-    redis.disconnect();
-    httpServer.close(() => { console.log('Server closed.'); process.exit(0); });
-});
+    httpServer.close();
+    httpServer.closeIdleConnections?.();
+    try {
+        await closeWorkers();
+        await databaseConfig.closeDb();
+        redis.disconnect();
+        console.log('Server closed.');
+        process.exit(0);
+    } catch (err) {
+        console.error('Shutdown error:', err.message);
+        process.exit(1);
+    }
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 module.exports = app;

@@ -14,7 +14,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.rohwinbghitmobile",
+      "bundleIdentifier": "dz.rohwinbghit.mobile",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
@@ -24,7 +24,7 @@
         "backgroundColor": "#ffffff"
       },
       "softwareKeyboardLayoutMode": "resize",
-      "package": "com.anonymous.rohwinbghitmobile",
+      "package": "dz.rohwinbghit.mobile",
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
@@ -64,6 +64,7 @@
         }
       ],
       "./plugins/withMapboxGradle",
+      "./plugins/withAndroidSecurity",
       "expo-localization",
       [
         "expo-notifications",

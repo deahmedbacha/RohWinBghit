@@ -5,6 +5,20 @@
 
 const bcrypt = require('bcryptjs');
 
+/**
+ * Private documents, by public name. Clients only see an authenticated API path
+ * (GET /users/me/documents/:name), never where the file lives on the server.
+ */
+const DOCUMENT_COLUMNS = {
+  'identity-card-front': 'identity_card_front_url',
+  'identity-card-back': 'identity_card_back_url',
+  'license-front': 'license_front_url',
+  'license-back': 'license_back_url',
+  'identity-doc': 'identity_doc_url',
+  'medical-cert': 'medical_cert_url',
+  'portrait-photo': 'portrait_photo_url',
+};
+
 class UserModel {
   constructor(knex) {
     this.knex = knex;
@@ -244,6 +258,7 @@ class UserModel {
     if (!user) return null;
 
     const { password, ...sanitized } = user;
+    const documentUrl = (name) => (sanitized[DOCUMENT_COLUMNS[name]] ? `/users/me/documents/${name}` : null);
     return {
       id: sanitized.id,
       email: sanitized.email,
@@ -263,13 +278,13 @@ class UserModel {
       identityStatus: sanitized.identity_status,
       identityRejectionReason: sanitized.identity_rejection_reason,
       verificationStatus: sanitized.verification_status,
-      identityCardFrontUrl: sanitized.identity_card_front_url,
-      identityCardBackUrl: sanitized.identity_card_back_url,
-      licenseFrontUrl: sanitized.license_front_url,
-      licenseBackUrl: sanitized.license_back_url,
-      identityDocUrl: sanitized.identity_doc_url,
-      medicalCertUrl: sanitized.medical_cert_url,
-      portraitPhotoUrl: sanitized.portrait_photo_url,
+      identityCardFrontUrl: documentUrl('identity-card-front'),
+      identityCardBackUrl: documentUrl('identity-card-back'),
+      licenseFrontUrl: documentUrl('license-front'),
+      licenseBackUrl: documentUrl('license-back'),
+      identityDocUrl: documentUrl('identity-doc'),
+      medicalCertUrl: documentUrl('medical-cert'),
+      portraitPhotoUrl: documentUrl('portrait-photo'),
       verificationNotes: sanitized.verification_notes,
       verifiedAt: sanitized.verified_at,
       isActive: sanitized.is_active,
@@ -288,3 +303,4 @@ class UserModel {
 }
 
 module.exports = UserModel;
+module.exports.DOCUMENT_COLUMNS = DOCUMENT_COLUMNS;

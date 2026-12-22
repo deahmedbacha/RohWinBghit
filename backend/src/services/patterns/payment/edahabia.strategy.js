@@ -96,35 +96,20 @@ class EdahabiaStrategy {
    * @returns {Promise<Object>} Refund result
    */
   async refund(refundData) {
-    const { transactionId, amount, reason } = refundData;
-
-    try {
-      if (this.testMode) {
-        await this.simulateNetworkDelay();
-        return {
-          success: true,
-          refundId: `REF_${Date.now()}`,
-          originalTransactionId: transactionId,
-          amount,
-          status: 'refunded',
-          timestamp: new Date().toISOString()
-        };
-      }
-
-      return {
-        success: true,
-        refundId: `REF_${Date.now()}`,
-        originalTransactionId: transactionId,
-        amount,
-        status: 'refunded'
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error.message,
-        code: 'REFUND_ERROR'
-      };
+    // Never report a refund that did not happen
+    if (!this.testMode) {
+      throw new Error('Gateway refund not supported; process manually');
     }
+
+    await this.simulateNetworkDelay();
+    return {
+      success: true,
+      refundId: `REF_${Date.now()}`,
+      originalTransactionId: refundData.transactionId,
+      amount: refundData.amount,
+      status: 'refunded',
+      timestamp: new Date().toISOString()
+    };
   }
 
   /**

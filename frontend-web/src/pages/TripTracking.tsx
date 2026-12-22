@@ -10,7 +10,8 @@ import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { API_BASE_URL } from '../services/api'
+import { API_BASE_URL } from '../services/config'
+import { resolveMediaUrl } from '../utils/media'
 
 type TrackData = {
     expired?: boolean
@@ -42,6 +43,31 @@ const fmtKm = (m: number | null) => {
     return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`
 }
 
+// Map markers are built node by node: nothing received from the API is ever
+// parsed as HTML.
+const div = (className: string, ...children: (Node | string)[]) => {
+    const el = document.createElement('div')
+    el.className = className
+    el.append(...children)
+    return el
+}
+
+const carIcon = () => {
+    const svg = (tag: string, attributes: Record<string, string>) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+        Object.entries(attributes).forEach(([name, value]) => el.setAttribute(name, value))
+        return el
+    }
+    const icon = svg('svg', { viewBox: '0 0 24 24', width: '18', height: '18', fill: 'none', stroke: 'white', 'stroke-width': '2', class: 'dark:stroke-gray-900' })
+    icon.append(
+        svg('path', { d: 'M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2' }),
+        svg('circle', { cx: '7', cy: '17', r: '2' }),
+        svg('circle', { cx: '17', cy: '17', r: '2' }),
+        svg('path', { d: 'M9 17h6' }),
+    )
+    return icon
+}
+
 export default function TripTracking() {
     const { token } = useParams<{ token: string }>()
     const mapContainer = useRef<HTMLDivElement>(null)
@@ -53,8 +79,6 @@ export default function TripTracking() {
     const triedFallback = useRef(false)
     const [mapReady, setMapReady] = useState(false)
     const [mapError, setMapError] = useState<string | null>(null)
-
-    const apiOrigin = API_BASE_URL.replace(/\/api\/?$/, '')
 
     // Bulletproof basemap: plain OSM raster tiles, no external style JSON
     const fallbackStyle: any = {
@@ -74,7 +98,7 @@ export default function TripTracking() {
     const { data, isLoading, isError } = useQuery<TrackData>({
         queryKey: ['track', token],
         queryFn: async () => {
-            const res = await axios.get(`${API_BASE_URL}/track/${token}`)
+            const res = await axios.get(`${API_BASE_URL}/track/${encodeURIComponent(token!)}`)
             return res.data.data
         },
         enabled: !!token,
@@ -150,15 +174,12 @@ export default function TripTracking() {
 
         // endpoint markers (idempotent: add once)
         if (!didFit.current) {
-            const originEl = document.createElement('div')
-            originEl.innerHTML = `<div class="relative flex items-center justify-center">
-                <div class="absolute w-6 h-6 rounded-full bg-green-500/30 animate-ping"></div>
-                <div class="w-4 h-4 rounded-full bg-green-600 border-2 border-white shadow"></div>
-            </div>`
+            const originEl = div('relative flex items-center justify-center',
+                div('absolute w-6 h-6 rounded-full bg-green-500/30 animate-ping'),
+                div('w-4 h-4 rounded-full bg-green-600 border-2 border-white shadow'))
             new maplibregl.Marker({ element: originEl }).setLngLat([data.fromLng, data.fromLat]).addTo(m)
 
-            const destEl = document.createElement('div')
-            destEl.innerHTML = `<div class="w-7 h-7 rounded-full bg-white shadow-lg flex items-center justify-center text-sm">🏁</div>`
+            const destEl = div('w-7 h-7 rounded-full bg-white shadow-lg flex items-center justify-center text-sm', '🏁')
             new maplibregl.Marker({ element: destEl }).setLngLat([data.toLng, data.toLat]).addTo(m)
 
             m.fitBounds(
@@ -196,22 +217,21 @@ export default function TripTracking() {
         const m = map.current
         if (!m || !mapReady || !data?.position || data.status === 'completed') return
         const { lat, lng, heading } = data.position
+        const safeHeading = Number.isFinite(Number(heading)) ? Number(heading) : 0
+        const rotation = `rotate(${safeHeading}deg)`
 
         if (!carMarker.current) {
-            const el = document.createElement('div')
+            const car = div('w-9 h-9 rounded-full bg-gray-900 dark:bg-white shadow-xl flex items-center justify-center', carIcon())
+            car.style.transform = rotation
+            carEl.current = car
+
+            const el = div('relative flex items-center justify-center',
+                div(`absolute w-12 h-12 rounded-full ${data.stale ? 'bg-gray-400/20' : 'bg-green-500/20'} animate-pulse`), car)
             el.style.transition = 'transform 2.8s linear'
-            el.innerHTML = `<div class="relative flex items-center justify-center">
-                <div class="absolute w-12 h-12 rounded-full ${data.stale ? 'bg-gray-400/20' : 'bg-green-500/20'} animate-pulse"></div>
-                <div data-car class="w-9 h-9 rounded-full bg-gray-900 dark:bg-white shadow-xl flex items-center justify-center" style="transform: rotate(${heading}deg)">
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="white" class="dark:stroke-gray-900" stroke-width="2"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></svg>
-                </div>
-            </div>`
-            carEl.current = el
             carMarker.current = new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(m)
         } else {
             carMarker.current.setLngLat([lng, lat])
-            const carDiv = carEl.current?.querySelector('[data-car]') as HTMLElement | null
-            if (carDiv) carDiv.style.transform = `rotate(${heading}deg)`
+            if (carEl.current) carEl.current.style.transform = rotation
         }
     }, [data?.position?.lat, data?.position?.lng, data?.position?.heading, mapReady, data?.status])
 
@@ -283,9 +303,9 @@ export default function TripTracking() {
                             {/* Driver header */}
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
-                                    {data.driver.avatarUrl ? (
+                                    {resolveMediaUrl(data.driver.avatarUrl) ? (
                                         <img
-                                            src={data.driver.avatarUrl.startsWith('http') ? data.driver.avatarUrl : `${apiOrigin}${data.driver.avatarUrl}`}
+                                            src={resolveMediaUrl(data.driver.avatarUrl)}
                                             alt=""
                                             className="w-11 h-11 rounded-full object-cover ring-2 ring-green-500/40"
                                         />

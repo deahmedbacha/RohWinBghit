@@ -2,6 +2,7 @@
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
+import { deleteTempFiles } from '../utils/tempFiles';
 
 const RECORD_DURATION_MS = 4000;
 
@@ -13,7 +14,11 @@ const INSTRUCTIONS = [
 ];
 
 interface LivenessRecorderProps {
-  onComplete: (videoUri: string) => void;
+  /**
+   * Return the upload's promise: the video is deleted from the phone as soon as
+   * it settles.
+   */
+  onComplete: (videoUri: string) => void | Promise<unknown>;
   onError?: (error: string) => void;
 }
 
@@ -71,10 +76,14 @@ export function LivenessRecorder({ onComplete, onError }: LivenessRecorderProps)
 
     // SDK 54 correct pattern : PAS de await direct
     // recordAsync() retourne une Promise qui résout quand stopRecording() est appelé
+    let videoUri: string | undefined;
     cameraRef.current.recordAsync({ maxDuration: RECORD_DURATION_MS / 1000 })
-      .then((video) => {
-        if (video?.uri) {
-          onComplete(video.uri);
+      .then(async (video) => {
+        videoUri = video?.uri;
+        if (intervalRef.current) clearInterval(intervalRef.current);
+        setIsRecording(false);
+        if (videoUri) {
+          await onComplete(videoUri);
         } else {
           onError?.('Vidéo non capturée');
         }
@@ -87,6 +96,7 @@ export function LivenessRecorder({ onComplete, onError }: LivenessRecorderProps)
       .finally(() => {
         if (intervalRef.current) clearInterval(intervalRef.current);
         setIsRecording(false);
+        deleteTempFiles(videoUri);
       });
 
     // Auto-stop après durée définie

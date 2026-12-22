@@ -21,8 +21,6 @@ import PublicProfileScreen from '../screens/PublicProfileScreen';
 // Shared profile sub-screens (drivers reuse passenger screens)
 import EditProfileScreen from '../screens/passenger/profile/EditProfileScreen';
 import PaymentMethodsScreen from '../screens/passenger/profile/PaymentMethodsScreen';
-import AddCardScreen from '../screens/passenger/profile/AddCardScreen';
-import WalletRechargeScreen from '../screens/passenger/profile/WalletRechargeScreen';
 import SecurityPhoneScreen from '../screens/passenger/profile/SecurityPhoneScreen';
 import ChangePhoneOtpScreen from '../screens/passenger/profile/ChangePhoneOtpScreen';
 import LanguageSelectScreen from '../screens/passenger/profile/LanguageSelectScreen';
@@ -55,8 +53,6 @@ const DriverStack = () => {
             {/* Shared profile sub-screens */}
             <Stack.Screen name="EditProfile" component={EditProfileScreen} />
             <Stack.Screen name="PaymentMethods" component={PaymentMethodsScreen} />
-            <Stack.Screen name="AddCard" component={AddCardScreen} />
-            <Stack.Screen name="WalletRecharge" component={WalletRechargeScreen} />
             <Stack.Screen name="SecurityPhone" component={SecurityPhoneScreen} />
             <Stack.Screen name="ChangePhoneOtp" component={ChangePhoneOtpScreen} />
             <Stack.Screen name="LanguageSelect" component={LanguageSelectScreen} />

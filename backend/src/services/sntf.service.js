@@ -156,7 +156,7 @@ function parseTrainHTML(html, fromCity, toCity, dateStr) {
   const year  = parseInt(dateStr.substring(0, 4));
   const month = parseInt(dateStr.substring(4, 6)) - 1;
   const day   = parseInt(dateStr.substring(6, 8));
-  const timeRe = /(\d{1,2})[:\.](\d{2})/;
+  const timeRe = /(\d{1,2})[:.](\d{2})/;
 
   for (const tableMatch of allTables) {
     const tableHtml = tableMatch[1];

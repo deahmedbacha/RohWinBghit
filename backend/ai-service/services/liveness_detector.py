@@ -3,6 +3,8 @@ import cv2
 import numpy as np
 from typing import Tuple
 
+from services.video import sample_frames
+
 
 class LivenessDetector:
     """
@@ -10,6 +12,9 @@ class LivenessDetector:
     Combines texture, frequency, gradient, and motion analysis.
     Works on both images (CIN quick-check) and videos (liveness recording).
     """
+
+    # Below this the clip is a still picture: sensor noise alone stays under it
+    MIN_MOTION = 0.15
 
     def check(self, img_bytes: bytes) -> float:
         """Backward-compatible: analyze a single image."""
@@ -28,30 +33,20 @@ class LivenessDetector:
         Analyze multiple frames from video.
         Returns aggregated liveness score.
         """
-        cap = cv2.VideoCapture(video_path)
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        if total == 0:
-            cap.release()
+        frame_scores = [self._analyze_frame(frame)[0] for frame in sample_frames(video_path, 8)]
+        if not frame_scores:
             return 0.0, {"error": "empty_video"}
 
-        sample_indices = np.linspace(0, total - 1, min(8, total), dtype=int)
-        frame_scores = []
-
-        for idx in sample_indices:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, int(idx))
-            ret, frame = cap.read()
-            if not ret:
-                continue
-            score, _ = self._analyze_frame(frame)
-            frame_scores.append(score)
-
-        cap.release()
-
-        if not frame_scores:
-            return 0.0, {}
-
-        # Motion bonus: if frames differ significantly = real person moved
+        # A photo held in front of the camera is sharp and well lit: without
+        # motion no texture score can prove that somebody is there
         motion_bonus = self._compute_motion_score(video_path)
+        if motion_bonus < self.MIN_MOTION:
+            return 0.0, {
+                "frame_scores": frame_scores,
+                "motion_bonus": motion_bonus,
+                "final_score": 0.0,
+                "reason": "no_motion",
+            }
 
         base_score = float(np.mean(frame_scores))
         final_score = min(base_score * 0.8 + motion_bonus * 0.2, 1.0)
@@ -114,30 +109,22 @@ class LivenessDetector:
         }
 
     def _compute_motion_score(self, video_path: str) -> float:
-        """Inter-frame motion = proof of real person moving."""
-        cap = cv2.VideoCapture(video_path)
+        """
+        Motion between frames spread over the whole clip = somebody moved.
+        (Neighbouring frames, 33 ms apart, barely differ even for a real person.)
+        """
         prev_frame = None
         diffs = []
-
-        for _ in range(15):
-            ret, frame = cap.read()
-            if not ret:
-                break
+        for frame in sample_frames(video_path, 15):
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             if prev_frame is not None:
-                diff = cv2.absdiff(prev_frame, gray)
-                diffs.append(diff.mean())
+                diffs.append(cv2.absdiff(prev_frame, gray).mean())
             prev_frame = gray
-
-        cap.release()
 
         if not diffs:
             return 0.0
 
-        mean_motion = np.mean(diffs)
-        # Real person: 2-30 motion; static photo: <0.5; too much: shaking
-        if mean_motion < 0.5:
-            return 0.0  # no motion = static image/photo
+        mean_motion = float(np.mean(diffs))
         if mean_motion > 50:
             return 0.3  # too much motion = shaking/unstable
         return min(mean_motion / 20.0, 1.0)

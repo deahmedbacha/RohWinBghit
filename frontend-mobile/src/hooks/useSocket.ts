@@ -23,22 +23,32 @@ import { io, Socket } from 'socket.io-client'
 let socketRef: Socket | null = null
 let listenersRef: Map<string, Set<(payload: any) => void>> = new Map()
 
+// Several screens mount useSocket(): only the last one to leave may disconnect
+let activeHooks = 0
+
+// A refused token is refreshed at most once a minute
+const TOKEN_RETRY_MS = 60_000
+let lastTokenRetry = 0
+
 // ── Internal helpers ───────────────────────────────────────────────────────
 
-function connect(setConnected: (v: boolean) => void, token: string) {
+function connect(setConnected: (v: boolean) => void) {
     // Don't create a duplicate socket if already connected OR connecting
     if (socketRef && (socketRef.connected || socketRef.active)) return
+    socketRef?.disconnect()
 
     // Extract the base host (e.g. http://192.168.1.4:8080) from API_URL
     const baseUrl = API_URL.replace(/\/api$/, '')
 
-    socketRef = io(baseUrl, {
-        auth: { token },
+    const socket = io(baseUrl, {
+        // Read at every (re)connection: the access token changes while we run
+        auth: (cb) => cb({ token: useAuthStore.getState().accessToken }),
         transports: ['websocket'],
         reconnectionDelayMax: 30_000,
         reconnectionAttempts: 10,
         timeout: 10_000,
     })
+    socketRef = socket
 
     socketRef.on('connect', () => {
         console.log('[Socket.io] Connected to', baseUrl)
@@ -59,6 +69,13 @@ function connect(setConnected: (v: boolean) => void, token: string) {
     socketRef.on('connect_error', (err) => {
         // Only log — Socket.io will retry automatically
         console.warn(`[Socket.io] Connection Error: ${err.message}`)
+
+        // Refused by the server (≠ network error): socket.io won't retry by
+        // itself. Usually the token expired — a new one triggers a reconnection.
+        if (!socket.active && Date.now() - lastTokenRetry > TOKEN_RETRY_MS) {
+            lastTokenRetry = Date.now()
+            require('../services/http').refreshAccessToken().catch(() => {})
+        }
     })
 
     socketRef.on('disconnect', (reason) => {
@@ -67,9 +84,11 @@ function connect(setConnected: (v: boolean) => void, token: string) {
     })
 }
 
-function disconnect() {
+/** Close the shared connection (also called by the session store at logout) */
+export function disconnectSocket() {
     socketRef?.disconnect()
     socketRef = null
+    lastTokenRetry = 0
 }
 
 // ── Test-only escape hatch — reset singleton state between tests ────────────
@@ -77,6 +96,8 @@ function disconnect() {
 export function __resetForTesting() {
     socketRef = null
     listenersRef = new Map()
+    activeHooks = 0
+    lastTokenRetry = 0
 }
 
 // ── Public API (used by child hooks) ───────────────────────────────────────
@@ -106,24 +127,26 @@ export function isSocketConnected(): boolean {
     return !!socketRef?.connected
 }
 
-// ── Root hook (call exactly once in AppNavigator) ──────────────────────────
+// ── Hook (AppNavigator keeps it mounted; screens may mount it too) ──────────
 
 export function useSocket() {
     const token = useAuthStore(s => s.accessToken)
+    const isAuthenticated = useAuthStore(s => s.isAuthenticated)
     const setConnected = useRideStore(s => s.setSocketConnected)
 
+    // A token alone is not enough: the session may still be locked or unverified
+    const enabled = isAuthenticated && !!token
+
     useEffect(() => {
-        // [FIX 1] No token yet (app boot) — disconnect any stale socket and wait
-        if (!token) {
-            disconnect()
+        if (!enabled) {
+            disconnectSocket()
             return
         }
 
-        // [FIX 1] Small delay to let AsyncStorage hydrate before first connection.
-        // This avoids the double "Authentication error" on cold start.
-        const connectTimer = setTimeout(() => {
-            connect(setConnected, token)
-        }, 300)
+        activeHooks += 1
+
+        // [FIX 1] Small delay to let the stores settle before the first connection
+        const connectTimer = setTimeout(() => connect(setConnected), 300)
 
         // Heartbeat: refresh Redis presence TTL every 10s
         const heartbeatInterval = setInterval(() => {
@@ -134,18 +157,20 @@ export function useSocket() {
 
         // Re-connect when app returns to foreground
         const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
-            if (state === 'active' && token) {
-                if (!socketRef || !socketRef.connected) {
-                    connect(setConnected, token)
-                }
-            }
+            if (state === 'active') connect(setConnected)
         })
 
         return () => {
             clearTimeout(connectTimer)
             clearInterval(heartbeatInterval)
             sub.remove()
-            disconnect()
+            activeHooks = Math.max(0, activeHooks - 1)
+            if (activeHooks === 0) disconnectSocket()
         }
-    }, [token, setConnected])
+    }, [enabled, setConnected])
+
+    // The token was renewed: revive a socket the server had refused
+    useEffect(() => {
+        if (enabled && socketRef) connect(setConnected)
+    }, [token, enabled, setConnected])
 }

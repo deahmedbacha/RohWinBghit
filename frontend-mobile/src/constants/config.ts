@@ -16,6 +16,12 @@ import { Platform } from 'react-native'
 const getBaseUrl = (): string => {
     // 1. Prefer the explicit environment variable (works for all platforms & devices)
     const envUrl = process.env.EXPO_PUBLIC_API_URL
+
+    // A released app talks to the server over HTTPS or not at all
+    if (!__DEV__ && !envUrl?.startsWith('https://')) {
+        throw new Error('EXPO_PUBLIC_API_URL doit être une adresse https:// dans une version publiée')
+    }
+
     if (envUrl) {
         return envUrl
     }

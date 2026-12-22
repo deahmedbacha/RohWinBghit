@@ -7,6 +7,14 @@ const pickAllowedFields = require('../utils/pick-fields.util');
 const { emit } = require('../services/matching.service');
 const NotificationService = require('../services/notification.service');
 const { refundWalletBooking } = require('../utils/wallet-refund.util');
+const { restoreBookingSeats } = require('../utils/booking-seats.util');
+const logger = require('../config/logger');
+
+// Driver decisions on a booking. 'completed' is only ever set by the trip itself.
+const STATUS_TRANSITIONS = {
+    pending: ['confirmed', 'rejected'],
+    confirmed: ['cancelled'],
+};
 
 const BOOKING_CREATE_FIELDS = ['trip_id', 'num_seats', 'payment_method', 'boarding_waypoint_id'];
 
@@ -80,7 +88,9 @@ class BookingsController {
                         throw new Error('WAYPOINT_NOT_FOUND');
                     }
 
-                    if (waypoint.available_seats_from_here < num_seats) {
+                    // Everyone rides to the final stop, so the whole car's capacity
+                    // applies too, not only the counter of this stop
+                    if (waypoint.available_seats_from_here < num_seats || trip.available_seats < num_seats) {
                         throw new Error('NOT_ENOUGH_SEATS_AT_WAYPOINT');
                     }
 
@@ -119,8 +129,8 @@ class BookingsController {
                         updated_at: new Date()
                     });
 
-                // Calculate total price
-                const total_price = trip.price_per_seat * num_seats;
+                // Price from the boarding point (origin or waypoint)
+                const total_price = bookingPrice;
 
                 // Determine booking/payment status based on payment method
                 let bookingStatus = 'pending';
@@ -177,6 +187,10 @@ class BookingsController {
                     payment_method: safeData.payment_method || 'cash',
                     checkin_token: null,
                     checked_in_at: null,
+                    // a re-booked seat starts a fresh check-in
+                    driver_face_verified_at: null,
+                    passenger_face_verified_at: null,
+                    cancel_reason: null,
                     updated_at: new Date(),
                 };
 
@@ -252,12 +266,12 @@ class BookingsController {
                     });
                 }
             } catch (notifyError) {
-                console.error('Failed to emit booking notification:', notifyError);
+                logger.error('Failed to emit booking notification', { error: notifyError.message, stack: notifyError.stack });
             }
 
             ResponseUtil.created(res, result, 'Booking created successfully');
         } catch (error) {
-            console.error('Create booking error:', error);
+            logger.error('Create booking error', { error: error.message, stack: error.stack });
 
             if (error.message === 'WAYPOINT_NOT_FOUND') return ResponseUtil.badRequest(res, 'Arrêt introuvable');
             if (error.message === 'NOT_ENOUGH_SEATS_AT_WAYPOINT') return ResponseUtil.badRequest(res, 'Pas assez de places disponibles depuis cet arrêt');
@@ -273,7 +287,7 @@ class BookingsController {
             if (error.message === 'SELF_BOOKING') return ResponseUtil.badRequest(res, 'Vous ne pouvez pas réserver votre propre trajet');
             if (error.message === 'INSUFFICIENT_BALANCE') return ResponseUtil.badRequest(res, 'Solde insuffisant pour effectuer cette réservation');
 
-            ResponseUtil.error(res, 'Une erreur est survenue lors de la réservation : ' + error.message);
+            ResponseUtil.error(res, 'Une erreur est survenue lors de la réservation');
         }
     };
 
@@ -287,7 +301,7 @@ class BookingsController {
             });
             ResponseUtil.success(res, bookings, 'My bookings retrieved');
         } catch (error) {
-            console.error('Get my-bookings error:', error);
+            logger.error('Get my-bookings error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get bookings');
         }
     };
@@ -306,7 +320,7 @@ class BookingsController {
             const bookings = await this.bookingModel.findByTripId(req.params.tripId);
             ResponseUtil.success(res, bookings, 'Trip bookings retrieved');
         } catch (error) {
-            console.error('Get trip bookings error:', error);
+            logger.error('Get trip bookings error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get trip bookings');
         }
     };
@@ -316,6 +330,10 @@ class BookingsController {
             const booking = await this.bookingModel.findByIdWithDetails(req.params.id);
             if (!booking) {
                 return ResponseUtil.notFound(res, 'Booking not found');
+            }
+            const isParticipant = booking.passengerId === req.user.userId || booking.trip?.driverId === req.user.userId;
+            if (!isParticipant && req.user.role !== 'admin') {
+                return ResponseUtil.forbidden(res, 'You are not part of this booking');
             }
             ResponseUtil.success(res, booking, 'Booking retrieved');
         } catch (error) {
@@ -339,8 +357,10 @@ class BookingsController {
                     return booking; // Already cancelled
                 }
 
-                // Status Check: Can only cancel pending or confirmed
-                const wasActive = ['pending', 'confirmed'].includes(booking.status);
+                // Only a ride that has not happened can be cancelled (and refunded)
+                if (!['pending', 'confirmed'].includes(booking.status) || booking.checked_in_at) {
+                    throw new Error('BOOKING_NOT_CANCELLABLE');
+                }
 
                 // 1. Mark Booking as Cancelled
                 const [updated] = await trx('bookings')
@@ -352,37 +372,10 @@ class BookingsController {
                     })
                     .returning('*');
 
-                // 2. Restore Seats on Trip and Waypoints
-                if (wasActive) {
-                    const trip = await trx('trips').where({ id: booking.trip_id }).forUpdate().first();
-                    if (trip) {
-                        const newAvailable = Math.min(trip.available_seats + booking.num_seats, trip.total_seats);
-                        // If it was completed, it becomes active again since seats are restored
-                        const newStatus = trip.status === 'completed' ? 'active' : trip.status;
-
-                        await trx('trips')
-                            .where({ id: booking.trip_id })
-                            .update({
-                                available_seats: newAvailable,
-                                status: newStatus,
-                                updated_at: new Date()
-                            });
-
-                        // Restore seats on waypoints
-                        if (booking.boarding_waypoint_id) {
-                            const waypoint = await trx('trip_waypoints').where({ id: booking.boarding_waypoint_id }).first();
-                            if (waypoint) {
-                                await trx('trip_waypoints')
-                                    .where({ trip_id: booking.trip_id })
-                                    .where('stop_order', '>=', waypoint.stop_order)
-                                    .increment('available_seats_from_here', booking.num_seats);
-                            }
-                        } else {
-                            await trx('trip_waypoints')
-                                .where({ trip_id: booking.trip_id })
-                                .increment('available_seats_from_here', booking.num_seats);
-                        }
-                    }
+                // 2. Restore seats on the trip and its waypoints
+                const trip = await restoreBookingSeats(trx, booking);
+                if (trip && !['active', 'scheduled'].includes(trip.status)) {
+                    throw new Error('BOOKING_NOT_CANCELLABLE'); // already on the road, or over
                 }
 
                 // Wallet-paid booking → money back to the wallet
@@ -396,23 +389,11 @@ class BookingsController {
             if (error.message === 'BOOKING_NOT_FOUND') {
                 return ResponseUtil.notFound(res, 'Booking not found or unauthorized');
             }
-            ResponseUtil.error(res, 'Failed to cancel booking');
-        }
-    };
-
-    confirmPayment = async (req, res) => {
-        try {
-            const [booking] = await this.db('bookings')
-                .where({ id: req.params.id, passenger_id: req.user.userId })
-                .update({ status: 'confirmed', payment_status: 'paid', updated_at: new Date() })
-                .returning('*');
-
-            if (!booking) {
-                return ResponseUtil.notFound(res, 'Booking not found or unauthorized');
+            if (error.message === 'BOOKING_NOT_CANCELLABLE') {
+                return ResponseUtil.badRequest(res, 'Cette réservation ne peut plus être annulée');
             }
-            ResponseUtil.success(res, booking, 'Payment confirmed');
-        } catch (error) {
-            ResponseUtil.error(res, 'Failed to confirm payment');
+            logger.error('Cancel booking error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to cancel booking');
         }
     };
 
@@ -434,9 +415,8 @@ class BookingsController {
                         'bookings.payment_method',
                         'bookings.payment_status',
                         'bookings.total_price',
-                        'trips.driver_id',
-                        'trips.available_seats',
-                        'trips.total_seats'
+                        'bookings.boarding_waypoint_id',
+                        'trips.driver_id'
                     )
                     .forUpdate()
                     .first();
@@ -451,21 +431,12 @@ class BookingsController {
                 const currentStatus = booking.status;
                 if (currentStatus === status) return booking;
 
-                const isCurrentReserving = ['pending', 'confirmed'].includes(currentStatus);
-                const isNewReserving = ['pending', 'confirmed'].includes(status);
-
-                if (!isCurrentReserving && isNewReserving) {
-                    if (booking.available_seats < booking.num_seats) {
-                        throw new Error('OVERBOOKING');
-                    }
-                    await trx('trips')
-                        .where({ id: booking.trip_id })
-                        .decrement('available_seats', booking.num_seats);
-                } else if (isCurrentReserving && !isNewReserving) {
-                    const newAvailable = Math.min(booking.available_seats + booking.num_seats, booking.total_seats);
-                    await trx('trips')
-                        .where({ id: booking.trip_id })
-                        .update({ available_seats: newAvailable });
+                if (!STATUS_TRANSITIONS[currentStatus]?.includes(status)) {
+                    throw new Error('INVALID_TRANSITION');
+                }
+                // Rejected / cancelled: the seats go back on sale
+                if (status !== 'confirmed') {
+                    await restoreBookingSeats(trx, booking);
                 }
 
                 const [updated] = await trx('bookings')
@@ -523,16 +494,16 @@ class BookingsController {
                     });
                 }
             } catch (notifyError) {
-                console.error('Failed to notify passenger of status update:', notifyError);
+                logger.error('Failed to notify passenger of status update', { error: notifyError.message, stack: notifyError.stack });
             }
         } catch (error) {
-            console.error('Update booking status error:', error);
+            logger.error('Update booking status error', { error: error.message, stack: error.stack });
 
             if (error.message === 'BOOKING_NOT_FOUND') return ResponseUtil.notFound(res, 'Réservation non trouvée');
             if (error.message === 'UNAUTHORIZED') return ResponseUtil.unauthorized(res, 'Seul le conducteur peut modifier ce statut');
-            if (error.message === 'OVERBOOKING') return ResponseUtil.badRequest(res, 'Plus assez de places disponibles pour ce trajet');
+            if (error.message === 'INVALID_TRANSITION') return ResponseUtil.badRequest(res, 'Ce changement de statut n\'est pas autorisé');
 
-            ResponseUtil.error(res, 'Échec de la mise à jour : ' + error.message);
+            ResponseUtil.error(res, 'Échec de la mise à jour');
         }
     };
 }

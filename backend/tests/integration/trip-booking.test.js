@@ -4,6 +4,9 @@ const request = require('supertest');
 const { createTestApp } = require('../createTestApp');
 const { createTestUser, cleanDb } = require('../dbHelpers');
 
+// Always in the future, whatever the day the suite runs
+const TRIP_DATE = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+
 let app, db;
 let driverToken, driverId, vehicleId;
 let passengerToken, passengerId;
@@ -60,9 +63,9 @@ describe('Trip & Booking Flow', () => {
             toAddress: 'Oran Centre',
             toLatitude: 35.69,
             toLongitude: -0.63,
-            departureDate: '2026-12-01',
+            departureDate: TRIP_DATE,
             departureTime: '10:00',
-            estimatedArrival: '2026-12-01T15:00:00.000Z',
+            estimatedArrival: `${TRIP_DATE}T15:00:00.000Z`,
             distanceKm: 400,
             durationMinutes: 300,
             availableSeats: 4,
@@ -87,7 +90,7 @@ describe('Trip & Booking Flow', () => {
     it('3. Passenger GET /api/trips/search?from=ORIGIN&to=DESTINATION → expect tripId to appear', async () => {
         // We pass fromCity and toCity to match backend implementation, as well as from and to for string matching
         const res = await request(app)
-            .get('/api/trips/search?from=Alger&to=Oran&fromCity=Alger&toCity=Oran&date=2026-12-01')
+            .get(`/api/trips/search?from=Alger&to=Oran&fromCity=Alger&toCity=Oran&date=${TRIP_DATE}`)
             .set('Authorization', `Bearer ${passengerToken}`)
             .expect(200);
 

@@ -91,6 +91,7 @@ jobs:
           DB_NAME: rohwin_test
           JWT_SECRET: ci-test-secret-not-for-production
           JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production
+          ENCRYPTION_KEY: ci-test-encryption-key-32-chars!!
         run: ${{ matrix.test_cmd }}
 
       - name: Upload couverture vers Codecov
@@ -163,8 +164,12 @@ jobs:
     steps:
       - name: Check SSH secrets
         id: check_ssh
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ vars.SSH_HOST }}
         run: |
-          if [ -z "${{ secrets.SSH_KEY }}" ] || [ -z "${{ secrets.SSH_USER }}" ] || [ -z "${{ vars.SSH_HOST }}" ]; then
+          if [ -z "$SSH_KEY" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_HOST" ]; then
             echo "skip=true" >> $GITHUB_OUTPUT
             echo "⚠️  SSH secrets not configured — skipping VPS deploy"
           else
@@ -248,6 +253,11 @@ jobs:
         working-directory: frontend-mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          # Inlined in the bundle: without them the update would ship broken
+          EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL || 'https://rohwinbghit-production.up.railway.app/api' }}
+          EXPO_PUBLIC_MAPBOX_TOKEN: ${{ secrets.EXPO_PUBLIC_MAPBOX_TOKEN }}
+          # Untrusted text: only ever read as a shell variable
+          HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "⚠️  EXPO_TOKEN not set — skipping EAS update"
@@ -255,7 +265,7 @@ jobs:
           fi
           eas update \
             --branch main \
-            --message "CI: ${{ github.sha }} — ${{ github.event.head_commit.message }}" \
+            --message "CI: $GITHUB_SHA — $HEAD_COMMIT_MSG" \
             --non-interactive
 
   notify:
@@ -266,6 +276,8 @@ jobs:
 
     steps:
       - name: Résumé pipeline
+        env:
+          HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           echo "## 📊 Résumé CI/CD — RohWinBghit" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -277,4 +289,4 @@ jobs:
           echo "| EAS Update   | ${{ needs.eas-update.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "**Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "**Message:** ${{ github.event.head_commit.message }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Message:** $HEAD_COMMIT_MSG" >> $GITHUB_STEP_SUMMARY

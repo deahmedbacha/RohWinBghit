@@ -11,6 +11,7 @@
  */
 
 const NotificationService = require('../services/notification.service');
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 
 class NotificationsController {
@@ -42,7 +43,7 @@ class NotificationsController {
 
             ResponseUtil.success(res, result, 'Notifications retrieved');
         } catch (err) {
-            console.error('[NotificationsController] list error:', err);
+            logger.error('[NotificationsController] list error', { error: err.message, stack: err.stack });
             ResponseUtil.error(res, 'Failed to retrieve notifications');
         }
     }
@@ -56,7 +57,7 @@ class NotificationsController {
             const count = await NotificationService.getUnreadCount(this.db, req.user.userId);
             ResponseUtil.success(res, { count }, 'Unread count retrieved');
         } catch (err) {
-            console.error('[NotificationsController] unreadCount error:', err);
+            logger.error('[NotificationsController] unreadCount error', { error: err.message, stack: err.stack });
             ResponseUtil.error(res, 'Failed to get unread count');
         }
     }
@@ -78,7 +79,7 @@ class NotificationsController {
 
             ResponseUtil.success(res, notification, 'Notification marked as read');
         } catch (err) {
-            console.error('[NotificationsController] markRead error:', err);
+            logger.error('[NotificationsController] markRead error', { error: err.message, stack: err.stack });
             ResponseUtil.error(res, 'Failed to mark notification as read');
         }
     }
@@ -92,7 +93,7 @@ class NotificationsController {
             const count = await NotificationService.markAllAsRead(this.db, req.user.userId);
             ResponseUtil.success(res, { markedCount: count }, 'All notifications marked as read');
         } catch (err) {
-            console.error('[NotificationsController] markAllRead error:', err);
+            logger.error('[NotificationsController] markAllRead error', { error: err.message, stack: err.stack });
             ResponseUtil.error(res, 'Failed to mark notifications as read');
         }
     }
@@ -115,6 +116,13 @@ class NotificationsController {
             const allowedPlatforms = ['ios', 'android'];
             const sanitizedPlatform = allowedPlatforms.includes(platform) ? platform : null;
 
+            // One phone = one account: whoever used it before must stop receiving
+            // notifications there
+            await this.db('users')
+                .where({ fcm_token: token.trim() })
+                .whereNot({ id: req.user.userId })
+                .update({ fcm_token: null, fcm_token_updated_at: null });
+
             await this.db('users')
                 .where({ id: req.user.userId })
                 .update({
@@ -126,8 +134,25 @@ class NotificationsController {
 
             ResponseUtil.success(res, null, 'Push token registered successfully');
         } catch (err) {
-            console.error('[NotificationsController] registerToken error:', err);
+            logger.error('[NotificationsController] registerToken error', { error: err.message, stack: err.stack });
             ResponseUtil.error(res, 'Failed to register push token');
+        }
+    }
+
+    /**
+     * DELETE /api/notifications/token
+     * Called by the mobile app at logout.
+     */
+    async unregisterToken(req, res) {
+        try {
+            await this.db('users')
+                .where({ id: req.user.userId })
+                .update({ fcm_token: null, fcm_token_updated_at: null, updated_at: new Date() });
+
+            ResponseUtil.success(res, null, 'Push token removed');
+        } catch (err) {
+            logger.error('[NotificationsController] unregisterToken error', { error: err.message, stack: err.stack });
+            ResponseUtil.error(res, 'Failed to remove push token');
         }
     }
 }

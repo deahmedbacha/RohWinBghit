@@ -33,9 +33,19 @@ jest.mock('socket.io-client', () => ({
 // ─── Mock stores ─────────────────────────────────────────────────────────────
 const mockSetConnected = jest.fn();
 
+let mockAuthState: { accessToken: string | null; isAuthenticated: boolean } = {
+    accessToken: 'fake-token-123',
+    isAuthenticated: true,
+};
+
 jest.mock('../../store/authStore', () => ({
-    useAuthStore: jest.fn((selector: any) => selector({ accessToken: 'fake-token-123' })),
+    useAuthStore: Object.assign(jest.fn((selector: any) => selector(mockAuthState)), {
+        getState: () => mockAuthState,
+    }),
 }));
+
+const mockRefreshAccessToken = jest.fn(() => Promise.resolve('new-token'));
+jest.mock('../../services/http', () => ({ refreshAccessToken: mockRefreshAccessToken }));
 
 jest.mock('../../store/rideStore', () => ({
     useRideStore: jest.fn((selector: any) => selector({ setSocketConnected: mockSetConnected })),
@@ -67,6 +77,8 @@ beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
 
+    mockAuthState = { accessToken: 'fake-token-123', isAuthenticated: true };
+
     // 3. Reset socket instance state
     mockSocketInstance.connected = false;
     mockSocketInstance.active = false;
@@ -82,10 +94,7 @@ afterEach(() => {
 
 describe('useSocket — connexion initiale', () => {
     test('ne crée pas de socket si token est absent', () => {
-        const { useAuthStore } = require('../../store/authStore');
-        (useAuthStore as jest.Mock).mockImplementationOnce(
-            (selector: any) => selector({ accessToken: null })
-        );
+        mockAuthState = { accessToken: null, isAuthenticated: false };
 
         renderHook(() => useSocket());
         act(() => { jest.advanceTimersByTime(300); });
@@ -106,7 +115,7 @@ describe('useSocket — connexion initiale', () => {
         expect(io).toHaveBeenCalledWith(
             'http://localhost:8080', // API_URL sans /api
             expect.objectContaining({
-                auth: { token: 'fake-token-123' },
+                auth: expect.any(Function),
                 transports: ['websocket'],
             })
         );
@@ -148,6 +157,56 @@ describe('useSocket — connexion initiale', () => {
         act(() => { triggerSocketEvent('disconnect', 'transport close'); });
 
         expect(mockSetConnected).toHaveBeenCalledWith(false);
+    });
+});
+
+// ─── useSocket — session ─────────────────────────────────────────────────────
+
+describe('useSocket — session', () => {
+    test('un token sans session ouverte (verrou biométrique) ne connecte rien', () => {
+        mockAuthState = { accessToken: 'fake-token-123', isAuthenticated: false };
+        renderHook(() => useSocket());
+        act(() => { jest.advanceTimersByTime(300); });
+        expect(io).not.toHaveBeenCalled();
+    });
+
+    test('chaque connexion utilise le token du moment', () => {
+        renderHook(() => useSocket());
+        act(() => { jest.advanceTimersByTime(300); });
+        const { auth } = (io as jest.Mock).mock.calls[0][1];
+
+        mockAuthState = { accessToken: 'rotated-token', isAuthenticated: true };
+        const send = jest.fn();
+        auth(send);
+        expect(send).toHaveBeenCalledWith({ token: 'rotated-token' });
+    });
+
+    test("fermer un écran ne coupe pas la connexion des autres", () => {
+        const root = renderHook(() => useSocket());
+        const screen = renderHook(() => useSocket());
+        act(() => { jest.advanceTimersByTime(300); });
+        mockSocketInstance.disconnect.mockClear();
+
+        act(() => { screen.unmount(); });
+        expect(mockSocketInstance.disconnect).not.toHaveBeenCalled();
+        act(() => { root.unmount(); });
+        expect(mockSocketInstance.disconnect).toHaveBeenCalledTimes(1);
+    });
+
+    test('token refusé : un seul renouvellement, puis reconnexion', () => {
+        const { rerender } = renderHook(() => useSocket());
+        act(() => { jest.advanceTimersByTime(300); });
+
+        act(() => {
+            triggerSocketEvent('connect_error', { message: 'Authentication error' });
+            triggerSocketEvent('connect_error', { message: 'Authentication error' });
+        });
+        expect(mockRefreshAccessToken).toHaveBeenCalledTimes(1);
+
+        (io as jest.Mock).mockClear();
+        mockAuthState = { accessToken: 'new-token', isAuthenticated: true };
+        rerender();
+        expect(io).toHaveBeenCalledTimes(1);
     });
 });
 

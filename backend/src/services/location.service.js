@@ -18,6 +18,7 @@ const STATUS_PREFIX = 'rwb:driver:';   // + {id}:status
 const META_PREFIX = 'rwb:driver:';   // + {id}:meta
 const STATUS_TTL = 35;              // seconds — refreshed every 15s heartbeat
 const META_TTL = 35;
+const LAST_SEEN_TTL = 6 * 60 * 60;  // outlives the status key: tells a tunnel from an abandoned ride
 
 class LocationService {
     /**
@@ -64,7 +65,22 @@ class LocationService {
         pipeline.geoadd(GEO_KEY, lng, lat, driverId);  // GEOADD updates in place
         pipeline.expire(`${STATUS_PREFIX}${driverId}:status`, STATUS_TTL);
         pipeline.expire(`${META_PREFIX}${driverId}:meta`, META_TTL);
+        pipeline.set(`${STATUS_PREFIX}${driverId}:last_seen`, Date.now(), 'EX', LAST_SEEN_TTL);
         await pipeline.exec();
+    }
+
+    /** Time of the last GPS ping (ms), or null if none in the last 6 hours. */
+    static async getLastSeen(driverId) {
+        const value = await redis.get(`${STATUS_PREFIX}${driverId}:last_seen`);
+        return value ? Number(value) : null;
+    }
+
+    /** Free a driver whose ride is over: offer them rides again only if still connected. */
+    static async releaseFromRide(driverId) {
+        await redis.del(`${STATUS_PREFIX}${driverId}:active_ride`);
+        const lastSeen = await LocationService.getLastSeen(driverId);
+        if (lastSeen && Date.now() - lastSeen < STATUS_TTL * 1000) await LocationService.setAvailable(driverId);
+        else await redis.del(`${STATUS_PREFIX}${driverId}:status`);
     }
 
     /**

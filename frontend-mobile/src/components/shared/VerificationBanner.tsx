@@ -31,12 +31,9 @@ export const VerificationBanner = () => {
     const isResumable = identityStatus === 'pending' && nextStep !== null;
 
     // Hide banner if verified, approved, or pending with a complete dossier
-    console.log('[VerificationBanner] Rendering with identityStatus:', identityStatus, 'nextStep:', nextStep, 'user:', user?.id);
     if (!user || identityStatus === 'verified' || identityStatus === 'approved' || (identityStatus === 'pending' && !isResumable)) {
-        console.log('[VerificationBanner] Hidden. returning null.');
         return null;
     }
-    console.log('[VerificationBanner] Showing banner!');
 
     const handlePress = () => {
         navigation.navigate('Verification', { screen: 'VerificationIntro' });

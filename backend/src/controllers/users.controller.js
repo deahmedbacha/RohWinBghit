@@ -1,16 +1,22 @@
+const path = require('path');
 /**
  * Users Controller
  */
-const crypto = require('crypto');
 const ResponseUtil = require('../utils/response.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const NotificationService = require('../services/notification.service');
 const JWTUtil = require('../utils/jwt.util');
 const { computeMembership } = require('../utils/membership.util');
-const redis = require('../config/redis');
+const otpService = require('../services/otp.service');
+const logger = require('../config/logger');
+const UserModel = require('../models/User.model');
+const { sealUploads, documentRef, deleteDocuments, sendDocument } = require('../utils/protected-file.util');
+const { revokeUserSessions, clearAccountCache } = require('../utils/session.util');
+const { setRefreshCookie, clearRefreshCookie } = require('../utils/refresh-cookie.util');
 
+// Never add 'role' or 'phone' here: both would let a user escalate or hijack an account
 const PROFILE_UPDATE_FIELDS = [
-    'first_name', 'last_name', 'phone', 'date_of_birth', 'gender', 'role',
+    'first_name', 'last_name', 'date_of_birth', 'gender',
     'wilaya_code', 'city', 'bio', 'has_car', 'has_license_two_years'
 ];
 
@@ -34,7 +40,6 @@ class UsersController {
             const mapped = {};
             if (req.body.firstName !== undefined) mapped.first_name = req.body.firstName;
             if (req.body.lastName !== undefined) mapped.last_name = req.body.lastName;
-            if (req.body.phone !== undefined) mapped.phone = req.body.phone;
             if (req.body.bio !== undefined) mapped.bio = req.body.bio;
             if (req.body.city !== undefined) mapped.city = req.body.city;
             if (req.body.dateOfBirth !== undefined) {
@@ -42,7 +47,6 @@ class UsersController {
                 mapped.date_of_birth = DateUtil.formatForDb(req.body.dateOfBirth);
             }
             if (req.body.gender !== undefined) mapped.gender = req.body.gender;
-            if (req.body.role !== undefined) mapped.role = req.body.role;
             if (req.body.wilayaCode !== undefined) {
                 mapped.wilaya_code = parseInt(req.body.wilayaCode, 10) || null;
             }
@@ -50,12 +54,38 @@ class UsersController {
             if (req.body.hasLicenseTwoYears !== undefined) mapped.has_license_two_years = req.body.hasLicenseTwoYears;
 
             const safeData = pickAllowedFields(mapped, PROFILE_UPDATE_FIELDS);
-            console.log('Updating profile for user:', req.user.userId, 'Data:', safeData);
             const user = await this.userModel.update(req.user.userId, safeData);
             ResponseUtil.success(res, { user }, 'Profile updated successfully');
         } catch (error) {
-            console.error('Update profile error:', error);
-            ResponseUtil.error(res, 'Failed to update profile: ' + error.message);
+            logger.error('Update profile error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to update profile');
+        }
+    };
+
+    /**
+     * POST /users/become-driver
+     * The only self-service role change: passenger → driver.
+     */
+    becomeDriver = async (req, res) => {
+        try {
+            const userId = req.user.userId;
+            const updated = await this.db('users')
+                .where({ id: userId, role: 'passenger' })
+                .update({ role: 'driver', updated_at: new Date() });
+
+            const user = await this.userModel.findById(userId);
+            if (!user) return ResponseUtil.notFound(res, 'User not found');
+            if (!updated && user.role !== 'driver') {
+                return ResponseUtil.forbidden(res, 'Ce compte ne peut pas devenir conducteur.');
+            }
+            await clearAccountCache(userId);
+
+            // The role is embedded in the access token — hand out a fresh one
+            const accessToken = JWTUtil.generateAccessToken({ userId: user.id, email: user.email, role: user.role });
+            return ResponseUtil.success(res, { user, accessToken }, 'Vous êtes maintenant conducteur');
+        } catch (error) {
+            logger.error('becomeDriver error', { error: error.message, stack: error.stack });
+            return ResponseUtil.error(res, 'Échec du changement de rôle');
         }
     };
 
@@ -73,8 +103,8 @@ class UsersController {
 
             ResponseUtil.success(res, { user }, 'Avatar uploaded successfully');
         } catch (error) {
-            console.error('Upload avatar error:', error);
-            ResponseUtil.error(res, 'Failed to upload avatar: ' + error.message);
+            logger.error('Upload avatar error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to upload avatar');
         }
     };
 
@@ -89,10 +119,17 @@ class UsersController {
                 return ResponseUtil.badRequest(res, 'Current password is incorrect');
             }
 
-            await this.userModel.update(req.user.userId, { password: newPassword });
-            ResponseUtil.success(res, null, 'Password changed successfully');
+            const user = await this.userModel.update(req.user.userId, { password: newPassword });
+
+            // Every other session dies; the caller continues on a fresh token pair
+            await revokeUserSessions(this.db, req.user.userId);
+            const tokens = JWTUtil.generateTokenPair(user);
+            setRefreshCookie(res, tokens.refreshToken);
+
+            ResponseUtil.success(res, tokens, 'Password changed successfully');
         } catch (error) {
-            ResponseUtil.error(res, 'Failed to change password: ' + error.message);
+            logger.error('Change password error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to change password');
         }
     };
 
@@ -105,7 +142,7 @@ class UsersController {
             });
             ResponseUtil.success(res, result, 'Notifications retrieved');
         } catch (error) {
-            console.error('Get notifications error:', error);
+            logger.error('Get notifications error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get notifications');
         }
     };
@@ -140,66 +177,107 @@ class UsersController {
         }
     };
 
-    submitVerification = async (req, res) => {
-        try {
-            const { identityCardFrontUrl, identityCardBackUrl, licenseFrontUrl, licenseBackUrl } = req.body;
+    /**
+     * Store uploaded documents encrypted and attach them to the CALLER's account.
+     * References are built here — a client can never choose what they point to.
+     * @returns {Promise<Object|null>} the updated user, null when nothing was sent
+     */
+    _saveDocuments = async (req, columnByField, extra = {}) => {
+        const entries = Object.entries(columnByField)
+            .map(([field, column]) => [column, req.files?.[field]?.[0]])
+            .filter(([, file]) => file);
+        if (entries.length === 0) return null;
 
-            const user = await this.userModel.update(req.user.userId, {
-                identity_card_front_url: identityCardFrontUrl,
-                identity_card_back_url: identityCardBackUrl,
-                license_front_url: licenseFrontUrl,
-                license_back_url: licenseBackUrl,
-                verification_status: 'pending',
-                updated_at: new Date(),
-            });
+        await sealUploads(entries.map(([, file]) => file));
+        const previous = await this.db('users').where({ id: req.user.userId }).first(entries.map(([column]) => column));
 
-            ResponseUtil.success(res, { user }, 'Verification documents submitted successfully');
-        } catch (error) {
-            console.error('Submit verification error:', error);
-            ResponseUtil.error(res, 'Failed to submit verification: ' + error.message);
-        }
+        const updates = Object.fromEntries(entries.map(([column, file]) => [column, documentRef(file)]));
+        const user = await this.userModel.update(req.user.userId, { ...updates, ...extra });
+
+        // Remove the replaced versions, except files a KYC dossier still points to (evidence)
+        const dossiers = await this.db('identity_verifications').where({ user_id: req.user.userId })
+            .select('id_card_front_url', 'id_card_back_url', 'selfie_url');
+        const kept = new Set(dossiers.flatMap((d) => Object.values(d)).filter(Boolean).map((ref) => path.basename(ref)));
+        await deleteDocuments(Object.values(previous || {}).filter((ref) => ref && !kept.has(path.basename(ref))));
+        return user;
     };
 
+    /** POST /users/upload-docs — driver papers (ID + licence) */
     uploadDocs = async (req, res) => {
         try {
-            const urls = {};
-            if (req.files['identity_front']) urls.identityCardFrontUrl = `/uploads/verifications/${req.files['identity_front'][0].filename}`;
-            if (req.files['identity_back']) urls.identityCardBackUrl = `/uploads/verifications/${req.files['identity_back'][0].filename}`;
-            if (req.files['license_front']) urls.licenseFrontUrl = `/uploads/verifications/${req.files['license_front'][0].filename}`;
-            if (req.files['license_back']) urls.licenseBackUrl = `/uploads/verifications/${req.files['license_back'][0].filename}`;
+            const user = await this._saveDocuments(req, {
+                identity_front: 'identity_card_front_url',
+                identity_back: 'identity_card_back_url',
+                license_front: 'license_front_url',
+                license_back: 'license_back_url',
+            });
+            if (!user) return ResponseUtil.badRequest(res, 'No files uploaded');
 
+            const urls = {};
+            for (const [field, key] of [
+                ['identity_front', 'identityCardFrontUrl'], ['identity_back', 'identityCardBackUrl'],
+                ['license_front', 'licenseFrontUrl'], ['license_back', 'licenseBackUrl'],
+            ]) {
+                if (req.files?.[field]?.[0]) urls[key] = user[key];
+            }
             ResponseUtil.success(res, urls, 'Documents uploaded successfully');
         } catch (error) {
-            console.error('Upload docs error:', error);
-            ResponseUtil.error(res, 'Failed to upload documents: ' + error.message);
+            logger.error('Upload docs error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to upload documents');
         }
     };
 
+    /**
+     * POST /users/verification/submit — queue the driver papers for review.
+     * Takes no URL from the client: only files stored by /users/upload-docs count.
+     */
+    submitVerification = async (req, res) => {
+        try {
+            const userId = req.user.userId;
+            const row = await this.db('users').where({ id: userId })
+                .first('identity_card_front_url', 'identity_card_back_url', 'license_front_url', 'license_back_url');
+            if (!row || !Object.values(row).every(Boolean)) {
+                return ResponseUtil.badRequest(res, 'Veuillez d\'abord envoyer tous vos documents.');
+            }
+            const user = await this.userModel.update(userId, { verification_status: 'pending' });
+            return ResponseUtil.success(res, { user }, 'Verification documents submitted successfully');
+        } catch (error) {
+            logger.error('Submit verification error', { error: error.message, stack: error.stack });
+            return ResponseUtil.error(res, 'Failed to submit verification');
+        }
+    };
+
+    /** POST /users/upload-passenger-docs */
     uploadPassengerDocs = async (req, res) => {
         try {
-            const files = req.files || {};
-            const updates = {};
-
-            if (files['identity_doc'] && files['identity_doc'][0])
-                updates.identity_doc_url = `/uploads/verifications/${files['identity_doc'][0].filename}`;
-            if (files['medical_cert'] && files['medical_cert'][0])
-                updates.medical_cert_url = `/uploads/verifications/${files['medical_cert'][0].filename}`;
-            if (files['portrait_photo'] && files['portrait_photo'][0])
-                updates.portrait_photo_url = `/uploads/verifications/${files['portrait_photo'][0].filename}`;
-
-            if (Object.keys(updates).length === 0) {
+            const user = await this._saveDocuments(req, {
+                identity_doc: 'identity_doc_url',
+                medical_cert: 'medical_cert_url',
+                portrait_photo: 'portrait_photo_url',
+            }, { verification_status: 'pending' }); // admin must review
+            if (!user) {
                 return ResponseUtil.badRequest(res, 'No files uploaded. Make sure the file is PNG, JPG, or PDF (max 10 MB).');
             }
-
-            // Set status to pending so admin can review
-            updates.verification_status = 'pending';
-            updates.updated_at = new Date();
-
-            const user = await this.userModel.update(req.user.userId, updates);
             ResponseUtil.success(res, { user }, 'Documents submitted for verification');
         } catch (error) {
-            console.error('Upload passenger docs error:', error);
-            ResponseUtil.error(res, 'Failed to upload documents: ' + error.message);
+            logger.error('Upload passenger docs error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to upload documents');
+        }
+    };
+
+    /** GET /users/me/documents/:document — the caller's own document, decrypted */
+    getMyDocument = async (req, res) => {
+        try {
+            const column = UserModel.DOCUMENT_COLUMNS[req.params.document];
+            if (!column) return ResponseUtil.notFound(res, 'Document non trouvé');
+
+            const row = await this.db('users').where({ id: req.user.userId }).first(column);
+            if (!row?.[column] || !(await sendDocument(res, row[column]))) {
+                return ResponseUtil.notFound(res, 'Document non trouvé');
+            }
+        } catch (error) {
+            logger.error('getMyDocument error', { error: error.message, stack: error.stack });
+            return ResponseUtil.error(res, 'Échec de la récupération du document');
         }
     };
 
@@ -228,7 +306,7 @@ class UsersController {
                 },
             }, 'Profile retrieved');
         } catch (error) {
-            console.error('getMe error:', error);
+            logger.error('getMe error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to fetch profile');
         }
     };
@@ -272,7 +350,7 @@ class UsersController {
                 }
             }, 'Public profile retrieved');
         } catch (error) {
-            console.error('getPublicProfile error:', error);
+            logger.error('getPublicProfile error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to fetch public profile');
         }
     };
@@ -285,7 +363,7 @@ class UsersController {
             const stats = await this._buildProfileStats(req.user.userId);
             ResponseUtil.success(res, stats, 'Profile stats retrieved');
         } catch (error) {
-            console.error('getProfileStats error:', error);
+            logger.error('getProfileStats error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to fetch profile stats');
         }
     };
@@ -422,7 +500,7 @@ class UsersController {
             const user = await this.userModel.findById(req.user.userId);
             ResponseUtil.success(res, { user }, 'Preferences updated');
         } catch (error) {
-            console.error('updatePreferences error:', error);
+            logger.error('updatePreferences error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to update preferences');
         }
     };
@@ -439,22 +517,15 @@ class UsersController {
                 return ResponseUtil.conflict(res, 'This phone number is already in use');
             }
 
-            const otpCode = '000000';
-            const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
-            const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+            // The code itself is never logged nor returned
+            const { expiresAt } = await otpService.issue(this.db, { phone: newPhone, role: req.user.role });
+            if (process.env.NODE_ENV === 'production') {
+                logger.error('Phone-change OTP generated but not delivered: no SMS provider is configured');
+            }
 
-            await this.db('otp_verifications').where({ phone: newPhone }).del();
-            await this.db('otp_verifications').insert({
-                phone: newPhone,
-                otp_hash: otpHash,
-                role: req.user.role || 'passenger',
-                expires_at: expiresAt,
-            });
-
-            console.log(`[SMS SIMULATION] Phone change → ${newPhone} | Code: ${otpCode}`);
             ResponseUtil.success(res, { expiresAt }, 'OTP sent to new phone');
         } catch (error) {
-            console.error('requestPhoneChange error:', error);
+            logger.error('requestPhoneChange error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to send OTP');
         }
     };
@@ -466,17 +537,9 @@ class UsersController {
         try {
             const { newPhone, otp } = req.body;
 
-            const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
-            const entry = await this.db('otp_verifications')
-                .where({ phone: newPhone, otp_hash: otpHash })
-                .first();
-
-            const bypass = process.env.NODE_ENV !== 'production' && otp.startsWith('000');
-            if (!entry && !bypass) {
-                return ResponseUtil.unauthorized(res, 'Invalid OTP');
-            }
-            if (entry && new Date(entry.expires_at) < new Date()) {
-                return ResponseUtil.unauthorized(res, 'OTP expired');
+            const { ok, expired } = await otpService.verify(this.db, { phone: newPhone, code: otp });
+            if (!ok) {
+                return ResponseUtil.unauthorized(res, expired ? 'OTP expired' : 'Invalid OTP');
             }
 
             const taken = await this.db('users').where({ phone: newPhone }).first();
@@ -488,12 +551,10 @@ class UsersController {
                 .where({ id: req.user.userId })
                 .update({ phone: newPhone, updated_at: new Date() });
 
-            if (entry) await this.db('otp_verifications').where({ id: entry.id }).del();
-
             const user = await this.userModel.findById(req.user.userId);
             ResponseUtil.success(res, { user }, 'Phone number updated');
         } catch (error) {
-            console.error('confirmPhoneChange error:', error);
+            logger.error('confirmPhoneChange error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to update phone');
         }
     };
@@ -503,17 +564,8 @@ class UsersController {
     // ─────────────────────────────────────────────────────────────────
     logoutAllDevices = async (req, res) => {
         try {
-            const userId = req.user.userId;
-            const now = new Date();
-
-            await this.db('users')
-                .where({ id: userId })
-                .update({ last_logout_all_at: now, updated_at: now });
-
-            // Bust the logout-all cache immediately
-            try {
-                await redis.del(`user:logout_all:${userId}`);
-            } catch (e) { /* best-effort */ }
+            const now = await revokeUserSessions(this.db, req.user.userId);
+            clearRefreshCookie(res);
 
             // Also blacklist the caller's current token so the request's
             // next call (on the same token) is rejected without waiting
@@ -524,7 +576,7 @@ class UsersController {
 
             ResponseUtil.success(res, { loggedOutAt: now }, 'All sessions terminated');
         } catch (error) {
-            console.error('logoutAllDevices error:', error);
+            logger.error('logoutAllDevices error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to log out all devices');
         }
     };
@@ -570,7 +622,7 @@ class UsersController {
                 })),
             }, 'Referral info retrieved');
         } catch (error) {
-            console.error('getReferralInfo error:', error);
+            logger.error('getReferralInfo error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to fetch referral info');
         }
     };

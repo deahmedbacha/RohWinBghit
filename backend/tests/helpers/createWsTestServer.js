@@ -26,6 +26,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '../../.env') }
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-rohwinbghit';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-rohwinbghit';
+process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-must-be-32-chars!!';
 process.env.MAPBOX_TOKEN = 'mock-mapbox-token';
 
 const http = require('http');
@@ -91,7 +92,7 @@ const locationServiceMock = {
     updateLocation: jest.fn(async (driverId, lat, lng) => {
         locationStoreMock.set(driverId, { ...(locationStoreMock.get(driverId) || {}), lat, lng });
     }),
-    getDriverLocation: jest.fn(async (driverId) => locationStoreMock.get(driverId) ?? null),
+    getDriverPosition: jest.fn(async (driverId) => locationStoreMock.get(driverId) ?? null),
 
     // Default: return empty list — override per test with:
     //   LocationService.getNearbyDrivers.mockResolvedValueOnce([...])
@@ -161,15 +162,29 @@ async function createWsTestServer() {
     jest.isolateModules(() => {
         const { initWebSocketServer } = require('../../src/services/matching.service');
         const io = initWebSocketServer(httpServer, db);
-        result = { httpServer, io, db, url, redisMock, locationServiceMock };
+        // Same module instance as the server (isolated registry)
+        const { revokeUserSessions } = require('../../src/utils/session.util');
+        const isolatedDbConfig = require('../../src/config/database');
+        result = {
+            httpServer,
+            io,
+            db,
+            url,
+            redisMock,
+            locationServiceMock,
+            revokeUserSessions,
+            closeIsolatedDb: isolatedDbConfig.closeDb,
+        };
     });
 
     return result;
 }
 
-async function closeWsTestServer({ httpServer, io, db }) {
+async function closeWsTestServer({ httpServer, io, db, closeIsolatedDb }) {
     io.close();
     await new Promise((resolve) => httpServer.close(resolve));
+    if (closeIsolatedDb) await closeIsolatedDb();
+    if (dbConfig.closeDb) await dbConfig.closeDb();
     await db.destroy();
 }
 

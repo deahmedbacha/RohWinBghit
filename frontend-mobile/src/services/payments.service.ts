@@ -1,18 +1,5 @@
 import http from './http'
 
-export type CardType = 'cib' | 'edahabia'
-
-export interface SavedCard {
-    id: string
-    type: CardType
-    lastFour: string
-    cardholderName: string
-    expiryMonth: number
-    expiryYear: number
-    isDefault: boolean
-    createdAt: string
-}
-
 export interface WalletSummary {
     balance: number
     currency: string
@@ -38,19 +25,6 @@ export interface WalletTransaction {
 }
 
 export const paymentsApi = {
-    // ── Cards ──────────────────────────────────────────────
-    listCards: () => http.get('/payments/methods/cards'),
-
-    addCard: (data: {
-        type: CardType
-        cardNumber: string
-        cardholderName: string
-        expiryMonth: number
-        expiryYear: number
-    }) => http.post('/payments/methods/cards', data),
-
-    deleteCard: (id: string) => http.delete(`/payments/methods/cards/${id}`),
-
     // ── Wallet ─────────────────────────────────────────────
     getWallet: () => http.get('/payments/wallet'),
 
@@ -60,13 +34,11 @@ export const paymentsApi = {
     redeemCode: (code: string) =>
         http.post('/payments/wallet/redeem-code', { code }),
 
-    rechargeWallet: (amount: number, paymentMethodId: string) =>
-        http.post('/payments/wallet/recharge', { amount, paymentMethodId }),
-
     redeemGiftCard: (code: string) =>
         http.post('/payments/redeem-giftcard', { code }),
 
     // ── Chargily Pay V2 (Edahabia / CIB) ───────────────────
+    // Card details are only ever typed on Chargily's page, never in the app.
     // Crée une session de paiement hébergée et renvoie { sessionId, checkoutUrl }.
     createChargilyCheckout: (data: {
         purpose: 'booking' | 'wallet_recharge'

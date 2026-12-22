@@ -33,6 +33,7 @@ try {
     console.warn('[IDCard] ML Kit not available — falling back to manual capture');
 }
 import http from '../../services/http';
+import { deleteTempFiles } from '../../utils/tempFiles';
 
 type NavProp = NativeStackNavigationProp<any>;
 type Step = 'front' | 'back';
@@ -139,10 +140,6 @@ function detectCIN(fullText: string): { detected: boolean; confidence: number } 
     const confidence = Math.min(score / 10, 1);
     const detected = confidence >= 0.30; // Lower threshold — we need 2 consecutive hits anyway
 
-    if (score > 0) {
-        console.log(`[CIN] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} MRZ=${strictMRZ.length}/${fuzzyMRZ.length} latin=${latinHits} arabic=${arabicHits} arChars=${arabicCharCount} dates=${dates?.length || 0}`);
-    }
-
     return { detected, confidence };
 }
 
@@ -211,10 +208,6 @@ function detectDriverLicense(fullText: string): { detected: boolean; confidence:
     const hasLicenseSignal = hasPermis || hasConduire || hasRokhsa || hasSiyaqa || LICENSE_CATEGORY_RE.test(upperText);
     const detected = hasLicenseSignal && confidence >= 0.30;
 
-    if (score > 0) {
-        console.log(`[PERMIS] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} permis=${hasPermis} conduire=${hasConduire} arabic=${hasRokhsa}/${hasSiyaqa}`);
-    }
-
     return { detected, confidence };
 }
 
@@ -276,10 +269,6 @@ function detectVerso(fullText: string, docType: DocumentType = 'cin'): { detecte
 
     const confidence = Math.min(score / 8, 1);
     const detected = confidence >= 0.25; // Lower threshold for verso — it has less distinctive text
-
-    if (score > 0) {
-        console.log(`[VERSO] score=${score.toFixed(1)} conf=${confidence.toFixed(2)} backHits=${backHits} arabic=${arabicHits} mrz=${mrzLike.length}`);
-    }
 
     return { detected, confidence };
 }
@@ -421,7 +410,6 @@ function parseMRZ(fullText: string): ParsedCardData {
         }
     }
 
-    console.log('[CIN Parse]', JSON.stringify(data));
     return data;
 }
 
@@ -503,6 +491,8 @@ export const IDCardCaptureScreen = () => {
     const isProcessingRef = useRef(false);
     const capturedRef = useRef(false); // hard stop flag — once true, scan loop dies
     const confirmCountRef = useRef(0); // require 2 consecutive detections before capture
+    const isUploadingRef = useRef(false);
+    const capturesRef = useRef<string[]>([]); // ID photos currently in the cache
     const docTypeRef = useRef<DocumentType>('cin'); // detected document type (cin | driver_license)
 
     // ── Animations ──
@@ -514,8 +504,18 @@ export const IDCardCaptureScreen = () => {
 
     useEffect(() => {
         isMountedRef.current = true;
-        return () => { isMountedRef.current = false; };
+        return () => {
+            isMountedRef.current = false;
+            // Left before the upload: uploadBothSides won't clean these up
+            if (!isUploadingRef.current) deleteTempFiles(...capturesRef.current);
+        };
     }, []);
+
+    /** Remember a full-quality capture so it can be deleted, whatever happens. */
+    const keepCapture = (uri: string) => {
+        if (isMountedRef.current) capturesRef.current.push(uri);
+        else deleteTempFiles(uri);
+    };
 
     // Pulse animation for the frame when detected
     useEffect(() => {
@@ -566,6 +566,7 @@ export const IDCardCaptureScreen = () => {
             if (!active || isProcessingRef.current || !cameraRef.current || !isMountedRef.current) return;
 
             isProcessingRef.current = true;
+            let frameUri: string | undefined;
             try {
                 // Take a medium-quality photo for ML Kit OCR
                 // (0.4 = readable text, fast enough for 800ms loop)
@@ -575,6 +576,7 @@ export const IDCardCaptureScreen = () => {
                     quality: 0.4,
                     skipProcessing: true,
                 });
+                frameUri = photo?.uri;
                 if (!photo || !active || !isMountedRef.current || capturedRef.current) return;
 
                 // Run ML Kit text recognition directly on the photo
@@ -585,11 +587,6 @@ export const IDCardCaptureScreen = () => {
                 const fullText = Array.isArray(results)
                     ? results.map((block: any) => block.text || '').join('\n')
                     : (results?.text ?? (results?.blocks ?? []).map((b: any) => b.text || '').join('\n'));
-                console.log(`[MLKit] Recognized ${fullText.length} chars`);
-                // FIXED: diagnostic — show first 200 chars so we can see what OCR actually reads
-                if (fullText.length > 0) {
-                    console.log(`[MLKit RAW] ${JSON.stringify(fullText.substring(0, 200))}`);
-                }
 
                 // Use front detector for recto, verso detector for back
                 let detected: boolean;
@@ -620,7 +617,6 @@ export const IDCardCaptureScreen = () => {
                         capturedRef.current = true;
                         active = false;
 
-                        console.log(`[MLKit] Auto-capture! confidence=${confidence.toFixed(2)}`);
                         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                         setDetectionStatus('captured');
 
@@ -636,6 +632,7 @@ export const IDCardCaptureScreen = () => {
                             skipProcessing: false,
                         });
 
+                        if (finalPhoto) keepCapture(finalPhoto.uri);
                         if (finalPhoto && isMountedRef.current) {
                             if (step === 'front') {
                                 setFrontUri(finalPhoto.uri);
@@ -685,6 +682,7 @@ export const IDCardCaptureScreen = () => {
                 console.warn('[MLKit] scan error:', err.message);
             } finally {
                 isProcessingRef.current = false;
+                await deleteTempFiles(frameUri);
             }
         };
 
@@ -702,6 +700,7 @@ export const IDCardCaptureScreen = () => {
     // ── Upload both sides + parsed data ──
     const uploadBothSides = async (recto: string, verso: string) => {
         setIsUploading(true);
+        isUploadingRef.current = true;
         try {
             const formData = new FormData();
             formData.append('cin_recto', {
@@ -749,6 +748,8 @@ export const IDCardCaptureScreen = () => {
             confirmCountRef.current = 0;
         } finally {
             setIsUploading(false);
+            isUploadingRef.current = false;
+            await deleteTempFiles(...capturesRef.current.splice(0));
         }
     };
 
@@ -760,6 +761,7 @@ export const IDCardCaptureScreen = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         try {
             const photo = await cameraRef.current.takePictureAsync({ quality: 0.9 });
+            if (photo) keepCapture(photo.uri);
             if (!photo || !isMountedRef.current) return;
 
             setDetectionStatus('captured');

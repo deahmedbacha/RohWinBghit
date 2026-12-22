@@ -7,9 +7,7 @@
  */
 import { useState, useCallback } from 'react';
 import { Platform } from 'react-native';
-import { useAuthStore } from '../store/authStore';
-import { API_URL } from '../constants/config';
-import http from '../services/http';
+import { uploadMultipart } from '../services/upload';
 
 interface FaceDetectionResult {
     faceDetected: boolean;
@@ -34,7 +32,6 @@ export function useVerification() {
      */
     const detectFace = useCallback(async (imageUri: string): Promise<FaceDetectionResult | null> => {
         try {
-            const token = useAuthStore.getState().accessToken;
             const formData = new FormData();
 
             formData.append('frame', {
@@ -43,17 +40,7 @@ export function useVerification() {
                 type: 'image/jpeg',
             } as any);
 
-            const response = await fetch(`${API_URL}/verification/detect-face`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                },
-                body: formData,
-            });
-
-            if (!response.ok) return null;
-
-            const data = await response.json();
+            const { data } = await uploadMultipart('/verification/detect-face', formData);
             return data?.data ?? data ?? null;
         } catch {
             return null;
@@ -73,9 +60,7 @@ export function useVerification() {
                 type: 'image/jpeg',
             } as any);
 
-            await http.post('/verification/submit-selfie', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
+            await uploadMultipart('/verification/submit-selfie', formData);
         } finally {
             setIsLoading(false);
         }

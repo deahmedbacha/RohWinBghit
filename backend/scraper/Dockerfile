@@ -1,5 +1,5 @@
 # Scraper Dockerfile — Puppeteer + Chromium
-FROM node:18-slim
+FROM node:20-slim
 
 # Install Chromium and required dependencies
 RUN apt-get update && apt-get install -y \
@@ -32,13 +32,16 @@ WORKDIR /app
 
 # Copy package files and install
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # Copy source
 COPY . .
 
 # Create logs directory
-RUN mkdir -p /app/logs
+RUN mkdir -p /app/logs && chown node:node /app/logs
+
+# Chromium parses third-party pages: never as root
+USER node
 
 # Run scraper
 CMD ["node", "index.js"]

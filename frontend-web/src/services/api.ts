@@ -1,5 +1,7 @@
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios'
 import { useAuthStore } from '../store/authStore'
+import { API_BASE_URL, USES_REFRESH_COOKIE } from './config'
+import { queryClient } from './queryClient'
 import type {
   LoginRequest,
   RegisterRequest,
@@ -7,16 +9,13 @@ import type {
   UpdateTripRequest,
   TripSearchParams,
   CreateBookingRequest,
-  ConfirmPaymentRequest,
   CreateVehicleRequest,
   UpdateVehicleRequest,
-  ProcessPaymentRequest,
-  CreatePaymentIntentRequest,
   CreateReviewRequest,
   UpdateProfileRequest,
 } from '../types'
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
+export { API_BASE_URL }
 
 // Create axios instance
 const api: AxiosInstance = axios.create({
@@ -25,6 +24,7 @@ const api: AxiosInstance = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000,
+  withCredentials: true, // refresh-token cookie
 })
 
 // Request interceptor
@@ -43,52 +43,73 @@ api.interceptors.request.use(
   }
 )
 
-// Response interceptor
+class NoSessionError extends Error {}
+
+/** Did the server refuse the session (as opposed to a network failure)? */
+export function isSessionRejected(error: unknown): boolean {
+  if (error instanceof NoSessionError) return true
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  return status === 400 || status === 401 || status === 403
+}
+
+async function requestNewTokens(): Promise<string> {
+  const { refreshToken, hasSession, setTokens } = useAuthStore.getState()
+  if (!hasSession || (!USES_REFRESH_COOKIE && !refreshToken)) throw new NoSessionError('No session')
+  const { data } = await axios.post(
+    `${API_BASE_URL}/auth/refresh`,
+    refreshToken ? { refreshToken } : {}, // otherwise the HttpOnly cookie is used
+    { withCredentials: true, timeout: 15000 },
+  )
+  if (!useAuthStore.getState().hasSession) throw new NoSessionError('Logged out meanwhile')
+  setTokens(data.data.accessToken, data.data.refreshToken)
+  return data.data.accessToken
+}
+
+let refreshing: Promise<string> | null = null
+
+/**
+ * New access token. Refresh tokens work only once, so simultaneous callers
+ * (several 401 at the same time) all wait for the same request — and tabs
+ * sharing the cookie take turns.
+ */
+export function refreshSession(): Promise<string> {
+  refreshing ??= (async () => {
+    try {
+      if (!USES_REFRESH_COOKIE || !navigator.locks) return await requestNewTokens()
+      return await navigator.locks.request('rwb-refresh', requestNewTokens)
+    } finally {
+      refreshing = null
+    }
+  })()
+  return refreshing
+}
+
+const NO_REFRESH = /\/auth\/(login|register|verify-otp|send-otp|complete-registration|logout|refresh|forgot-password|reset-password)/
+
+// Response interceptor: on 401, refresh once and replay the request
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean }
+    const originalRequest = error.config as (AxiosRequestConfig & { _retry?: boolean }) | undefined
 
-    const isAuthRoute = originalRequest.url?.includes('/auth/login') ||
-      originalRequest.url?.includes('/auth/verify-otp') ||
-      originalRequest.url?.includes('/auth/send-otp') ||
-      originalRequest.url?.includes('/auth/complete-registration') ||
-      originalRequest.url?.includes('/auth/logout') ||
-      originalRequest.url?.includes('/auth/refresh')
-
-    // Handle 401 Unauthorized
-    if (error.response?.status === 401 && !originalRequest._retry && !isAuthRoute) {
-      originalRequest._retry = true
-
-      try {
-        const { refreshToken } = useAuthStore.getState()
-
-        if (refreshToken) {
-          // Try to refresh token
-          const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-            refreshToken,
-          })
-
-          const { accessToken, refreshToken: newRefreshToken } = response.data.data
-
-          useAuthStore.getState().setTokens(accessToken, newRefreshToken)
-
-          // Retry original request
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`
-          }
-
-          return api(originalRequest)
-        }
-      } catch (refreshError) {
-        // Refresh failed, logout user
-        useAuthStore.getState().logout()
-        window.location.href = '/login'
-        return Promise.reject(refreshError)
-      }
+    if (error.response?.status !== 401 || !originalRequest || originalRequest._retry
+      || NO_REFRESH.test(originalRequest.url ?? '')) {
+      return Promise.reject(error)
     }
+    originalRequest._retry = true
 
-    return Promise.reject(error)
+    try {
+      await refreshSession()
+    } catch (refreshError) {
+      // The session is over; a network failure alone does not log anybody out
+      if (isSessionRejected(refreshError) && useAuthStore.getState().hasSession) {
+        useAuthStore.getState().reset()
+        queryClient.clear()
+        window.location.href = '/login'
+      }
+      return Promise.reject(refreshError)
+    }
+    return api(originalRequest)
   }
 )
 
@@ -113,12 +134,7 @@ export const authApi = {
     api.post('/auth/reset-password', { token, password }),
 
   verifyEmail: (token: string) =>
-    api.get(`/auth/verify-email?token=${token}`),
-
-  refreshToken: (refreshToken: string) =>
-    api.post('/auth/refresh', { refreshToken }),
-
-  logout: () => api.post('/auth/logout'),
+    api.get(`/auth/verify-email?token=${encodeURIComponent(token)}`),
 
   me: () => api.get('/auth/me'),
 
@@ -159,9 +175,6 @@ export const bookingsApi = {
 
   cancel: (id: string, reason: string) =>
     api.post(`/bookings/${id}/cancel`, { reason }),
-
-  confirmPayment: (id: string, paymentData: ConfirmPaymentRequest) =>
-    api.post(`/bookings/${id}/confirm-payment`, paymentData),
 
   updateStatus: (id: string, status: string) =>
     api.patch(`/bookings/${id}/status`, { status }),
@@ -211,13 +224,6 @@ export const vehiclesApi = {
 
 export const paymentsApi = {
   getMethods: () => api.get('/payments/methods'),
-
-  process: (data: ProcessPaymentRequest) => api.post('/payments/process', data),
-
-  createIntent: (data: CreatePaymentIntentRequest) => api.post('/payments/intent', data),
-
-  refund: (bookingId: string, reason: string) =>
-    api.post(`/payments/refund/${bookingId}`, { reason }),
 
   redeemGiftCard: (code: string) =>
     api.post('/payments/redeem-giftcard', { code }),
@@ -290,12 +296,8 @@ export const userApi = {
   getUnreadNotificationCount: () =>
     api.get('/users/notifications/unread-count'),
 
-  submitVerification: (data: {
-    identityCardFrontUrl?: string
-    identityCardBackUrl?: string
-    licenseFrontUrl?: string
-    licenseBackUrl?: string
-  }) => api.post('/users/verification/submit', data),
+  /** Uses the files sent before with uploadVerificationDocs */
+  submitVerification: () => api.post('/users/verification/submit'),
 
   uploadVerificationDocs: (formData: FormData) =>
     api.post('/users/upload-docs', formData, {
@@ -386,9 +388,6 @@ export const adminApi = {
 
   // KYC
   getPendingKYC: () => api.get('/admin/kyc/pending'),
-  // KYC documents are encrypted at rest and not publicly served —
-  // this authenticated endpoint decrypts and streams them for admins
-  getKYCFile: (filename: string) => api.get(`/admin/kyc/file/${encodeURIComponent(filename)}`, { responseType: 'blob' }),
   approveKYC: (id: string) => api.patch(`/admin/kyc/${id}/approve`),
   rejectKYC: (id: string, reason: string) => api.patch(`/admin/kyc/${id}/reject`, { reason }),
 

@@ -1,6 +1,7 @@
 /**
  * Support Controller — in-app help tickets
  */
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 
 class SupportController {
@@ -24,7 +25,7 @@ class SupportController {
 
             ResponseUtil.created(res, { ticket: this._format(ticket) }, 'Ticket submitted');
         } catch (error) {
-            console.error('createTicket error:', error);
+            logger.error('createTicket error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to submit ticket');
         }
     };
@@ -38,7 +39,7 @@ class SupportController {
 
             ResponseUtil.success(res, { tickets: rows.map(this._format) }, 'Tickets retrieved');
         } catch (error) {
-            console.error('listMyTickets error:', error);
+            logger.error('listMyTickets error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to list tickets');
         }
     };

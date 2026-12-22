@@ -15,6 +15,7 @@ module.exports = (controller, { upload }) => {
     // ── Documents ───────────────────────────────
     router.post('/:id/documents', authenticate, upload.single('document'), controller.uploadDocument);
     router.get('/:id/documents', authenticate, controller.getDocuments);
+    router.get('/:id/documents/:docId/file', authenticate, controller.streamDocument);
 
     return router;
 };

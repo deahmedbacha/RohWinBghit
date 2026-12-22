@@ -3,6 +3,11 @@
  * Handles email sending with templates
  */
 
+const sgMail = require('@sendgrid/mail');
+
+const HTML_ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = (value) => value.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
+
 class EmailService {
   constructor(config = {}) {
     this.provider = config.provider || process.env.EMAIL_PROVIDER || 'sendgrid';
@@ -82,7 +87,7 @@ class EmailService {
     }
 
     const subject = this.fillTemplate(template.subject, data);
-    const html = this.fillTemplate(template.html, data);
+    const html = this.fillTemplate(template.html, data, { html: true });
     const text = this.fillTemplate(template.text, data);
 
     // In development/test, log instead of sending
@@ -120,21 +125,21 @@ class EmailService {
    * @returns {Promise<Object>} Send result
    */
   async sendViaSendGrid(to, subject, html, text) {
-    // const sgMail = require('@sendgrid/mail');
-    // sgMail.setApiKey(this.apiKey);
-    
-    // const msg = {
-    //   to,
-    //   from: { email: this.fromEmail, name: this.fromName },
-    //   subject,
-    //   text,
-    //   html
-    // };
-    
-    // const result = await sgMail.send(msg);
-    
-    return { 
-      messageId: `sg_${Date.now()}`, 
+    if (!this.apiKey) {
+      // Reporting 'sent' here would hide that nobody receives anything
+      throw new Error('SENDGRID_API_KEY is not configured');
+    }
+    sgMail.setApiKey(this.apiKey);
+    const [response] = await sgMail.send({
+      to,
+      from: { email: this.fromEmail, name: this.fromName },
+      subject,
+      text,
+      html
+    });
+
+    return {
+      messageId: response?.headers?.['x-message-id'] || `sg_${Date.now()}`,
       status: 'sent',
       to,
       subject
@@ -149,29 +154,25 @@ class EmailService {
    * @param {string} text - Text content
    * @returns {Promise<Object>} Send result
    */
-  async sendViaSES(to, subject, html, text) {
-    // AWS SES implementation
-    return { 
-      messageId: `ses_${Date.now()}`, 
-      status: 'sent',
-      to,
-      subject
-    };
+  async sendViaSES(_to, _subject, _html, _text) {
+    throw new Error('Amazon SES is not implemented; set EMAIL_PROVIDER=sendgrid');
   }
 
   /**
    * Fill template with data
    * @param {string} template - Template string
    * @param {Object} data - Data to fill
+   * @param {Object} [options]
+   * @param {boolean} [options.html] - Escape values for an HTML template
    * @returns {string} Filled template
    */
-  fillTemplate(template, data) {
-    let filled = template;
-    for (const [key, value] of Object.entries(data)) {
-      const placeholder = new RegExp(`{{${key}}}`, 'g');
-      filled = filled.replace(placeholder, value || '');
-    }
-    return filled;
+  fillTemplate(template, data, { html = false } = {}) {
+    // Replacement through a callback: `$&`-like patterns in a value stay literal
+    return template.replace(/{{(\w+)}}/g, (placeholder, key) => {
+      if (!Object.prototype.hasOwnProperty.call(data, key)) return placeholder;
+      const value = String(data[key] ?? '');
+      return html ? escapeHtml(value) : value;
+    });
   }
 
   // Template getters

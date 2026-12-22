@@ -7,7 +7,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useAuthStore } from '../../store/authStore';
 import { cn } from '@/utils/cn';
-import { resolveMediaUrl } from '../../utils/media';
+import { initialsAvatar, resolveMediaUrl } from '../../utils/media';
 
 const DriverDashboard: React.FC = () => {
     const navigate = useNavigate();
@@ -267,7 +267,7 @@ const DriverDashboard: React.FC = () => {
                                                             <div className="flex -space-x-2.5">
                                                                 {[...Array(Math.max(0, Math.min(3, (trip.total_seats || trip.available_seats || 0) - (trip.available_seats || 0))))].map((_, i) => (
                                                                     <div key={i} className="w-10 h-10 rounded-full border-2 border-white dark:border-slate-800 shadow-xl dark:shadow-none overflow-hidden bg-slate-100 dark:bg-slate-700">
-                                                                        <img src={`https://ui-avatars.com/api/?name=P${i}&background=random`} alt="P" className="w-full h-full object-cover" />
+                                                                        <img src={initialsAvatar(`P${i}`)} alt="P" className="w-full h-full object-cover" />
                                                                     </div>
                                                                 ))}
                                                                 {trip.available_seats > 0 && (

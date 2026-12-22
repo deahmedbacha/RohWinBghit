@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
 import { useAuthStore } from '../../store/authStore';
+import { safeReturnPath } from '../../utils/safeUrl';
 
 interface AuthProps {
     initialView?: 'login' | 'register';
@@ -83,7 +84,7 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
 
             await api.post('/auth/send-otp', payload);
 
-            showToast('Code envoyé par SMS ! (Test: 000000)', 'success');
+            showToast('Code envoyé par SMS !', 'success');
             setAuthStep('otp');
 
         } catch (error: any) {
@@ -110,7 +111,26 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
                 code: otpCode,
             });
 
-            const responseData = response.data.data;
+            let responseData = response.data.data;
+
+            // Number verified but unknown: create the account now
+            if (responseData?.needsRegistration) {
+                if (!registerData.firstName || !registerData.lastName || !terms) {
+                    showToast('Aucun compte avec ce numéro. Veuillez vous inscrire.', 'error');
+                    setView('register');
+                    setAuthStep('details');
+                    setOtpCode('');
+                    return;
+                }
+                const created = await api.post('/auth/complete-registration', {
+                    registrationToken: responseData.registrationToken,
+                    firstName: registerData.firstName,
+                    lastName: registerData.lastName,
+                    role: registerData.role,
+                });
+                responseData = created.data.data;
+            }
+
             const token = responseData?.accessToken;
             const user = responseData?.user;
 
@@ -127,8 +147,7 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
                 } else if (user.role === 'driver') {
                     navigate('/driver');
                 } else {
-                    const from = (location.state as any)?.from || '/passenger';
-                    navigate(from);
+                    navigate(safeReturnPath((location.state as any)?.from, '/passenger'));
                 }
             }, 1200);
 
@@ -223,7 +242,7 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
                                         maxLength={6}
                                         value={otpCode}
                                         onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
-                                        placeholder="000000"
+                                        placeholder="••••••"
                                         required
                                         autoFocus
                                         className={`${inputClass} text-center text-2xl tracking-[0.5em] font-black`}

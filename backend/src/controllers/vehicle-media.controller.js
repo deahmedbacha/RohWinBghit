@@ -5,6 +5,11 @@
 const ResponseUtil = require('../utils/response.util');
 const path = require('path');
 const fs = require('fs');
+const logger = require('../config/logger');
+const { VEHICLES_DIR } = require('../config/uploads');
+const { sealUploads, documentRef, deleteDocuments, sendDocument } = require('../utils/protected-file.util');
+
+const MANDATORY_DOCUMENTS = ['carte_grise', 'assurance', 'controle_technique'];
 
 class VehicleMediaController {
     constructor({ db, upload }) {
@@ -61,8 +66,8 @@ class VehicleMediaController {
 
             ResponseUtil.created(res, photos, `${photos.length} photo(s) ajoutée(s)`);
         } catch (error) {
-            console.error('[UploadPhotos Error]', error);
-            ResponseUtil.error(res, 'Échec de l\'upload: ' + error.message);
+            logger.error('[UploadPhotos Error]', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Échec de l\'upload');
         }
     };
 
@@ -96,8 +101,7 @@ class VehicleMediaController {
 
             // Try to delete file from disk
             try {
-                const filePath = path.join(__dirname, '../../', photo.url);
-                if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+                await fs.promises.unlink(path.join(VEHICLES_DIR, path.basename(photo.url)));
             } catch { /* ignore fs errors */ }
 
             await this.db('vehicle_photos').where({ id: photoId }).del();
@@ -117,7 +121,7 @@ class VehicleMediaController {
             const vehicleId = req.params.id;
             const { documentType } = req.body;
 
-            if (!['carte_grise', 'assurance', 'controle_technique'].includes(documentType)) {
+            if (!MANDATORY_DOCUMENTS.includes(documentType)) {
                 return ResponseUtil.badRequest(res, 'Type de document invalide');
             }
 
@@ -129,7 +133,9 @@ class VehicleMediaController {
 
             if (!req.file) return ResponseUtil.badRequest(res, 'Aucun fichier envoyé');
 
-            const fileUrl = `/uploads/vehicles/${req.file.filename}`;
+            // Personal data (plate, address…): private folder, encrypted at rest
+            await sealUploads([req.file]);
+            const fileUrl = documentRef(req.file);
 
             // Upsert: if a document of this type already exists, replace it
             const existing = await this.db('vehicle_documents')
@@ -150,6 +156,7 @@ class VehicleMediaController {
                         reviewed_by: null,
                     })
                     .returning('*');
+                await deleteDocuments([existing.file_url]);
             } else {
                 [doc] = await this.db('vehicle_documents')
                     .insert({
@@ -164,20 +171,47 @@ class VehicleMediaController {
 
             ResponseUtil.created(res, doc, 'Document envoyé — en attente de vérification');
         } catch (error) {
-            console.error('[UploadDocument Error]', error);
+            logger.error('[UploadDocument Error]', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec de l\'envoi du document');
         }
     };
 
-    /** GET /vehicles/:id/documents */
+    /** Vehicle row if the caller owns it or is an admin, otherwise null. */
+    _findAccessibleVehicle = async (req) => {
+        const vehicle = await this.db('vehicles').where({ id: req.params.id }).first('id', 'owner_id');
+        const allowed = vehicle && (vehicle.owner_id === req.user.userId || req.user.role === 'admin');
+        return allowed ? vehicle : null;
+    };
+
+    /** GET /vehicles/:id/documents — owner or admin */
     getDocuments = async (req, res) => {
         try {
+            const vehicle = await this._findAccessibleVehicle(req);
+            if (!vehicle) return ResponseUtil.notFound(res, 'Véhicule non trouvé');
+
             const docs = await this.db('vehicle_documents')
-                .where({ vehicle_id: req.params.id })
+                .where({ vehicle_id: vehicle.id })
                 .orderBy('uploaded_at', 'desc');
             ResponseUtil.success(res, docs, 'Documents récupérés');
         } catch (error) {
+            logger.error('[GetDocuments Error]', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec de la récupération des documents');
+        }
+    };
+
+    /** GET /vehicles/:id/documents/:docId/file — owner or admin, decrypted on the fly */
+    streamDocument = async (req, res) => {
+        try {
+            const vehicle = await this._findAccessibleVehicle(req);
+            const doc = vehicle && await this.db('vehicle_documents')
+                .where({ id: req.params.docId, vehicle_id: vehicle.id })
+                .first();
+            if (!doc || !(await sendDocument(res, doc.file_url))) {
+                return ResponseUtil.notFound(res, 'Document non trouvé');
+            }
+        } catch (error) {
+            logger.error('[StreamDocument Error]', { error: error.message, stack: error.stack });
+            return ResponseUtil.error(res, 'Échec de la récupération du document');
         }
     };
 
@@ -207,7 +241,7 @@ class VehicleMediaController {
             const docs = await query.orderBy('vd.uploaded_at', 'desc');
             ResponseUtil.success(res, docs, 'Documents récupérés');
         } catch (error) {
-            console.error('[AdminGetDocuments Error]', error);
+            logger.error('[AdminGetDocuments Error]', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec de la récupération');
         }
     };
@@ -232,11 +266,13 @@ class VehicleMediaController {
 
             if (!doc) return ResponseUtil.notFound(res, 'Document non trouvé');
 
-            // If all 3 documents for this vehicle are approved, auto-verify the vehicle
+            // Auto-verify the vehicle once ALL mandatory documents are approved
             if (status === 'approved') {
                 const allDocs = await this.db('vehicle_documents')
                     .where({ vehicle_id: doc.vehicle_id });
-                const allApproved = allDocs.length >= 2 && allDocs.every(d => d.status === 'approved');
+                const allApproved = MANDATORY_DOCUMENTS.every(
+                    (type) => allDocs.some((d) => d.type === type && d.status === 'approved')
+                );
                 if (allApproved) {
                     await this.db('vehicles')
                         .where({ id: doc.vehicle_id })
@@ -246,7 +282,7 @@ class VehicleMediaController {
 
             ResponseUtil.success(res, doc, `Document ${status === 'approved' ? 'approuvé' : 'rejeté'}`);
         } catch (error) {
-            console.error('[ReviewDocument Error]', error);
+            logger.error('[ReviewDocument Error]', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Échec de la review');
         }
     };

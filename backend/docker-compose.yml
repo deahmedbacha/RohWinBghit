@@ -1,24 +1,35 @@
 version: '3.8'
 
+# Secrets come from backend/.env (see .env.example)
 services:
   api:
     build: .
     ports:
-      - "8080:8080"
+      # Local only: put a TLS reverse proxy in front to publish it
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
     environment:
+      - PORT=8080
       - AI_SERVICE_URL=http://ai-service:8001
-      - NODE_ENV=development
+      - AI_INTERNAL_SECRET=${AI_INTERNAL_SECRET:?set it in backend/.env}
+      - NODE_ENV=production
     depends_on:
       - ai-service
 
   ai-service:
     build: ./ai-service
-    ports:
-      - "8001:8001"
+    # Reachable by the API only
+    expose:
+      - "8001"
     volumes:
-      - ./ai-service/models:/app/models
+      # Only the anti-spoofing models: mounting the whole folder would hide
+      # antelopev2, which the image downloads into /app/models/models
+      - ./ai-service/models/antispoof:/app/models/antispoof:ro
     environment:
       - PYTHONUNBUFFERED=1
+      - ENV=production
+      - AI_INTERNAL_SECRET=${AI_INTERNAL_SECRET:?set it in backend/.env}
     restart: unless-stopped
     deploy:
       resources:

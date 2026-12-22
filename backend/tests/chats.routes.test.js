@@ -19,6 +19,7 @@
 
 const request = require('supertest');
 const { createTestApp } = require('./helpers/createTestApp');
+const { jpeg } = require('./helpers/files');
 const {
     createTestUser,
     createTestChat,
@@ -27,6 +28,16 @@ const {
 } = require('./helpers/dbHelpers');
 
 let app, db;
+
+/** Upload a photo and return the URL given by the API. */
+const uploadPhoto = async (token) => {
+    const res = await request(app)
+        .post('/api/chats/upload')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('chat_media', await jpeg(), { filename: 'photo.jpg', contentType: 'image/jpeg' });
+    expect(res.status).toBe(200);
+    return res.body.data.url;
+};
 
 beforeAll(async () => {
     ({ app, db } = await createTestApp());
@@ -290,9 +301,56 @@ describe('POST /api/chats/:chatId/messages', () => {
         const res = await request(app)
             .post(`/api/chats/${chat.id}/messages`)
             .set('Authorization', `Bearer ${accessToken}`)
-            .send({ mediaUrl: 'http://example.com/image.jpg', type: 'image' });
+            .send({ mediaUrl: await uploadPhoto(accessToken), type: 'image' });
 
         expect(res.status).toBe(201);
+    });
+
+    it('400 — media hosted elsewhere is refused (tracking pixels, phishing)', async () => {
+        const { user: u1, accessToken } = await createTestUser(db);
+        const { user: u2 } = await createTestUser(db);
+        const chat = await createTestChat(db, u1.id, u2.id);
+
+        for (const body of [
+            { mediaUrl: 'http://evil.example/image.jpg', type: 'image' },
+            { content: 'https://evil.example/voice.m4a', type: 'audio' },
+            { content: '//evil.example/x.jpg', type: 'image' },
+            // well-formed, but no such file on this server
+            { content: 'https://evil.example/uploads/chats/nope.jpg', type: 'image' },
+        ]) {
+            const res = await request(app)
+                .post(`/api/chats/${chat.id}/messages`)
+                .set('Authorization', `Bearer ${accessToken}`)
+                .send(body);
+            expect(res.status).toBe(400);
+        }
+        expect(await db('messages').where({ chat_id: chat.id })).toHaveLength(0);
+    });
+
+    it('404 — a third party cannot write, mark as read or fetch media in a chat', async () => {
+        const { user: u1, accessToken } = await createTestUser(db);
+        const { user: u2 } = await createTestUser(db);
+        const { accessToken: intruder } = await createTestUser(db);
+        const chat = await createTestChat(db, u1.id, u2.id);
+        const as = (token, req) => req.set('Authorization', `Bearer ${token}`);
+
+        const sent = await as(accessToken, request(app).post(`/api/chats/${chat.id}/messages`))
+            .send({ content: await uploadPhoto(accessToken), type: 'image' });
+        const signedUrl = new URL(sent.body.data.content);
+        const file = signedUrl.pathname.split('/').pop();
+
+        expect((await as(intruder, request(app).post(`/api/chats/${chat.id}/messages`)).send({ content: 'x' })).status).toBe(404);
+        expect((await as(intruder, request(app).post(`/api/chats/${chat.id}/read`))).status).toBe(404);
+        expect((await as(intruder, request(app).get(`/api/chats/${chat.id}/media/${file}`))).status).toBe(404);
+
+        // Participant with a token, or anyone holding a valid signed link
+        expect((await as(accessToken, request(app).get(`/api/chats/${chat.id}/media/${file}`))).status).toBe(200);
+        const viaLink = await request(app).get(signedUrl.pathname + signedUrl.search);
+        expect(viaLink.status).toBe(200);
+        expect(viaLink.headers['content-type']).toBe('image/jpeg');
+        expect(viaLink.headers['x-content-type-options']).toBe('nosniff');
+        expect((await request(app).get(signedUrl.pathname)).status).toBe(403);
+        expect((await request(app).get(signedUrl.pathname + signedUrl.search.replace(/sig=.{4}/, 'sig=AAAA'))).status).toBe(403);
     });
 });
 

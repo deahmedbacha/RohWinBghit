@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { cn } from '@/utils/cn';
-import { resolveMediaUrl } from '../../utils/media';
+import { logoutUser } from '../../services/session';
+import { avatarSrc } from '../../utils/media';
 import ThemeToggle from '../common/ThemeToggle';
 import NotificationPanel from '../common/NotificationPanel';
 
 const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
-    const { user, logout } = useAuthStore();
+    const { user } = useAuthStore();
     const navigate = useNavigate();
     const location = useLocation();
     const [isPinned, setIsPinned] = useState(false);
@@ -115,7 +116,7 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                         {!isCollapsed && <span className="font-bold text-sm">Paramètres</span>}
                     </Link>
                     <button
-                        onClick={logout}
+                        onClick={() => logoutUser()}
                         className={cn(
                             "w-full flex items-center gap-4 rounded-[1.25rem] transition-all duration-300 group text-red-500 hover:bg-red-50",
                             isCollapsed ? "justify-center p-3.5" : "px-4 py-3.5"
@@ -182,7 +183,7 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                             </div>
                             <div className="w-12 h-12 rounded-[1.25rem] bg-indigo-50 dark:bg-slate-800 border-2 border-white dark:border-slate-700 shadow-xl overflow-hidden cursor-pointer hover:scale-110 active:scale-95 transition-all transition-duration-500 ring-4 ring-slate-50 dark:ring-slate-900">
                                 <img
-                                    src={resolveMediaUrl(user?.avatarUrl) || `https://ui-avatars.com/api/?name=${user?.firstName}+${user?.lastName}&background=16a34a&color=fff&font-size=0.35&bold=true`}
+                                    src={avatarSrc(user?.avatarUrl, `${user?.firstName} ${user?.lastName}`)}
                                     alt="Avatar"
                                     className="w-full h-full object-cover"
                                 />

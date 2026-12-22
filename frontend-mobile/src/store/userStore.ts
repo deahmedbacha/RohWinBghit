@@ -13,18 +13,25 @@ interface VerificationState {
     hideVerificationModal: () => void;
     refreshVerificationStatus: () => Promise<void>;
     setIdentityStatus: (status: 'unverified' | 'pending' | 'verified' | 'approved' | 'rejected') => void;
+    /** Forget everything about the current account (call on logout). */
+    reset: () => void;
 }
 
-export const useUserStore = create<VerificationState>((set) => ({
-    identityStatus: 'unverified',
+const INITIAL_STATE = {
+    identityStatus: 'unverified' as const,
     nextStep: null,
     rejectionReason: null,
     attemptCount: 0,
     isVerificationModalVisible: false,
+};
+
+export const useUserStore = create<VerificationState>((set) => ({
+    ...INITIAL_STATE,
 
     showVerificationModal: () => set({ isVerificationModalVisible: true }),
     hideVerificationModal: () => set({ isVerificationModalVisible: false }),
     setIdentityStatus: (status) => set({ identityStatus: status }),
+    reset: () => set({ ...INITIAL_STATE }),
 
     refreshVerificationStatus: async () => {
         // Guard: don't fire if no access token is available yet (avoids 401 on app boot)
@@ -33,7 +40,8 @@ export const useUserStore = create<VerificationState>((set) => ({
         try {
             const response = await api.get('/verification/status');
             const data = response.data?.data;
-            if (data) {
+            // Ignore an answer that arrives after a logout
+            if (data && require('./authStore').useAuthStore.getState().accessToken) {
                 const status = data.identityStatus === 'none' ? 'unverified' : (data.identityStatus || 'unverified');
                 set({
                     identityStatus: status,
@@ -42,8 +50,8 @@ export const useUserStore = create<VerificationState>((set) => ({
                     attemptCount: data.attemptCount || 0
                 });
             }
-        } catch (error) {
-            console.error('Failed to fetch verification status', error);
+        } catch (error: any) {
+            console.error('Failed to fetch verification status', error?.message);
         }
     }
 }));

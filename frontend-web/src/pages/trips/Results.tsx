@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { initialsAvatar } from '../../utils/media'
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { tripsApi, wilayasApi } from '../../services/api';
@@ -260,7 +261,7 @@ const Results = () => {
                                         <div className="flex lg:flex-col lg:items-center justify-center gap-8 text-center border-b lg:border-b-0 lg:border-r border-slate-100 pb-8 lg:pb-0 lg:pr-10">
                                             <div className="relative">
                                                 <div className="w-24 h-24 rounded-[2.5rem] bg-slate-100 bg-cover bg-center border-4 border-white shadow-lg group-hover:scale-105 transition-transform"
-                                                    style={{ backgroundImage: `url(https://ui-avatars.com/api/?name=${trip.driver_name || 'Driver'}&background=random&bold=true)` }}
+                                                    style={{ backgroundImage: `url("${initialsAvatar(trip.driver_name)}")` }}
                                                 ></div>
                                                 <div className="absolute -bottom-1 -right-1 bg-brand-green text-white w-8 h-8 rounded-2xl flex items-center justify-center border-4 border-white shadow-xl">
                                                     <span className="material-symbols-outlined text-sm font-black">verified</span>

@@ -79,7 +79,7 @@ class ReviewModel {
       .where({ trip_id: tripId, is_active: true })
       .orderBy('created_at', 'desc');
 
-    return reviews.map(r => this.format(r));
+    return reviews.map(r => this.formatPublic(r));
   }
 
   /**
@@ -105,15 +105,17 @@ class ReviewModel {
       .offset(offset)
       .orderBy('reviews.created_at', 'desc');
 
-    return reviews.map(r => ({
-      ...this.format(r),
-      reviewer: {
-        firstName: r.reviewer_first_name,
-        lastName: r.reviewer_last_name,
-        fullName: r.is_anonymous ? 'Anonymous' : `${r.reviewer_first_name} ${r.reviewer_last_name}`,
-        avatarUrl: r.is_anonymous ? null : r.reviewer_avatar
-      }
-    }));
+    return reviews.map(r => {
+      const reviewer = r.is_anonymous
+        ? { firstName: 'Anonyme', lastName: '', fullName: 'Anonyme', avatarUrl: null }
+        : {
+          firstName: r.reviewer_first_name,
+          lastName: r.reviewer_last_name,
+          fullName: `${r.reviewer_first_name} ${r.reviewer_last_name}`,
+          avatarUrl: r.reviewer_avatar
+        };
+      return { ...this.formatPublic(r), reviewer };
+    });
   }
 
   /**
@@ -286,6 +288,16 @@ class ReviewModel {
       createdAt: review.created_at,
       updatedAt: review.updated_at
     };
+  }
+
+  /**
+   * Format a review shown to other users. An anonymous author must not be
+   * identifiable, and the booking or trip ID would give them away.
+   */
+  formatPublic(review) {
+    const formatted = this.format(review);
+    if (!formatted || !review.is_anonymous) return formatted;
+    return { ...formatted, reviewerId: null, bookingId: null, tripId: null };
   }
 
   /**

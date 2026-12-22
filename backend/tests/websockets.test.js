@@ -12,6 +12,7 @@ const {
     seedDriver, seedPassenger, seedUser, seedVehicle,
     cleanDb, disconnect,
 } = require('./helpers/wsHelpers');
+const JWTUtil = require('../src/utils/jwt.util');
 
 let server, db, url, ctx, locationServiceMock;
 
@@ -232,6 +233,98 @@ describe('Events Socket.IO backend', () => {
                 const started = await startPromise;
                 expect(started.rideId).toBe(rideId);
             });
+        });
+    });
+
+    describe('Sécurité', () => {
+        const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+        it('le token est refusé dans la query string, et un refresh token ne connecte pas', async () => {
+            const { user } = await seedPassenger(db);
+            const token = JWTUtil.generateAccessToken({ userId: user.id, email: user.email, role: user.role });
+            const refreshToken = JWTUtil.generateRefreshToken({ userId: user.id });
+            await expect(connectAs(url, user, { auth: {}, query: { token } })).rejects.toThrow();
+            await expect(connectAs(url, user, { auth: { token: refreshToken } })).rejects.toThrow();
+        });
+
+        it('driver:go_online exige un conducteur et un véhicule vérifiés', async () => {
+            const { user, vehicle } = await seedDriver(db, { identity_status: 'pending' });
+            const socket = await connectAs(url, user);
+            const attempt = async () => {
+                const error = waitFor(socket, 'app:error');
+                socket.emit('driver:go_online', { vehicleId: vehicle.id, lat: 36.7, lng: 3.05 });
+                return (await error).code;
+            };
+            expect(await attempt()).toBe('DRIVER_NOT_VERIFIED');
+            await db('users').where({ id: user.id }).update({ identity_status: 'verified' });
+            await db('vehicles').where({ id: vehicle.id }).update({ is_verified: false });
+            expect(await attempt()).toBe('VEHICLE_NOT_VERIFIED');
+            expect(locationServiceMock.setOnline).not.toHaveBeenCalled();
+            disconnect(socket);
+        });
+
+        it('la distance annoncée par le client ne fixe pas le prix', async () => {
+            const { user } = await seedPassenger(db);
+            const socket = await connectAs(url, user);
+            const searching = waitFor(socket, 'ride:searching');
+            socket.emit('ride:request', {
+                pickupLat: 36.73, pickupLng: 3.08, dropoffLat: 36.77, dropoffLng: 3.05,
+                distanceMeters: 1, durationSeconds: 1, paymentMethod: 'cash',
+            });
+            const { rideId } = await searching;
+            const ride = await db('rides').where({ id: rideId }).first();
+            expect(ride.distance_meters).toBeGreaterThan(1000);
+            disconnect(socket);
+        });
+
+        it('ride:complete : jamais avant le départ, et un seul gain même en double', async () => {
+            const { user: drv } = await seedDriver(db);
+            const { user: pax } = await seedPassenger(db);
+            const [ride] = await db('rides').insert({
+                driver_id: drv.id, passenger_id: pax.id, status: 'matched',
+                pickup_lat: 36.7, pickup_lng: 3.0, dropoff_lat: 36.8, dropoff_lng: 3.1,
+                distance_meters: 1000, duration_seconds: 600, base_fare: 50000, final_fare: 50000,
+                pickup_address: 'A', dropoff_address: 'B', payment_method: 'cash',
+            }).returning('*');
+            const socket = await connectAs(url, drv);
+
+            const error = waitFor(socket, 'app:error');
+            socket.emit('ride:complete', { rideId: ride.id });
+            expect((await error).code).toBe('INVALID_RIDE_STATE');
+
+            await db('rides').where({ id: ride.id }).update({ status: 'in_progress' });
+            const completed = waitFor(socket, 'ride:completed');
+            for (let i = 0; i < 3; i += 1) socket.emit('ride:complete', { rideId: ride.id });
+            await completed;
+            await pause(200);
+            expect(await db('earnings').where({ ride_id: ride.id })).toHaveLength(1);
+            expect((await db('users').where({ id: drv.id }).first()).completed_rides).toBe(1);
+            disconnect(socket);
+        });
+
+        it('un tiers ne peut ni écrire ni écrire "en train de taper" dans un chat', async () => {
+            const [a, b, intruder] = [await seedPassenger(db), await seedPassenger(db), await seedPassenger(db)].map((s) => s.user);
+            const [chat] = await db('chats').insert({ user1_id: a.id, user2_id: b.id }).returning('*');
+            const [victim, attacker] = [await connectAs(url, b), await connectAs(url, intruder)];
+            const received = jest.fn();
+            victim.onAny(received);
+            const refused = waitFor(attacker, 'chat:error');
+            attacker.emit('chat:typing', { chatId: chat.id, receiverId: b.id });
+            attacker.emit('chat:send', { chatId: chat.id, receiverId: b.id, content: 'phishing', type: 'text', tempId: 't1' });
+            expect(await refused).toMatchObject({ code: 'CHAT_NOT_FOUND', tempId: 't1' });
+            await pause(150);
+            expect(received).not.toHaveBeenCalled();
+            expect(await db('messages').where({ chat_id: chat.id })).toHaveLength(0);
+            disconnect(victim, attacker);
+        });
+
+        it('une révocation de session ferme les sockets ouverts', async () => {
+            const { user } = await seedPassenger(db);
+            const socket = await connectAs(url, user);
+            const closed = waitFor(socket, 'disconnect');
+            await ctx.revokeUserSessions(db, user.id);
+            await closed;
+            expect(socket.connected).toBe(false);
         });
     });
 

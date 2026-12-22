@@ -2,6 +2,17 @@
  * Chats Controller
  */
 const ResponseUtil = require('../utils/response.util');
+const logger = require('../config/logger');
+const { MessageError } = require('../models/Chat.model');
+const { setSafeFileHeaders } = require('../utils/protected-file.util');
+const { signMediaPath, verifySignature, mediaFilePath, presentMessage } = require('../utils/chat-media.util');
+
+const MEDIA_CONTENT_TYPES = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+    m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', mp3: 'audio/mpeg', ogg: 'audio/ogg', webm: 'audio/webm',
+};
+
+const apiBaseUrl = (req) => process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
 
 class ChatsController {
     constructor({ db, chatModel }) {
@@ -14,7 +25,7 @@ class ChatsController {
             const chats = await this.chatModel.getUserChats(req.user.userId);
             ResponseUtil.success(res, chats, 'Chats retrieved');
         } catch (error) {
-            console.error('Get chats error:', error);
+            logger.error('Get chats error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get chats');
         }
     };
@@ -34,16 +45,16 @@ class ChatsController {
             const formatted = this.chatModel.format(chat._raw || chat, req.user.userId);
             ResponseUtil.success(res, formatted, 'Chat initiated');
         } catch (error) {
-            console.error('Initiate chat error:', error);
-            ResponseUtil.error(res, error.message || 'Failed to initiate chat');
+            logger.error('Initiate chat error', { error: error.message, stack: error.stack });
+            ResponseUtil.error(res, 'Failed to initiate chat');
         }
     };
 
     getMessages = async (req, res) => {
         try {
             const { page = 1, limit = 20 } = req.query;
-            const chat = await this.db('chats').where({ id: req.params.chatId }).first();
-            if (!chat || (chat.user1_id !== req.user.userId && chat.user2_id !== req.user.userId)) {
+            const chat = await this.chatModel.findForParticipant(req.params.chatId, req.user.userId);
+            if (!chat) {
                 return ResponseUtil.notFound(res, 'Chat not found');
             }
 
@@ -53,7 +64,7 @@ class ChatsController {
             });
 
             ResponseUtil.success(res, {
-                messages: result.messages,
+                messages: result.messages.map((m) => presentMessage(m, apiBaseUrl(req))),
                 pagination: {
                     page: result.page,
                     limit: parseInt(limit),
@@ -62,7 +73,7 @@ class ChatsController {
                 }
             }, 'Messages retrieved');
         } catch (error) {
-            console.error('Get messages error:', error);
+            logger.error('Get messages error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to get messages');
         }
     };
@@ -82,9 +93,14 @@ class ChatsController {
                 mediaUrl,
                 metadata
             );
-            ResponseUtil.created(res, message, 'Message sent');
+            ResponseUtil.created(res, presentMessage(message, apiBaseUrl(req)), 'Message sent');
         } catch (error) {
-            console.error('Send message error:', error);
+            if (error instanceof MessageError) {
+                return error.code === 'CHAT_NOT_FOUND'
+                    ? ResponseUtil.notFound(res, error.message)
+                    : ResponseUtil.badRequest(res, error.message);
+            }
+            logger.error('Send message error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to send message');
         }
     };
@@ -92,10 +108,13 @@ class ChatsController {
 
     markAsRead = async (req, res) => {
         try {
+            const chat = await this.chatModel.findForParticipant(req.params.chatId, req.user.userId);
+            if (!chat) return ResponseUtil.notFound(res, 'Chat not found');
+
             const updatedIds = await this.chatModel.markAsRead(req.params.chatId, req.user.userId);
             ResponseUtil.success(res, { updatedCount: updatedIds.length }, 'Messages marked as read');
         } catch (error) {
-            console.error('Mark read error:', error);
+            logger.error('Mark read error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to mark messages as read');
         }
     };
@@ -106,21 +125,50 @@ class ChatsController {
                 return ResponseUtil.badRequest(res, 'Media file required');
             }
             
-            // Construct the public URL for the client.
-            // Using /uploads/chats/ since that's what we defined in server.js Multer storage
-            const baseUrl = process.env.BASE_URL || `http://${req.get('host')}`;
-            
-            // Determine subfolder based on multer logic (or just inspect req.file.destination)
-            let subfolder = 'chats';
-            if (req.file.destination && req.file.destination.includes('audio')) {
-                subfolder = 'audio';
-            }
-            const fileUrl = `${baseUrl}/uploads/${subfolder}/${req.file.filename}`;
-            
-            ResponseUtil.success(res, { url: fileUrl }, 'Media uploaded');
+            const folder = req.file.mimetype.startsWith('image/') ? 'chats' : 'audio';
+            const url = signMediaPath(`/uploads/${folder}/${req.file.filename}`, apiBaseUrl(req));
+            ResponseUtil.success(res, { url }, 'Media uploaded');
         } catch (error) {
-            console.error('Upload media error:', error);
+            logger.error('Upload media error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to upload media');
+        }
+    };
+
+    _streamMedia = (res, folder, filename) => {
+        const filePath = mediaFilePath(folder, filename);
+        if (!filePath) return ResponseUtil.notFound(res, 'Media not found');
+
+        const contentType = MEDIA_CONTENT_TYPES[filename.split('.').pop().toLowerCase()];
+        setSafeFileHeaders(res);
+        res.setHeader('Content-Type', contentType || 'application/octet-stream');
+        if (!contentType) res.setHeader('Content-Disposition', 'attachment');
+        // sendFile supports Range requests, which audio players need
+        return res.sendFile(filePath, { headers: { 'Cache-Control': 'private, max-age=3600' }, cacheControl: false }, (err) => {
+            if (err && !res.headersSent) ResponseUtil.notFound(res, 'Media not found');
+        });
+    };
+
+    /** GET /chats/media/:folder/:filename?exp&sig — short-lived signed URL */
+    getSignedMedia = (req, res) => {
+        const { folder, filename } = req.params;
+        const { exp, sig } = req.query;
+        if (!verifySignature({ folder, filename, exp, sig })) {
+            return ResponseUtil.forbidden(res, 'Invalid or expired media link');
+        }
+        return this._streamMedia(res, folder, filename);
+    };
+
+    /** GET /chats/:chatId/media/:filename — participants only (Bearer token) */
+    getMedia = async (req, res) => {
+        try {
+            const { chatId, filename } = req.params;
+            const chat = await this.chatModel.findForParticipant(chatId, req.user.userId);
+            const folder = chat && await this.chatModel.findMediaFolder(chatId, filename);
+            if (!folder) return ResponseUtil.notFound(res, 'Media not found');
+            return this._streamMedia(res, folder, filename);
+        } catch (error) {
+            logger.error('Get chat media error', { error: error.message });
+            return ResponseUtil.error(res, 'Failed to get media');
         }
     };
 }

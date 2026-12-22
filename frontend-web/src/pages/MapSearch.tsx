@@ -1,5 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { avatarSrc } from '../utils/media'
 import { useQuery } from '@tanstack/react-query';
 import { tripsApi } from '../services/api';
 import { format } from 'date-fns';
@@ -135,7 +136,7 @@ const TripCard = ({ trip, isSelected, onClick, onReserver, geocodeTrigger }: any
         <div className="flex justify-between items-start mb-3">
           <div className="flex items-center gap-2.5">
             <div className="relative">
-              <img src={trip.driver_avatar || `https://ui-avatars.com/api/?name=${trip.driver_name || 'Driver'}&background=22c55e&color=fff&size=40`}
+              <img src={avatarSrc(trip.driver_avatar, trip.driver_name)}
                    className="w-10 h-10 rounded-full object-cover border border-gray-100 dark:border-slate-700" alt={trip.driver_name || 'Driver'} />
               <div className="absolute -bottom-0.5 -right-0.5 bg-brand-green text-white p-[2px] rounded-full border-2 border-white dark:border-slate-900">
                 <span className="material-symbols-outlined text-[8px] font-bold block">check</span>

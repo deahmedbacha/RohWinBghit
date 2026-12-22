@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Pressable, Image, ImageSourcePropType, Dimensions } from 'react-native';
+import { View, StyleSheet, Pressable, Image, ImageSourcePropType, ImageStyle, ViewStyle, Dimensions } from 'react-native';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
@@ -68,7 +68,7 @@ const RoleCard: React.FC<{
 
     const animatedStyle = useAnimatedStyle(() => ({
         opacity: opacity.value,
-        transform: [{ translateY: translateY.value }, { scale: scale.value }],
+        transform: [{ translateY: translateY.value }, { scale: scale.value }] as ViewStyle['transform'],
     }));
 
     const cardAnimatedStyle = useAnimatedStyle(() => ({
@@ -118,12 +118,11 @@ const RoleCard: React.FC<{
             <Animated.View style={[styles.roleCard, cardAnimatedStyle, animatedStyle]}>
                 <LinearGradient
                     colors={['#1a1a1a', '#111111']}
-                    style={StyleSheet.absoluteFill}
-                    borderRadius={20}
+                    style={[StyleSheet.absoluteFill, { borderRadius: 20 }]}
                 />
                 
                 <View style={styles.imageContainer}>
-                    <Image source={iconSource} style={styles.roleIconImage} resizeMode="cover" />
+                    <Image source={iconSource} style={styles.roleIconImage as ImageStyle} resizeMode="cover" />
                 </View>
                 
                 <View style={styles.textContainer}>

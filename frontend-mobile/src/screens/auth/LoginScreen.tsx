@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
-import * as SecureStore from 'expo-secure-store';
 import { useNavigation } from '@react-navigation/native';
 import Animated, {
     useSharedValue,
@@ -34,7 +33,8 @@ const C = {
 
 export const LoginScreen = () => {
     const nav = useNavigation<any>();
-    const { login, user, accessToken, refreshToken } = useAuthStore();
+    const biometricLocked = useAuthStore((s) => s.biometricLocked);
+    const unlockWithBiometrics = useAuthStore((s) => s.unlockWithBiometrics);
     const [bioAvail, setBioAvail] = useState(false);
 
     useEffect(() => { checkBio(); }, []);
@@ -42,19 +42,13 @@ export const LoginScreen = () => {
     const checkBio = async () => {
         const hw   = await LocalAuthentication.hasHardwareAsync();
         const enrl = await LocalAuthentication.isEnrolledAsync();
-        const pref = await SecureStore.getItemAsync('biometricEnabled');
-        if (hw && enrl && pref === 'true' && user) { setBioAvail(true); handleBio(); }
+        if (hw && enrl && biometricLocked) { setBioAvail(true); handleBio(); }
     };
 
     const handleBio = async () => {
         try {
-            const r = await LocalAuthentication.authenticateAsync({
-                promptMessage: 'Authentification requise',
-                fallbackLabel: 'Utiliser le mot de passe',
-                cancelLabel: 'Annuler',
-            });
-            if (r.success && user && accessToken && refreshToken) login(user, accessToken, refreshToken);
-        } catch (e) { console.error(e); }
+            await unlockWithBiometrics();
+        } catch (e: any) { console.error('[Login] Biometric unlock failed:', e?.message); }
     };
 
     // Text entrance

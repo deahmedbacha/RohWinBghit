@@ -4,13 +4,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../../services/api'
 import { toast } from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
-
-const resolveUrl = (path: string) => {
-    if (!path) return ''
-    if (path.startsWith('http')) return path
-    const base = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace('/api', '')
-    return `${base}${path.startsWith('/') ? '' : '/'}${path}`
-}
+import { DocumentPreviewModal } from '../../components/common/ProtectedFile'
+import { resolveMediaUrl } from '../../utils/media'
 
 const VehiclesVerification = () => {
     const navigate = useNavigate()
@@ -18,7 +13,7 @@ const VehiclesVerification = () => {
     const queryClient = useQueryClient()
 
     // Modals state
-    const [previewUrl, setPreviewUrl] = useState<{ url: string, type: 'image' | 'pdf' } | null>(null)
+    const [previewPath, setPreviewPath] = useState<string | null>(null)
     const [carouselModal, setCarouselModal] = useState<{ photos: string[], currentIndex: number } | null>(null)
 
     const { data: vehicles, isLoading } = useQuery({
@@ -63,21 +58,8 @@ const VehiclesVerification = () => {
         }
     }
 
-    const openDocumentPreview = (url: string) => {
-        if (!url) {
-            toast.error('Aucun fichier attaché à ce document');
-            return;
-        }
-        const fullUrl = resolveUrl(url);
-        const isPdf = fullUrl.toLowerCase().endsWith('.pdf');
-        setPreviewUrl({ url: fullUrl, type: isPdf ? 'pdf' : 'image' });
-    }
-
     const openPhotoCarousel = (photos: string[], mainImage: string | null) => {
-        let photoUrls = photos.map(resolveUrl);
-        if (photoUrls.length === 0 && mainImage) {
-            photoUrls = [resolveUrl(mainImage)];
-        }
+        const photoUrls = (photos.length > 0 ? photos : [mainImage]).map((url) => resolveMediaUrl(url)).filter((url): url is string => !!url);
         if (photoUrls.length === 0) return;
         setCarouselModal({ photos: photoUrls, currentIndex: 0 })
     }
@@ -177,7 +159,7 @@ const VehiclesVerification = () => {
                                     >
                                         {mainPhoto ? (
                                             <>
-                                                <img src={resolveUrl(mainPhoto)} alt="Véhicule" className="w-full h-full object-cover group-hover/photo:scale-105 transition-transform duration-700" />
+                                                <img src={resolveMediaUrl(mainPhoto)} alt="Véhicule" className="w-full h-full object-cover group-hover/photo:scale-105 transition-transform duration-700" />
                                                 <div className="absolute inset-0 bg-black/0 group-hover/photo:bg-black/20 transition-colors flex items-center justify-center">
                                                     <span className="material-symbols-outlined text-white opacity-0 group-hover/photo:opacity-100 text-3xl drop-shadow-md">zoom_in</span>
                                                 </div>
@@ -233,7 +215,7 @@ const VehiclesVerification = () => {
                                                     {(vehicle.vehicleDocuments || []).map((doc: any, idx: number) => (
                                                         <div 
                                                             key={idx} 
-                                                            onClick={() => openDocumentPreview(doc.file_url)}
+                                                            onClick={() => setPreviewPath(`/vehicles/${doc.vehicle_id}/documents/${doc.id}/file`)}
                                                             className="flex justify-between items-center bg-white dark:bg-slate-900 py-2 px-3 rounded-lg border border-slate-100 dark:border-slate-700 cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 transition-colors group/doc shadow-sm"
                                                             title="Voir le document"
                                                         >
@@ -284,39 +266,7 @@ const VehiclesVerification = () => {
 
             {/* Document Preview Modal */}
             <AnimatePresence>
-                {previewUrl && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-xl">
-                        <button 
-                            onClick={() => setPreviewUrl(null)}
-                            className="absolute top-6 right-6 w-12 h-12 bg-white/10 hover:bg-white/20 text-white rounded-full flex items-center justify-center transition-all z-10"
-                        >
-                            <span className="material-symbols-outlined text-2xl">close</span>
-                        </button>
-                        
-                        <motion.div 
-                            initial={{ opacity: 0, scale: 0.9, y: 20 }} 
-                            animate={{ opacity: 1, scale: 1, y: 0 }} 
-                            exit={{ opacity: 0, scale: 0.9, y: 20 }} 
-                            className="relative z-10 w-full max-w-5xl h-[85vh] bg-slate-900 rounded-[2rem] shadow-2xl border border-white/10 overflow-hidden flex flex-col"
-                        >
-                            {previewUrl.type === 'image' ? (
-                                <div className="flex-1 w-full h-full p-2 bg-black/50 flex items-center justify-center overflow-auto">
-                                    <img 
-                                        src={previewUrl.url} 
-                                        className="max-w-full max-h-full object-contain rounded-xl" 
-                                        alt="Document Preview" 
-                                    />
-                                </div>
-                            ) : (
-                                <iframe 
-                                    src={previewUrl.url} 
-                                    className="w-full h-full bg-white"
-                                    title="Document Preview"
-                                />
-                            )}
-                        </motion.div>
-                    </div>
-                )}
+                {previewPath && <DocumentPreviewModal path={previewPath} onClose={() => setPreviewPath(null)} />}
             </AnimatePresence>
 
             {/* Carousel Modal */}

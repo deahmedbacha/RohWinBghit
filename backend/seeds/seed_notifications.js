@@ -1,3 +1,5 @@
+if (process.env.NODE_ENV === 'production') throw new Error('Refusing to run test seed in production');
+
 /**
  * Seed sample notifications for existing users
  */

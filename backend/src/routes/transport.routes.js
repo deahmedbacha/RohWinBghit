@@ -5,6 +5,9 @@
 const { Router } = require('express');
 const { authenticate, checkRole } = require('../middlewares/auth.middleware');
 
+const validate = require('../middlewares/validate.middleware');
+const { bookScheduleSchema } = require('../validators/transport.validator');
+
 module.exports = (controller) => {
     const router = Router();
 
@@ -13,7 +16,7 @@ module.exports = (controller) => {
     router.get('/schedule/:id', controller.getScheduleById);
 
     // Authenticated routes
-    router.post('/book', authenticate, controller.bookSchedule);
+    router.post('/book', authenticate, validate(bookScheduleSchema), controller.bookSchedule);
     router.get('/my-bookings', authenticate, controller.getMyTransportBookings);
     router.post('/bookings/:id/cancel', authenticate, controller.cancelBooking);
 

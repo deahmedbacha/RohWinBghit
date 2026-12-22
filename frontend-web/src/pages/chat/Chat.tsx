@@ -6,7 +6,12 @@ import { useAuthStore } from '../../store/authStore';
 import { format, isToday, isYesterday } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import toast from 'react-hot-toast';
-import { resolveMediaUrl } from '../../utils/media';
+import { avatarSrc, fallbackToInitials, resolveMediaUrl } from '../../utils/media';
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+
+const fullName = (person: any) => `${person?.firstName || ''} ${person?.lastName || ''}`;
 
 interface ChatProps {
     noLayout?: boolean;
@@ -197,10 +202,18 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
 
     const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = ''; // the same file can be picked again
         if (!file || !activeChat) return;
 
+        if (!IMAGE_TYPES.includes(file.type)) {
+            toast.error('Format non supporté. Utilisez JPG, PNG ou WebP.');
+            return;
+        }
+        if (file.size > MAX_IMAGE_SIZE) {
+            toast.error('Image trop volumineuse. Maximum 10 Mo.');
+            return;
+        }
         await uploadAndSendMedia(file, file.name);
-        e.target.value = ''; // Reset input
     };
 
     const uploadAndSendMedia = async (blob: Blob, filename: string) => {
@@ -301,14 +314,10 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                             {/* Avatar */}
                                             <div className="relative shrink-0">
                                                 <img
-                                                    src={chat.otherUser?.avatarUrl && chat.otherUser.avatarUrl !== 'null' ? resolveMediaUrl(chat.otherUser.avatarUrl) : `https://ui-avatars.com/api/?name=${chat.otherUser?.firstName || 'U'}+${chat.otherUser?.lastName || 'N'}&background=10b981&color=fff&size=80`}
+                                                    src={avatarSrc(chat.otherUser?.avatarUrl, fullName(chat.otherUser))}
                                                     alt={chat.otherUser?.firstName || 'User'}
                                                     className="w-12 h-12 rounded-2xl object-cover ring-2 ring-white dark:ring-slate-900 shadow-md"
-                                                    onError={(e) => {
-                                                        const target = e.target as HTMLImageElement;
-                                                        target.onerror = null;
-                                                        target.src = `https://ui-avatars.com/api/?name=${chat.otherUser?.firstName || 'U'}+${chat.otherUser?.lastName || 'N'}&background=10b981&color=fff&size=80`;
-                                                    }}
+                                                    onError={fallbackToInitials(fullName(chat.otherUser))}
                                                 />
                                                 {/* Online dot */}
                                                 <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-400 rounded-full border-2 border-white dark:border-slate-900" />
@@ -376,14 +385,10 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                         {/* Avatar */}
                                         <div className="relative shrink-0">
                                             <img
-                                                src={activeChat.otherUser?.avatarUrl && activeChat.otherUser.avatarUrl !== 'null' ? resolveMediaUrl(activeChat.otherUser.avatarUrl) : `https://ui-avatars.com/api/?name=${activeChat.otherUser?.firstName || 'D'}+${activeChat.otherUser?.lastName || 'N'}&background=10b981&color=fff&size=80`}
+                                                src={avatarSrc(activeChat.otherUser?.avatarUrl, fullName(activeChat.otherUser))}
                                                 alt={activeChat.otherUser?.firstName || 'User'}
                                                 className="w-11 h-11 rounded-2xl object-cover ring-2 ring-white dark:ring-slate-900 shadow-md"
-                                                onError={(e) => {
-                                                    const target = e.target as HTMLImageElement;
-                                                    target.onerror = null;
-                                                    target.src = `https://ui-avatars.com/api/?name=${activeChat.otherUser?.firstName || 'D'}+${activeChat.otherUser?.lastName || 'N'}&background=10b981&color=fff&size=80`;
-                                                }}
+                                                onError={fallbackToInitials(fullName(activeChat.otherUser))}
                                             />
                                             <div className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 rounded-full border-2 border-white dark:border-slate-900" />
                                         </div>
@@ -451,14 +456,10 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                                                 {/* Other user avatar (only for received) */}
                                                                 {!isMe && (
                                                                     <img
-                                                                        src={activeChat.otherUser?.avatarUrl && activeChat.otherUser.avatarUrl !== 'null' ? resolveMediaUrl(activeChat.otherUser.avatarUrl) : `https://ui-avatars.com/api/?name=${activeChat.otherUser?.firstName || 'U'}&background=10b981&color=fff&size=32`}
+                                                                        src={avatarSrc(activeChat.otherUser?.avatarUrl, fullName(activeChat.otherUser))}
                                                                         alt=""
                                                                         className="w-7 h-7 rounded-xl object-cover mr-2.5 mt-auto mb-1 shrink-0 ring-1 ring-slate-100 dark:ring-slate-800 shadow-sm"
-                                                                        onError={(e) => {
-                                                                            const target = e.target as HTMLImageElement;
-                                                                            target.onerror = null;
-                                                                            target.src = `https://ui-avatars.com/api/?name=${activeChat.otherUser?.firstName || 'U'}&background=10b981&color=fff&size=32`;
-                                                                        }}
+                                                                        onError={fallbackToInitials(fullName(activeChat.otherUser))}
                                                                     />
                                                                 )}
 
@@ -483,7 +484,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                                                         ) : msg.type === 'location' ? (
                                                                             <div className="flex items-center gap-2 bg-black/10 dark:bg-black/30 p-2 rounded-xl text-sm font-medium">
                                                                                 <span className="material-symbols-outlined shrink-0 text-xl text-red-500">location_on</span>
-                                                                                <a href={`https://www.google.com/maps/search/?api=1&query=${msg.content}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">Position partagée</a>
+                                                                                <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(msg.content)}`} target="_blank" rel="noopener noreferrer" className="underline hover:text-white/80">Position partagée</a>
                                                                             </div>
                                                                         ) : (
                                                                             <p className="text-[13px] md:text-sm font-medium leading-relaxed break-words whitespace-pre-wrap">{msg.content}</p>
@@ -524,7 +525,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                             type="file" 
                                             ref={fileInputRef} 
                                             className="hidden" 
-                                            accept="image/*" 
+                                            accept={IMAGE_TYPES.join(',')} 
                                             onChange={handleFileSelect} 
                                         />
 

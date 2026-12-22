@@ -1,10 +1,12 @@
 const { Worker } = require('bullmq');
 const { connection } = require('../config/queue');
-const knex = require('knex');
-const dbConfig = require('../config/database');
-const db = knex(dbConfig);
-const redis = require('../config/redis');
+const { db } = require('../config/database'); // pool shared with the HTTP server
+const logger = require('../config/logger');
 const LocationService = require('../services/location.service');
+const { emit } = require('../services/matching.service');
+
+const HEARTBEAT_STALE_MS = 30 * 60 * 1000;
+const MAX_RIDE_MS = 4 * 60 * 60 * 1000;
 
 const rideCleanupWorker = new Worker('RideCleanupQueue', async (job) => {
     if (job.name === 'orphaned-rides-cleanup') {
@@ -12,87 +14,58 @@ const rideCleanupWorker = new Worker('RideCleanupQueue', async (job) => {
     }
 }, { connection });
 
+/** Cancel one ride if it is still in the given state, free its driver, tell both sides. */
+async function cancelRide(ride, reason) {
+    const updated = await db('rides')
+        .where({ id: ride.id, status: ride.status })
+        .update({ status: 'cancelled', cancelled_by: 'system', cancel_reason: reason, updated_at: new Date() });
+    if (!updated) return; // moved on in the meantime
+
+    if (ride.driver_id) {
+        await LocationService.releaseFromRide(ride.driver_id)
+            .catch((e) => logger.warn('[RideCleanup] driver not released', { error: e.message }));
+        emit(ride.driver_id, 'ride:cancelled', { rideId: ride.id, by: 'system', reason });
+    }
+    emit(ride.passenger_id, 'ride:cancelled', { rideId: ride.id, by: 'system', reason });
+    logger.info('[RideCleanup] ride cancelled', { rideId: ride.id, from: ride.status });
+}
+
+/**
+ * A ride under way is only abandoned when the driver's phone went silent. The
+ * row itself is not updated while driving, so `updated_at` says nothing.
+ */
+async function isAbandoned(ride) {
+    const startedAt = new Date(ride.started_at || ride.updated_at).getTime();
+    if (Date.now() - startedAt > MAX_RIDE_MS) return true;
+    const lastSeen = await LocationService.getLastSeen(ride.driver_id);
+    return Date.now() - Math.max(lastSeen || 0, startedAt) > HEARTBEAT_STALE_MS;
+}
+
 async function cleanupOrphanedRides() {
-    try {
-        const now = new Date();
+    const columns = ['id', 'status', 'driver_id', 'passenger_id', 'started_at', 'updated_at'];
+    const stale = (statuses, interval) => db('rides')
+        .whereIn('status', statuses)
+        .where('updated_at', '<', db.raw(`NOW() - INTERVAL '${interval}'`))
+        .select(columns);
 
-        // ── Bug #1 — in_progress rides without activity for 30 min ──
-        const staleInProgress = await db('rides')
-            .where('status', 'in_progress')
-            .where('updated_at', '<', db.raw("NOW() - INTERVAL '30 minutes'"))
-            .update({
-                status: 'cancelled',
-                cancelled_by: 'system',
-                cancel_reason: 'Course annulée automatiquement — inactivité de 30 min.',
-                updated_at: now,
-            });
-        if (staleInProgress > 0) {
-            console.log(`[RideCleanup] ${staleInProgress} stale in_progress rides → CANCELLED`);
-        }
-
-        // ── Bug #2 — matched rides without activity for 10 min ──
-        const staleMatched = await db('rides')
-            .whereIn('status', ['matched', 'driver_arriving'])
-            .where('updated_at', '<', db.raw("NOW() - INTERVAL '10 minutes'"))
-            .returning(['id', 'driver_id'])
-            .update({
-                status: 'cancelled',
-                cancelled_by: 'system',
-                cancel_reason: 'Course annulée automatiquement — match expiré.',
-                updated_at: now,
-            });
-
-        // ── Bug #3 — Free stuck drivers in Redis ──
-        if (staleMatched && staleMatched.length > 0) {
-            console.log(`[RideCleanup] ${staleMatched.length} stale matched rides → CANCELLED`);
-            for (const ride of staleMatched) {
-                if (ride.driver_id) {
-                    try {
-                        await LocationService.setAvailable(ride.driver_id);
-                        console.log(`[RideCleanup] Driver ${ride.driver_id} freed from 'busy' → 'online'`);
-                    } catch (e) { /* ignore */ }
-                }
+    const cancelAll = async (rides, reason, condition = async () => true) => {
+        for (const ride of rides) {
+            try {
+                // If Redis is down the check throws and the ride is left alone
+                if (await condition(ride)) await cancelRide(ride, reason);
+            } catch (error) {
+                logger.error('[RideCleanup] error', { rideId: ride.id, error: error.message });
             }
         }
+    };
 
-        const stuckDrivers = await db('rides')
-            .where('status', 'cancelled')
-            .where('cancelled_by', 'system')
-            .whereNotNull('driver_id')
-            .where('updated_at', '>=', db.raw("NOW() - INTERVAL '6 minutes'"))
-            .select('driver_id');
-
-        for (const row of stuckDrivers) {
-            try {
-                const status = await redis.get(`rwb:driver:${row.driver_id}:status`);
-                if (status === 'busy') {
-                    await LocationService.setAvailable(row.driver_id);
-                    console.log(`[RideCleanup] Freed stuck busy driver: ${row.driver_id}`);
-                }
-            } catch (e) { /* ignore */ }
-        }
-
-        // ── Stale searching rides (no match after 3 min) ──
-        const staleSearching = await db('rides')
-            .where('status', 'searching')
-            .where('updated_at', '<', db.raw("NOW() - INTERVAL '3 minutes'"))
-            .update({
-                status: 'cancelled',
-                cancelled_by: 'system',
-                cancel_reason: 'Aucun chauffeur disponible.',
-                updated_at: now,
-            });
-        if (staleSearching > 0) {
-            console.log(`[RideCleanup] ${staleSearching} stale searching rides → CANCELLED`);
-        }
-
-    } catch (error) {
-        console.error('[RideCleanup] Error:', error);
-    }
+    await cancelAll(await stale(['in_progress'], '30 minutes'), 'Course annulée automatiquement — chauffeur injoignable.', isAbandoned);
+    await cancelAll(await stale(['matched', 'driver_arriving'], '10 minutes'), 'Course annulée automatiquement — match expiré.');
+    await cancelAll(await stale(['searching'], '3 minutes'), 'Aucun chauffeur disponible.');
 }
 
 rideCleanupWorker.on('failed', (job, err) => {
-    console.error(`[RideCleanup] Job ${job.id} failed:`, err.message);
+    logger.error(`[RideCleanup] Job ${job?.id} failed`, { error: err.message });
 });
 
-module.exports = rideCleanupWorker;
+module.exports = { worker: rideCleanupWorker, cleanupOrphanedRides };

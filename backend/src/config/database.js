@@ -29,7 +29,8 @@ const config = {
     seeds: {
       directory: path.join(__dirname, '../../seeds')
     },
-    debug: process.env.NODE_ENV === 'development'
+    // SQL (with bindings, i.e. personal data) is only traced on explicit request
+    debug: process.env.DB_DEBUG === 'true'
   },
 
   production: {
@@ -58,7 +59,7 @@ const config = {
     seeds: {
       directory: path.join(__dirname, '../../seeds')
     },
-    debug: false
+    debug: process.env.DB_DEBUG === 'true'
   },
 
   test: {
@@ -87,4 +88,29 @@ const config = {
   }
 };
 
-module.exports = config[process.env.NODE_ENV || 'development'];
+const activeConfig = config[process.env.NODE_ENV || 'development'];
+
+// ── Shared pool ───────────────────────────────────────────────────────────
+// One lazily-created Knex instance for the whole process (HTTP server, auth
+// middleware, workers). The helpers are non-enumerable so this module can still
+// be passed straight to knex() / the Knex CLI as a plain configuration object.
+let sharedDb = null;
+
+function getDb() {
+  if (!sharedDb) sharedDb = require('knex')(activeConfig);
+  return sharedDb;
+}
+
+async function closeDb() {
+  if (!sharedDb) return;
+  const instance = sharedDb;
+  sharedDb = null;
+  await instance.destroy();
+}
+
+Object.defineProperties(activeConfig, {
+  db: { get: getDb, enumerable: false },
+  closeDb: { value: closeDb, enumerable: false },
+});
+
+module.exports = activeConfig;

@@ -97,9 +97,8 @@ export const usePushNotifications = (): PushNotificationState => {
             });
 
         responseListener.current =
-            Notifications.addNotificationResponseReceivedListener((response) => {
-                console.log(response);
-                // Handle navigation based on notification content here
+            Notifications.addNotificationResponseReceivedListener(() => {
+                // Navigation is handled by useNotificationListeners
             });
 
         return () => {

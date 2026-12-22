@@ -95,7 +95,7 @@ async function makeUser(email, role) {
     ok('driver scan ok + passenger info', s.status === 200 && s.data.data.passenger?.id === pax.id, JSON.stringify(s.data).slice(0, 200));
 
     console.log('\n— face verification (real AI, real selfie) —');
-    const selfie = readDecrypted(SELFIE_PATH);
+    const selfie = await readDecrypted(SELFIE_PATH);
     const sendFrame = async (who) => {
         const fd = new FormDataNode();
         fd.append('image', selfie, { filename: 'frame.jpg', contentType: 'image/jpeg' });

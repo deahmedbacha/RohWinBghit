@@ -16,7 +16,6 @@ module.exports = (controller, db) => {
     router.get('/trip/:tripId', authenticate, controller.getByTrip);
     router.get('/:id', authenticate, controller.getById);
     router.post('/:id/cancel', authenticate, validate(cancelBookingSchema), controller.cancel);
-    router.post('/:id/confirm-payment', authenticate, controller.confirmPayment);
     router.patch('/:id/status', authenticate, validate(updateBookingStatusSchema), controller.updateStatus);
 
     return router;

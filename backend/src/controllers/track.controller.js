@@ -5,6 +5,7 @@
  * Exposes ONLY trip-level info — no passenger data, phone numbers, last
  * names or plate numbers.
  */
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 
 const STALE_MS = 60 * 1000;            // GPS older than this → "signal perdu"
@@ -91,7 +92,7 @@ class TrackController {
                 remainingM,
             }, 'Suivi du trajet');
         } catch (error) {
-            console.error('[Track] error:', error);
+            logger.error('[Track] error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to load tracking');
         }
     };

@@ -1,5 +1,5 @@
 /**
- * Secure file storage for KYC documents (ID cards, selfies).
+ * Secure file storage for KYC documents (ID cards, selfies, vehicle papers).
  *
  * Files are encrypted at rest with AES-256-GCM using ENCRYPTION_KEY.
  * On-disk format:  MAGIC("KYC1") | salt(16) | iv(12) | authTag(16) | ciphertext
@@ -11,12 +11,22 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
+const { promisify } = require('util');
 
+const pbkdf2 = promisify(crypto.pbkdf2);
+
+const ALGORITHM = 'aes-256-gcm';
 const MAGIC = Buffer.from('KYC1');
 const SALT_LEN = 16;
 const IV_LEN = 12; // GCM standard nonce size
 const TAG_LEN = 16;
 const PBKDF2_ITER = 10000;
+const MAX_CACHED_KEYS = 200;
+
+// PBKDF2 is expensive: derived keys are kept in memory (Map = LRU order), and
+// files written by one process share a salt. Each file still has its own IV.
+const keyCache = new Map();
+const writeSalt = crypto.randomBytes(SALT_LEN);
 
 function masterKey() {
     const key = process.env.ENCRYPTION_KEY;
@@ -27,7 +37,17 @@ function masterKey() {
 }
 
 function deriveKey(salt) {
-    return crypto.pbkdf2Sync(masterKey(), salt, PBKDF2_ITER, 32, 'sha512');
+    const cacheKey = Buffer.from(salt).toString('hex');
+    let pending = keyCache.get(cacheKey);
+    if (pending) {
+        keyCache.delete(cacheKey);
+    } else {
+        pending = pbkdf2(masterKey(), salt, PBKDF2_ITER, 32, 'sha512');
+        pending.catch(() => keyCache.delete(cacheKey));
+    }
+    keyCache.set(cacheKey, pending);
+    if (keyCache.size > MAX_CACHED_KEYS) keyCache.delete(keyCache.keys().next().value);
+    return pending;
 }
 
 function isEncryptedBuffer(buf) {
@@ -38,26 +58,25 @@ function isEncryptedBuffer(buf) {
 /**
  * Encrypt a plaintext buffer into the sealed on-disk format.
  */
-function encryptBuffer(plain) {
-    const salt = crypto.randomBytes(SALT_LEN);
+async function encryptBuffer(plain) {
     const iv = crypto.randomBytes(IV_LEN);
-    const key = deriveKey(salt);
-    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const key = await deriveKey(writeSalt);
+    const cipher = crypto.createCipheriv(ALGORITHM, key, iv, { authTagLength: TAG_LEN });
     const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()]);
-    return Buffer.concat([MAGIC, salt, iv, cipher.getAuthTag(), ciphertext]);
+    return Buffer.concat([MAGIC, writeSalt, iv, cipher.getAuthTag(), ciphertext]);
 }
 
 /**
  * Decrypt a sealed buffer. Throws on tampering (GCM auth failure).
  */
-function decryptBuffer(sealed) {
+async function decryptBuffer(sealed) {
     let off = MAGIC.length;
     const salt = sealed.subarray(off, off += SALT_LEN);
     const iv = sealed.subarray(off, off += IV_LEN);
     const tag = sealed.subarray(off, off += TAG_LEN);
     const ciphertext = sealed.subarray(off);
-    const key = deriveKey(salt);
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    const key = await deriveKey(salt);
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv, { authTagLength: TAG_LEN });
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 }
@@ -65,21 +84,26 @@ function decryptBuffer(sealed) {
 /**
  * Encrypt a file in place (no-op if already encrypted).
  */
-function encryptFileInPlace(filePath) {
-    const buf = fs.readFileSync(filePath);
+async function encryptFileInPlace(filePath) {
+    const buf = await fs.promises.readFile(filePath);
     if (isEncryptedBuffer(buf)) return false;
-    const sealed = encryptBuffer(buf);
-    const tmp = `${filePath}.tmp-${process.pid}`;
-    fs.writeFileSync(tmp, sealed);
-    fs.renameSync(tmp, filePath); // atomic replace
+    const sealed = await encryptBuffer(buf);
+    const tmp = `${filePath}.tmp-${crypto.randomUUID()}`;
+    try {
+        await fs.promises.writeFile(tmp, sealed, { mode: 0o600 });
+        await fs.promises.rename(tmp, filePath); // atomic replace
+    } catch (error) {
+        await fs.promises.unlink(tmp).catch(() => {});
+        throw error;
+    }
     return true;
 }
 
 /**
  * Read a file, decrypting if sealed; plaintext legacy files pass through.
  */
-function readDecrypted(filePath) {
-    const buf = fs.readFileSync(filePath);
+async function readDecrypted(filePath) {
+    const buf = await fs.promises.readFile(filePath);
     return isEncryptedBuffer(buf) ? decryptBuffer(buf) : buf;
 }
 
