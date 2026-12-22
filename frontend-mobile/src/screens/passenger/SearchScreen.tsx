@@ -9,7 +9,6 @@ import {
   Animated,
   Platform,
   Keyboard,
-  Text,
   Alert
 } from 'react-native';
 import Mapbox, { isMapboxAvailable, MapboxCameraRef, reverseGeocode } from '../../services/mapbox';
@@ -20,7 +19,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import {
   MapPin, ArrowLeft, ArrowUpDown, ChevronRight,
-  Calendar, Users, Search, X, Navigation, Plus, Minus
+  Calendar, Users, Search, X, Navigation, Plus, Minus, Flag
 } from 'lucide-react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
@@ -537,12 +536,12 @@ const SearchScreen = () => {
           {/* Marqueurs */}
           {from && (
             <Mapbox.PointAnnotation id="pickup" coordinate={[from.longitude, from.latitude]}>
-              <View style={styles.marker}><Text style={{ fontSize: 28 }}>📍</Text></View>
+              <View style={styles.marker}><MapPin size={28} color={colors.primary} fill={colors.surface} /></View>
             </Mapbox.PointAnnotation>
           )}
           {to && (
             <Mapbox.PointAnnotation id="dropoff" coordinate={[to.longitude, to.latitude]}>
-              <View style={styles.marker}><Text style={{ fontSize: 28 }}>🏁</Text></View>
+              <View style={styles.marker}><Flag size={28} color={colors.danger} fill={colors.surface} /></View>
             </Mapbox.PointAnnotation>
           )}
         </Mapbox.MapView>

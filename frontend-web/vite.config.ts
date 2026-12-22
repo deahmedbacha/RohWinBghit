@@ -30,11 +30,8 @@ export default defineConfig({
   plugins: [react(), checkApiIsInCsp()],
 
   optimizeDeps: {
-    esbuildOptions: {
-      // Fix: maplibre-gl Web Workers don't support esbuild's __publicField helper.
-      // Setting target to es2022 prevents esbuild from downleveling class fields.
-      target: 'es2022',
-    },
+    // Older targets add a class-field helper that maplibre-gl's web workers lack
+    rolldownOptions: { transform: { target: 'es2022' } },
   },
 
   resolve: {

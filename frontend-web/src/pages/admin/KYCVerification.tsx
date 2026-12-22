@@ -5,7 +5,7 @@ import { adminApi } from '../../services/api'
 import { ProtectedImage } from '../../components/common/ProtectedFile'
 import toast from 'react-hot-toast'
 
-/* ─── types ─────────────────────────────────────────────────── */
+/* types */
 interface KYCUser {
     id: string
     first_name: string
@@ -27,7 +27,7 @@ interface KYCUser {
     doc_screen_warning?: boolean
 }
 
-/* ─── helpers ───────────────────────────────────────────────── */
+/* helpers */
 /**
  * KYC documents are encrypted at rest and only readable through the
  * authenticated admin endpoint.
@@ -53,9 +53,8 @@ const timeSince = (dateStr: string) => {
     return `il y a ${days}j`
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   LIGHTBOX — full‑screen image viewer
-   ═══════════════════════════════════════════════════════════════ */
+/*
+   LIGHTBOX — full‑screen image viewer */
 const Lightbox = ({
     images,
     index,
@@ -125,9 +124,8 @@ const Lightbox = ({
     )
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   DOCUMENT THUMBNAIL — clickable image card
-   ═══════════════════════════════════════════════════════════════ */
+/*
+   DOCUMENT THUMBNAIL — clickable image card */
 const DocThumb = ({
     label,
     url,
@@ -180,9 +178,8 @@ const DocThumb = ({
     )
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   SCORE BADGE — AI confidence score mini-bar
-   ═══════════════════════════════════════════════════════════════ */
+/*
+   SCORE BADGE — AI confidence score mini-bar */
 const ScoreBadge = ({ label, score, highlight }: { label: string; score?: number | null; highlight?: boolean }) => {
     if (score == null) return (
         <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/40">
@@ -209,9 +206,8 @@ const ScoreBadge = ({ label, score, highlight }: { label: string; score?: number
     )
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   KYC USER CARD — the main card for each user
-   ═══════════════════════════════════════════════════════════════ */
+/*
+   KYC USER CARD — the main card for each user */
 const KYCCard = ({
     user,
     onApprove,
@@ -249,7 +245,7 @@ const KYCCard = ({
             transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
             className="bg-white dark:bg-slate-900/80 rounded-3xl border border-slate-100 dark:border-slate-800/80 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:shadow-none overflow-hidden flex flex-col backdrop-blur-sm"
         >
-            {/* ── header ───────────────────────────────────── */}
+            {/* header */}
             <div className="p-5 pb-4 flex items-start gap-4">
                 {/* avatar */}
                 <div className="relative flex-shrink-0">
@@ -292,7 +288,7 @@ const KYCCard = ({
                 </div>
             </div>
 
-            {/* ── screen-photo fraud warning ───────────────── */}
+            {/* screen-photo fraud warning */}
             {user.doc_screen_warning && (
                 <div className="mx-5 mb-3 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200/70 dark:border-red-500/25">
                     <span className="material-symbols-outlined text-[18px] text-red-500">screenshot_monitor</span>
@@ -307,7 +303,7 @@ const KYCCard = ({
                 </div>
             )}
 
-            {/* ── doc progress bar ─────────────────────────── */}
+            {/* doc progress bar */}
             <div className="px-5 pb-3">
                 <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Documents fournis</span>
@@ -324,7 +320,7 @@ const KYCCard = ({
                 </div>
             </div>
 
-            {/* ── documents grid ───────────────────────────── */}
+            {/* documents grid */}
             <div className="px-5 pb-4">
                 <div className="grid grid-cols-2 gap-2.5">
                     {/* recto — spans full width for first item */}
@@ -360,7 +356,7 @@ const KYCCard = ({
                 </div>
             </div>
 
-            {/* ── AI scores ────────────────────────────────── */}
+            {/* AI scores */}
             {(user.face_match_score != null || user.liveness_score != null || user.antispoof_score != null || user.ai_score != null) && (
                 <div className="px-5 pb-4">
                     <div className="flex items-center gap-1.5 mb-3">
@@ -376,7 +372,7 @@ const KYCCard = ({
                 </div>
             )}
 
-            {/* ── actions ──────────────────────────────────── */}
+            {/* actions */}
             <div className="px-5 pb-5 pt-1 mt-auto">
                 <AnimatePresence mode="wait">
                     {showRejectForm ? (
@@ -459,9 +455,8 @@ const KYCCard = ({
     )
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   EMPTY STATE — no pending KYC submissions
-   ═══════════════════════════════════════════════════════════════ */
+/*
+   EMPTY STATE — no pending KYC submissions */
 const EmptyState = () => (
     <motion.div
         initial={{ opacity: 0, y: 16 }}
@@ -487,9 +482,8 @@ const EmptyState = () => (
     </motion.div>
 )
 
-/* ═══════════════════════════════════════════════════════════════
-   SKELETON LOADER — loading state
-   ═══════════════════════════════════════════════════════════════ */
+/*
+   SKELETON LOADER — loading state */
 const SkeletonCard = () => (
     <div className="bg-white dark:bg-slate-900/80 rounded-3xl border border-slate-100 dark:border-slate-800/80 overflow-hidden animate-pulse">
         <div className="p-5 flex items-start gap-4">
@@ -511,9 +505,8 @@ const SkeletonCard = () => (
     </div>
 )
 
-/* ═══════════════════════════════════════════════════════════════
-   MAIN PAGE COMPONENT
-   ═══════════════════════════════════════════════════════════════ */
+/*
+   MAIN PAGE COMPONENT */
 const KYCVerification = () => {
     const queryClient = useQueryClient()
     const [lightbox, setLightbox] = useState<{ images: { label: string; url: string }[]; index: number } | null>(null)
@@ -531,7 +524,7 @@ const KYCVerification = () => {
         mutationFn: (id: string) => adminApi.approveKYC(id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-kyc-pending'] })
-            toast.success('✓ KYC approuvé avec succès', {
+            toast.success('KYC approuvé avec succès', {
                 style: { background: '#065f46', color: '#fff', fontWeight: 700, borderRadius: '16px' },
                 iconTheme: { primary: '#34d399', secondary: '#fff' },
             })
@@ -562,7 +555,7 @@ const KYCVerification = () => {
 
     return (
         <div className="space-y-8 font-sans">
-            {/* ── header ─────────────────────────────────────── */}
+            {/* header */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div>
                     <div className="flex items-center gap-3 mb-2">
@@ -605,7 +598,7 @@ const KYCVerification = () => {
                 </div>
             </div>
 
-            {/* ── cards grid ──────────────────────────────────── */}
+            {/* cards grid */}
             {isLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                     {[1, 2, 3].map(i => <SkeletonCard key={i} />)}
@@ -630,7 +623,7 @@ const KYCVerification = () => {
                 </div>
             )}
 
-            {/* ── lightbox ────────────────────────────────────── */}
+            {/* lightbox */}
             <AnimatePresence>
                 {lightbox && (
                     <Lightbox

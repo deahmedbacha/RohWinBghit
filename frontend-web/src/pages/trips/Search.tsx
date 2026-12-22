@@ -52,7 +52,7 @@ const SearchWilayaSelect: React.FC<{
   );
 };
 
-// ─── Theme Toggle ─────────────────────────────────────────────
+// Theme Toggle
 const ThemeToggle = () => {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
   const toggle = () => {
@@ -597,7 +597,7 @@ const TripSearch = () => {
           </div>
           <div className="border-t border-slate-100 dark:border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-6">
             <div className="text-sm text-slate-400 dark:text-slate-500 font-medium">
-              © 2026 RohWinBghit · Fait avec ❤️ en Algérie
+              © 2026 RohWinBghit · Fait en Algérie
             </div>
           </div>
         </div>

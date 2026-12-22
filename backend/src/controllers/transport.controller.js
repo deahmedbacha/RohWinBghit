@@ -3,6 +3,7 @@
  * Handles Bus & Train schedule search and booking operations.
  */
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const NotificationService = require('../services/notification.service');
 const crypto = require('crypto');
 const logger = require('../config/logger');
@@ -25,12 +26,13 @@ class TransportController {
 
     searchSchedules = async (req, res) => {
         try {
-            const { type, from, to, date, seats = 1, page = 1, limit = 50 } = req.query;
+            const { type, from, to, date, seats = 1 } = req.query;
+            const { page, limit, offset } = getPagination(req.query, { limit: 50 });
 
-            // ── TRAIN: fetch LIVE results from SNTF.dz ──────────────
+            // TRAIN: fetch LIVE results from SNTF.dz
             if (type === 'train' && from && to && date) {
                 try {
-                    console.log(`[Transport] Live SNTF search: ${from} → ${to} on ${date}`);
+                    logger.info(`[Transport] Live SNTF search: ${from} → ${to} on ${date}`);
                     const liveTrains = await fetchLiveTrains(from, to, date);
 
                     if (liveTrains.length > 0) {
@@ -43,13 +45,13 @@ class TransportController {
                     }
 
                     // If SNTF returned nothing, fall through to DB search
-                    console.log('[Transport] SNTF returned 0 results, falling back to DB');
+                    logger.info('[Transport] SNTF returned 0 results, falling back to DB');
                 } catch (sntfErr) {
-                    console.error('[Transport] SNTF live search failed, falling back to DB:', sntfErr.message);
+                    logger.error('[Transport] SNTF live search failed, falling back to DB', { error: sntfErr.message });
                 }
             }
 
-            // ── BUS / fallback: query the database ──────────────────
+            // BUS / fallback: query the database
             let query = this.db('transport_schedules')
                 .where('is_available', true)
                 .where('departure_time', '>', new Date());
@@ -66,15 +68,14 @@ class TransportController {
 
             const countQuery = query.clone().count('* as count').first();
             const total = parseInt((await countQuery)?.count || 0);
-            const offset = (parseInt(page) - 1) * parseInt(limit);
 
-            const results = await query.orderBy('departure_time', 'asc').limit(parseInt(limit)).offset(offset).select('*');
+            const results = await query.orderBy('departure_time', 'asc').limit(limit).offset(offset).select('*');
 
             if (results.length === 0) {
-                return ResponseUtil.success(res, { results: [], empty: true, message: 'Aucun départ trouvé pour cette recherche', pagination: { page: parseInt(page), limit: parseInt(limit), total: 0, totalPages: 0 } }, 'Aucun départ trouvé');
+                return ResponseUtil.success(res, { results: [], empty: true, message: 'Aucun départ trouvé pour cette recherche', pagination: { page, limit, total: 0, totalPages: 0 } }, 'Aucun départ trouvé');
             }
 
-            return ResponseUtil.success(res, { results, empty: false, pagination: { page: parseInt(page), limit: parseInt(limit), total, totalPages: Math.ceil(total / parseInt(limit)) } }, 'Schedules retrieved');
+            return ResponseUtil.success(res, { results, empty: false, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }, 'Schedules retrieved');
         } catch (error) {
             logger.error('[TransportController.searchSchedules]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la recherche de trajets');
@@ -142,9 +143,9 @@ class TransportController {
             // Notification
             try {
                 const s = result.schedule;
-                const typeLabel = s.type === 'train' ? '🚂 Train' : '🚌 Bus';
+                const typeLabel = s.type === 'train' ? 'Train' : 'Bus';
                 await NotificationService.dispatch(this.db, { userId: req.user.userId, type: 'transport_booking_confirmed', title: `${typeLabel} — Réservation confirmée`, message: `Votre billet ${s.from_city} → ${s.to_city} (Réf: ${result.booking.booking_reference}) est confirmé.`, data: { bookingId: result.booking.id, bookingReference: result.booking.booking_reference, scheduleId: s.id }, actionUrl: '/transport/my-bookings' });
-            } catch (e) { console.error('[TransportController] Notification failed:', e.message); }
+            } catch (e) { logger.error('[TransportController] Notification failed', { error: e.message }); }
 
             ResponseUtil.created(res, { booking: result.booking, schedule: result.schedule }, 'Réservation confirmée avec succès');
         } catch (error) {
@@ -161,8 +162,8 @@ class TransportController {
 
     getMyTransportBookings = async (req, res) => {
         try {
-            const { status, page = 1, limit = 20 } = req.query;
-            const offset = (parseInt(page) - 1) * parseInt(limit);
+            const { status } = req.query;
+            const { limit, offset } = getPagination(req.query);
 
             let query = this.db('transport_bookings as tb')
                 .join('transport_schedules as ts', 'tb.schedule_id', 'ts.id')
@@ -171,7 +172,7 @@ class TransportController {
 
             if (status) query = query.where('tb.status', status);
 
-            const bookings = await query.orderBy('ts.departure_time', 'desc').limit(parseInt(limit)).offset(offset);
+            const bookings = await query.orderBy('ts.departure_time', 'desc').limit(limit).offset(offset);
             return ResponseUtil.success(res, bookings, 'Transport bookings retrieved');
         } catch (error) {
             logger.error('[TransportController.getMyTransportBookings]', { error: error.message, stack: error.stack });
@@ -212,9 +213,9 @@ class TransportController {
 
             try {
                 const s = result.schedule;
-                const typeLabel = s.type === 'train' ? '🚂 Train' : '🚌 Bus';
+                const typeLabel = s.type === 'train' ? 'Train' : 'Bus';
                 await NotificationService.dispatch(this.db, { userId: req.user.userId, type: 'transport_booking_cancelled', title: `${typeLabel} — Réservation annulée`, message: `Votre réservation ${s.from_city} → ${s.to_city} (Réf: ${result.booking.booking_reference}) a été annulée et remboursée.`, data: { bookingId: result.booking.id }, actionUrl: '/transport/my-bookings' });
-            } catch (e) { console.error('[TransportController] Cancel notification failed:', e.message); }
+            } catch (e) { logger.error('[TransportController] Cancel notification failed', { error: e.message }); }
 
             ResponseUtil.success(res, result.booking, 'Réservation annulée avec succès');
         } catch (error) {
@@ -227,13 +228,13 @@ class TransportController {
         }
     };
 
-    // ─── Admin Endpoints ──────────────────────────────────────────
+    // Admin Endpoints
 
     /** GET /admin/transport/schedules — list all schedules with filters */
     adminGetSchedules = async (req, res) => {
         try {
-            const { type, city, date, available, page = 1, limit = 50 } = req.query;
-            const offset = (parseInt(page) - 1) * parseInt(limit);
+            const { type, city, date, available } = req.query;
+            const { page, limit, offset } = getPagination(req.query, { limit: 50 });
 
             let query = this.db('transport_schedules');
             if (type) query = query.where('type', type);
@@ -243,9 +244,9 @@ class TransportController {
             if (available === 'false') query = query.where('is_available', false);
 
             const total = parseInt((await query.clone().count('* as count').first())?.count || 0);
-            const schedules = await query.orderBy('departure_time', 'desc').limit(parseInt(limit)).offset(offset).select('*');
+            const schedules = await query.orderBy('departure_time', 'desc').limit(limit).offset(offset).select('*');
 
-            return ResponseUtil.success(res, { schedules, pagination: { page: parseInt(page), limit: parseInt(limit), total, totalPages: Math.ceil(total / parseInt(limit)) } });
+            return ResponseUtil.success(res, { schedules, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
         } catch (error) {
             logger.error('[TransportController.adminGetSchedules]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération des horaires');
@@ -255,8 +256,8 @@ class TransportController {
     /** GET /admin/transport/bookings — list all transport bookings */
     adminGetBookings = async (req, res) => {
         try {
-            const { status, type, page = 1, limit = 50 } = req.query;
-            const offset = (parseInt(page) - 1) * parseInt(limit);
+            const { status, type } = req.query;
+            const { page, limit, offset } = getPagination(req.query, { limit: 50 });
 
             let query = this.db('transport_bookings as tb')
                 .join('transport_schedules as ts', 'tb.schedule_id', 'ts.id')
@@ -267,9 +268,9 @@ class TransportController {
             if (type) query = query.where('ts.type', type);
 
             const total = parseInt((await query.clone().count('* as count').first())?.count || 0);
-            const bookings = await query.orderBy('tb.created_at', 'desc').limit(parseInt(limit)).offset(offset);
+            const bookings = await query.orderBy('tb.created_at', 'desc').limit(limit).offset(offset);
 
-            return ResponseUtil.success(res, { bookings, total, pagination: { page: parseInt(page), limit: parseInt(limit), total, totalPages: Math.ceil(total / parseInt(limit)) } });
+            return ResponseUtil.success(res, { bookings, total, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
         } catch (error) {
             logger.error('[TransportController.adminGetBookings]', { error: error.message, stack: error.stack });
             return ResponseUtil.error(res, 'Échec de la récupération des réservations');

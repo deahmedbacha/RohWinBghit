@@ -23,7 +23,7 @@ const sh = (
     android: { elevation },
   }) ?? {};
 
-// ── Named semantic shadows ────────────────────────────────────
+// Named semantic shadows
 const subtle  = sh(1,  '#000',     0.04, 1,  3);
 const medium  = sh(4,  '#000',     0.07, 4,  16);
 const strong  = sh(12, '#000',     0.10, 12, 40);
@@ -32,12 +32,12 @@ const brand   = sh(6,  '#2E8B4A', 0.25, 4,  14);
 export const shadows = {
   none: {},
 
-  // ── Semantic names (DS v3.0) ───────────────────────────────
+  // Semantic names (DS v3.0)
   subtle,
   medium,
   strong,
 
-  // ── Size aliases (used by most screens) ───────────────────
+  // Size aliases (used by most screens)
   xs:   subtle,
   sm:   subtle,
   md:   medium,
@@ -45,18 +45,18 @@ export const shadows = {
   xl:   strong,
   xxl:  strong,
 
-  // ── Brand ─────────────────────────────────────────────────
+  // Brand
   primary:       brand,
   primaryStrong: sh(10, '#2E8B4A', 0.30, 8, 20),
   brand,
   brandStrong:   sh(10, '#2E8B4A', 0.30, 8, 20),
 
-  // ── Component shadows ─────────────────────────────────────
+  // Component shadows
   card:      sh(2,  '#000',    0.05, 1, 4),
   cardHover: sh(4,  '#000',    0.07, 4, 16),
   floating:  strong,
 
-  // ── Premium / purple ──────────────────────────────────────
+  // Premium / purple
   premium: sh(6, '#7C3AED', 0.20, 4, 12),
 } as const;
 

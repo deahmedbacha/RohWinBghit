@@ -4,6 +4,9 @@
  */
 const path = require('path');
 
+// Certificates are verified unless a managed host (Railway, Render) needs the opt-out
+const tls = { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' };
+
 const config = {
   development: {
     client: 'postgresql',
@@ -13,7 +16,7 @@ const config = {
       database: process.env.DB_NAME || 'rohwinbghit',
       user: process.env.DB_USER || 'postgres',
       password: process.env.DB_PASSWORD || '',
-      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false
+      ssl: process.env.DB_SSL === 'true' ? tls : false
     },
     pool: {
       min: 2,
@@ -41,9 +44,8 @@ const config = {
       database: process.env.DB_NAME,
       user: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
-      ssl: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
-        ? { rejectUnauthorized: false }  // explicit opt-out for managed DBs (Railway, Render)
-        : { rejectUnauthorized: true }   // default: verify certificates
+      // Off only on request, for a database on the same private network (docker-compose.yml)
+      ssl: process.env.DB_SSL === 'false' ? false : tls
     },
     pool: {
       min: 2,
@@ -90,7 +92,7 @@ const config = {
 
 const activeConfig = config[process.env.NODE_ENV || 'development'];
 
-// ── Shared pool ───────────────────────────────────────────────────────────
+// Shared pool
 // One lazily-created Knex instance for the whole process (HTTP server, auth
 // middleware, workers). The helpers are non-enumerable so this module can still
 // be passed straight to knex() / the Knex CLI as a plain configuration object.

@@ -16,7 +16,7 @@ interface NotificationsState {
     hasMore: boolean;
     currentPage: number;
 
-    // ── Actions ──────────────────────────────────────────────────────────
+    // Actions
     /** Load the first page (or reload from scratch). */
     fetchNotifications: () => Promise<void>;
     /** Load the next page (infinite scroll). */

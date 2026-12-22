@@ -10,9 +10,7 @@ import { Typography } from '../common/Typography';
 import { useTheme } from '../../context/ThemeContext';
 import { ChevronUp, ChevronDown } from 'lucide-react-native';
 
-// ─────────────────────────────────────────────────────────────
 // Types
-// ─────────────────────────────────────────────────────────────
 export interface TimeValue {
   hours:   number; // 1-12
   minutes: number; // 0-55 (step 5)
@@ -26,14 +24,10 @@ export interface TimePickerProps {
   presets?: Array<{ label: string; hours: number; minutes: number; period: 'AM' | 'PM'; hot?: boolean }>;
 }
 
-// ─────────────────────────────────────────────────────────────
 // Helpers
-// ─────────────────────────────────────────────────────────────
 const pad = (n: number) => String(n).padStart(2, '0');
 
-// ─────────────────────────────────────────────────────────────
 // TimePicker — mirrors the .tp-* layout from design-system.html
-// ─────────────────────────────────────────────────────────────
 const TimePicker = memo(({ value, onChange, presets }: TimePickerProps) => {
   const { colors: D, isDark } = useTheme();
 
@@ -156,9 +150,7 @@ const TimePicker = memo(({ value, onChange, presets }: TimePickerProps) => {
 
 TimePicker.displayName = 'TimePicker';
 
-// ─────────────────────────────────────────────────────────────
 // Styles
-// ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   wrapper: {
     padding: spacing.sp2,

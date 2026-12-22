@@ -2,6 +2,7 @@
  * Admin Controller — Full-featured admin endpoints
  */
 const ResponseUtil = require('../utils/response.util');
+const { getPagination, getLimitOffset } = require('../utils/pagination.util');
 const logger = require('../config/logger');
 const { clearAccountCache, revokeUserSessions } = require('../utils/session.util');
 const { toCsvRow } = require('../utils/csv.util');
@@ -21,9 +22,7 @@ class AdminController {
         else await revokeUserSessions(this.db, user.id);
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  DASHBOARD STATS
-     * ════════════════════════════════════════════════════════════ */
+    /* DASHBOARD STATS */
 
     getStats = async (req, res) => {
         try {
@@ -102,9 +101,7 @@ class AdminController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  RECENT ACTIVITY FEED
-     * ════════════════════════════════════════════════════════════ */
+    /* RECENT ACTIVITY FEED */
 
     getRecentActivity = async (req, res) => {
         try {
@@ -177,20 +174,16 @@ class AdminController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  USERS
-     * ════════════════════════════════════════════════════════════ */
+    /* USERS */
 
     getUsers = async (req, res) => {
         try {
             const {
-                page = 1, limit = 20, role, status, search,
+                role, status, search,
                 sort = 'created_at_desc', query,
             } = req.query;
 
-            const pageNum = Math.max(1, parseInt(page));
-            const limitNum = Math.min(100, Math.max(1, parseInt(limit)));
-            const offset = (pageNum - 1) * limitNum;
+            const { page: pageNum, limit: limitNum, offset } = getPagination(req.query);
 
             const searchTerm = search || query;
 
@@ -496,13 +489,12 @@ class AdminController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  DRIVERS (dedicated endpoints)
-     * ════════════════════════════════════════════════════════════ */
+    /* DRIVERS (dedicated endpoints) */
 
     getDrivers = async (req, res) => {
         try {
-            const { status, search, limit = 100, offset = 0 } = req.query;
+            const { status, search } = req.query;
+            const { limit, offset } = getLimitOffset(req.query, { limit: 100 });
             let query = this.db('users')
                 .where({ role: 'driver' })
                 .select('id', 'first_name', 'last_name', 'email', 'phone',
@@ -518,7 +510,7 @@ class AdminController {
                         .orWhereILike('phone', `%${search}%`);
                 });
             }
-            const drivers = await query.orderBy('created_at', 'desc').limit(parseInt(limit)).offset(parseInt(offset));
+            const drivers = await query.orderBy('created_at', 'desc').limit(limit).offset(offset);
             const enriched = await Promise.all(drivers.map(async (d) => {
                 const tripRow = await this.db('trips').where({ driver_id: d.id, status: 'completed' }).count('* as count').first();
                 let avgRating = null;
@@ -619,9 +611,7 @@ class AdminController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  VEHICLES
-     * ════════════════════════════════════════════════════════════ */
+    /* VEHICLES */
 
     getVehicles = async (req, res) => {
         try {
@@ -708,9 +698,7 @@ class AdminController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  TRIPS
-     * ════════════════════════════════════════════════════════════ */
+    /* TRIPS */
 
     getTrips = async (req, res) => {
         try {
@@ -746,13 +734,12 @@ class AdminController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  BOOKINGS
-     * ════════════════════════════════════════════════════════════ */
+    /* BOOKINGS */
 
     getBookings = async (req, res) => {
         try {
-            const { status, limit = 50, offset = 0 } = req.query;
+            const { status } = req.query;
+            const { limit, offset } = getLimitOffset(req.query, { limit: 50 });
 
             let query = this.db('bookings')
                 .join('users', 'bookings.passenger_id', 'users.id')
@@ -779,8 +766,8 @@ class AdminController {
 
             const bookings = await query
                 .orderBy('bookings.created_at', 'desc')
-                .limit(parseInt(limit))
-                .offset(parseInt(offset));
+                .limit(limit)
+                .offset(offset);
 
             // Get counts per status
             const counts = await this.db('bookings')
@@ -800,9 +787,7 @@ class AdminController {
             ResponseUtil.error(res, 'Failed to get bookings');
         }
     };
-    /* ════════════════════════════════════════════════════════════
-     *  KYC SYSTEM (Manual Verification)
-     * ════════════════════════════════════════════════════════════ */
+    /* KYC SYSTEM (Manual Verification) */
 
     getPendingKYC = async (req, res) => {
         try {
@@ -897,7 +882,7 @@ class AdminController {
                  await NotificationService.dispatch(this.db, {
                       userId: userId,
                       type: 'system',
-                      title: 'Profil Vérifié ✅',
+                      title: 'Profil Vérifié',
                       message: `Félicitations, vos documents ont été validés !`,
                       actionUrl: '/passenger/profile',
                   });
@@ -990,7 +975,7 @@ class AdminController {
                  await NotificationService.dispatch(this.db, {
                       userId: userId,
                       type: 'system',
-                      title: 'Vérification Rejetée ⚠️',
+                      title: 'Vérification Rejetée',
                       message: `Vos documents ont été refusés. Motif : ${rejectionReason}`,
                       actionUrl: '/passenger/profile',
                   });

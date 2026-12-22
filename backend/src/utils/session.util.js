@@ -7,6 +7,7 @@
 
 const config = require('../config/database');
 const redis = require('../config/redis');
+const logger = require('../config/logger');
 
 const CACHE_TTL = 60; // seconds
 const logoutAllKey = (userId) => `user:logout_all:${userId}`;
@@ -102,7 +103,7 @@ async function revokeUserSessions(db, userId) {
         try {
             listener(userId);
         } catch (err) {
-            console.error('[session] revocation listener failed:', err.message);
+            logger.error('[session] revocation listener failed', { error: err.message });
         }
     }
     return now;

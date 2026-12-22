@@ -80,7 +80,7 @@ class ChatModel {
      * @returns {Promise<Array>} List of chats
      */
     async getUserChats(userId) {
-        // ── Step 1: Fetch all chats + user info + last message in a single query ──
+        // Step 1: Fetch all chats + user info + last message in a single query
         const chats = await this.knex(this.tableName)
             .select(
                 'chats.*',
@@ -102,7 +102,7 @@ class ChatModel {
 
         if (chats.length === 0) return [];
 
-        // ── Step 2: Fetch ALL unread counts in ONE query (GROUP BY) ──
+        // Step 2: Fetch ALL unread counts in ONE query (GROUP BY)
         const chatIds = chats.map(c => c.id);
         const unreadRows = await this.knex('messages')
             .select('chat_id')
@@ -114,7 +114,7 @@ class ChatModel {
 
         const unreadMap = new Map(unreadRows.map(r => [r.chat_id, parseInt(r.count)]));
 
-        // ── Step 3: Assemble the response ──
+        // Step 3: Assemble the response
         return chats.map(chat => ({
             ...this.format(chat, userId),
             lastMessage: chat.last_message_id ? {
@@ -250,10 +250,10 @@ class ChatModel {
 
         // Denormalize last message for fast list rendering
         const preview = type === 'text' ? content
-            : type === 'image' ? '📷 Photo'
-            : type === 'audio' ? '🎤 Vocal'
-            : type === 'location' ? '📍 Position'
-            : `📎 ${type}`;
+            : type === 'image' ? 'Photo'
+            : type === 'audio' ? 'Vocal'
+            : type === 'location' ? 'Position'
+            : type;
         await this.knex(this.tableName)
             .where('id', chatId)
             .update({

@@ -8,7 +8,7 @@ import PassengerLayout from './components/layout/PassengerLayout'
 import { restoreSession } from './services/session'
 import { useAuthStore } from './store/authStore'
 
-// ─── Public Pages ───────────────────────────────────────────
+// Public Pages
 const Home = lazy(() => import('./pages/Home'))
 const Auth = lazy(() => import('./pages/auth/Auth'))
 const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'))
@@ -19,7 +19,7 @@ const MapSearch = lazy(() => import('./pages/MapSearch'))
 const TripTracking = lazy(() => import('./pages/TripTracking'))
 const TripDetails = lazy(() => import('./pages/trips/Details'))
 
-// ─── Passenger Pages ────────────────────────────────────────
+// Passenger Pages
 const SearchTrips = lazy(() => import('./pages/passenger/SearchTrips'))
 const MyBookings = lazy(() => import('./pages/passenger/MyBookings'))
 const Payments = lazy(() => import('./pages/passenger/Payments'))
@@ -28,7 +28,7 @@ const Profile = lazy(() => import('./pages/passenger/Profile'))
 const BookingCheckout = lazy(() => import('./pages/booking/Checkout'))
 const BookingConfirmation = lazy(() => import('./pages/booking/Confirmation'))
 
-// ─── Driver Pages ───────────────────────────────────────────
+// Driver Pages
 const PublishTrip = lazy(() => import('./pages/driver/PublishTrip'))
 const DriverDashboard = lazy(() => import('./pages/driver/DriverDashboard'))
 const DriverVehicles = lazy(() => import('./pages/driver/MyVehicles'))
@@ -39,11 +39,11 @@ const DriverVerification = lazy(() => import('./pages/driver/Verification'))
 const DriverSettings = lazy(() => import('./pages/driver/Settings'))
 const TripManagement = lazy(() => import('./pages/driver/TripManagement'))
 
-// ─── Shared ─────────────────────────────────────────────────
+// Shared
 const Chat = lazy(() => import('./pages/chat/Chat'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 
-// ─── Admin Pages ────────────────────────────────────────────
+// Admin Pages
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'))
 const AdminUsers = lazy(() => import('./pages/admin/UsersManagement'))
 const VehiclesVerification = lazy(() => import('./pages/admin/VehiclesVerification'))
@@ -56,11 +56,11 @@ const DocumentsReview = lazy(() => import('./pages/admin/DocumentsReview'))
 const KYCVerification = lazy(() => import('./pages/admin/KYCVerification'))
 const TransportManagement = lazy(() => import('./pages/admin/TransportManagement'))
 
-// ─── Transport Pages ────────────────────────────────────────
+// Transport Pages
 const TransportSearch = lazy(() => import('./pages/transport/Search'))
 const TransportCheckout = lazy(() => import('./pages/transport/Checkout'))
 
-// ─── Redirect helpers ────────────────────────────────────────
+// Redirect helpers
 // These are separate components so they call useLocation/useNavigate locally,
 // preventing the top-level App from re-rendering on every navigation.
 
@@ -133,7 +133,7 @@ function BookingRedirect() {
   return null
 }
 
-// ─── App ─────────────────────────────────────────────────────
+// App
 function App() {
   const isLoading = useAuthStore((state) => state.isLoading)
 
@@ -147,7 +147,7 @@ function App() {
   return (
     <Suspense fallback={<LoadingSpinner fullScreen />}>
         <Routes>
-          {/* ─── Root ──────────────────────────────────────── */}
+          {/* Root */}
           <Route path="/" element={<RootRedirect />} />
 
           {/* Legacy redirects */}
@@ -155,24 +155,24 @@ function App() {
           <Route path="profile" element={<BookingRedirect />} />
           <Route path="booking/*" element={<BookingRedirect />} />
 
-          {/* ─── Auth ──────────────────────────────────────── */}
+          {/* Auth */}
           <Route path="login" element={<AuthRedirect initialView="login" />} />
           <Route path="register" element={<AuthRedirect initialView="register" />} />
           <Route path="forgot-password" element={<ForgotPassword />} />
           <Route path="reset-password" element={<ResetPassword />} />
 
-          {/* ─── Public Trip Routes ────────────────────────── */}
+          {/* Public Trip Routes */}
           <Route path="track/:token" element={<TripTracking />} />
           <Route path="trips/search" element={<TripSearch />} />
           <Route path="trips/search/map" element={<MapSearch />} />
           <Route path="trips/results" element={<TripResultsRedirect />} />
           <Route path="trips/:id" element={<TripDetailsRedirect />} />
 
-          {/* ─── Public Transport Routes ─────────────────────── */}
+          {/* Public Transport Routes */}
           <Route path="transport/search" element={<TransportSearch />} />
           <Route path="transport/checkout" element={<TransportCheckout />} />
 
-          {/* ─── Passenger ─────────────────────────────────── */}
+          {/* Passenger */}
           <Route element={<ProtectedRoute allowedRoles={['passenger', 'driver', 'admin']} />}>
             <Route path="passenger" element={<PassengerLayout />}>
               <Route index element={<MyBookings />} />
@@ -192,7 +192,7 @@ function App() {
             </Route>
           </Route>
 
-          {/* ─── Driver ────────────────────────────────────── */}
+          {/* Driver */}
           <Route element={<ProtectedRoute allowedRoles={['driver', 'admin']} />}>
             <Route path="driver" element={<DriverLayout />}>
               <Route index element={<DriverDashboard />} />
@@ -210,7 +210,7 @@ function App() {
             </Route>
           </Route>
 
-          {/* ─── Admin ─────────────────────────────────────── */}
+          {/* Admin */}
           <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
             <Route path="admin" element={<AdminLayout />}>
               <Route index element={<AdminDashboard />} />
@@ -228,7 +228,7 @@ function App() {
             </Route>
           </Route>
 
-          {/* ─── 404 ───────────────────────────────────────── */}
+          {/* 404 */}
           <Route path="*" element={<NotFound />} />
         </Routes>
     </Suspense>

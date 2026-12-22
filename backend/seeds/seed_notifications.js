@@ -18,7 +18,7 @@ exports.seed = async function (knex) {
         notifications.push({
             user_id: passenger.id,
             type: 'welcome',
-            title: 'Bienvenue sur RohWinBghit ! 🎉',
+            title: 'Bienvenue sur RohWinBghit !',
             message: `Salam ${passenger.first_name} ! Bienvenue sur RohWinBghit, votre plateforme de covoiturage inter-wilayas. Trouvez un trajet en quelques clics !`,
             icon: 'waving_hand',
             color: 'green',
@@ -32,7 +32,7 @@ exports.seed = async function (knex) {
         notifications.push({
             user_id: passenger.id,
             type: 'trip_reminder',
-            title: 'Rappel de départ demain 🚗',
+            title: 'Rappel de départ demain',
             message: 'Votre trajet Alger → Oran est prévu demain à 07:00. Préparez vos affaires !',
             icon: 'alarm',
             color: 'orange',
@@ -46,7 +46,7 @@ exports.seed = async function (knex) {
         notifications.push({
             user_id: passenger.id,
             type: 'booking_confirmed',
-            title: 'Réservation confirmée ✓',
+            title: 'Réservation confirmée',
             message: 'Votre réservation de 2 places pour Constantine → Sétif a été confirmée par le conducteur.',
             icon: 'check_circle',
             color: 'green',
@@ -74,7 +74,7 @@ exports.seed = async function (knex) {
         notifications.push({
             user_id: passenger.id,
             type: 'system',
-            title: 'Nouvelle fonctionnalité 🚀',
+            title: 'Nouvelle fonctionnalité',
             message: 'Les notifications en temps réel sont maintenant disponibles ! Vous serez averti de chaque réservation et mise à jour.',
             icon: 'auto_awesome',
             color: 'blue',
@@ -90,7 +90,7 @@ exports.seed = async function (knex) {
         notifications.push({
             user_id: driver.id,
             type: 'welcome',
-            title: 'Bienvenue conducteur ! 🚘',
+            title: 'Bienvenue conducteur !',
             message: `Salam ${driver.first_name} ! Publiez vos trajets et gagnez de l'argent en partageant votre voiture.`,
             icon: 'waving_hand',
             color: 'green',
@@ -103,7 +103,7 @@ exports.seed = async function (knex) {
         notifications.push({
             user_id: driver.id,
             type: 'booking_new',
-            title: 'Nouvelle réservation 🎫',
+            title: 'Nouvelle réservation',
             message: 'Un passager a réservé 2 places pour votre trajet Alger → Oran.',
             icon: 'confirmation_number',
             color: 'green',
@@ -118,5 +118,5 @@ exports.seed = async function (knex) {
     await knex('notifications').del();
     await knex('notifications').insert(notifications);
 
-    console.log(`✅ Seeded ${notifications.length} notifications for ${passengers.length} passengers and ${drivers.length} drivers`);
+    console.log(`Seeded ${notifications.length} notifications for ${passengers.length} passengers and ${drivers.length} drivers`);
 };

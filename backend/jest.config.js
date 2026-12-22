@@ -15,11 +15,11 @@ module.exports = {
   // Match .test.js files
   testMatch: ['**/*.test.js'],
 
-  // ── Setup ──────────────────────────────────────────────────────────────
+  // Setup
   // Runs once per test file, after the test framework is installed
   setupFilesAfterEnv: ['<rootDir>/tests/helpers/jestSetup.js'],
 
-  // ── Coverage ───────────────────────────────────────────────────────────
+  // Coverage
   collectCoverageFrom: [
     'src/controllers/**/*.js',
     'src/routes/**/*.js',
@@ -39,14 +39,14 @@ module.exports = {
     },
   },
 
-  // ── Timeouts ───────────────────────────────────────────────────────────
+  // Timeouts
   // Integration tests hit a real DB — give them more time
   testTimeout: 30000,
 
-  // ── Reporters ──────────────────────────────────────────────────────────
+  // Reporters
   verbose: true,
 
-  // ── Module resolution ──────────────────────────────────────────────────
+  // Module resolution
   // No TypeScript — plain CommonJS, no transform needed
   transform: {},
 

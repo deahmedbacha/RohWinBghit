@@ -1,23 +1,21 @@
 /**
- * ═══════════════════════════════════════════════════════════════
  * RohWinBghit Design System v3.0 — Color Tokens
  * Extracted exactly from design-system.html CSS variables
- * ═══════════════════════════════════════════════════════════════
  */
 
-// ── Brand / Primary ──────────────────────────────────────────
+// Brand / Primary
 export const primary      = '#2E8B4A'; // --p
 export const primaryDark  = '#1B6B3A'; // --p-d
 export const primaryLight = '#D0F2DA'; // --p-l
 export const primaryPale  = '#F0FBF4'; // --p-xl
 
-// ── Semantic ──────────────────────────────────────────────────
+// Semantic
 export const danger  = '#DC2626'; // --danger
 export const warning = '#D97706'; // --warn
 export const info    = '#1D6FA4'; // --info
 export const premium = '#7C3AED'; // --prem
 
-// ── Neutral Scale ─────────────────────────────────────────────
+// Neutral Scale
 export const n50  = '#FAFAFA';
 export const n100 = '#F4F4F5';
 export const n200 = '#E4E4E7';
@@ -30,7 +28,7 @@ export const n800 = '#27272A';
 export const n900 = '#18181B';
 export const white = '#FFFFFF';
 
-// ── Semantic surface shorthands ───────────────────────────────
+// Semantic surface shorthands
 export const background  = '#F1F2F4'; // body bg in DS
 export const surface     = white;
 export const textPrimary = n900;
@@ -38,7 +36,7 @@ export const textSecondary = n500;
 export const textMuted   = n400;
 export const border      = n200;
 
-// ── Chip / Badge colors (from .ch-* classes) ─────────────────
+// Chip / Badge colors (from .ch-* classes)
 export const chipGreenBg     = primaryLight;
 export const chipGreenText   = '#145430';
 export const chipGreenBorder = 'rgba(46,139,74,0.2)';
@@ -63,23 +61,23 @@ export const chipNeutralBg     = n100;
 export const chipNeutralText   = n600;
 export const chipNeutralBorder = n200;
 
-// ── Surge / Amber card variant ────────────────────────────────
+// Surge / Amber card variant
 export const surgeCardBorder = 'rgba(217,119,6,0.2)';
 export const surgeCardShadow = 'rgba(217,119,6,0.06)';
 
-// ── Premium card variant ──────────────────────────────────────
+// Premium card variant
 export const premiumCardBorder = 'rgba(124,58,237,0.2)';
 export const premiumCardShadow = 'rgba(124,58,237,0.06)';
 
-// ── Brand shadow key color ────────────────────────────────────
+// Brand shadow key color
 export const primaryShadow = 'rgba(46,139,74,0.25)';
 
-// ── Dark mode neutrals (for dark theme support) ───────────────
+// Dark mode neutrals (for dark theme support)
 export const darkSurface    = '#1E1E1E';
 export const darkBackground = '#121212';
 export const darkBorder     = '#2A2A2A';
 
-// ── Unified export ────────────────────────────────────────────
+// Unified export
 export const colors = {
   // Brand
   primary,

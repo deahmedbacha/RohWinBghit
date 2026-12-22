@@ -33,7 +33,7 @@ const http = require('http');
 const knex = require('knex');
 const dbConfig = require('../../src/config/database');
 
-// ── Full Redis in-memory mock ──────────────────────────────────────────────
+// Full Redis in-memory mock
 // Replaces ../../src/config/redis before matching.service.js loads it.
 
 const store = new Map();
@@ -70,7 +70,7 @@ const redisMock = {
 // Intercept the config/redis module BEFORE matching.service loads
 jest.mock('../../src/config/redis', () => redisMock);
 
-// ── LocationService mock ───────────────────────────────────────────────────
+// LocationService mock
 // Avoids real Redis GEO calls while keeping the matching flow testable.
 // Each test suite can override getNearbyDrivers to simulate proximity.
 
@@ -102,7 +102,7 @@ const locationServiceMock = {
 
 jest.mock('../../src/services/location.service', () => locationServiceMock);
 
-// ── FraudDetectionService mock — never blocks in tests ────────────────────
+// FraudDetectionService mock — never blocks in tests
 jest.mock('../../src/services/fraud-detection.service', () => {
     return jest.fn().mockImplementation(() => ({
         checkDriverTelemetry: jest.fn().mockResolvedValue(null),
@@ -110,14 +110,14 @@ jest.mock('../../src/services/fraud-detection.service', () => {
     }));
 });
 
-// ── HeatmapService mock ────────────────────────────────────────────────────
+// HeatmapService mock
 jest.mock('../../src/services/heatmap.service', () => ({
     recordRequest: jest.fn().mockResolvedValue(null),
     getHeatZones: jest.fn().mockResolvedValue([]),
     startBackgroundWorker: jest.fn(),
 }));
 
-// ── Mapbox mock — used in ride:request when coords not pre-supplied ────────
+// Mapbox mock — used in ride:request when coords not pre-supplied
 global.fetch = jest.fn(() => Promise.resolve({
     json: () => Promise.resolve({
         code: 'Ok',
@@ -125,25 +125,25 @@ global.fetch = jest.fn(() => Promise.resolve({
     }),
 }));
 
-// ── SurgeService mock ──────────────────────────────────────────────────────
+// SurgeService mock
 jest.mock('../../src/services/surge.service', () => ({
     getMultiplier: jest.fn().mockResolvedValue(1.0),
 }));
 
-// ── DriverScoreService mock ────────────────────────────────────────────────
+// DriverScoreService mock
 jest.mock('../../src/services/driver-score.service', () => {
     return jest.fn().mockImplementation(() => ({
         updateDriverScore: jest.fn().mockResolvedValue(null),
     }));
 });
 
-// ── PublicApiService mock ──────────────────────────────────────────────────
+// PublicApiService mock
 jest.mock('../../src/services/public-api.service', () => ({
     getWeather: jest.fn().mockResolvedValue({ condition: 'clear', temp: 25 }),
     getHolidays: jest.fn().mockResolvedValue(['2026-01-01']),
 }));
 
-// ── Server factory ─────────────────────────────────────────────────────────
+// Server factory
 
 async function createWsTestServer() {
     const db = knex(dbConfig);

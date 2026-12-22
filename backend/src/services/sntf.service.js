@@ -1,6 +1,5 @@
 /**
  * SNTF Real-Time Service
- * ──────────────────────
  * Fetches live train schedules from https://www.sntf.dz via plain HTTP (GET).
  *
  * URL pattern:
@@ -19,8 +18,9 @@
  */
 
 const axios = require('axios');
+const logger = require('../config/logger');
 
-// ─── Complete SNTF Station ID Map ──────────────────────────────────────
+// Complete SNTF Station ID Map
 // Extracted directly from the <select> dropdowns on www.sntf.dz
 // Format: { id, name (as shown on SNTF), city (our wilaya / app city name) }
 const SNTF_STATIONS = [
@@ -71,7 +71,7 @@ const SNTF_STATIONS = [
   { id: 600, name: "CHELGHOUM EL AÏD",          city: 'Mila' },
 ];
 
-// ─── City → Station resolver ──────────────────────────────────────────
+// City → Station resolver
 function normalise(s) {
   return (s || '')
     .toUpperCase()
@@ -115,7 +115,7 @@ function findStationByCity(cityName) {
   return match || null;
 }
 
-// ─── HTML table parser (no cheerio needed) ─────────────────────────────
+// HTML table parser (no cheerio needed)
 /**
  * Parse the SNTF HTML response and extract train schedule rows.
  *
@@ -146,11 +146,11 @@ function parseTrainHTML(html, fromCity, toCity, dateStr) {
   }
 
   if (allTables.length === 0) {
-    console.log('[SNTF] No results tables found in HTML');
+    logger.info('[SNTF] No results tables found in HTML');
     return results;
   }
 
-  console.log(`[SNTF] Found ${allTables.length} train table(s) in HTML`);
+  logger.info(`[SNTF] Found ${allTables.length} train table(s) in HTML`);
 
   // Parse date from YYYYMMDD string
   const year  = parseInt(dateStr.substring(0, 4));
@@ -277,7 +277,7 @@ function detectClass(typeStr) {
   return null;
 }
 
-// ─── Public API ────────────────────────────────────────────────────────
+// Public API
 
 /**
  * Fetch live train schedules from SNTF for a route + date.
@@ -291,14 +291,14 @@ async function fetchLiveTrains(fromCity, toCity, date) {
   const fromSta = findStationByCity(fromCity);
   const toSta   = findStationByCity(toCity);
 
-  if (!fromSta) { console.log(`[SNTF] No station match for "${fromCity}"`); return []; }
-  if (!toSta)   { console.log(`[SNTF] No station match for "${toCity}"`);   return []; }
+  if (!fromSta) { logger.info(`[SNTF] No station match for "${fromCity}"`); return []; }
+  if (!toSta)   { logger.info(`[SNTF] No station match for "${toCity}"`);   return []; }
   if (fromSta.id === toSta.id) return [];
 
   const dateStr = date.replace(/-/g, '');  // YYYYMMDD
   const url = `https://www.sntf.dz/index.php/component/sntf/?gd=${fromSta.id}&ga=${toSta.id}&dd=${dateStr}&view=train`;
 
-  console.log(`[SNTF] Fetching: ${fromSta.name} (${fromSta.id}) → ${toSta.name} (${toSta.id}) on ${date}`);
+  logger.info(`[SNTF] Fetching: ${fromSta.name} (${fromSta.id}) → ${toSta.name} (${toSta.id}) on ${date}`);
 
   try {
     const { data: html } = await axios.get(url, {
@@ -321,10 +321,10 @@ async function fetchLiveTrains(fromCity, toCity, date) {
       return true;
     });
 
-    console.log(`[SNTF] Found ${unique.length} trains for ${fromCity} → ${toCity}`);
+    logger.info(`[SNTF] Found ${unique.length} trains for ${fromCity} → ${toCity}`);
     return unique;
   } catch (err) {
-    console.error(`[SNTF] Fetch error: ${err.message}`);
+    logger.error(`[SNTF] Fetch error: ${err.message}`);
     return [];
   }
 }

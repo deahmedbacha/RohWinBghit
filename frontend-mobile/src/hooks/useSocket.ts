@@ -2,13 +2,10 @@
  * useSocket.ts
  * Singleton WebSocket connection — one socket for the entire app lifetime.
  *
- * Fixes applied:
- *   - [FIX 1] Auth race condition: wait for token to be set before connecting
- *             (avoids "Authentication error" on app start)
- *   - [FIX 2] Server errors renamed 'error' → 'app:error' on backend.
- *             Frontend handles 'app:error' via listenersRef like any other event.
- *             The reserved 'error' event is now logged only for connectivity issues.
- *   - [FIX 3] Don't create a new socket if one is already pending (connecting).
+ *  - connects only once the auth token is set ("Authentication error" otherwise)
+ *  - server errors arrive as 'app:error', handled like any other event; the
+ *    reserved 'error' event only reports connectivity problems
+ *  - never opens a second socket while one is connecting
  */
 
 import { useEffect } from 'react'
@@ -18,7 +15,7 @@ import { useRideStore } from '../store/rideStore'
 import { API_URL } from '../constants/config'
 import { io, Socket } from 'socket.io-client'
 
-// ── Singleton — module-level (shared across all hook instances) ─────────────
+// Singleton — module-level (shared across all hook instances)
 
 let socketRef: Socket | null = null
 let listenersRef: Map<string, Set<(payload: any) => void>> = new Map()
@@ -30,7 +27,7 @@ let activeHooks = 0
 const TOKEN_RETRY_MS = 60_000
 let lastTokenRetry = 0
 
-// ── Internal helpers ───────────────────────────────────────────────────────
+// Internal helpers
 
 function connect(setConnected: (v: boolean) => void) {
     // Don't create a duplicate socket if already connected OR connecting
@@ -61,7 +58,7 @@ function connect(setConnected: (v: boolean) => void) {
         listenersRef.get(event)?.forEach(cb => cb(payload))
     })
 
-    // [FIX 2] 'error' is reserved by Socket.io — log it but don't crash
+    // 'error' is reserved by Socket.io — log it but don't crash
     socketRef.on('error', (err: any) => {
         console.warn('[Socket.io] Transport error:', err?.message ?? err)
     })
@@ -91,7 +88,7 @@ export function disconnectSocket() {
     lastTokenRetry = 0
 }
 
-// ── Test-only escape hatch — reset singleton state between tests ────────────
+// Test-only escape hatch — reset singleton state between tests
 // Only called in Jest — tree-shaken in production builds
 export function __resetForTesting() {
     socketRef = null
@@ -100,7 +97,7 @@ export function __resetForTesting() {
     lastTokenRetry = 0
 }
 
-// ── Public API (used by child hooks) ───────────────────────────────────────
+// Public API (used by child hooks)
 
 /** Emit an event directly into the Socket.IO pipeline */
 export function socketSend(event: string, payload: object = {}) {
@@ -127,7 +124,7 @@ export function isSocketConnected(): boolean {
     return !!socketRef?.connected
 }
 
-// ── Hook (AppNavigator keeps it mounted; screens may mount it too) ──────────
+// Hook (AppNavigator keeps it mounted; screens may mount it too)
 
 export function useSocket() {
     const token = useAuthStore(s => s.accessToken)
@@ -145,7 +142,7 @@ export function useSocket() {
 
         activeHooks += 1
 
-        // [FIX 1] Small delay to let the stores settle before the first connection
+        // Small delay to let the stores settle before the first connection
         const connectTimer = setTimeout(() => connect(setConnected), 300)
 
         // Heartbeat: refresh Redis presence TTL every 10s

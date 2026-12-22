@@ -9,7 +9,7 @@ import { useDebounce } from 'use-debounce'
 import DriverDetailDrawer from '../../components/admin/DriverDetailDrawer'
 import DriverActionMenu from '../../components/admin/DriverActionMenu'
 
-/* ─── tiny helpers ────────────────────────────────────────────── */
+/* tiny helpers */
 const StarRating = ({ rating }: { rating: number | null }) => {
     const r = rating ?? 0
     return (
@@ -35,7 +35,6 @@ const TABS: { id: DriverStatus; label: string; icon: string }[] = [
 
 const SKELETON_ROWS = 6
 
-/* ══════════════════════════════════════════════════════════════ */
 export default function DriversManagement() {
     const [filter, setFilter] = useState<DriverStatus>('all')
     const [rawSearch, setRawSearch] = useState('')
@@ -78,7 +77,7 @@ export default function DriversManagement() {
 
     return (
         <div className="space-y-8">
-            {/* ── PAGE HEADER ─────────────────────────────────── */}
+            {/* PAGE HEADER */}
             <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
                 <div>
                     <div className="flex items-center gap-3 text-[10px] font-black text-brand-green uppercase tracking-[0.3em] mb-3">
@@ -124,7 +123,7 @@ export default function DriversManagement() {
                 </div>
             </div>
 
-            {/* ── KPI CARDS ───────────────────────────────────── */}
+            {/* KPI CARDS */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {kpiCards.map((card, i) => (
                     <motion.button
@@ -164,7 +163,7 @@ export default function DriversManagement() {
                 ))}
             </div>
 
-            {/* ── FILTER TABS ─────────────────────────────────── */}
+            {/* FILTER TABS */}
             <div className="flex items-center gap-1 bg-white dark:bg-slate-900/50 rounded-2xl p-1.5 border border-slate-100 dark:border-slate-800/60 w-fit shadow-sm">
                 {TABS.map(tab => (
                     <button
@@ -192,7 +191,7 @@ export default function DriversManagement() {
                 ))}
             </div>
 
-            {/* ── DRIVERS TABLE ───────────────────────────────── */}
+            {/* DRIVERS TABLE */}
             <div className="bg-white dark:bg-slate-900/50 rounded-2xl border border-slate-100 dark:border-slate-800/60 shadow-sm overflow-hidden">
                 {/* Table header */}
                 <div className="hidden md:grid grid-cols-[1fr_1fr_140px_100px_80px_80px_48px] gap-4 px-6 py-3 bg-slate-50 dark:bg-slate-800/30 text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 dark:border-slate-800/50">
@@ -303,7 +302,7 @@ export default function DriversManagement() {
                 )}
             </div>
 
-            {/* ── DRAWER ─────────────────────────────────────── */}
+            {/* DRAWER */}
             <DriverDetailDrawer
                 driverId={selectedDriverId}
                 onClose={() => setSelectedDriverId(null)}
@@ -312,7 +311,7 @@ export default function DriversManagement() {
     )
 }
 
-/* ─── Driver Row ───────────────────────────────────────────────── */
+/* Driver Row */
 type DriverRowProps = {
     driver: any; index: number; onViewProfile: () => void; onVerify: () => void
 }
@@ -409,10 +408,10 @@ const DriverRow = forwardRef<HTMLDivElement, DriverRowProps>(function DriverRow(
     )
 })
 
-/* ─── Mobile card fallback ──────────────────────────────────────── */
+/* Mobile card fallback */
 // (DriverRow shows as a card layout on mobile through parent's CSS grid change)
 
-/* ─── Pagination Button ─────────────────────────────────────────── */
+/* Pagination Button */
 function PageBtn({ children, onClick, disabled, active }: {
     children: React.ReactNode; onClick: () => void; disabled?: boolean; active?: boolean
 }) {

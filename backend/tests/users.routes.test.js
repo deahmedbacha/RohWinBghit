@@ -1,5 +1,3 @@
-// Fichier users.routes.test.js
-// À remplir avec les 16 tests (updateProfile, changePassword, notifications, submitVerification)
 /**
  * users.routes.test.js
  * Integration tests — Users API routes
@@ -39,9 +37,7 @@ afterAll(async () => {
     await require('../src/utils/token-blacklist').disconnect();
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // PUT /api/users/profile
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('PUT /api/users/profile', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
@@ -170,9 +166,7 @@ describe('POST /api/users/upload-passenger-docs', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // PUT /api/users/password
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('PUT /api/users/password', () => {
     const initialPassword = 'Password123!';
@@ -259,9 +253,7 @@ describe('PUT /api/users/password', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/users/notifications
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('GET /api/users/notifications', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
@@ -281,9 +273,7 @@ describe('GET /api/users/notifications', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // POST /api/users/verification/submit
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('POST /api/users/verification/submit', () => {
     const STORED = {

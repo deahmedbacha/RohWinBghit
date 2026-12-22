@@ -69,9 +69,7 @@ class CheckinController {
         photo: u.avatar_url || null,
     });
 
-    // ─────────────────────────────────────────────────────────────
     // GET /checkin/ticket-token/:bookingId  (passenger)
-    // ─────────────────────────────────────────────────────────────
     getTicketToken = async (req, res) => {
         try {
             const booking = await this.db('bookings')
@@ -142,9 +140,7 @@ class CheckinController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // POST /checkin/scan  { token }  (driver)
-    // ─────────────────────────────────────────────────────────────
     scan = async (req, res) => {
         try {
             const { token } = req.body || {};
@@ -205,7 +201,7 @@ class CheckinController {
                 title: 'Embarquement',
                 message: `${driver.first_name} a scanné votre billet — vérifiez son visage pour embarquer.`,
                 data: { bookingId: booking.id, tripId: trip.id, kind: 'checkin_started' },
-            }).catch((e) => console.error('[Checkin] notify error:', e.message));
+            }).catch((e) => logger.error('[Checkin] notify error', { error: e.message }));
 
             return ResponseUtil.success(res, {
                 bookingId: booking.id,
@@ -220,11 +216,9 @@ class CheckinController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // POST /checkin/:bookingId/verify-face   multipart 'image'
     // Role derived from the caller: driver verifies the PASSENGER's
     // face, passenger verifies the DRIVER's face.
-    // ─────────────────────────────────────────────────────────────
     verifyFace = async (req, res) => {
         const framePath = req.file?.path;
         try {
@@ -273,7 +267,7 @@ class CheckinController {
                 });
             }
 
-            // ── AI: embed the frame ──
+            // AI: embed the frame
             let faceDetected = false, live = null, matchRaw = null;
             try {
                 const form = new FormData();
@@ -292,17 +286,17 @@ class CheckinController {
                 }
             } catch (aiError) {
                 if (process.env.MOCK_AI === 'true' && process.env.NODE_ENV !== 'production') {
-                    console.warn('[Checkin] MOCK_AI fallback used for verify-face!');
+                    logger.warn('[Checkin] MOCK_AI fallback used for verify-face!');
                     faceDetected = true; live = true; matchRaw = 0.99;
                 } else {
-                    console.error('[Checkin] AI service error:', aiError.message);
+                    logger.error('[Checkin] AI service error', { error: aiError.message });
                     return ResponseUtil.error(res, 'Service de vérification indisponible', 503);
                 }
             }
 
             const matched = matchRaw !== null && matchRaw >= MATCH_RAW_THRESHOLD;
             const matchScore = matchRaw === null ? null : Math.round((1 / (1 + Math.exp(-12 * (matchRaw - 0.30)))) * 1000) / 1000;
-            console.log(`[Checkin] booking=${booking.id} side=${isDriver ? 'driver' : 'passenger'} face=${faceDetected} matchRaw=${matchRaw === null ? '-' : matchRaw.toFixed(3)} matched=${matched}`);
+            logger.info(`[Checkin] booking=${booking.id} side=${isDriver ? 'driver' : 'passenger'} face=${faceDetected} matchRaw=${matchRaw === null ? '-' : matchRaw.toFixed(3)} matched=${matched}`);
 
             const streakKey = `${booking.id}:${sideColumn}`;
             if (!matched) {
@@ -348,7 +342,7 @@ class CheckinController {
                 NotificationService.dispatch(this.db, {
                     userId: booking.passenger_id,
                     type: 'system',
-                    title: 'Embarquement confirmé ✓',
+                    title: 'Embarquement confirmé',
                     message: 'Identités vérifiées mutuellement — bon voyage !',
                     data: { bookingId: booking.id, tripId: trip.id, kind: 'checkin_complete' },
                 }).catch(() => {});

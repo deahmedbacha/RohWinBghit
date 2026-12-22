@@ -1,7 +1,6 @@
 'use client';
 
 /**
- * ═══════════════════════════════════════════════════════════════════════════
  * PREMIUM TRIP CARD - Luxury Boarding Pass Design
  * VTC/Covoiturage Premium Design System - Enhanced Version
  * 
@@ -9,7 +8,6 @@
  * - Priority to TIME: Duration displayed instead of distance
  * - ETA Calculation: Departure Time AND Estimated Arrival Time
  * - Visual link: Point A (heure A) → Point B (heure B calculée)
- * ═══════════════════════════════════════════════════════════════════════════
  */
 
 import * as React from 'react';
@@ -18,9 +16,7 @@ import { MapPin, ArrowRight, ShieldCheck, User, Navigation, Star, Clock } from '
 import { cn } from '@/utils/cn';
 import { colors, spacing, radius, shadows, animation, typography } from '../ui/tokens';
 
-// ============================================
 // TYPES
-// ============================================
 
 export interface TripCardProps {
     trip: {
@@ -48,9 +44,7 @@ export interface TripCardProps {
     variant?: 'default' | 'featured' | 'compact';
 }
 
-// ============================================
 // HELPERS
-// ============================================
 
 const formatDateDDMonth = (dateStr?: string): string => {
     if (!dateStr) return "Prochainement";
@@ -83,9 +77,7 @@ const addMinutes = (date: Date, minutes: number): Date => {
     return result;
 };
 
-// ============================================
 // TRIP CARD COMPONENT
-// ============================================
 
 export const TripCard = React.memo<TripCardProps>(({
     trip,
@@ -170,14 +162,13 @@ export const TripCard = React.memo<TripCardProps>(({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: delay * 0.08 + 0.2 }}
                 >
-                    ⭐ Recommandé
+                    Recommandé
                 </motion.div>
             )}
 
             <div className="p-5">
-                {/* ─────────────────────────────────────
-            HEADER: Date & Premium Badge
-            ───────────────────────────────────── */}
+                {/*
+            HEADER: Date & Premium Badge */}
                 <div className="flex justify-between items-center mb-4">
                     <motion.div
                         className="flex items-center gap-2 px-3 py-1.5 rounded-full"
@@ -220,9 +211,8 @@ export const TripCard = React.memo<TripCardProps>(({
                     )}
                 </div>
 
-                {/* ─────────────────────────────────────
-            JOURNEY FLOW: Time-Based Design
-            ───────────────────────────────────── */}
+                {/*
+            JOURNEY FLOW: Time-Based Design */}
                 <div className="flex items-stretch gap-2 mb-5">
                     {/* Departure Column */}
                     <motion.div
@@ -357,9 +347,8 @@ export const TripCard = React.memo<TripCardProps>(({
                     </motion.div>
                 </div>
 
-                {/* ─────────────────────────────────────
-            FOOTER: Driver, Seats & Price
-            ───────────────────────────────────── */}
+                {/*
+            FOOTER: Driver, Seats & Price */}
                 <motion.div
                     className="flex items-center justify-between pt-4"
                     style={{ borderTopWidth: 1, borderTopColor: colors.borderLight }}

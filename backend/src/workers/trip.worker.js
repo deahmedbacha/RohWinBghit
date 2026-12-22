@@ -14,7 +14,7 @@ const tripWorker = new Worker('TripQueue', async (job) => {
             await updateTripStatuses();
             break;
         default:
-            console.warn(`[TripWorker] Unknown job name: ${job.name}`);
+            logger.warn(`[TripWorker] Unknown job name: ${job.name}`);
     }
 }, { connection });
 

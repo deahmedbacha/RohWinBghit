@@ -59,9 +59,7 @@ class VerificationController {
         this._idEmbCache = new Map();
     }
 
-    // ─────────────────────────────────────────────────────────────
     // START — Create or resume a pending verification session
-    // ─────────────────────────────────────────────────────────────
     startVerification = async (req, res) => {
         try {
             const userId = req.user?.userId;
@@ -69,13 +67,13 @@ class VerificationController {
                 return ResponseUtil.unauthorized(res, 'User identity not found in token');
             }
 
-            // ── Block if already pending ──
+            // Block if already pending
             const user = await this.db('users').where({ id: userId }).first();
             if (user && user.identity_status === 'pending') {
                 return ResponseUtil.error(res, 'Vérification déjà en attente', 400);
             }
 
-            // ── Find pending/processing session to resume, or create new ──
+            // Find pending/processing session to resume, or create new
             const existing = await this.db('identity_verifications')
                 .where({ user_id: userId })
                 .whereIn('status', ['pending', 'pending_review', 'processing'])
@@ -104,9 +102,7 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // UPLOAD CIN (Manual flow)
-    // ─────────────────────────────────────────────────────────────
     uploadCin = async (req, res) => {
         try {
             const userId = req.user.userId;
@@ -216,23 +212,21 @@ class VerificationController {
             // Fire-and-forget: screen-photo detection on both card sides.
             // Result is a warning for the admin, never a rejection.
             this._checkDocumentAuthenticity(verificationId, [cinRectoPath, cinVersoPath])
-                .catch(err => console.error('[DocCheck] failed (non-blocking):', err.message));
+                .catch(err => logger.error('[DocCheck] failed (non-blocking)', { error: err.message }));
 
             // Fire-and-forget: extract the ID portrait embedding so the face
             // step can match the live camera against the card in real time
             this._idEmbCache.delete(userId);
             this._extractIdFaceEmbedding(userId, cinRectoPath)
-                .catch(err => console.error('[IDFace] extraction failed (non-blocking):', err.message));
+                .catch(err => logger.error('[IDFace] extraction failed (non-blocking)', { error: err.message }));
         } catch (error) {
             logger.error('Upload CIN error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to upload CIN');
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // ID FACE EMBEDDING (async) — enables real-time match in the
     // face capture loop
-    // ─────────────────────────────────────────────────────────────
     _extractIdFaceEmbedding = async (userId, cinRectoPath) => {
         const form = new FormData();
         form.append('image', await fitForAi(await readDocument(cinRectoPath)), { filename: 'id.jpg', contentType: 'image/jpeg' });
@@ -252,7 +246,7 @@ class VerificationController {
             source: 'id_card',
         });
         this._idEmbCache.set(userId, f32);
-        console.log(`[IDFace] embedding stored for user=${userId}`);
+        logger.info(`[IDFace] embedding stored for user=${userId}`);
     };
 
     // Load the ID-card embedding (memory cache, then DB)
@@ -271,9 +265,7 @@ class VerificationController {
         return f32;
     };
 
-    // ─────────────────────────────────────────────────────────────
     // DOCUMENT AUTHENTICITY (async) — screen-photo detection
-    // ─────────────────────────────────────────────────────────────
     _checkDocumentAuthenticity = async (verificationId, imagePaths) => {
         let maxScore = null;
         for (const imgPath of imagePaths) {
@@ -289,7 +281,7 @@ class VerificationController {
                     maxScore = score;
                 }
             } catch (err) {
-                console.error(`[DocCheck] AI call failed for ${imgPath}:`, err.message);
+                logger.error(`[DocCheck] AI call failed for ${imgPath}`, { error: err.message });
             }
         }
 
@@ -303,12 +295,10 @@ class VerificationController {
                 doc_screen_warning: warning,
                 updated_at: new Date(),
             });
-        console.log(`[DocCheck] verification=${verificationId} screen_score=${maxScore} warning=${warning}`);
+        logger.info(`[DocCheck] verification=${verificationId} screen_score=${maxScore} warning=${warning}`);
     };
 
-    // ─────────────────────────────────────────────────────────────
     // UPLOAD FACE (Manual flow)
-    // ─────────────────────────────────────────────────────────────
     uploadFace = async (req, res) => {
         try {
             const userId = req.user.userId;
@@ -326,8 +316,8 @@ class VerificationController {
                 .orderBy('created_at', 'desc')
                 .first();
 
-            // ── AI face match BEFORE committing anything: an impostor selfie
-            // must bounce immediately and never reach the admin queue ──
+            // AI face match BEFORE committing anything: an impostor selfie
+            // must bounce immediately and never reach the admin queue
             let match = null;
             if (existing && existing.id_card_front_url) {
                 try {
@@ -356,13 +346,13 @@ class VerificationController {
                             { code: 'ID_UNREADABLE' });
                     }
                     // AI service down: fall through to manual review
-                    console.error('Face match scoring failed (manual review fallback):', detail?.message || matchErr.message);
+                    logger.error('Face match scoring failed (manual review fallback)', { error: detail?.message || matchErr.message });
                 }
             }
 
-            // ── HARD MISMATCH: clearly a different person (same person scores
+            // HARD MISMATCH: clearly a different person (same person scores
             // raw >= 0.45; impostors ~0.0). Reject instantly, reset the user
-            // back to the ID step, keep the evidence for the fraud trail ──
+            // back to the ID step, keep the evidence for the fraud trail
             const rawSim = match?.rawSimilarity;
             if (match && typeof rawSim === 'number' && rawSim < 0.25) {
                 const reason = 'Le visage ne correspond pas à la pièce d\'identité';
@@ -410,25 +400,25 @@ class VerificationController {
                             liveness: match.livenessScore,
                         }),
                         created_at: new Date(),
-                    }).catch(err => console.error('[Verification] fraud_events insert failed:', err.message));
+                    }).catch(err => logger.error('[Verification] fraud_events insert failed', { error: err.message }));
                 }
 
-                console.log(`[Verification] FACE MISMATCH user=${userId} raw_sim=${rawSim} — bounced, not queued for admin`);
+                logger.info(`[Verification] FACE MISMATCH user=${userId} raw_sim=${rawSim} — bounced, not queued for admin`);
                 return ResponseUtil.error(res, 'Ce visage ne correspond pas à la pièce d\'identité scannée.', 422, {
                     code: 'FACE_MISMATCH',
                     matchScore: match.faceMatchScore,
                 });
             }
 
-            // ── LIVENESS FAILED on the final selfie: retake, nothing committed ──
+            // LIVENESS FAILED on the final selfie: retake, nothing committed
             if (match && match.isLive === false) {
                 await discard(req.file);
                 return ResponseUtil.error(res, 'Vérification de vie échouée. Reprenez le selfie avec un meilleur éclairage.', 422,
                     { code: 'LIVENESS_FAILED' });
             }
 
-            // ── OK (verified, ambiguous, or AI unavailable) → commit and queue
-            // for admin review with whatever scores we have ──
+            // OK (verified, ambiguous, or AI unavailable) → commit and queue
+            // for admin review with whatever scores we have
             await this.db('users')
                 .where({ id: userId })
                 .update({
@@ -465,16 +455,14 @@ class VerificationController {
 
             // Fire-and-forget: store the face embedding for future re-checks
             this._storeFaceEmbedding(userId, selfiePath)
-                .catch(err => console.error('Face embedding extraction failed (non-blocking):', err.message));
+                .catch(err => logger.error('Face embedding extraction failed (non-blocking)', { error: err.message }));
         } catch (error) {
             logger.error('Upload Face error', { error: error.message, stack: error.stack });
             ResponseUtil.error(res, 'Failed to upload face');
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // FACE EMBEDDING (async) — for future duplicate/fraud checks
-    // ─────────────────────────────────────────────────────────────
     _storeFaceEmbedding = async (userId, selfiePath) => {
         const form = new FormData();
         form.append('image', await fitForAi(await readDocument(selfiePath)), { filename: 'selfie.jpg', contentType: 'image/jpeg' });
@@ -498,13 +486,11 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // SUBMIT VIDEO — Full pipeline: CIN + liveness video
     // The AI call runs async; client polls /status
-    // ─────────────────────────────────────────────────────────────
     submitVideo = async (req, res) => {
         try {
-            console.log(`[Verification] POST /submit-video - User: ${req.user.userId}`);
+            logger.info(`[Verification] POST /submit-video - User: ${req.user.userId}`);
             const userId = req.user.userId;
             // The role sets the approval threshold: it comes from the DB, never from the client
             const account = await this.db('users').where({ id: userId }).first('role');
@@ -574,7 +560,7 @@ class VerificationController {
             // Fire-and-forget AI pipeline
             this._runAIPipeline(verificationId, userId, role, cinRectoPath, cinVersoPath, videoPath)
                 .catch(err => {
-                    console.error(`[Verification] AI pipeline error for ${verificationId}:`, err.message);
+                    logger.error(`[Verification] AI pipeline error for ${verificationId}`, { error: err.message });
                     this.db('identity_verifications')
                         .where({ id: verificationId })
                         .update({ status: 'error', updated_at: new Date() })
@@ -591,9 +577,7 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // AI PIPELINE (async, runs after response sent)
-    // ─────────────────────────────────────────────────────────────
     _runAIPipeline = async (verificationId, userId, role, cinRectoPath, cinVersoPath, videoPath) => {
         try {
             const form = new FormData();
@@ -661,13 +645,13 @@ class VerificationController {
                     });
             });
 
-            // FIXED: dispatch user-facing FCM + in-app notification per KYC decision (was silent before)
+            // Tell the user about the decision (push + in-app)
             try {
                 if (newStatus === 'verified') {
                     await NotificationService.dispatch(this.db, {
                         userId,
                         type: 'identity_verified',
-                        title: 'Identité vérifiée ✅',
+                        title: 'Identité vérifiée',
                         message: role === 'driver'
                             ? 'Bienvenue Conducteur ! Votre profil est certifié.'
                             : 'Votre identité a été vérifiée avec succès.',
@@ -701,7 +685,7 @@ class VerificationController {
                         channel: 'all',
                     });
 
-                    // FIXED: persist FraudEvent for audit trail
+                    // Audit trail
                     await this.db('fraud_events').insert({
                         user_id: userId,
                         verification_id: verificationId,
@@ -717,14 +701,14 @@ class VerificationController {
                         created_at: new Date(),
                     });
 
-                    // FIXED: broadcast alert to every admin
+                    // Alert every admin
                     const admins = await this.db('users').where({ role: 'admin' }).select('id');
                     await NotificationService.dispatchBulk(
                         this.db,
                         admins.map(a => ({
                             userId: a.id,
                             type: 'system',
-                            title: '⚠️ Fraude KYC détectée',
+                            title: 'Fraude KYC détectée',
                             message: `Rejet utilisateur ${userId} — ${rejectionReason || 'score faible'}`,
                             data: { verificationId, targetUserId: userId, reason: rejectionReason },
                             actionUrl: `/admin/verifications/${verificationId}`,
@@ -735,30 +719,25 @@ class VerificationController {
                     );
                 }
             } catch (notifErr) {
-                // FIXED: notification failure must NOT break the verification decision
-                console.error(`[Verification] Notification dispatch failed for ${verificationId}:`, notifErr.message);
+                // The decision stands even if the notification fails
+                logger.error(`[Verification] Notification dispatch failed for ${verificationId}`, { error: notifErr.message });
             }
 
-            console.log('────────────────────────────────────────────────────────');
-            console.log(`[VERIFICATION DONE] ID: ${verificationId}`);
-            console.log(`[USER] ${userId} | [ROLE] ${role}`);
-            console.log(`[RESULT] ${newStatus.toUpperCase()}`);
-            console.log(`[SCORES]`);
-            console.log(`  └─ Face Match:  ${ai.face_score.toFixed(4)}`);
-            console.log(`  └─ Liveness:    ${ai.liveness_score.toFixed(4)}`);
-            console.log(`  └─ Anti-Spoof:  ${ai.antispoof_score.toFixed(4)}`);
-            console.log(`  └─ GLOBAL:      ${ai.global_score.toFixed(4)}`);
-            if (rejectionReason) console.log(`[REASON] ${rejectionReason}`);
-            console.log('────────────────────────────────────────────────────────');
+            logger.info('[Verification] decision', {
+                verificationId,
+                userId,
+                role,
+                status: newStatus,
+                scores: { face: ai.face_score, liveness: ai.liveness_score, antispoof: ai.antispoof_score, global: ai.global_score },
+                reason: rejectionReason,
+            });
         } catch (err) {
-            console.error(`[Verification] AI call failed:`, err.message);
+            logger.error(`[Verification] AI call failed`, { error: err.message });
             throw err;
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // STATUS — Polled by mobile client
-    // ─────────────────────────────────────────────────────────────
     getStatus = async (req, res) => {
         try {
             const userId = req.user.userId;
@@ -801,9 +780,7 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // DETECT FACE — Live camera guidance (existing, unchanged)
-    // ─────────────────────────────────────────────────────────────
     detectFace = async (req, res) => {
         try {
             if (!req.file) return ResponseUtil.error(res, 'Image required', 400);
@@ -812,7 +789,7 @@ class VerificationController {
                 const response = await postFrame('/detect-face', req.file.path, 5000);
                 return ResponseUtil.success(res, response.data, 'Face detection result');
             } catch (aiError) {
-                console.error('AI Service Error (Detect):', aiError.message);
+                logger.error('AI Service Error (Detect)', { error: aiError.message });
                 return ResponseUtil.error(res, 'Face analysis service unreachable', 503);
             }
         } catch (error) {
@@ -823,9 +800,7 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // LEGACY: Submit selfie (Phase 1 flow — kept for backward compat)
-    // ─────────────────────────────────────────────────────────────
     submitSelfie = async (req, res) => {
         try {
             const userId = req.user.userId;
@@ -890,13 +865,11 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // VALIDATE CARD FRAME — Real-time ID card detection
-    // ─────────────────────────────────────────────────────────────
     validateCardFrame = async (req, res) => {
         try {
             if (!req.file) {
-                console.error('[validateCardFrame] No file in request!');
+                logger.error('[validateCardFrame] No file in request!');
                 return ResponseUtil.error(res, 'Image required', 400);
             }
 
@@ -904,7 +877,7 @@ class VerificationController {
                 const response = await postFrame('/validate-card-frame', req.file.path, 5000);
                 return ResponseUtil.success(res, response.data, 'Card validation result');
             } catch (aiError) {
-                console.error('[validateCardFrame] AI Service Error:', aiError.message);
+                logger.error('[validateCardFrame] AI Service Error', { error: aiError.message });
                 return ResponseUtil.error(res, 'Card validation service unreachable', 503);
             }
         } catch (error) {
@@ -915,9 +888,7 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // CHECK LIVENESS — Real-time face liveness + antispoof
-    // ─────────────────────────────────────────────────────────────
     checkLiveness = async (req, res) => {
         try {
             if (!req.file) return ResponseUtil.error(res, 'Image required', 400);
@@ -941,10 +912,10 @@ class VerificationController {
                         }
                     }
                 } catch (matchErr) {
-                    console.error('[Liveness] frame match failed (non-blocking):', matchErr.message);
+                    logger.error('[Liveness] frame match failed (non-blocking)', { error: matchErr.message });
                 }
 
-                console.log(`[Liveness] user=${req.user?.userId} live=${data.live} score=${data.score} face=${data.face_detected} fas=${data.details?.fas_prob} matchRaw=${matchRaw === null ? '-' : matchRaw.toFixed(3)}`);
+                logger.info(`[Liveness] user=${req.user?.userId} live=${data.live} score=${data.score} face=${data.face_detected} fas=${data.details?.fas_prob} matchRaw=${matchRaw === null ? '-' : matchRaw.toFixed(3)}`);
                 return ResponseUtil.success(res, {
                     live: data.live,
                     score: data.score,
@@ -953,12 +924,12 @@ class VerificationController {
                     matchScore: matchScore === null ? null : Math.round(matchScore * 1000) / 1000,
                 }, 'Liveness check result');
             } catch (aiError) {
-                console.error('AI Service Error (Liveness):', aiError.message);
+                logger.error('AI Service Error (Liveness)', { error: aiError.message });
 
                 // Mock only when explicitly enabled — a dead AI service must not
                 // silently pass the liveness check (see KYC mock bypass removal)
                 if (process.env.MOCK_AI === 'true' && process.env.NODE_ENV !== 'production') {
-                    console.warn('[checkLiveness] Development fallback used!');
+                    logger.warn('[checkLiveness] Development fallback used!');
                     return ResponseUtil.success(res, {
                         live: true,
                         score: 0.98,
@@ -976,9 +947,7 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // RESET — Allow rejected users to restart verification
-    // ─────────────────────────────────────────────────────────────
     resetVerification = async (req, res) => {
         try {
             const userId = req.user?.userId;
@@ -1023,9 +992,7 @@ class VerificationController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────
     // ADMIN: Manual review queue & decisions
-    // ─────────────────────────────────────────────────────────────
     adminApprove = async (req, res) => {
         try {
             const { id } = req.params;

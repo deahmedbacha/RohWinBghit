@@ -39,7 +39,7 @@ const DocumentsReview = () => {
             adminApi.reviewDocument(id, { status, rejectionReason }),
         onSuccess: (_, { status }) => {
             queryClient.invalidateQueries({ queryKey: ['admin-documents'] })
-            toast.success(status === 'approved' ? 'Document approuvé ✅' : 'Document rejeté ❌')
+            toast.success(status === 'approved' ? 'Document approuvé' : 'Document rejeté')
             setRejectingId(null)
             setRejectionReason('')
         },

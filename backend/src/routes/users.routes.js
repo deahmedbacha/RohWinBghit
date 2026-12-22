@@ -12,9 +12,11 @@ const {
     changePhoneRequestSchema,
     changePhoneConfirmSchema,
 } = require('../validators/user.validator');
+const requireUuidParams = require('../middlewares/uuid-params.middleware');
 
 module.exports = (controller, { upload }) => {
     const router = Router();
+    requireUuidParams(router, 'id');
 
     // Profile
     router.get('/me', authenticate, controller.getMe);

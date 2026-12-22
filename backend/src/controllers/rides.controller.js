@@ -11,6 +11,7 @@
 const FareService = require('../services/fare.service');
 const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const { decryptPlate } = require('../utils/plate.util');
 const { isValidCoordinate } = require('../utils/geo.util');
 
@@ -20,7 +21,7 @@ const MAX_ESTIMATE_WAYPOINTS = 5;
 const ACTIVE_STATUSES = ['searching', 'matched', 'driver_arriving', 'in_progress'];
 const TERMINAL_STATUSES = ['completed', 'cancelled'];
 
-// ── Helpers ────────────────────────────────────────────────────────────────
+// Helpers
 
 const toDa = (centimes) => Math.round(parseInt(centimes, 10)) / 100
 
@@ -158,7 +159,7 @@ function formatRide(row) {
     };
 }
 
-// ── Controller ─────────────────────────────────────────────────────────────
+// Controller
 
 class RidesController {
     constructor({ db, redis }) {
@@ -171,7 +172,7 @@ class RidesController {
         this.getById = this.getById.bind(this);
     }
 
-    // ── GET /api/rides/history ─────────────────────────────────────────────
+    // GET /api/rides/history
     /**
      * Paginated ride history (only terminal rides: completed + cancelled).
      * Scoped by role — passengers see their rides, drivers see their rides.
@@ -181,9 +182,7 @@ class RidesController {
         try {
             const userId = req.user.userId;
             const role = req.user.role;
-            const page = Math.max(1, parseInt(req.query.page || '1', 10));
-            const limit = Math.min(50, parseInt(req.query.limit || '10', 10));
-            const offset = (page - 1) * limit;
+            const { page, limit, offset } = getPagination(req.query, { limit: 10, max: 50 });
             const status = req.query.status;
 
             const applyScope = (q) => {
@@ -220,7 +219,7 @@ class RidesController {
         }
     }
 
-    // ── GET /api/rides/estimate ────────────────────────────────────────────
+    // GET /api/rides/estimate
     /**
      * Fare estimate before booking.
      * Calls Mapbox Directions + reads live surge from Redis/DB.
@@ -295,7 +294,7 @@ class RidesController {
         }
     }
 
-    // ── GET /api/rides/active ──────────────────────────────────────────────
+    // GET /api/rides/active
     /**
      * REST fallback for active ride — used on WS reconnect or cold start.
      * Returns the user's single in-flight ride (if any).
@@ -322,7 +321,7 @@ class RidesController {
         }
     }
 
-    // ── GET /api/rides/:id ─────────────────────────────────────────────────
+    // GET /api/rides/:id
     /**
      * Single ride receipt — only accessible by ride participants or admin.
      */

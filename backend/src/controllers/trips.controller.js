@@ -2,6 +2,7 @@
  * Trips Controller
  */
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { assertTransition, terminalStatuses } = require('../utils/trip-state-machine');
 const logger = require('../config/logger');
@@ -41,7 +42,8 @@ class TripsController {
 
     search = async (req, res) => {
         try {
-            const { fromWilayaId, toWilayaId, from_city, to_city, date, seats, page = 1, limit = 20 } = req.query;
+            const { fromWilayaId, toWilayaId, from_city, to_city, date, seats } = req.query;
+            const { page, limit, offset } = getPagination(req.query);
 
             let query = this.db('trips')
                 .join('users', 'trips.driver_id', 'users.id')
@@ -117,8 +119,8 @@ class TripsController {
                 .first();
 
             const trips = await query
-                .limit(parseInt(limit))
-                .offset((parseInt(page) - 1) * parseInt(limit))
+                .limit(limit)
+                .offset(offset)
                 .orderBy('trips.departure_time', 'asc');
 
             const tripIds = trips.map(t => t.id);
@@ -173,8 +175,8 @@ class TripsController {
             });
 
             ResponseUtil.paginated(res, enrichedTrips, {
-                page: parseInt(page),
-                limit: parseInt(limit),
+                page,
+                limit,
                 total: parseInt(totalResult?.count || 0),
             });
         } catch (error) {
@@ -185,7 +187,8 @@ class TripsController {
 
     myTrips = async (req, res) => {
         try {
-            const { status, page = 1, limit = 20 } = req.query;
+            const { status } = req.query;
+            const { limit, offset } = getPagination(req.query);
             let query = this.db('trips').where('driver_id', req.user.userId);
             if (status === 'active') {
                 // "Actifs" tab covers the whole pre-completion lifecycle:
@@ -196,8 +199,8 @@ class TripsController {
             }
 
             const trips = await query
-                .limit(parseInt(limit))
-                .offset((parseInt(page) - 1) * parseInt(limit))
+                .limit(limit)
+                .offset(offset)
                 .orderBy('created_at', 'desc');
 
             const tripIds = trips.map(t => t.id);
@@ -266,8 +269,8 @@ class TripsController {
 
     create = async (req, res) => {
         try {
-            // ── Eligibility: a driver may only publish with a verified
-            // identity AND at least one admin-verified vehicle ──
+            // Eligibility: a driver may only publish with a verified
+            // identity AND at least one admin-verified vehicle
             const driver = await this.db('users').where({ id: req.user.userId }).first();
             if (driver?.identity_status !== 'verified') {
                 return ResponseUtil.error(res, 'Votre identité doit être vérifiée avant de publier un trajet.', 403,
@@ -525,14 +528,14 @@ class TripsController {
                             });
                         }
                     } catch (emitErr) {
-                        console.error('Failed to emit cancellation via WebSocket:', emitErr);
+                        logger.error('Failed to emit cancellation via WebSocket', { error: emitErr.message, stack: emitErr.stack });
                     }
                     
                     try {
                         await NotificationService.dispatch(this.db, {
                             userId: booking.passenger_id,
                             type: 'trip_cancelled',
-                            title: 'Trajet Annulé 🚘❌',
+                            title: 'Trajet Annulé',
                             message: `Le chauffeur a annulé le trajet. Motif: ${req.body.reason || 'Pas de motif'}`,
                             data: { tripId: tripId },
                             actionUrl: `/passenger/bookings`,
@@ -540,7 +543,7 @@ class TripsController {
                     } catch (e) {
                          logger.error('Failed to dispatch cancellation notification', { error: e.message, stack: e.stack });
                     }
-                })).catch(err => console.error('Error in background notification task:', err));
+                })).catch(err => logger.error('Error in background notification task', { error: err.message, stack: err.stack }));
             }
 
             ResponseUtil.success(res, result.updatedTrip, 'Trip cancelled successfully');
@@ -622,7 +625,7 @@ class TripsController {
                     await this.redis.expire(`rwb:trip:${tripId}:passengers`, 43200);
                 }
             } catch (redisErr) {
-                console.error('[Trips] tracking redis setup failed (non-blocking):', redisErr.message);
+                logger.error('[Trips] tracking redis setup failed (non-blocking)', { error: redisErr.message });
             }
 
             const notCheckedIn = result.confirmed
@@ -638,12 +641,12 @@ class TripsController {
                     await NotificationService.dispatch(this.db, {
                         userId: b.passenger_id,
                         type: 'system',
-                        title: 'Trajet démarré 🚗',
+                        title: 'Trajet démarré',
                         message: 'Le conducteur a démarré le trajet.',
                         data: { tripId, bookingId: b.id, kind: 'trip_started' },
                     });
                 } catch (e) {
-                    console.error('Trip start notify error:', e.message);
+                    logger.error('Trip start notify error', { error: e.message });
                 }
             })).catch(() => {});
 
@@ -720,7 +723,7 @@ class TripsController {
                     `rwb:trip:${tripId}:passengers`,
                 );
             } catch (redisErr) {
-                console.error('[Trips] tracking redis cleanup failed:', redisErr.message);
+                logger.error('[Trips] tracking redis cleanup failed', { error: redisErr.message });
             }
 
             const { emit } = require('../services/matching.service');
@@ -731,12 +734,12 @@ class TripsController {
                     await NotificationService.dispatch(this.db, {
                         userId: b.passenger_id,
                         type: 'system',
-                        title: 'Trajet terminé ✓',
+                        title: 'Trajet terminé',
                         message: 'Comment s\'est passé votre trajet ? Notez votre conducteur.',
                         data: { tripId, bookingId: b.id, kind: 'trip_completed' },
                     });
                 } catch (e) {
-                    console.error('Trip complete notify error:', e.message);
+                    logger.error('Trip complete notify error', { error: e.message });
                 }
             })).catch(() => {});
 

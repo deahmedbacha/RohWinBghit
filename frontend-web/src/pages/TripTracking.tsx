@@ -94,7 +94,7 @@ export default function TripTracking() {
         layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
     }
 
-    // ── Live trip state (poll every 3s) ──
+    // Live trip state (poll every 3s)
     const { data, isLoading, isError } = useQuery<TrackData>({
         queryKey: ['track', token],
         queryFn: async () => {
@@ -110,7 +110,7 @@ export default function TripTracking() {
         retry: 1,
     })
 
-    // ── Route geometry (one Mapbox Directions call per view) ──
+    // Route geometry (one Mapbox Directions call per view)
     const { data: geometry } = useQuery({
         queryKey: ['track-route', token],
         queryFn: async () => {
@@ -126,7 +126,7 @@ export default function TripTracking() {
         staleTime: Infinity,
     })
 
-    // ── Init map ──
+    // Init map
     useEffect(() => {
         if (map.current || !mapContainer.current) return
         const isDark = document.documentElement.classList.contains('dark')
@@ -167,7 +167,7 @@ export default function TripTracking() {
         return () => { m.remove(); map.current = null; mapLoaded.current = false }
     }, [])
 
-    // ── Draw route + endpoints ──
+    // Draw route + endpoints
     useEffect(() => {
         const m = map.current
         if (!m || !mapReady || !data || data.expired) return
@@ -179,7 +179,7 @@ export default function TripTracking() {
                 div('w-4 h-4 rounded-full bg-green-600 border-2 border-white shadow'))
             new maplibregl.Marker({ element: originEl }).setLngLat([data.fromLng, data.fromLat]).addTo(m)
 
-            const destEl = div('w-7 h-7 rounded-full bg-white shadow-lg flex items-center justify-center text-sm', '🏁')
+            const destEl = div('w-7 h-7 rounded-full bg-white shadow-lg flex items-center justify-center text-sm text-green-700 material-symbols-outlined', 'flag')
             new maplibregl.Marker({ element: destEl }).setLngLat([data.toLng, data.toLat]).addTo(m)
 
             m.fitBounds(
@@ -212,7 +212,7 @@ export default function TripTracking() {
         }
     }, [data, geometry, mapReady])
 
-    // ── Car marker: glide between polls with a CSS transition ──
+    // Car marker: glide between polls with a CSS transition
     useEffect(() => {
         const m = map.current
         if (!m || !mapReady || !data?.position || data.status === 'completed') return
@@ -235,14 +235,14 @@ export default function TripTracking() {
         }
     }, [data?.position?.lat, data?.position?.lng, data?.position?.heading, mapReady, data?.status])
 
-    // ── UI states ──
+    // UI states
     const pct = Math.round(((data?.status === 'completed' ? 1 : data?.progress) ?? 0) * 100)
     const isCompleted = data?.status === 'completed'
     const isLive = data?.status === 'in_progress'
     const statusChip = data?.expired
         ? { label: 'Lien expiré', cls: 'bg-gray-100 text-gray-600' }
         : isCompleted
-            ? { label: 'Bien arrivé ✓', cls: 'bg-green-100 text-green-700' }
+            ? { label: 'Bien arrivé', cls: 'bg-green-100 text-green-700' }
             : data?.stale
                 ? { label: 'Signal perdu…', cls: 'bg-amber-100 text-amber-700' }
                 : isLive && data?.position
@@ -253,7 +253,7 @@ export default function TripTracking() {
         return (
             <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950 p-6">
                 <div className="bg-white dark:bg-gray-900 rounded-3xl shadow-xl p-10 text-center max-w-md">
-                    <div className="text-5xl mb-4">🔗</div>
+                    <div className="mb-4 text-gray-400"><span className="material-symbols-outlined text-5xl" aria-hidden="true">link_off</span></div>
                     <h1 className="text-xl font-bold text-gray-900 dark:text-white">Lien de suivi introuvable</h1>
                     <p className="text-gray-500 mt-2">Ce lien est invalide ou a été révoqué. Demandez à votre ami de vous renvoyer le lien depuis l'application RohWinBghit.</p>
                 </div>
@@ -276,7 +276,7 @@ export default function TripTracking() {
             {/* Top brand bar */}
             <div className="absolute top-0 inset-x-0 z-10 flex items-center justify-between px-4 py-3 pointer-events-none">
                 <div className="flex items-center gap-2 bg-white/90 dark:bg-gray-900/90 backdrop-blur rounded-2xl px-4 py-2 shadow-lg">
-                    <span className="text-lg">🚗</span>
+                    <span className="material-symbols-outlined text-xl text-brand-green" aria-hidden="true">directions_car</span>
                     <span className="font-extrabold text-gray-900 dark:text-white">RohWinBghit</span>
                 </div>
                 <div className="flex items-center gap-2 bg-white/90 dark:bg-gray-900/90 backdrop-blur rounded-2xl px-3 py-2 shadow-lg">
@@ -294,9 +294,9 @@ export default function TripTracking() {
                         </div>
                     ) : data.expired ? (
                         <div className="text-center py-4">
-                            <div className="text-4xl mb-3">⌛</div>
+                            <div className="mb-3 text-gray-400"><span className="material-symbols-outlined text-4xl" aria-hidden="true">hourglass_bottom</span></div>
                             <h2 className="text-lg font-bold text-gray-900 dark:text-white">Ce lien a expiré</h2>
-                            <p className="text-sm text-gray-500 mt-1">Le trajet est terminé depuis plus de 24 heures.</p>
+                            <p className="text-sm text-gray-500 mt-1">Le trajet est terminé ou a été annulé.</p>
                         </div>
                     ) : (
                         <>
@@ -317,7 +317,7 @@ export default function TripTracking() {
                                     <div>
                                         <h2 className="font-bold text-gray-900 dark:text-white leading-tight">
                                             Trajet de {data.driver.firstName}
-                                            {data.driver.rating ? <span className="text-amber-500 text-sm font-semibold"> ⭐ {data.driver.rating}</span> : null}
+                                            {data.driver.rating ? <span className="ml-2 inline-flex items-center gap-0.5 text-amber-500 text-sm font-semibold"><span className="material-symbols-outlined text-base" aria-hidden="true">star</span>{data.driver.rating}</span> : null}
                                         </h2>
                                         {data.vehicle && (
                                             <p className="text-xs text-gray-500">{data.vehicle.make} {data.vehicle.model}{data.vehicle.color ? ` • ${data.vehicle.color}` : ''}</p>
@@ -334,7 +334,7 @@ export default function TripTracking() {
                                 <div className="flex flex-col items-center">
                                     <span className="w-3 h-3 rounded-full bg-green-600" />
                                     <span className="w-px h-5 bg-gray-300 dark:bg-gray-700" />
-                                    <span className="text-xs">🏁</span>
+                                    <span className="material-symbols-outlined text-base text-green-700" aria-hidden="true">flag</span>
                                 </div>
                                 <div className="flex-1 min-w-0">
                                     <p className="font-semibold text-gray-900 dark:text-white truncate">{data.fromCity}</p>
@@ -342,7 +342,7 @@ export default function TripTracking() {
                                 </div>
                                 <div className="text-right">
                                     <p className="text-[11px] uppercase tracking-wide text-gray-400 font-bold">{isCompleted ? 'Arrivé' : 'ETA'}</p>
-                                    <p className="font-extrabold text-gray-900 dark:text-white">{isCompleted ? '✓' : fmtEta(data.etaSec)}</p>
+                                    <p className="font-extrabold text-gray-900 dark:text-white">{isCompleted ? <span className="material-symbols-outlined text-green-600" aria-hidden="true">check_circle</span> : fmtEta(data.etaSec)}</p>
                                     {!isCompleted && <p className="text-xs text-gray-500">{fmtKm(data.remainingM)} restants</p>}
                                 </div>
                             </div>
@@ -356,14 +356,15 @@ export default function TripTracking() {
                                     />
                                     {!isCompleted && pct > 0 && pct < 100 && (
                                         <span
-                                            className="absolute -top-2.5 text-sm transition-all duration-1000"
+                                            className="material-symbols-outlined absolute -top-2 text-xl text-green-700 transition-all duration-1000"
+                                            aria-hidden="true"
                                             style={{ left: `calc(${Math.min(pct, 96)}% - 8px)` }}
-                                        >🚗</span>
+                                        >directions_car</span>
                                     )}
                                 </div>
                                 <div className="flex justify-between mt-1.5 text-xs text-gray-400 font-medium">
                                     <span>{pct}%</span>
-                                    <span>{isCompleted ? 'Destination atteinte 🎉' : data.stale ? 'Position en cours d\'actualisation…' : 'Mise à jour en direct'}</span>
+                                    <span>{isCompleted ? 'Destination atteinte' : data.stale ? 'Position en cours d\'actualisation…' : 'Mise à jour en direct'}</span>
                                 </div>
                             </div>
 

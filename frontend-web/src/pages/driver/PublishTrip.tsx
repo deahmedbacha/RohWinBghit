@@ -315,7 +315,7 @@ const PublishTrip = () => {
       }
 
       await tripsApi.create(payload)
-      toast.success('Trajet publié ! Préparez-vous à décoller 🚀')
+      toast.success('Trajet publié ! Préparez-vous à décoller')
       navigate('/driver/my-trips')
     } catch (error: any) {
       toast.error(error.response?.data?.message || error.message || 'Une erreur est survenue')

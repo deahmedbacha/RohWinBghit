@@ -135,7 +135,7 @@ const DriverDashboard: React.FC = () => {
                     </div>
                     <h1 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter mb-4 leading-tight">
                         Ravi de vous revoir, <br />
-                        <span className="bg-gradient-to-r from-brand-green to-brand-dark bg-clip-text text-transparent">{user?.firstName}</span> ! 👑
+                        <span className="bg-gradient-to-r from-brand-green to-brand-dark bg-clip-text text-transparent">{user?.firstName}</span> !
                     </h1>
                     <p className="text-lg text-slate-500 dark:text-slate-400 font-medium max-w-2xl leading-relaxed">
                         Votre activité progresse bien. Vous avez généré <span className="text-slate-900 dark:text-white font-black">12% de plus</span> que la semaine dernière.

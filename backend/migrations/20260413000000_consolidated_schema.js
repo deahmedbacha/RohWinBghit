@@ -4,9 +4,7 @@
 
 exports.up = async function (knex) {
 
-  // ════════════════════════════════════════════════════════════════════════
   // 1. WILAYAS  (no deps)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('wilayas', (t) => {
     t.integer('code').primary();
     t.string('name').notNullable();
@@ -18,9 +16,7 @@ exports.up = async function (knex) {
     t.timestamps(true, true);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 2. USERS  (depends on: wilayas)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('users', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
 
@@ -137,9 +133,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_users_referral_code ON users(referral_code)');
   await knex.raw('CREATE INDEX idx_users_referred_by ON users(referred_by)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 3. VEHICLES  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('vehicles', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('owner_id').notNullable()
@@ -174,9 +168,7 @@ exports.up = async function (knex) {
 
   await knex.raw('CREATE INDEX idx_vehicles_owner ON vehicles(owner_id)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 4. ROUTES  (depends on: wilayas)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('routes', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.integer('from_wilaya_id').references('code').inTable('wilayas');
@@ -196,9 +188,7 @@ exports.up = async function (knex) {
     t.timestamps(true, true);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 5. TRIPS  (depends on: users, vehicles, wilayas)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('trips', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('driver_id').notNullable()
@@ -265,9 +255,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_trips_from_wilaya ON trips(from_wilaya_id)');
   await knex.raw('CREATE INDEX idx_trips_to_wilaya ON trips(to_wilaya_id)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 6. TRIP_WAYPOINTS  (depends on: trips)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('trip_waypoints', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('trip_id').notNullable()
@@ -285,9 +273,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_trip_waypoints_trip_id ON trip_waypoints(trip_id)');
   await knex.raw('CREATE INDEX idx_trip_waypoints_city_name ON trip_waypoints(city_name)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 7. BOOKINGS  (depends on: trips, users, trip_waypoints)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('bookings', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('trip_id').notNullable()
@@ -312,9 +298,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_bookings_status ON bookings(status)');
   await knex.raw('CREATE INDEX idx_bookings_boarding_waypoint ON bookings(boarding_waypoint_id)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 8. REVIEWS  (depends on: bookings, trips, users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('reviews', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('booking_id').references('id').inTable('bookings').onDelete('SET NULL');
@@ -347,9 +331,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_reviews_reviewee ON reviews(reviewee_id)');
   await knex.raw('CREATE INDEX idx_reviews_booking ON reviews(booking_id)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 9. CHATS  (depends on: users, trips)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('chats', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user1_id').notNullable()
@@ -377,9 +359,7 @@ exports.up = async function (knex) {
     )
   `);
 
-  // ════════════════════════════════════════════════════════════════════════
   // 10. MESSAGES  (depends on: chats, users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('messages', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('chat_id').notNullable()
@@ -402,9 +382,7 @@ exports.up = async function (knex) {
     t.index(['sender_id']);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 11. MESSAGE_REACTIONS  (depends on: messages, users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('message_reactions', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('message_id').notNullable()
@@ -416,9 +394,7 @@ exports.up = async function (knex) {
     t.unique(['message_id', 'user_id']);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 12. NOTIFICATIONS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('notifications', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable()
@@ -444,9 +420,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_notifications_user_unread ON notifications(user_id, is_read) WHERE is_read = false');
   await knex.raw('CREATE INDEX idx_notifications_created_at ON notifications(created_at DESC)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 13. OTP_VERIFICATIONS  (no FK deps)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('otp_verifications', (t) => {
     t.increments('id').primary();
     t.string('phone').notNullable();
@@ -457,9 +431,7 @@ exports.up = async function (knex) {
     t.index(['phone', 'otp_hash']);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 14. RIDES  (depends on: users, vehicles)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('rides', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('passenger_id').notNullable()
@@ -521,9 +493,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_rides_driver ON rides(driver_id) WHERE driver_id IS NOT NULL');
   await knex.raw('CREATE INDEX idx_rides_created_at ON rides(created_at DESC)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 15. SURGE_PRICING_RULES  (depends on: wilayas)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('surge_pricing_rules', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.integer('wilaya_code').nullable()
@@ -539,9 +509,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_surge_active ON surge_pricing_rules(is_active, starts_at, ends_at)');
   await knex.raw('CREATE INDEX idx_surge_wilaya ON surge_pricing_rules(wilaya_code) WHERE wilaya_code IS NOT NULL');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 16. EARNINGS  (depends on: users, rides, bookings)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('earnings', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('driver_id').notNullable()
@@ -561,9 +529,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_earnings_ride ON earnings(ride_id) WHERE ride_id IS NOT NULL');
   await knex.raw('CREATE INDEX idx_earnings_booking ON earnings(booking_id) WHERE booking_id IS NOT NULL');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 17. RATINGS  (depends on: rides, users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('ratings', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('ride_id').notNullable()
@@ -581,9 +547,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_ratings_reviewee ON ratings(reviewee_id)');
   await knex.raw('CREATE INDEX idx_ratings_ride ON ratings(ride_id)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 18. TRIP_REQUESTS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('trip_requests', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('passenger_id').notNullable()
@@ -604,9 +568,7 @@ exports.up = async function (knex) {
         CHECK (status IN ('open','fulfilled','expired','cancelled'))
   `);
 
-  // ════════════════════════════════════════════════════════════════════════
   // 19. IDENTITY_VERIFICATIONS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('identity_verifications', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable()
@@ -647,9 +609,7 @@ exports.up = async function (knex) {
     t.timestamps(true, true);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 20. GIFT_CARDS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('gift_cards', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.string('code', 50).notNullable().unique();
@@ -661,9 +621,7 @@ exports.up = async function (knex) {
     t.timestamps(true, true);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 21. VEHICLE_PHOTOS  (depends on: vehicles)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('vehicle_photos', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('vehicle_id').notNullable()
@@ -674,9 +632,7 @@ exports.up = async function (knex) {
     t.timestamp('created_at').defaultTo(knex.fn.now());
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 22. VEHICLE_DOCUMENTS  (depends on: vehicles, users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('vehicle_documents', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('vehicle_id').notNullable()
@@ -697,9 +653,7 @@ exports.up = async function (knex) {
         CHECK (status IN ('pending','approved','rejected'))
   `);
 
-  // ════════════════════════════════════════════════════════════════════════
   // 23. FACE_EMBEDDINGS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('face_embeddings', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable()
@@ -711,9 +665,7 @@ exports.up = async function (knex) {
     t.index('user_id');
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 24. PLATFORM_SETTINGS  (no deps)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('platform_settings', (t) => {
     t.increments('id');
     t.string('platformName').defaultTo('RohWinBghit');
@@ -729,9 +681,7 @@ exports.up = async function (knex) {
     t.timestamp('updated_at').defaultTo(knex.fn.now());
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 25. WALLETS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('wallets', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable().unique()
@@ -741,9 +691,7 @@ exports.up = async function (knex) {
     t.timestamps(true, true);
   });
 
-  // ════════════════════════════════════════════════════════════════════════
   // 26. WALLET_TRANSACTIONS  (depends on: wallets)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('wallet_transactions', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('wallet_id').notNullable()
@@ -768,9 +716,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_wallet_tx_type ON wallet_transactions(type)');
   await knex.raw('CREATE INDEX idx_wallet_tx_reference ON wallet_transactions(reference_type, reference_id)');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 27. PAYMENT_METHODS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('payment_methods', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable()
@@ -797,9 +743,7 @@ exports.up = async function (knex) {
 
   await knex.raw('CREATE INDEX idx_payment_methods_user ON payment_methods(user_id) WHERE deleted_at IS NULL');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 28. SUPPORT_TICKETS  (depends on: users)
-  // ════════════════════════════════════════════════════════════════════════
   await knex.schema.createTable('support_tickets', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable()
@@ -821,9 +765,7 @@ exports.up = async function (knex) {
   await knex.raw('CREATE INDEX idx_support_tickets_status ON support_tickets(status)');
 };
 
-// ══════════════════════════════════════════════════════════════════════════
 // DOWN — drop all tables in reverse dependency order
-// ══════════════════════════════════════════════════════════════════════════
 exports.down = async function (knex) {
   const tables = [
     'support_tickets',

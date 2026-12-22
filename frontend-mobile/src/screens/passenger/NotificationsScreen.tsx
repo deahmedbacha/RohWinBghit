@@ -17,24 +17,27 @@ import {
     Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+    AlarmClock, Bell, Car, CheckCircle2, Hand, Info, MessageCircle, Star, Ticket, Wallet, XCircle,
+    type LucideIcon,
+} from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useNotificationsStore } from '../../store/notificationsStore';
 import type { AppNotification } from '../../services/notifications.service';
 import { spacing, radius, typography } from '../../constants/theme';
 
-// ── Icon map: Material Icon name → emoji fallback ────────────────────────────
-// Use any icon library already in the project; here we use text for zero deps.
-const ICON_MAP: Record<string, string> = {
-    confirmation_number: '🎫',
-    check_circle:        '✅',
-    cancel:              '❌',
-    directions_car:      '🚗',
-    alarm:               '⏰',
-    account_balance_wallet: '💰',
-    star:                '⭐',
-    chat_bubble:         '💬',
-    waving_hand:         '👋',
-    info:                'ℹ️',
+// The API names icons after Material Symbols (used by the web app)
+const ICON_MAP: Record<string, LucideIcon> = {
+    confirmation_number: Ticket,
+    check_circle: CheckCircle2,
+    cancel: XCircle,
+    directions_car: Car,
+    alarm: AlarmClock,
+    account_balance_wallet: Wallet,
+    star: Star,
+    chat_bubble: MessageCircle,
+    waving_hand: Hand,
+    info: Info,
 };
 
 const COLOR_MAP: Record<string, string> = {
@@ -45,7 +48,7 @@ const COLOR_MAP: Record<string, string> = {
     blue:   '#3B82F6',
 };
 
-// ── Relative time helper ──────────────────────────────────────────────────────
+// Relative time helper
 function relativeTime(isoString: string): string {
     const diff = (Date.now() - new Date(isoString).getTime()) / 1000;
     if (diff < 60)  return 'À l\'instant';
@@ -55,7 +58,7 @@ function relativeTime(isoString: string): string {
     return new Date(isoString).toLocaleDateString('fr-DZ', { day: 'numeric', month: 'short' });
 }
 
-// ── Notification card ─────────────────────────────────────────────────────────
+// Notification card
 const NotificationCard = React.memo(({
     item,
     colors,
@@ -76,7 +79,7 @@ const NotificationCard = React.memo(({
     }, []);
 
     const accentColor = COLOR_MAP[item.color] ?? COLOR_MAP.blue;
-    const iconEmoji   = ICON_MAP[item.icon]   ?? 'ℹ️';
+    const Icon = ICON_MAP[item.icon] ?? Info;
 
     return (
         <Animated.View style={{ opacity: fadeAnim }}>
@@ -100,7 +103,7 @@ const NotificationCard = React.memo(({
 
                 {/* Icon badge */}
                 <View style={[styles.iconBadge, { backgroundColor: accentColor + '20' }]}>
-                    <Text style={styles.iconEmoji}>{iconEmoji}</Text>
+                    <Icon size={20} color={accentColor} />
                 </View>
 
                 {/* Content */}
@@ -132,7 +135,7 @@ const NotificationCard = React.memo(({
     );
 });
 
-// ── Main screen ───────────────────────────────────────────────────────────────
+// Main screen
 const NotificationsScreen = () => {
     const { colors } = useTheme();
     const insets = useSafeAreaInsets();
@@ -192,7 +195,9 @@ const NotificationsScreen = () => {
 
     const ListEmpty = useCallback(() => (
         <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>🔔</Text>
+            <View style={styles.emptyIcon}>
+                <Bell size={56} color={colors.textSecondary} />
+            </View>
             <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
                 Aucune notification
             </Text>
@@ -240,7 +245,7 @@ const NotificationsScreen = () => {
     );
 };
 
-// ── Styles ────────────────────────────────────────────────────────────────────
+// Styles
 const styles = StyleSheet.create({
     container: {
         flex: 1,
@@ -309,9 +314,6 @@ const styles = StyleSheet.create({
         marginRight: spacing.sm,
         flexShrink: 0,
     },
-    iconEmoji: {
-        fontSize: 20,
-    },
     content: {
         flex: 1,
     },
@@ -336,7 +338,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: spacing.xl,
     },
     emptyIcon: {
-        fontSize: 56,
         marginBottom: spacing.md,
     },
     emptyTitle: {

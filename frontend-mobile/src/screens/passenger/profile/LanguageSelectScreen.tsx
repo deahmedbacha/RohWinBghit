@@ -20,10 +20,10 @@ import { spacing, radius, shadows } from '../../../constants/theme';
 import { Typography } from '../../../components/common/Typography';
 import ScreenHeader from './_shared/ScreenHeader';
 
-const LANGUAGES: Array<{ code: SupportedLanguage; label: string; flag: string }> = [
-    { code: 'fr', label: 'Français', flag: '🇫🇷' },
-    { code: 'ar', label: 'العربية', flag: '🇩🇿' },
-    { code: 'en', label: 'English', flag: '🇬🇧' },
+const LANGUAGES: Array<{ code: SupportedLanguage; label: string; short: string }> = [
+    { code: 'fr', label: 'Français', short: 'FR' },
+    { code: 'ar', label: 'العربية', short: 'AR' },
+    { code: 'en', label: 'English', short: 'EN' },
 ];
 
 const LanguageSelectScreen: React.FC = () => {
@@ -89,8 +89,8 @@ const LanguageSelectScreen: React.FC = () => {
                                     },
                                 ]}
                             >
-                                <Typography variant="h2" style={{ marginRight: spacing.md }}>
-                                    {lang.flag}
+                                <Typography variant="bodyBold" color={colors.textSecondary} style={{ marginRight: spacing.md, width: 28 }}>
+                                    {lang.short}
                                 </Typography>
                                 <Typography
                                     variant="body"

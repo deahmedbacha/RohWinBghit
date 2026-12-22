@@ -12,6 +12,7 @@
 
 const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 
 // Algeria is UTC+1 — always lock earnings queries to local date
 const TZ = 'Africa/Algiers';
@@ -35,7 +36,7 @@ class EarningsController {
         return this.db('earnings as e').where('e.driver_id', driverId);
     }
 
-    // ── GET /api/earnings/today ──────────────────────────────────────────────
+    // GET /api/earnings/today
     /**
      * Returns:
      *   summary: { grossDa, netDa, platformFeeDa, rideCount, avgFareDa }
@@ -98,7 +99,7 @@ class EarningsController {
         }
     }
 
-    // ── GET /api/earnings/rides ──────────────────────────────────────────────
+    // GET /api/earnings/rides
     /**
      * Paginated per-ride breakdown for the current day.
      * Query params: ?page=1&limit=20
@@ -106,9 +107,7 @@ class EarningsController {
     async getRides(req, res) {
         try {
             const driverId = req.user.userId;
-            const page = Math.max(1, parseInt(req.query.page || '1', 10));
-            const limit = Math.min(50, parseInt(req.query.limit || '20', 10));
-            const offset = (page - 1) * limit;
+            const { page, limit, offset } = getPagination(req.query, { limit: 20, max: 50 });
 
             const todayFilter = (qb) => qb.whereRaw(
                 `DATE(e.earned_at AT TIME ZONE ?) = (NOW() AT TIME ZONE ?)::date`,
@@ -164,7 +163,7 @@ class EarningsController {
         }
     }
 
-    // ── GET /api/earnings/summary ────────────────────────────────────────────
+    // GET /api/earnings/summary
     /** Lightweight card for the driver dashboard home screen balance widget */
     async getSummary(req, res) {
         try {
@@ -192,7 +191,7 @@ class EarningsController {
         }
     }
 
-    // ── GET /api/earnings/weekly ─────────────────────────────────────────────
+    // GET /api/earnings/weekly
     /**
      * Last 7 days breakdown — 7 daily buckets for the weekly chart.
      * Returns: [{ date: 'YYYY-MM-DD', netDa, rideCount }]

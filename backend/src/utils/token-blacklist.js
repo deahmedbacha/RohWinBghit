@@ -15,6 +15,7 @@
  */
 
 const crypto = require('crypto');
+const logger = require('../config/logger');
 
 const KEY_PREFIX = 'bl:';
 const keyFor = (token) => KEY_PREFIX + crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -41,7 +42,7 @@ class TokenBlacklist {
             if (isProduction()) {
                 throw new Error('FATAL: REDIS_URL environment variable is required in production (token revocation)');
             }
-            console.log('[TokenBlacklist] No REDIS_URL — using in-memory fallback (NOT safe for multi-instance)');
+            logger.info('[TokenBlacklist] No REDIS_URL — using in-memory fallback (NOT safe for multi-instance)');
             return;
         }
 
@@ -52,7 +53,7 @@ class TokenBlacklist {
             retryStrategy: (times) => {
                 // Production never gives up: a Redis blip must heal by itself.
                 if (!production && times > 5) {
-                    console.error('[TokenBlacklist] Redis retry limit reached — falling back to memory');
+                    logger.error('[TokenBlacklist] Redis retry limit reached — falling back to memory');
                     this.redis = null;
                     return null;
                 }
@@ -63,11 +64,11 @@ class TokenBlacklist {
         this.redis = client;
 
         const onFailure = (label, err) => {
-            console.error(`[TokenBlacklist] ${label}:`, err.message);
+            logger.error(`[TokenBlacklist] ${label}`, { error: err.message });
             if (production) {
                 this._failClosed = true;
             } else {
-                console.warn('[TokenBlacklist] Redis unavailable — in-memory fallback (dev only)');
+                logger.warn('[TokenBlacklist] Redis unavailable — in-memory fallback (dev only)');
                 this.redis = null;
             }
         };
@@ -77,7 +78,7 @@ class TokenBlacklist {
             // Connection (re)established: stop rejecting everyone.
             this._failClosed = false;
             this.redis = client;
-            console.log('[TokenBlacklist] Redis ready ✓');
+            logger.info('[TokenBlacklist] Redis ready');
         });
         client.connect().catch((err) => onFailure('Redis connection failed', err));
     }
@@ -114,7 +115,7 @@ class TokenBlacklist {
                 return;
             } catch (err) {
                 // Keep the revocation effective on this instance at least
-                console.error('[TokenBlacklist] add failed, kept in memory:', err.message);
+                logger.error('[TokenBlacklist] add failed, kept in memory', { error: err.message });
             }
         }
         this._addToMemory(token, ttl);
@@ -133,7 +134,7 @@ class TokenBlacklist {
             try {
                 return (await this.redis.set(keyFor(token), '1', 'EX', ttl, 'NX')) === 'OK';
             } catch (err) {
-                console.error('[TokenBlacklist] consume failed:', err.message);
+                logger.error('[TokenBlacklist] consume failed', { error: err.message });
                 if (isProduction()) return false; // fail closed
             }
         }

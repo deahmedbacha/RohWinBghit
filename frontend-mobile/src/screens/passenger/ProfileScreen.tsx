@@ -156,7 +156,7 @@ const ProfileScreen = () => {
         }
     };
 
-    // ─── Derived data ────────────────────────────────────────────
+    // Derived data
     const displayName = user?.firstName
         ? `${user.firstName} ${user.lastName || ''}`.trim()
         : t('tabs.profile');
@@ -176,7 +176,7 @@ const ProfileScreen = () => {
     const langLabel = LANGUAGE_LABEL[langCode] || 'Français';
     const notificationsEnabled = user?.notificationsEnabled ?? true;
 
-    // ─── Loading state ───────────────────────────────────────────
+    // Loading state
     if (firstLoad && !user) {
         return (
             <View style={[styles.container, styles.centered, { backgroundColor: colors.background }]}>
@@ -204,7 +204,7 @@ const ProfileScreen = () => {
                     />
                 }
             >
-                {/* ── Header ────────────────────────────────────── */}
+                {/* Header */}
                 <View style={styles.headerContainer}>
                     <Image
                         source={require('../../Image/full_page_zellige_background_image.png')}
@@ -276,7 +276,7 @@ const ProfileScreen = () => {
                     </View>
                 </View>
 
-                {/* ── Stats Card ─────────────────────────────────── */}
+                {/* Stats Card */}
                 <View style={styles.statsCardOuter}>
                     <BlurBox
                         intensity={40}
@@ -356,7 +356,7 @@ const ProfileScreen = () => {
                     </BlurBox>
                 </View>
 
-                {/* ── Referral Card ──────────────────────────────── */}
+                {/* Referral Card */}
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => handleMenuPress('Referral')}
@@ -381,7 +381,7 @@ const ProfileScreen = () => {
                     <ChevronRight size={18} color={colors.primary} />
                 </TouchableOpacity>
 
-                {/* ── Menu Sections ──────────────────────────────── */}
+                {/* Menu Sections */}
                 <View style={styles.menuContainer}>
                     <MenuSection
                         title={t('profile.sections.activity')}
@@ -569,7 +569,7 @@ const ProfileScreen = () => {
                     />
                 </View>
 
-                {/* ── Logout ─────────────────────────────────────── */}
+                {/* Logout */}
                 <View style={styles.logoutContainer}>
                     <TouchableOpacity
                         activeOpacity={0.7}
@@ -625,7 +625,7 @@ const ProfileScreen = () => {
     );
 };
 
-// ─── Sub components ──────────────────────────────────────────
+// Sub components
 interface StatItemProps {
     icon: React.ComponentType<{ size?: number; color?: string; fill?: string }>;
     iconColor: string;

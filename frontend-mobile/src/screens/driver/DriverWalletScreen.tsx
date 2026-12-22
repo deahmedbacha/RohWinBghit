@@ -65,7 +65,7 @@ const DriverWalletScreen = () => {
     const queryClient = useQueryClient();
     const [refreshing, setRefreshing] = useState(false);
 
-    // ── Withdrawal sheet state ──
+    // Withdrawal sheet state
     const [sheetOpen, setSheetOpen] = useState(false);
     const [amount, setAmount] = useState('');
     const [method, setMethod] = useState<'baridimob' | 'ccp' | 'cash'>('baridimob');
@@ -100,7 +100,7 @@ const DriverWalletScreen = () => {
             queryClient.invalidateQueries({ queryKey: ['driver-stats'] });
             queryClient.invalidateQueries({ queryKey: ['driver-withdrawals'] });
             Alert.alert(
-                'Demande envoyée 🎉',
+                'Demande envoyée',
                 `Votre retrait est en cours de traitement.\nRéférence : ${ref}`,
             );
         },
@@ -126,7 +126,7 @@ const DriverWalletScreen = () => {
     const completedTrips = stats?.completedTrips ?? 0;
     const weekly: { date: string; netDa: number }[] = stats?.weekly ?? [];
 
-    // ── Withdrawal math ──
+    // Withdrawal math
     const amt = parseFloat(amount) || 0;
     const fee = speed === 'express' ? Math.max(EXPRESS_FEE_MIN, Math.round(amt * EXPRESS_FEE_RATE)) : 0;
     const net = Math.max(0, amt - fee);
@@ -149,7 +149,7 @@ const DriverWalletScreen = () => {
         });
     };
 
-    // ── Merged activity feed (income + withdrawals) ──
+    // Merged activity feed (income + withdrawals)
     const activity = useMemo(() => {
         const income = (transactions || []).map((t: any) => ({
             key: `in-${t.id}`,

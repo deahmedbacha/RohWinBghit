@@ -275,7 +275,7 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
                                             </label>
                                             <div className="flex">
                                                 <div className="flex items-center px-4 bg-slate-100 dark:bg-slate-800 border border-r-0 border-slate-200 dark:border-slate-700 rounded-l-xl text-sm font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                                                    🇩🇿 +213
+                                                    DZ +213
                                                 </div>
                                                 <input
                                                     type="tel"
@@ -371,7 +371,7 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
                                                 </label>
                                                 <div className="flex">
                                                     <div className="flex items-center px-4 bg-slate-100 dark:bg-slate-800 border border-r-0 border-slate-200 dark:border-slate-700 rounded-l-xl text-sm font-bold text-slate-500 dark:text-slate-400 shrink-0">
-                                                        🇩🇿 +213
+                                                        DZ +213
                                                     </div>
                                                     <input
                                                         type="tel"
@@ -453,7 +453,7 @@ export default function Auth({ initialView = 'login' }: AuthProps) {
 
                 {/* Footer */}
                 <p className="text-center text-xs text-slate-400 dark:text-slate-600 mt-4 font-medium">
-                    © 2026 RohWinBghit · Fait avec ❤️ en Algérie
+                    © 2026 RohWinBghit · Fait en Algérie
                 </p>
             </main>
 

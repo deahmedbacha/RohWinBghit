@@ -45,9 +45,9 @@ const getMessagePreview = (item: any) => {
   const type = item.lastMessage?.type || item.last_message_type || 'text';
   const content = item.last_message_content || item.lastMessage?.content;
   
-  if (type === 'audio') return '🎤 Message vocal';
-  if (type === 'image') return '📷 Image';
-  if (type === 'location') return '📍 Localisation saisie';
+  if (type === 'audio') return 'Message vocal';
+  if (type === 'image') return 'Image';
+  if (type === 'location') return 'Localisation saisie';
   return content || 'Nouvelle conversation';
 };
 

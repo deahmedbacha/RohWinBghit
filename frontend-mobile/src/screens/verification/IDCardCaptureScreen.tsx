@@ -8,7 +8,7 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ChevronLeft, Zap, ZapOff, Camera as CameraIcon } from 'lucide-react-native';
+import { Check, ChevronLeft, IdCard, Zap, ZapOff, Camera as CameraIcon } from 'lucide-react-native';
 import { useAuthStore } from '../../store/authStore';
 import { spacing, shadows } from '../../constants/theme';
 import { useTheme } from '../../context/ThemeContext';
@@ -19,7 +19,7 @@ import * as Haptics from 'expo-haptics';
 // We skip the resize step — ML Kit handles low-quality frames fine.
 // ML Kit is a native module — unavailable in Expo Go.
 // We lazy-load it so the app degrades to manual capture instead of crashing.
-// FIXED: v5.0.1 exports `recognizeText` (not `scan`) and returns { text, blocks }
+// v5.0.1 exports `recognizeText` (not `scan`) and returns { text, blocks }
 let mlkitScan: ((uri: string) => Promise<{ text: string; blocks: any[] }>) | null = null;
 let ML_KIT_AVAILABLE = false;
 try {
@@ -48,7 +48,7 @@ interface ParsedCardData {
     card_number?: string;
 }
 
-// ─── MRZ / CIN Detection Helpers ──────────────────────────────
+// MRZ / CIN Detection Helpers
 // Flexible MRZ: 20-36 alphanumeric+chevron chars (tolerates OCR noise)
 const MRZ_LINE_RE = /^[A-Z0-9O<]{20,36}$/;
 // Also match MRZ-like lines with minor OCR errors (spaces, lowercase)
@@ -80,12 +80,12 @@ const KEYWORDS_ARABIC = [
     'صالحة', 'إلى',                              // validité
 ];
 
-// FIXED: Algerian CIN prints dates as YYYY.MM.DD — previous regex only matched DD.MM.YYYY
+// Algerian CIN prints dates as YYYY.MM.DD
 // Accept both: DD/MM/YYYY, DD.MM.YYYY, DD-MM-YYYY  and  YYYY.MM.DD, YYYY-MM-DD, YYYY/MM/DD
 const DATE_RE = /\b(?:\d{2}[.\/-]\d{2}[.\/-]\d{4}|\d{4}[.\/-]\d{2}[.\/-]\d{2})\b/;
-// FIXED: 18-digit NIN (Numéro d'Identification National) — printed on every Algerian CIN
+// 18-digit NIN (Numéro d'Identification National) — printed on every Algerian CIN
 const NIN_18_RE = /\b\d{18}\b/;
-// FIXED: Arabic unicode range — catches any Arabic script without needing exact keyword matches
+// Arabic unicode range — catches any Arabic script without needing exact keyword matches
 const ARABIC_CHAR_RE = /[\u0600-\u06FF]/g;
 
 function detectCIN(fullText: string): { detected: boolean; confidence: number } {
@@ -94,7 +94,7 @@ function detectCIN(fullText: string): { detected: boolean; confidence: number } 
     const strippedLines = rawLines.map(l => l.trim().replace(/\s/g, ''));
     let score = 0;
 
-    // ── 1. MRZ detection (strongest signal — unique to ID documents) ──
+    // 1. MRZ detection (strongest signal — unique to ID documents)
     const strictMRZ = strippedLines.filter(l => MRZ_LINE_RE.test(l));
     const fuzzyMRZ = strippedLines.filter(l => MRZ_FUZZY_RE.test(l) && l.includes('<'));
     if (strictMRZ.length >= 2) score += 4;       // Two clean MRZ lines = almost certain
@@ -102,34 +102,34 @@ function detectCIN(fullText: string): { detected: boolean; confidence: number } 
     else if (fuzzyMRZ.length >= 2) score += 2;   // Noisy but chevrons present
     else if (fuzzyMRZ.length === 1) score += 1;
 
-    // ── 2. French keywords (printed on every Algerian CIN) ──
+    // 2. French keywords (printed on every Algerian CIN)
     const upperText = fullText.toUpperCase();
     const latinHits = KEYWORDS_LATIN.filter(kw => upperText.includes(kw)).length;
     if (latinHits >= 4) score += 3;       // Very strong: 4+ keywords
     else if (latinHits >= 2) score += 2;
     else if (latinHits === 1) score += 0.5;
 
-    // ── 3. Arabic keywords ──
+    // 3. Arabic keywords
     const arabicHits = KEYWORDS_ARABIC.filter(kw => fullText.includes(kw)).length;
     if (arabicHits >= 3) score += 3;
     else if (arabicHits >= 2) score += 2;
     else if (arabicHits === 1) score += 1;
 
-    // ── 4. CIN number (9-digit) or NIN (18-digit) ──
+    // 4. CIN number (9-digit) or NIN (18-digit)
     if (CIN_NUMBER_RE.test(fullText)) score += 2;
     else if (CIN_NUMBER_FUZZY_RE.test(fullText)) score += 1;  // Close match
-    // FIXED: Algerian CIN also prints an 18-digit NIN (Numéro d'Identification National)
+    // Algerian CIN also prints an 18-digit NIN (Numéro d'Identification National)
     if (NIN_18_RE.test(fullText)) score += 1.5;
 
-    // ── 5. Date patterns (DOB, expiry — always present on CIN) ──
+    // 5. Date patterns (DOB, expiry — always present on CIN)
     const dates = fullText.match(new RegExp(DATE_RE.source, 'g'));
     if (dates && dates.length >= 2) score += 1.5;  // DOB + expiry
     else if (dates && dates.length === 1) score += 0.5;
 
-    // ── 6. DZA country code (appears in MRZ and sometimes printed) ──
+    // 6. DZA country code (appears in MRZ and sometimes printed)
     if (upperText.includes('DZA') || upperText.includes('IDZZA')) score += 1;
 
-    // ── 7. FIXED: Arabic script presence (recto of Algerian CIN is mostly arabic) ──
+    // 7. Arabic script presence (recto of Algerian CIN is mostly arabic)
     // Count arabic chars — catches cards even when MLKit misses keyword-level matches
     const arabicCharCount = (fullText.match(ARABIC_CHAR_RE) || []).length;
     if (arabicCharCount >= 15) score += 3;      // Strong arabic signal
@@ -143,7 +143,7 @@ function detectCIN(fullText: string): { detected: boolean; confidence: number } 
     return { detected, confidence };
 }
 
-// ─── Algerian Driver's License Detection ──────────────────────
+// Algerian Driver's License Detection
 // Biometric "permis de conduire" card — same format as CIN but with
 // license-specific keywords and vehicle categories instead of MRZ.
 const KEYWORDS_LICENSE_LATIN = [
@@ -165,7 +165,7 @@ function detectDriverLicense(fullText: string): { detected: boolean; confidence:
     const upperText = fullText.toUpperCase();
     let score = 0;
 
-    // ── 1. License-specific French keywords (strongest signal) ──
+    // 1. License-specific French keywords (strongest signal)
     const hasPermis = upperText.includes('PERMIS');
     const hasConduire = upperText.includes('CONDUIRE');
     if (hasPermis && hasConduire) score += 5;     // "PERMIS DE CONDUIRE" = almost certain
@@ -175,7 +175,7 @@ function detectDriverLicense(fullText: string): { detected: boolean; confidence:
     if (latinHits >= 3) score += 2;
     else if (latinHits >= 2) score += 1;
 
-    // ── 2. Arabic license keywords ──
+    // 2. Arabic license keywords
     const hasRokhsa = fullText.includes('رخصة');
     const hasSiyaqa = fullText.includes('السياقة') || fullText.includes('سياقة');
     if (hasRokhsa && hasSiyaqa) score += 5;
@@ -184,20 +184,20 @@ function detectDriverLicense(fullText: string): { detected: boolean; confidence:
     const arabicHits = KEYWORDS_LICENSE_ARABIC.filter(kw => fullText.includes(kw)).length;
     if (arabicHits >= 3) score += 1.5;
 
-    // ── 3. Vehicle categories ──
+    // 3. Vehicle categories
     if (LICENSE_CATEGORY_RE.test(upperText)) score += 1.5;
 
-    // ── 4. Republic header (shared with CIN — weak corroboration only) ──
+    // 4. Republic header (shared with CIN — weak corroboration only)
     const republicHits = ['REPUBLIQUE', 'ALGERIENNE', 'DEMOCRATIQUE', 'POPULAIRE']
         .filter(kw => upperText.includes(kw)).length;
     if (republicHits >= 2) score += 1;
 
-    // ── 5. Dates (issue + expiry always printed) ──
+    // 5. Dates (issue + expiry always printed)
     const dates = fullText.match(new RegExp(DATE_RE.source, 'g'));
     if (dates && dates.length >= 2) score += 1;
     else if (dates && dates.length === 1) score += 0.5;
 
-    // ── 6. Arabic script presence ──
+    // 6. Arabic script presence
     const arabicCharCount = (fullText.match(ARABIC_CHAR_RE) || []).length;
     if (arabicCharCount >= 15) score += 1.5;
     else if (arabicCharCount >= 8) score += 1;
@@ -273,7 +273,7 @@ function detectVerso(fullText: string, docType: DocumentType = 'cin'): { detecte
     return { detected, confidence };
 }
 
-// FIXED: convert MRZ 2-digit year to full DD/MM/YYYY (century inference)
+// Convert MRZ 2-digit year to full DD/MM/YYYY (century inference)
 function formatMRZDate(yymmdd: string, kind: 'dob' | 'expiry'): string | undefined {
     if (!/^\d{6}$/.test(yymmdd)) return undefined;
     const yy = parseInt(yymmdd.substring(0, 2), 10);
@@ -296,12 +296,12 @@ function parseMRZ(fullText: string): ParsedCardData {
     const mrzLines = strippedLines.filter(l => MRZ_LINE_RE.test(l));
     const data: ParsedCardData = {};
 
-    // ── Extract 9-digit CIN number ──
+    // Extract 9-digit CIN number
     const idMatch = fullText.match(CIN_NUMBER_RE);
     if (idMatch) data.card_number = idMatch[0];
 
-    // ── Strategy 1a: TD1 MRZ (Algerian CIN — 3 lines of 30 chars) ──
-    // FIXED: previous parser assumed TD3 passport layout and extracted the
+    // Strategy 1a: TD1 MRZ (Algerian CIN — 3 lines of 30 chars)
+    // An earlier parser assumed TD3 passport layout and extracted the
     // card number as surname + read DOB/expiry from wrong offsets.
     // TD1 layout:
     //   Line 1: [type(2)][state(3)][doc_number(9)][check(1)][optional(15)]
@@ -341,7 +341,7 @@ function parseMRZ(fullText: string): ParsedCardData {
             data.card_first_name = nameParts[1].replace(/</g, ' ').trim();
         }
     }
-    // ── Strategy 1b: TD3 MRZ (passport — 2 lines of 44 chars) ──
+    // Strategy 1b: TD3 MRZ (passport — 2 lines of 44 chars)
     else if (mrzLines.length >= 2) {
         const line1 = mrzLines[0];
         const line2 = mrzLines[1];
@@ -370,7 +370,7 @@ function parseMRZ(fullText: string): ParsedCardData {
         }
     }
 
-    // ── Strategy 2: Parse human-readable fields (ML Kit reads these better than MRZ) ──
+    // Strategy 2: Parse human-readable fields (ML Kit reads these better than MRZ)
     for (let i = 0; i < rawLines.length; i++) {
         const line = rawLines[i];
         const upper = line.toUpperCase();
@@ -413,7 +413,7 @@ function parseMRZ(fullText: string): ParsedCardData {
     return data;
 }
 
-// ─── Progress Steps Component ─────────────────────────────────
+// Progress Steps Component
 const ProgressBar = ({ step }: { step: Step }) => {
     const { colors: C } = useTheme();
     const steps = [
@@ -432,7 +432,7 @@ const ProgressBar = ({ step }: { step: Step }) => {
                 return (
                     <View key={s.key} style={progressStyles.stepRow}>
                         <View style={[progressStyles.dot, { backgroundColor: bg }]}>
-                            {isDone && <Text style={progressStyles.check}>✓</Text>}
+                            {isDone && <Check size={12} color="#FFF" strokeWidth={3} />}
                         </View>
                         <Text style={[progressStyles.label, { color: isActive || isDone ? '#FFF' : 'rgba(255,255,255,0.5)' }]}>
                             {s.label}
@@ -447,7 +447,7 @@ const ProgressBar = ({ step }: { step: Step }) => {
     );
 };
 
-// ─── Animated Corner Component ────────────────────────────────
+// Animated Corner Component
 const AnimatedCorner = ({ pos, color, size = 28 }: { pos: 'TL' | 'TR' | 'BL' | 'BR'; color: string; size?: number }) => {
     const T = 3;
     const posMap: Record<string, any> = {
@@ -459,7 +459,7 @@ const AnimatedCorner = ({ pos, color, size = 28 }: { pos: 'TL' | 'TR' | 'BL' | '
     return <View style={[{ position: 'absolute', width: size, height: size, borderColor: color }, posMap[pos]]} />;
 };
 
-// ─── Main Screen ──────────────────────────────────────────────
+// Main Screen
 export const IDCardCaptureScreen = () => {
     const { colors: C, isDark } = useTheme();
     const insets = useSafeAreaInsets();
@@ -472,7 +472,7 @@ export const IDCardCaptureScreen = () => {
     const FRAME_TOP = Math.max(0, (H - FRAME_H) / 2 - 60);
     const FRAME_LEFT = (W - FRAME_W) / 2;
 
-    // ── State ──
+    // State
     const [step, setStep] = useState<Step>('front');
     const [detectionStatus, setDetectionStatus] = useState<DetectionStatus>('scanning');
     const [statusText, setStatusText] = useState('Placez le RECTO de votre CIN ou permis de conduire');
@@ -485,7 +485,7 @@ export const IDCardCaptureScreen = () => {
     const [isUploading, setIsUploading] = useState(false);
     const [previewUri, setPreviewUri] = useState<string | null>(null);
 
-    // ── Refs ──
+    // Refs
     const cameraRef = useRef<CameraView>(null);
     const isMountedRef = useRef(true);
     const isProcessingRef = useRef(false);
@@ -495,7 +495,7 @@ export const IDCardCaptureScreen = () => {
     const capturesRef = useRef<string[]>([]); // ID photos currently in the cache
     const docTypeRef = useRef<DocumentType>('cin'); // detected document type (cin | driver_license)
 
-    // ── Animations ──
+    // Animations
     const pulseAnim = useRef(new Animated.Value(1)).current;
     const flipProgress = useRef(new Animated.Value(0)).current;
 
@@ -531,7 +531,7 @@ export const IDCardCaptureScreen = () => {
         }
     }, [detectionStatus]);
 
-    // ── Fallback timeout (or immediate if no ML Kit) ──
+    // Fallback timeout (or immediate if no ML Kit)
     useEffect(() => {
         if (detectionStatus === 'captured' || detectionStatus === 'transitioning') return;
         if (!ML_KIT_AVAILABLE) {
@@ -553,7 +553,7 @@ export const IDCardCaptureScreen = () => {
         capturedRef.current = false;
     }, [step]);
 
-    // ── Main scan loop (800ms) — only runs when ML Kit is available ──
+    // Main scan loop (800ms) — only runs when ML Kit is available
     useEffect(() => {
         if (!ML_KIT_AVAILABLE) return; // no native module → manual capture only
         if (detectionStatus === 'captured' || detectionStatus === 'transitioning' || isUploading) return;
@@ -583,7 +583,7 @@ export const IDCardCaptureScreen = () => {
                 const results = await mlkitScan!(photo.uri);
                 if (!active || !isMountedRef.current || capturedRef.current) return;
 
-                // FIXED: v5 returns { text, blocks }; legacy was Block[]. Support both.
+                // V5 returns { text, blocks }; legacy was Block[]. Support both.
                 const fullText = Array.isArray(results)
                     ? results.map((block: any) => block.text || '').join('\n')
                     : (results?.text ?? (results?.blocks ?? []).map((b: any) => b.text || '').join('\n'));
@@ -613,7 +613,7 @@ export const IDCardCaptureScreen = () => {
 
                     // Require 2 consecutive positive detections to auto-capture
                     if (confirmCountRef.current >= 2) {
-                        // ── HARD STOP: set capturedRef immediately so no more scans fire ──
+                        // HARD STOP: set capturedRef immediately so no more scans fire
                         capturedRef.current = true;
                         active = false;
 
@@ -636,7 +636,7 @@ export const IDCardCaptureScreen = () => {
                         if (finalPhoto && isMountedRef.current) {
                             if (step === 'front') {
                                 setFrontUri(finalPhoto.uri);
-                                setStatusText('✓ Recto capturé');
+                                setStatusText('Recto capturé');
                                 // Transition to verso after a brief delay
                                 setTimeout(() => {
                                     if (isMountedRef.current) {
@@ -656,7 +656,7 @@ export const IDCardCaptureScreen = () => {
                                 }, 1000);
                             } else {
                                 setBackUri(finalPhoto.uri);
-                                setStatusText('✓ Verso capturé');
+                                setStatusText('Verso capturé');
                                 // Both sides done → upload
                                 setTimeout(() => {
                                     if (isMountedRef.current) {
@@ -697,7 +697,7 @@ export const IDCardCaptureScreen = () => {
         };
     }, [step, detectionStatus, isUploading, frontUri]);
 
-    // ── Upload both sides + parsed data ──
+    // Upload both sides + parsed data
     const uploadBothSides = async (recto: string, verso: string) => {
         setIsUploading(true);
         isUploadingRef.current = true;
@@ -753,7 +753,7 @@ export const IDCardCaptureScreen = () => {
         }
     };
 
-    // ── Manual fallback capture ──
+    // Manual fallback capture
     const manualCapture = useCallback(async () => {
         if (!cameraRef.current) return;
         // Stop ML Kit scan loop immediately to prevent race condition
@@ -767,7 +767,7 @@ export const IDCardCaptureScreen = () => {
             setDetectionStatus('captured');
             if (step === 'front') {
                 setFrontUri(photo.uri);
-                setStatusText('✓ Recto capturé');
+                setStatusText('Recto capturé');
                 setTimeout(() => {
                     if (isMountedRef.current) {
                         setDetectionStatus('transitioning');
@@ -784,7 +784,7 @@ export const IDCardCaptureScreen = () => {
                 }, 800);
             } else {
                 setBackUri(photo.uri);
-                setStatusText('✓ Verso capturé');
+                setStatusText('Verso capturé');
                 setTimeout(() => {
                     if (isMountedRef.current) {
                         uploadBothSides(frontUri!, photo.uri);
@@ -796,7 +796,7 @@ export const IDCardCaptureScreen = () => {
         }
     }, [step, frontUri]);
 
-    // ── Derived values ──
+    // Derived values
     const frameColor = useMemo(() => {
         switch (detectionStatus) {
             case 'detected': return '#22c55e';
@@ -816,7 +816,7 @@ export const IDCardCaptureScreen = () => {
         }
     }, [detectionStatus]);
 
-    // ── Permission screen ──
+    // Permission screen
     if (!permission?.granted) {
         return (
             <View style={[styles.center, { backgroundColor: C.background }]}>
@@ -839,7 +839,7 @@ export const IDCardCaptureScreen = () => {
         );
     }
 
-    // ── Flip transition overlay ──
+    // Flip transition overlay
     if (detectionStatus === 'transitioning') {
         return (
             <View style={[styles.root, { backgroundColor: '#0A0A0A' }]}>
@@ -853,7 +853,7 @@ export const IDCardCaptureScreen = () => {
                             ]
                         }]}>
                             <View style={styles.flipCardInner}>
-                                <Text style={styles.flipEmoji}>🪪</Text>
+                                <IdCard size={44} color="#FFF" />
                             </View>
                         </Animated.View>
                     </View>
@@ -869,7 +869,7 @@ export const IDCardCaptureScreen = () => {
         );
     }
 
-    // ── Camera screen ──
+    // Camera screen
     return (
         <View style={styles.root}>
             <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
@@ -901,7 +901,7 @@ export const IDCardCaptureScreen = () => {
 
                 {detectionStatus === 'captured' && (
                     <View style={styles.checkOverlay}>
-                        <Text style={styles.bigCheck}>✓</Text>
+                        <Check size={64} color="#22c55e" strokeWidth={3} />
                     </View>
                 )}
             </Animated.View>
@@ -926,10 +926,10 @@ export const IDCardCaptureScreen = () => {
                         <View style={[styles.scanDot, { backgroundColor: statusColor }]} />
                     )}
                     {detectionStatus === 'detected' && (
-                        <Text style={{ color: statusColor, fontSize: 14, marginRight: 8 }}>⬤</Text>
+                        <View style={[styles.scanDot, { backgroundColor: statusColor }]} />
                     )}
                     {detectionStatus === 'captured' && (
-                        <Text style={{ color: statusColor, fontSize: 16, marginRight: 8 }}>✓</Text>
+                        <View style={{ marginRight: 8 }}><Check size={16} color={statusColor} strokeWidth={3} /></View>
                     )}
                     <Typography variant="bodyMedium" style={{ color: statusColor }}>
                         {statusText}
@@ -974,7 +974,7 @@ export const IDCardCaptureScreen = () => {
     );
 };
 
-// ─── Styles ───────────────────────────────────────────────────
+// Styles
 const progressStyles = StyleSheet.create({
     container: {
         flexDirection: 'row',
@@ -988,7 +988,6 @@ const progressStyles = StyleSheet.create({
         width: 22, height: 22, borderRadius: 11,
         alignItems: 'center', justifyContent: 'center',
     },
-    check: { color: '#FFF', fontSize: 11, fontWeight: '700' },
     label: { fontSize: 11, fontWeight: '600', marginLeft: 4, marginRight: 4 },
     line: { width: 20, height: 2, borderRadius: 1, marginHorizontal: 2 },
 });
@@ -1006,7 +1005,6 @@ const styles = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center',
         backgroundColor: 'rgba(34,197,94,0.15)', borderRadius: 14,
     },
-    bigCheck: { fontSize: 60, color: '#22c55e' },
 
     header: {
         position: 'absolute', top: 0, left: 0, right: 0,
@@ -1058,7 +1056,6 @@ const styles = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center',
         borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
     },
-    flipEmoji: { fontSize: 40 },
 });
 
 export default IDCardCaptureScreen;

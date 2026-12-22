@@ -78,10 +78,8 @@ THRESHOLDS = {
 HARD_FAIL = {"face": 0.45, "liveness": 0.30, "antispoof": 0.45}
 
 
-# ============================================================
 # NEW: Full verification pipeline — accepts uploaded files
 # (used by the Express backend via multipart)
-# ============================================================
 
 @app.post("/verify-full")
 def verify_full(
@@ -189,9 +187,7 @@ def verify_full(
             os.unlink(video_tmp.name)
 
 
-# ============================================================
 # LEGACY: Original selfie-based verification (kept for compat)
-# ============================================================
 
 @app.post("/verify-face")
 def verify_face(
@@ -263,9 +259,7 @@ def verify_face(
     }
 
 
-# ============================================================
 # Face detection for live camera guidance
-# ============================================================
 
 @app.post("/detect-face")
 def detect_face(image: UploadFile = File(...)):
@@ -288,9 +282,7 @@ def detect_face(image: UploadFile = File(...)):
     }
 
 
-# ============================================================
 # ID Card frame validation (real-time, pre-capture)
-# ============================================================
 
 @app.post("/validate-card-frame")
 def validate_card_frame(image: UploadFile = File(...)):
@@ -301,9 +293,7 @@ def validate_card_frame(image: UploadFile = File(...)):
     return result
 
 
-# ============================================================
 # Single-frame liveness + antispoof check (real-time, pre-capture)
-# ============================================================
 
 @app.post("/check-liveness")
 def check_liveness(image: UploadFile = File(...)):
@@ -376,9 +366,7 @@ def check_liveness(image: UploadFile = File(...)):
     }
 
 
-# ============================================================
 # Face embedding extraction (ID card portrait)
-# ============================================================
 
 @app.post("/extract-face")
 def extract_face(image: UploadFile = File(...)):
@@ -397,9 +385,7 @@ def extract_face(image: UploadFile = File(...)):
     return {"embedding": emb.tolist()}
 
 
-# ============================================================
 # Document authenticity — screen/print photo detection
-# ============================================================
 
 @app.post("/check-document")
 def check_document(image: UploadFile = File(...)):
@@ -414,9 +400,7 @@ def check_document(image: UploadFile = File(...)):
     return result
 
 
-# ============================================================
 # Health check
-# ============================================================
 
 @app.get("/health")
 def health():

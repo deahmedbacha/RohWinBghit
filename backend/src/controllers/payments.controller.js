@@ -2,13 +2,13 @@
  * Payments Controller — wired to PaymentFactory strategy pattern
  */
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const PaymentFactory = require('../services/patterns/payment/payment.factory');
 const ChargilyService = require('../services/chargily.service');
 const logger = require('../config/logger');
 const { restoreBookingSeats } = require('../utils/booking-seats.util');
 
 const CHARGILY_CHECKOUT = 'POST /api/payments/chargily/checkout';
-const CARD_METHODS = ['cib', 'edahabia'];
 
 /** Card data must never reach this server: cards are paid on Chargily's page. */
 const rejectCardData = (res) => ResponseUtil.error(
@@ -75,59 +75,14 @@ class PaymentsController {
         }
     };
 
-    process = async (req, res) => {
-        try {
-            const { method, amount, currency, bookingId, cardNumber, cvv } = req.body;
-            if (CARD_METHODS.includes(String(method).toLowerCase()) || cardNumber !== undefined || cvv !== undefined) {
-                return rejectCardData(res);
-            }
+    /**
+     * POST /payments/process and /payments/intent — retired. They took the price
+     * from the client and never recorded a payment. Cards go through Chargily,
+     * wallet and cash are handled when the booking is made.
+     */
+    process = (_req, res) => rejectCardData(res);
 
-            if (!method || !amount || !bookingId) {
-                return ResponseUtil.badRequest(res, 'method, amount, and bookingId are required');
-            }
-
-            if (!this.paymentFactory.isMethodAvailable(method)) {
-                return ResponseUtil.badRequest(res, `Payment method not supported: ${method}`);
-            }
-
-            const result = await this.paymentFactory.processPayment(method, {
-                amount,
-                currency: currency || 'DZD',
-                bookingId,
-            });
-
-            if (!result.success) {
-                return ResponseUtil.badRequest(res, result.error || 'Payment failed', result);
-            }
-
-            ResponseUtil.success(res, result, 'Payment processed');
-        } catch (error) {
-            logger.error('Payment processing error', { error: error.message, stack: error.stack });
-            ResponseUtil.error(res, 'Failed to process payment');
-        }
-    };
-
-    createIntent = async (req, res) => {
-        try {
-            const { method, amount, currency, bookingId } = req.body;
-            if (CARD_METHODS.includes(String(method).toLowerCase())) return rejectCardData(res);
-
-            if (!method || !amount || !bookingId) {
-                return ResponseUtil.badRequest(res, 'method, amount, and bookingId are required');
-            }
-
-            const result = await this.paymentFactory.processPayment(method, {
-                amount,
-                currency: currency || 'DZD',
-                bookingId,
-                intentOnly: true,
-            });
-
-            ResponseUtil.success(res, result, 'Payment intent created');
-        } catch (error) {
-            ResponseUtil.error(res, 'Failed to create payment intent');
-        }
-    };
+    createIntent = (_req, res) => rejectCardData(res);
 
     refund = async (req, res) => {
         try {
@@ -224,9 +179,7 @@ class PaymentsController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // GET /payments/methods/cards
-    // ─────────────────────────────────────────────────────────────────
     listPaymentMethods = async (req, res) => {
         try {
             const rows = await this.db('payment_methods')
@@ -241,14 +194,10 @@ class PaymentsController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // POST /payments/methods/cards
-    // ─────────────────────────────────────────────────────────────────
     addPaymentMethod = (_req, res) => rejectCardData(res); // card storage was retired
 
-    // ─────────────────────────────────────────────────────────────────
     // DELETE /payments/methods/cards/:id
-    // ─────────────────────────────────────────────────────────────────
     deletePaymentMethod = async (req, res) => {
         try {
             const updated = await this.db('payment_methods')
@@ -264,9 +213,7 @@ class PaymentsController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // GET /payments/wallet
-    // ─────────────────────────────────────────────────────────────────
     getWallet = async (req, res) => {
         try {
             const wallet = await ensureWallet(this.db, req.user.userId);
@@ -280,20 +227,17 @@ class PaymentsController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // GET /payments/wallet/history
-    // ─────────────────────────────────────────────────────────────────
     getWalletHistory = async (req, res) => {
         try {
-            const page = Math.max(1, parseInt(req.query.page) || 1);
-            const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 30));
+            const { page, limit, offset } = getPagination(req.query, { limit: 30 });
             const wallet = await ensureWallet(this.db, req.user.userId);
 
             const rows = await this.db('wallet_transactions')
                 .where({ wallet_id: wallet.id })
                 .orderBy('created_at', 'desc')
                 .limit(limit)
-                .offset((page - 1) * limit);
+                .offset(offset);
 
             ResponseUtil.success(res, {
                 transactions: rows.map(formatTransaction),
@@ -306,9 +250,7 @@ class PaymentsController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // POST /payments/wallet/redeem-code — prepaid recharge code
-    // ─────────────────────────────────────────────────────────────────
     redeemCode = async (req, res) => {
         try {
             const raw = String(req.body?.code || '');
@@ -373,9 +315,7 @@ class PaymentsController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // POST /payments/wallet/recharge
-    // ─────────────────────────────────────────────────────────────────
     rechargeWallet = async (req, res) => {
         try {
             // Crediting a wallet without a real payment is only useful to automated tests
@@ -428,9 +368,7 @@ class PaymentsController {
         }
     };
 
-    // ═════════════════════════════════════════════════════════════════════
     //  Chargily Pay V2 — hosted-redirect flow for CIB / Edahabia
-    // ═════════════════════════════════════════════════════════════════════
 
     /**
      * POST /payments/chargily/checkout
@@ -447,7 +385,7 @@ class PaymentsController {
                 return ResponseUtil.error(res, 'Chargily is not configured on this server', 503);
             }
             if (!this.chargily.looksLikeSecretKey()) {
-                console.warn('[Chargily] CHARGILY_SECRET_KEY does not have a *_sk_ prefix — expect a 401 from Chargily');
+                logger.warn('[Chargily] CHARGILY_SECRET_KEY does not have a *_sk_ prefix — expect a 401 from Chargily');
             }
 
             const { purpose, paymentMethod, bookingId } = req.body;
@@ -538,7 +476,7 @@ class PaymentsController {
         } catch (error) {
             const providerStatus = error?.response?.status;
             const providerBody = error?.response?.data;
-            console.error('createChargilyCheckout error:', providerStatus, providerBody || error.message);
+            logger.error('createChargilyCheckout error', { status: providerStatus, error: providerBody || error.message });
 
             // Forward Chargily's error as 502 (Bad Gateway) so we don't collide with
             // our own auth 401 handling on the client (which would try to refresh tokens).
@@ -566,7 +504,7 @@ class PaymentsController {
                 .first();
             if (!session) return ResponseUtil.notFound(res, 'Session not found');
 
-            // ── Reconciliation on poll ────────────────────────────────────────
+            // Reconciliation on poll
             // Webhooks can't reach a localhost / dev server, so when the client
             // polls a still-pending session we ask Chargily directly for the
             // authoritative checkout status and apply the same handlers the
@@ -586,7 +524,7 @@ class PaymentsController {
                     }
                 } catch (e) {
                     // Chargily unreachable / bad key → fall back to the local status
-                    console.warn('[Chargily] reconcile poll failed:', e.response?.status || e.message);
+                    logger.warn('[Chargily] reconcile poll failed', { error: e.response?.status || e.message });
                 }
             }
 
@@ -616,7 +554,7 @@ class PaymentsController {
             const signature = req.headers['signature'];
 
             if (!this.chargily.verifyWebhookSignature(raw, signature)) {
-                console.warn('[Chargily] Invalid webhook signature');
+                logger.warn('[Chargily] Invalid webhook signature');
                 return res.status(403).json({ error: 'invalid signature' });
             }
 
@@ -630,7 +568,7 @@ class PaymentsController {
                 .first();
 
             if (!session) {
-                console.warn(`[Chargily] Webhook for unknown checkout ${checkoutId}`);
+                logger.warn(`[Chargily] Webhook for unknown checkout ${checkoutId}`);
                 return res.status(200).json({ ok: true });
             }
             if (session.status !== 'pending') {

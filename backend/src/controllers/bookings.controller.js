@@ -3,6 +3,7 @@
  * Includes transaction-based booking creation with row locking to prevent race conditions
  */
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const { emit } = require('../services/matching.service');
 const NotificationService = require('../services/notification.service');
@@ -293,11 +294,12 @@ class BookingsController {
 
     myBookings = async (req, res) => {
         try {
-            const { status, page = 1, limit = 20 } = req.query;
+            const { status } = req.query;
+            const { limit, offset } = getPagination(req.query);
             const bookings = await this.bookingModel.findByPassengerIdWithDetails(req.user.userId, {
                 status,
-                page: parseInt(page),
-                limit: parseInt(limit),
+                limit,
+                offset,
             });
             ResponseUtil.success(res, bookings, 'My bookings retrieved');
         } catch (error) {
@@ -476,7 +478,7 @@ class BookingsController {
                     const trip = await this.db('trips').where({ id: result.trip_id }).first();
                     const notifType = status === 'confirmed' ? 'booking_confirmed' :
                         status === 'cancelled' ? 'booking_cancelled' : 'system';
-                    const notifTitle = status === 'confirmed' ? 'Réservation confirmée ✓' :
+                    const notifTitle = status === 'confirmed' ? 'Réservation confirmée' :
                         status === 'cancelled' ? 'Réservation annulée' : 'Mise à jour réservation';
                     const notifMessage = status === 'confirmed'
                         ? `Votre réservation pour ${trip?.from_city || ''} → ${trip?.to_city || ''} a été confirmée par le conducteur.`

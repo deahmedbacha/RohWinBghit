@@ -33,7 +33,7 @@ import { useAuthStore } from '../../store/authStore';
 
 const { width } = Dimensions.get('window');
 
-// ── Helper: compute arrival time ──────────────────────────────
+// Helper: compute arrival time
 const computeArrivalTime = (trip: any): string => {
   const directArrival = trip?.arrival?.time || trip?.estimatedArrival || trip?.estimated_arrival;
   if (directArrival) {
@@ -56,7 +56,7 @@ const computeArrivalTime = (trip: any): string => {
   return '--:--';
 };
 
-// ── Helper: format duration ──────────────────────────────────
+// Helper: format duration
 const formatDuration = (trip: any): string => {
   const mins = trip?.durationMinutes || trip?.distance?.durationMinutes || trip?.duration_minutes;
   if (!mins) return '—';
@@ -65,7 +65,7 @@ const formatDuration = (trip: any): string => {
   return h > 0 ? `${h}h${m > 0 ? (m < 10 ? `0${m}` : m) : '00'}` : `${m}min`;
 };
 
-// ── Animated Zellige Background ──────────────────────────────
+// Animated Zellige Background
 const ZelligeBackground = () => {
   const transY = useSharedValue(0);
   useEffect(() => {
@@ -85,7 +85,7 @@ const ZelligeBackground = () => {
   );
 };
 
-// ── Pulsing Elements ──────────────────────────────────────────
+// Pulsing Elements
 const PulsingDot = ({ color, active }: { color: string, active: boolean }) => {
   const op = useSharedValue(1);
   useEffect(() => {
@@ -133,7 +133,7 @@ const AnimatedCarLine = () => {
   );
 };
 
-// ── Zigzag Perforated Edge ───────────────────────────────────
+// Zigzag Perforated Edge
 const ZigzagEdge = () => {
   const zigzagCount = 30;
   const zigzagWidth = 12;
@@ -154,7 +154,7 @@ const ZigzagEdge = () => {
   );
 };
 
-// ── Check-in QR ──────────────────────────────────────────────
+// Check-in QR
 // The QR encodes a SERVER-issued check-in token, available only from
 // 30 min before departure. Scanning it starts the mutual face
 // verification (driver ↔ passenger) before boarding.
@@ -197,18 +197,18 @@ const CheckinQRSection = ({ bookingId, bookingStatus, trip, navigation }: {
   const isCancelled = bookingStatus === 'cancelled';
   const verificationInProgress = !!ck && !ck.checkedInAt && (ck.driverFaceVerifiedAt || ck.passengerFaceVerifiedAt);
 
-  // ── Checked in ──
+  // Checked in
   if (ck?.checkedInAt) {
     return (
       <View style={styles.qrPlaceholder}>
         <CheckCircle2 size={64} color="#1A7A3C" />
-        <Typography variant="h4" color="white" style={{ marginTop: 14 }}>Embarqué ✓</Typography>
+        <Typography variant="h4" color="white" style={{ marginTop: 14 }}>Embarqué</Typography>
         <Typography style={styles.qrHint}>Identités vérifiées mutuellement — bon voyage !</Typography>
       </View>
     );
   }
 
-  // ── QR available ──
+  // QR available
   if (ck?.available && ck?.token && !isCancelled) {
     return (
       <>
@@ -245,7 +245,7 @@ const CheckinQRSection = ({ bookingId, bookingStatus, trip, navigation }: {
     );
   }
 
-  // ── Cancelled ──
+  // Cancelled
   if (isCancelled) {
     return (
       <View style={styles.qrPlaceholder}>
@@ -256,7 +256,7 @@ const CheckinQRSection = ({ bookingId, bookingStatus, trip, navigation }: {
     );
   }
 
-  // ── Locked: window not open yet ──
+  // Locked: window not open yet
   const remaining = ck?.availableAt ? new Date(ck.availableAt).getTime() - nowTick : null;
   return (
     <View style={styles.qrPlaceholder}>
@@ -291,9 +291,7 @@ const CheckinQRSection = ({ bookingId, bookingStatus, trip, navigation }: {
   );
 };
 
-// ═══════════════════════════════════════════════════════════════
 // MAIN SCREEN
-// ═══════════════════════════════════════════════════════════════
 const TicketScreen = () => {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
@@ -366,7 +364,7 @@ const TicketScreen = () => {
 
     try {
       await Share.share({
-        message: `🚗 RohWinBghit — Mon billet\n\n📍 ${fromCity} → ${toCity}\n📅 ${dateStr} à ${depTime}\n💰 ${price} DZD\n🎫 Réf: ${bookingCode}\n\nروح وين بغيت`,
+        message: `RohWinBghit — Mon billet\n\n${fromCity} → ${toCity}\n${dateStr} à ${depTime}\n${price} DZD\nRéf : ${bookingCode}\n\nروح وين بغيت`,
       });
     } catch (error) {
       console.error(error);
@@ -410,7 +408,7 @@ const TicketScreen = () => {
       </View>
 
       <View style={styles.mainContainer}>
-        {/* ── HEADER ────────────────────────────────────── */}
+        {/* HEADER */}
         <View style={[styles.header, { paddingTop: Platform.OS === 'ios' ? 60 : 40 }]}>
           <TouchableOpacity
             onPress={() => {
@@ -430,16 +428,14 @@ const TicketScreen = () => {
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-          {/* ═══════════════════════════════════════════════ */}
           {/* TICKET CARD                                     */}
-          {/* ═══════════════════════════════════════════════ */}
           <Reanimated.View entering={FadeInDown.duration(600).springify()}>
             
             {/* Glow Effect Layer */}
             <View style={styles.glowEffect} />
 
             <View style={styles.ticketCard}>
-              {/* ── Ticket Header ──────── */}
+              {/* Ticket Header */}
               <View style={styles.ticketHeader}>
                 <View style={styles.brandRow}>
                   <PulsingLogo />
@@ -460,7 +456,7 @@ const TicketScreen = () => {
                 </View>
               </View>
 
-              {/* ── Route Section ──────────────────────── */}
+              {/* Route Section */}
               <View style={styles.routeSection}>
                 {/* Departure */}
                 <View style={styles.routeCityLeft}>
@@ -503,7 +499,7 @@ const TicketScreen = () => {
                 style={styles.gradientSeparator}
               />
 
-              {/* ── Info Grid ──────────────────────────── */}
+              {/* Info Grid */}
               <View style={styles.infoGridContainer}>
                 <View style={styles.infoGrid}>
                   
@@ -548,10 +544,10 @@ const TicketScreen = () => {
                 </View>
               </View>
 
-              {/* ── Zigzag Tear Line ───────────────────── */}
+              {/* Zigzag Tear Line */}
               <ZigzagEdge />
 
-              {/* ── QR Section ─────────────────────────── */}
+              {/* QR Section */}
               <View style={styles.qrSection}>
                 <CheckinQRSection
                   bookingId={bookingId}
@@ -574,7 +570,7 @@ const TicketScreen = () => {
             </View>
           </Reanimated.View>
 
-          {/* ── Bottom Actions ────────────────────────── */}
+          {/* Bottom Actions */}
           <Reanimated.View entering={FadeInDown.delay(200).duration(500).springify()} style={styles.actionsContainer}>
             <View style={styles.actionRow}>
               <TouchableOpacity
@@ -656,7 +652,7 @@ const TicketScreen = () => {
               <Typography style={styles.ghostBtnText}>Retour à l'Accueil</Typography>
             </TouchableOpacity>
 
-            {/* ── Security footer ──────────────────── */}
+            {/* Security footer */}
             <View style={styles.secureBottom}>
               <ShieldCheck size={16} color="#1A7A3C" />
               <Typography style={styles.secureText}>
@@ -670,9 +666,7 @@ const TicketScreen = () => {
   );
 };
 
-// ═══════════════════════════════════════════════════════════════
 // STYLES
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
   wrapper: {
     flex: 1,
@@ -706,7 +700,7 @@ const styles = StyleSheet.create({
     paddingBottom: 60,
   },
 
-  // ── Ticket Card ─────────────────────────────────────────
+  // Ticket Card
   ticketCard: {
     backgroundColor: '#161616', // Dark ticket
     borderRadius: 24,
@@ -727,7 +721,7 @@ const styles = StyleSheet.create({
     elevation: 20,
   },
 
-  // ── Ticket Header ───────────────────────────────────────
+  // Ticket Header
   ticketHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -763,7 +757,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  // ── Route ───────────────────────────────────────────────
+  // Route
   routeSection: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -821,7 +815,7 @@ const styles = StyleSheet.create({
     marginVertical: spacing.lg,
   },
 
-  // ── Info Grid ───────────────────────────────────────────
+  // Info Grid
   infoGridContainer: {
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.xl,
@@ -866,7 +860,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#222222',
   },
 
-  // ── Zigzag ──────────────────────────────────────────────
+  // Zigzag
   zigzagContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -889,7 +883,7 @@ const styles = StyleSheet.create({
     marginRight: -12,
   },
 
-  // ── QR Section ──────────────────────────────────────────
+  // QR Section
   qrSection: {
     backgroundColor: '#1a1a1a',
     paddingVertical: spacing.xxl,
@@ -953,7 +947,7 @@ const styles = StyleSheet.create({
     letterSpacing: 4,
   },
 
-  // ── Actions ─────────────────────────────────────────────
+  // Actions
   actionsContainer: {
     marginTop: spacing.xxl,
   },
@@ -1023,7 +1017,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
-  // ── Footer ──────────────────────────────────────────────
+  // Footer
   secureBottom: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -9,7 +9,7 @@ import toast from 'react-hot-toast'
 import { cn } from '@/utils/cn'
 import { resolveMediaUrl } from '../../utils/media'
 
-/* ── Zod Schema ────────────────────────────────────────────────── */
+/* Zod Schema */
 const vehicleSchema = z.object({
     make: z.string().min(2, 'Marque requise'),
     model: z.string().min(1, 'Modèle requis'),
@@ -27,12 +27,12 @@ const vehicleSchema = z.object({
 })
 type VehicleFormData = z.infer<typeof vehicleSchema>
 
-/* ── Constants ─────────────────────────────────────────────────── */
-const CONDITION: Record<string, { label: string; emoji: string }> = {
-    new: { label: 'Neuf', emoji: '💎' },
-    excellent: { label: 'Excellent', emoji: '✨' },
-    good: { label: 'Bon état', emoji: '✅' },
-    fair: { label: 'Moyen', emoji: '⚙️' },
+/* Constants */
+const CONDITION: Record<string, { label: string; icon: string }> = {
+    new: { label: 'Neuf', icon: 'diamond' },
+    excellent: { label: 'Excellent', icon: 'auto_awesome' },
+    good: { label: 'Bon état', icon: 'check_circle' },
+    fair: { label: 'Moyen', icon: 'build' },
 }
 const TYPE_LABEL: Record<string, string> = {
     economy: 'Économique', standard: 'Standard', comfort: 'Confort', premium: 'Premium',
@@ -43,7 +43,7 @@ const DOC_TYPES = [
     { key: 'controle_technique', label: 'Contrôle Technique', icon: 'fact_check' },
 ]
 
-/* ── Photo Carousel ────────────────────────────────────────────── */
+/* Photo Carousel */
 const PhotoCarousel: React.FC<{ photos: any[]; className?: string }> = ({ photos, className }) => {
     const [idx, setIdx] = useState(0)
     const urls = photos.map((p: any) => resolveMediaUrl(p.url)).filter(Boolean)
@@ -80,7 +80,7 @@ const PhotoCarousel: React.FC<{ photos: any[]; className?: string }> = ({ photos
     )
 }
 
-/* ── Feature Toggle ────────────────────────────────────────────── */
+/* Feature Toggle */
 const FeatureToggle: React.FC<{
     icon: string; label: string; checked: boolean; onChange: (v: boolean) => void
 }> = ({ icon, label, checked, onChange }) => (
@@ -92,9 +92,7 @@ const FeatureToggle: React.FC<{
     </button>
 )
 
-/* ═══════════════════════════════════════════════════════════════ */
-/*                        MAIN COMPONENT                         */
-/* ═══════════════════════════════════════════════════════════════ */
+/* MAIN COMPONENT                         */
 const MyVehicles = () => {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [expandedVehicle, setExpandedVehicle] = useState<string | null>(null)
@@ -108,7 +106,7 @@ const MyVehicles = () => {
     const photoInputRef = useRef<HTMLInputElement>(null)
     const queryClient = useQueryClient()
 
-    /* ── Queries ──────────────────────────────────────────────── */
+    /* Queries */
     const { data: vehicles, isLoading } = useQuery({
         queryKey: ['my-vehicles'],
         queryFn: async () => { const r = await vehiclesApi.getMyVehicles(); return r.data.data },
@@ -128,7 +126,7 @@ const MyVehicles = () => {
         enabled: !!selectedVehicle?.id,
     })
 
-    /* ── Mutations ────────────────────────────────────────────── */
+    /* Mutations */
     const createMutation = useMutation({
         mutationFn: async (data: VehicleFormData) => {
             const res = await vehiclesApi.create(data as any)
@@ -144,7 +142,7 @@ const MyVehicles = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['my-vehicles'] })
-            toast.success('Véhicule ajouté avec succès ✨')
+            toast.success('Véhicule ajouté avec succès')
             setIsModalOpen(false); reset(); setImagePreview(null); setPhotoFiles([]); setPhotoPreviews([])
         },
         onError: (e: any) => toast.error(e.response?.data?.message || "Erreur lors de l'ajout"),
@@ -157,7 +155,7 @@ const MyVehicles = () => {
 
     const setPrimaryMutation = useMutation({
         mutationFn: (id: string) => vehiclesApi.setPrimary(id),
-        onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['my-vehicles'] }); toast.success('Véhicule principal configuré ✨') },
+        onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['my-vehicles'] }); toast.success('Véhicule principal configuré') },
     })
 
     const uploadDocMutation = useMutation({
@@ -167,7 +165,7 @@ const MyVehicles = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['vehicle-docs'] })
-            toast.success('Document envoyé ✅')
+            toast.success('Document envoyé')
         },
         onError: () => toast.error('Échec de l\'envoi du document'),
     })
@@ -181,14 +179,14 @@ const MyVehicles = () => {
         },
     })
 
-    /* ── Form ─────────────────────────────────────────────────── */
+    /* Form */
     const { register, handleSubmit, reset, setValue, watch, formState: { errors } } = useForm<VehicleFormData>({
         resolver: zodResolver(vehicleSchema),
         defaultValues: { year: new Date().getFullYear(), condition: 'good', vehicleType: 'standard', seats: 4, hasAc: true, hasWifi: false, allowsPets: false, allowsSmoking: false },
     })
     const wf = { hasAc: watch('hasAc') ?? true, hasWifi: watch('hasWifi') ?? false, allowsPets: watch('allowsPets') ?? false, allowsSmoking: watch('allowsSmoking') ?? false }
 
-    /* ── Image upload (legacy single) ─────────────────────────── */
+    /* Image upload (legacy single) */
     const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]; if (!file) return
         const reader = new FileReader(); reader.onloadend = () => setImagePreview(reader.result as string); reader.readAsDataURL(file)
@@ -199,7 +197,7 @@ const MyVehicles = () => {
         finally { setIsUploading(false) }
     }
 
-    /* ── Multi-photo selection ─────────────────────────────────── */
+    /* Multi-photo selection */
     const handlePhotoSelection = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || [])
         setPhotoFiles(prev => [...prev, ...files].slice(0, 8))
@@ -213,7 +211,7 @@ const MyVehicles = () => {
 
     const onSubmit = (data: VehicleFormData) => createMutation.mutate(data)
 
-    /* ── Document helpers ─────────────────────────────────────── */
+    /* Document helpers */
     const getDocStatus = (type: string) => {
         const doc = vehicleDocs?.find((d: any) => d.type === type)
         return doc || null
@@ -221,11 +219,11 @@ const MyVehicles = () => {
     const approvedCount = vehicleDocs?.filter((d: any) => d.status === 'approved').length || 0
     const totalDocs = DOC_TYPES.length
 
-    /* ═════════════════════════ RENDER ════════════════════════════ */
+    /* RENDER */
     return (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-10 pb-24">
 
-            {/* ── Header ───────────────────────────────────────── */}
+            {/* Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
                     <h1 className="text-3xl font-extrabold text-white tracking-tight italic">
@@ -240,10 +238,10 @@ const MyVehicles = () => {
                 </button>
             </div>
 
-            {/* ── Main Grid ────────────────────────────────────── */}
+            {/* Main Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-                {/* ═══ Left: Vehicle List ════════════════════════ */}
+                {/* Left: Vehicle List */}
                 <div className="lg:col-span-7 space-y-6">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
@@ -293,7 +291,7 @@ const MyVehicles = () => {
                     )}
                 </div>
 
-                {/* ═══ Right: Certifications ═════════════════════ */}
+                {/* Right: Certifications */}
                 <div className="lg:col-span-5 space-y-5">
                     {/* Certification Panel */}
                     <div className="relative rounded-3xl overflow-hidden">
@@ -403,7 +401,7 @@ const MyVehicles = () => {
                 </div>
             </div>
 
-            {/* ═══════════ ADD VEHICLE MODAL ═══════════════════════ */}
+            {/* ADD VEHICLE MODAL */}
             <AnimatePresence>
                 {isModalOpen && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -498,7 +496,7 @@ const MyVehicles = () => {
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-4">
-                                        {[{ name: 'condition' as const, label: 'État', opts: [['new', '💎 Neuf'], ['excellent', '✨ Excellent'], ['good', '✅ Bon'], ['fair', '⚙️ Moyen']] },
+                                        {[{ name: 'condition' as const, label: 'État', opts: [['new', 'Neuf'], ['excellent', 'Excellent'], ['good', 'Bon'], ['fair', 'Moyen']] },
                                         { name: 'vehicleType' as const, label: 'Type', opts: [['economy', 'Économique'], ['standard', 'Standard'], ['comfort', 'Confort'], ['premium', 'Premium']] }].map(f => (
                                             <div key={f.name} className="space-y-1.5">
                                                 <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">{f.label}</label>
@@ -539,7 +537,7 @@ const MyVehicles = () => {
                 )}
             </AnimatePresence>
 
-            {/* ═══════════ DOCUMENTS MODAL ═════════════════════════ */}
+            {/* DOCUMENTS MODAL */}
             <AnimatePresence>
                 {docModalOpen && selectedVehicle && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -574,7 +572,7 @@ const MyVehicles = () => {
                                                     </span>
                                                 )}
                                             </div>
-                                            {doc?.file_name && <p className="text-[10px] text-white/30 truncate">📎 {doc.file_name}</p>}
+                                            {doc?.file_name && <p className="text-[10px] text-white/30 truncate">{doc.file_name}</p>}
                                             {doc?.status === 'rejected' && doc.rejection_reason && (
                                                 <div className="px-3 py-2 bg-red-500/10 border border-red-500/20 rounded-xl">
                                                     <p className="text-[10px] text-red-400">Motif: {doc.rejection_reason}</p>
@@ -600,9 +598,7 @@ const MyVehicles = () => {
     )
 }
 
-/* ═══════════════════════════════════════════════════════════════ */
-/*                     VEHICLE CARD COMPONENT                    */
-/* ═══════════════════════════════════════════════════════════════ */
+/* VEHICLE CARD COMPONENT                    */
 const usePhotosForVehicle = (vehicleId: string) => {
     const { data } = useQuery({
         queryKey: ['vehicle-photos', vehicleId],
@@ -665,7 +661,7 @@ const VehicleCard: React.FC<{
                         <div className="px-3 py-1.5 bg-slate-800 rounded-xl font-mono font-bold text-white text-xs tracking-[0.15em] uppercase border border-white/10 flex items-center gap-2">
                             <span className="text-white/20 text-[9px]">DZ</span>{plate}
                         </div>
-                        <span className="px-3 py-1.5 bg-white/[0.03] border border-white/5 rounded-xl text-[10px] font-bold text-slate-400">{cond.emoji} {cond.label}</span>
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 bg-white/[0.03] border border-white/5 rounded-xl text-[10px] font-bold text-slate-400"><span className="material-symbols-outlined text-sm" aria-hidden="true">{cond.icon}</span>{cond.label}</span>
                         <span className="px-3 py-1.5 bg-white/[0.03] border border-white/5 rounded-xl text-[10px] font-bold text-slate-400 flex items-center gap-1">
                             <span className="material-symbols-outlined text-xs">airline_seat_recline_extra</span>{vehicle.seats || 4} places
                         </span>

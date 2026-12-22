@@ -27,7 +27,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { socketOn, socketOff, socketSend } from './useSocket'
 import { useRideStore } from '../store/rideStore'
 
-// ── Types ──────────────────────────────────────────────────────────────────
+// Types
 
 export type RideStatus =
     | 'idle'
@@ -86,7 +86,7 @@ interface UseRideMatchingOptions {
     enabled?: boolean
 }
 
-// ── Hook ───────────────────────────────────────────────────────────────────
+// Hook
 
 export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions) {
     const isSocketConnected = useRideStore(s => s.socketConnected)
@@ -100,12 +100,12 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
     const [offerInfo, setOfferInfo] = useState<OfferInfo | null>(null)
     const [error, setError] = useState<string | null>(null)
 
-    // ── Message handler ────────────────────────────────────────────────────
+    // Message handler
 
     const handleMessage = useCallback((event: string, payload: Record<string, any>) => {
         switch (event) {
 
-            // ── PASSENGER events ─────────────────────────────────────────
+            // PASSENGER events
             case 'ride:searching':
                 setRideId(payload.rideId)
                 setFareInfo(null)
@@ -163,7 +163,7 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
                 setError('Aucun chauffeur disponible dans votre zone. Réessayez dans quelques minutes.')
                 break
 
-            // ── DRIVER events ────────────────────────────────────────────
+            // DRIVER events
             case 'ride:offer':
                 setOfferInfo(payload as OfferInfo)
                 break
@@ -183,7 +183,7 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
                 setOfferInfo(null)
                 break
 
-            // ── Universal ────────────────────────────────────────────────
+            // Universal
             case 'error':
             case 'app:error':
                 console.warn('[WS][error]', payload)
@@ -221,7 +221,7 @@ export function useRideMatching({ role, enabled = true }: UseRideMatchingOptions
         };
     }, [enabled, handleMessage]);
 
-    // ── Public action API ──────────────────────────────────────────────────
+    // Public action API
 
     /** DRIVER: appear in the matching pool */
     const goOnline = useCallback((vehicleId: string, lat: number, lng: number) => {

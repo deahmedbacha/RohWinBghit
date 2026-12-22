@@ -1,7 +1,7 @@
 /**
  * RohWinBghit Design System v3.0 — Theme Index
  *
- * ✅ SINGLE SOURCE OF TRUTH: src/theme/
+ * SINGLE SOURCE OF TRUTH: src/theme/
  *
  * This barrel re-exports every token from the modular files.
  * All imports should use either:
@@ -11,7 +11,7 @@
  * The legacy constants/theme.ts now re-exports from here.
  */
 
-// ── Colors ────────────────────────────────────────────────────
+// Colors
 export {
   colors,
   lightColors,
@@ -19,7 +19,7 @@ export {
 } from './colorScales';
 export type { BaseColors, ThemeColors } from './colorScales';
 
-// ── Typography ────────────────────────────────────────────────
+// Typography
 export {
   fontFamilies,
   fontWeights,
@@ -28,7 +28,7 @@ export {
 } from './typography';
 export type { Typography } from './typography';
 
-// ── Layout tokens ─────────────────────────────────────────────
+// Layout tokens
 export { spacing }   from './spacing';
 export type { Spacing } from './spacing';
 
@@ -38,7 +38,7 @@ export type { Radius } from './radius';
 export { shadows }   from './shadows';
 export type { Shadows } from './shadows';
 
-// ── Extra tokens ──────────────────────────────────────────────
+// Extra tokens
 export {
   sizes,
   gradients,
@@ -48,10 +48,10 @@ export {
   glassmorphism,
 } from './tokens';
 
-// ── React Native Paper theme ──────────────────────────────────
+// React Native Paper theme
 export { theme } from './paperTheme';
 
-// ── Algeria helpers ───────────────────────────────────────────
+// Algeria helpers
 /** Format price in Algerian Dinar: 1200 → "1 200 DA" */
 export const formatDA = (n: number): string =>
   n.toLocaleString('fr-DZ') + ' DA';

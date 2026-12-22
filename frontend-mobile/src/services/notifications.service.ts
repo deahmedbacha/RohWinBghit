@@ -16,7 +16,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import http from './http';
 
-// ─── Foreground notification handler ─────────────────────────────────────────
+// Foreground notification handler
 // Must be set before any notification is received.
 // Shows alert + plays sound + updates badge even when the app is in foreground.
 Notifications.setNotificationHandler({
@@ -29,7 +29,7 @@ Notifications.setNotificationHandler({
     }),
 });
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// Types
 export interface AppNotification {
     id: string;
     type: string;
@@ -51,7 +51,7 @@ export interface NotificationsPage {
     unreadCount: number;
 }
 
-// ─── Service ──────────────────────────────────────────────────────────────────
+// Service
 export class NotificationsService {
 
     /**
@@ -70,7 +70,7 @@ export class NotificationsService {
             return null;
         }
 
-        // ── Android: create the notification channel first ────────────────
+        // Android: create the notification channel first
         if (Platform.OS === 'android') {
             await Notifications.setNotificationChannelAsync('rohwinbghit_main', {
                 name: 'RohWinBghit',
@@ -84,7 +84,7 @@ export class NotificationsService {
             });
         }
 
-        // ── Check / request permission ────────────────────────────────────
+        // Check / request permission
         const { status: existingStatus } = await Notifications.getPermissionsAsync();
         let finalStatus = existingStatus;
 
@@ -105,7 +105,7 @@ export class NotificationsService {
             return null;
         }
 
-        // ── Obtain the Expo/FCM/APNs push token ───────────────────────────
+        // Obtain the Expo/FCM/APNs push token
         try {
             // We need the raw FCM/APNs token because the backend sends directly via Firebase Admin SDK
             const tokenData = await Notifications.getDevicePushTokenAsync();
@@ -129,7 +129,7 @@ export class NotificationsService {
     ): Promise<void> {
         try {
             await http.post('/notifications/token', { token, platform });
-            console.info('[Notifications] Push token registered with backend ✅');
+            console.info('[Notifications] Push token registered with backend');
         } catch (err) {
             // Non-fatal — the app is still usable; in-app notifications still work
             console.warn('[Notifications] Could not register push token with backend:', err);

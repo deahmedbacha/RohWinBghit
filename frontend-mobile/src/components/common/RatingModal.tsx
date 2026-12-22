@@ -27,10 +27,11 @@ import {
     Animated, Keyboard, TouchableWithoutFeedback, ActivityIndicator,
     KeyboardAvoidingView, Platform, Image, Text,
 } from 'react-native'
+import { Car, CheckCircle2, Star, User } from 'lucide-react-native'
 import { colors, radius, spacing, shadows } from '../../constants/theme'
 import http from '../../services/http'
 
-// ── Types ──────────────────────────────────────────────────────────────────
+// Types
 
 export interface RatingReviewee {
     name: string
@@ -45,7 +46,7 @@ export interface RatingModalProps {
     onDismiss: () => void
 }
 
-// ── Constants ──────────────────────────────────────────────────────────────
+// Constants
 
 const STAR_LABELS: Record<number, string> = {
     1: 'Très mauvais',
@@ -64,7 +65,7 @@ const STAR_COLORS: Record<number, string> = {
     5: '#27AE60',
 }
 
-// ── StarRow ────────────────────────────────────────────────────────────────
+// StarRow
 
 interface StarRowProps {
     score: number
@@ -99,17 +100,13 @@ function StarRow({ score, onPress, disabled }: StarRowProps) {
                     disabled={disabled}
                     accessibilityLabel={`Note ${s} sur 5`}
                 >
-                    <Animated.Text
-                        style={[
-                            starStyles.star,
-                            { transform: [{ scale: scales[s - 1] }] },
-                            s <= score
-                                ? { color: activeColor }
-                                : { color: '#2C3E50' },
-                        ]}
-                    >
-                        ★
-                    </Animated.Text>
+                    <Animated.View style={[starStyles.star, { transform: [{ scale: scales[s - 1] }] }]}>
+                        <Star
+                            size={40}
+                            color={s <= score ? activeColor : '#2C3E50'}
+                            fill={s <= score ? activeColor : '#2C3E50'}
+                        />
+                    </Animated.View>
                 </TouchableOpacity>
             ))}
         </View>
@@ -118,10 +115,10 @@ function StarRow({ score, onPress, disabled }: StarRowProps) {
 
 const starStyles = StyleSheet.create({
     row: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginVertical: 10 },
-    star: { fontSize: 46 },
+    star: { padding: 3 },
 })
 
-// ── Avatar ─────────────────────────────────────────────────────────────────
+// Avatar
 
 function Avatar({ avatarUrl, name }: { avatarUrl: string | null; name: string }) {
     const initials = name
@@ -154,7 +151,7 @@ const avatarStyles = StyleSheet.create({
     initials: { color: colors.textPrimary, fontSize: 26, fontWeight: '700' },
 })
 
-// ── Main Modal ─────────────────────────────────────────────────────────────
+// Main Modal
 
 export default function RatingModal({ visible, rideId, reviewee, onDismiss }: RatingModalProps) {
     const [score, setScore] = useState(0)
@@ -246,16 +243,18 @@ export default function RatingModal({ visible, rideId, reviewee, onDismiss }: Ra
                             <View style={styles.handle} />
 
                             {submitted ? (
-                                // ── Success state ─────────────────────────────────────
+                                // Success state
                                 <View style={styles.successWrap}>
-                                    <Text style={styles.successIcon}>✅</Text>
+                                    <View style={styles.successIcon}>
+                                        <CheckCircle2 size={56} color={colors.success} />
+                                    </View>
                                     <Text style={styles.successTitle}>Merci pour votre avis !</Text>
                                     <Text style={styles.successSub}>
                                         Votre évaluation aide à améliorer la qualité du service.
                                     </Text>
                                 </View>
                             ) : (
-                                // ── Rating form ───────────────────────────────────────
+                                // Rating form
                                 <>
                                     <Text style={styles.title}>Évaluer la course</Text>
                                     <Text style={styles.subtitle}>
@@ -269,8 +268,11 @@ export default function RatingModal({ visible, rideId, reviewee, onDismiss }: Ra
                                         <Avatar avatarUrl={reviewee.avatarUrl} name={reviewee.name} />
                                         <Text style={styles.revieweeName}>{reviewee.name}</Text>
                                         <View style={styles.roleBadge}>
+                                            {reviewee.role === 'driver'
+                                                ? <Car size={12} color={colors.primary} />
+                                                : <User size={12} color={colors.primary} />}
                                             <Text style={styles.roleBadgeText}>
-                                                {reviewee.role === 'driver' ? '🚗 Chauffeur' : '👤 Passager'}
+                                                {reviewee.role === 'driver' ? 'Chauffeur' : 'Passager'}
                                             </Text>
                                         </View>
                                     </View>
@@ -337,7 +339,7 @@ export default function RatingModal({ visible, rideId, reviewee, onDismiss }: Ra
     )
 }
 
-// ── Styles ─────────────────────────────────────────────────────────────────
+// Styles
 const styles = StyleSheet.create({
     overlay: {
         flex: 1,
@@ -373,6 +375,7 @@ const styles = StyleSheet.create({
     revieweeRow: { alignItems: 'center', marginBottom: spacing.md },
     revieweeName: { color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginTop: 10 },
     roleBadge: {
+        flexDirection: 'row', alignItems: 'center', gap: 4,
         backgroundColor: colors.primary + '20',
         borderRadius: radius.full ?? 50,
         paddingHorizontal: 12, paddingVertical: 3,
@@ -427,7 +430,7 @@ const styles = StyleSheet.create({
 
     // Success state
     successWrap: { alignItems: 'center', paddingVertical: 36 },
-    successIcon: { fontSize: 52, marginBottom: 16 },
+    successIcon: { marginBottom: 16 },
     successTitle: { color: colors.textPrimary, fontSize: 20, fontWeight: '700', marginBottom: 8 },
     successSub: { color: colors.textMuted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
 })

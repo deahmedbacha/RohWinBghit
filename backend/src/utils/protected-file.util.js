@@ -9,6 +9,7 @@ const path = require('path');
 const { VERIFICATIONS_DIR, VEHICLES_DIR } = require('../config/uploads');
 const { encryptFileInPlace, readDecrypted } = require('./secure-file.util');
 const { detectType } = require('../middlewares/upload.middleware');
+const logger = require('../config/logger');
 
 const CONTENT_TYPES = {
     '.jpg': 'image/jpeg',
@@ -47,7 +48,7 @@ function resolveDocumentPath(ref) {
 async function deleteDocuments(refs) {
     const paths = [...new Set(refs.map(resolveDocumentPath).filter(Boolean))];
     await Promise.all(paths.map((p) => fs.promises.unlink(p).catch((err) => {
-        if (err.code !== 'ENOENT') console.error('[Documents] deletion failed:', err.message);
+        if (err.code !== 'ENOENT') logger.error('[Documents] deletion failed', { error: err.message });
     })));
     return paths.length;
 }

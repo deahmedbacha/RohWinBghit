@@ -7,7 +7,7 @@
 
 import { create } from 'zustand'
 
-// ── Types ──────────────────────────────────────────────────────────────────
+// Types
 
 export type RideStatus =
     | 'idle'
@@ -70,7 +70,7 @@ export interface IncomingOffer {
     expiresAt: number   // unix ms — used for countdown timer
 }
 
-// ── Store shape ────────────────────────────────────────────────────────────
+// Store shape
 
 interface RideState {
     // Shared
@@ -118,7 +118,7 @@ interface RideState {
     resetDriverSession: () => void
 }
 
-// ── Initial slices ─────────────────────────────────────────────────────────
+// Initial slices
 
 const passengerInitial: Pick<
     RideState,
@@ -146,7 +146,7 @@ const driverInitial: Pick<
     activeRideStatus: null,
 }
 
-// ── Store ──────────────────────────────────────────────────────────────────
+// Store
 
 export const useRideStore = create<RideState>((set) => ({
     socketConnected: false,

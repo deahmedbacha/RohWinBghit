@@ -1,5 +1,6 @@
 const axios = require('axios');
 const redis = require('../config/redis');
+const logger = require('../config/logger');
 
 class PublicApiService {
     /**
@@ -59,7 +60,7 @@ class PublicApiService {
             await redis.set(cacheKey, JSON.stringify(result), 'EX', 15 * 60); // 15 mins
             return result;
         } catch (err) {
-            console.error('[PublicAPI] Forecast error:', err.message);
+            logger.error('[PublicAPI] Forecast error', { error: err.message });
             return { temperature: 25, condition: 'clear', fallback: true };
         }
     }
@@ -95,7 +96,7 @@ class PublicApiService {
             await redis.set(cacheKey, JSON.stringify(result), 'EX', 24 * 60 * 60); // 24 hours
             return result;
         } catch (err) {
-            console.error('[PublicAPI] Geocoding error:', err.message);
+            logger.error('[PublicAPI] Geocoding error', { error: err.message });
             throw err;
         }
     }
@@ -132,7 +133,7 @@ class PublicApiService {
             await redis.set(cacheKey, JSON.stringify(result), 'EX', 60 * 60); // 1 hr cache
             return result;
         } catch (err) {
-            console.error('[PublicAPI] Route error:', err.message);
+            logger.error('[PublicAPI] Route error', { error: err.message });
             throw err;
         }
     }
@@ -156,7 +157,7 @@ class PublicApiService {
             try {
                 holidaysData = await this.fetchWithRetry(url);
             } catch (apiErr) {
-                console.warn('[PublicAPI] Failed to fetch live holidays, using static fallback.', apiErr.message);
+                logger.warn('[PublicAPI] Failed to fetch live holidays, using static fallback.', { error: apiErr.message });
                 // Basic Algerian static holidays if API fails
                 holidaysData = [
                     { date: `${year}-01-01`, name: 'New Year\\`s Day' },
@@ -179,7 +180,7 @@ class PublicApiService {
             await redis.set(cacheKey, JSON.stringify(holidayDates), 'EX', 30 * 24 * 60 * 60); // 30 days cache
             return holidayDates;
         } catch (err) {
-            console.error('[PublicAPI] Holidays error:', err.message);
+            logger.error('[PublicAPI] Holidays error', { error: err.message });
             return [];
         }
     }

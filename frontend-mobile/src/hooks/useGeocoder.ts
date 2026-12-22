@@ -17,7 +17,7 @@
 
 import { useState, useCallback, useRef } from 'react'
 
-// ── Types ──────────────────────────────────────────────────────────────────
+// Types
 
 export interface GeoSuggestion {
     mapboxId: string     // opaque ID — passed to retrieve()
@@ -32,7 +32,7 @@ export interface GeoResult {
     lng: number
 }
 
-// ── Config ─────────────────────────────────────────────────────────────────
+// Config
 
 const TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? ''
 const COUNTRY = 'DZ'              // Algeria only
@@ -42,7 +42,7 @@ const BBOX = '-8.6,18.9,12.0,37.1'   // Algeria bounding box [W,S,E,N]
 
 const BASE = 'https://api.mapbox.com/search/searchbox/v1'
 
-// ── UUID (no external dep) ─────────────────────────────────────────────────
+// UUID (no external dep)
 
 function uuid4(): string {
     return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -51,7 +51,7 @@ function uuid4(): string {
     })
 }
 
-// ── Hook ───────────────────────────────────────────────────────────────────
+// Hook
 
 export function useGeocoder() {
     const [suggestions, setSuggestions] = useState<GeoSuggestion[]>([])
@@ -67,7 +67,7 @@ export function useGeocoder() {
         sessionToken.current = uuid4()
     }, [])
 
-    // ── suggest ───────────────────────────────────────────────────────────
+    // suggest
     // Debounced 300ms. Aborts stale requests.
     const suggest = useCallback((query: string) => {
         if (debounceTimer.current) clearTimeout(debounceTimer.current)
@@ -119,7 +119,7 @@ export function useGeocoder() {
         }, 300)
     }, [])
 
-    // ── retrieve ──────────────────────────────────────────────────────────
+    // retrieve
     // Resolves a suggestion's mapboxId → exact { lat, lng }.
     // Rotates session token after success.
     const retrieve = useCallback(async (s: GeoSuggestion): Promise<GeoResult | null> => {
@@ -160,7 +160,7 @@ export function useGeocoder() {
         }
     }, [rotateSession])
 
-    // ── reverse ───────────────────────────────────────────────────────────
+    // reverse
     // GPS coords → human-readable address. Used to label pickup on mount.
     // Silent fail — cosmetic field, not blocking.
     const reverse = useCallback(async (lat: number, lng: number): Promise<GeoResult | null> => {

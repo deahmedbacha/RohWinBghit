@@ -3,11 +3,13 @@ import { View, StyleSheet, Platform, TouchableOpacity, Animated } from 'react-na
 import { spacing, radius, typography, fontFamilies, fontWeights } from '../../constants/theme';
 import { Typography } from '../common/Typography';
 import { Image } from 'expo-image';
-import { Clock, Users, ChevronRight, Car } from 'lucide-react-native';
+import { Clock, Users, ChevronRight, Car, Star } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useTheme } from '../../context/ThemeContext';
+
+const GOLD = '#FFD700';
 
 export interface TripCardProps {
   trip: any;
@@ -86,14 +88,16 @@ export const TripCardV2 = ({ trip, onPress, searchFromCity }: TripCardProps) => 
                 </Typography>
                 {hasRating ? (
                   <View style={styles.ratingBox}>
-                    <Typography style={styles.ratingStars}>
-                      {'★'.repeat(Math.round(driver.rating))}{'☆'.repeat(5 - Math.round(driver.rating))}
-                    </Typography>
+                    <View style={styles.ratingStars}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star key={n} size={11} color={GOLD} fill={n <= Math.round(driver.rating) ? GOLD : 'transparent'} />
+                      ))}
+                    </View>
                     <Typography style={styles.ratingValue}>{driver.rating.toFixed(1)}</Typography>
                   </View>
                 ) : (
                   <View style={styles.nouveauBadge}>
-                    <Typography style={styles.nouveauStar}>★</Typography>
+                    <Star size={10} color={GOLD} fill={GOLD} />
                     <Typography style={styles.nouveauText}>Nouveau</Typography>
                   </View>
                 )}
@@ -249,9 +253,8 @@ const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     gap: 4,
   },
   ratingStars: {
-    fontSize: 11,
-    color: '#FFD700',
-    letterSpacing: 1,
+    flexDirection: 'row',
+    gap: 1,
   },
   ratingValue: {
     fontSize: 11,
@@ -269,10 +272,6 @@ const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderRadius: 10,
     marginTop: 4,
     alignSelf: 'flex-start',
-  },
-  nouveauStar: {
-    fontSize: 10,
-    color: '#FFD700',
   },
   nouveauText: {
     fontSize: 10,

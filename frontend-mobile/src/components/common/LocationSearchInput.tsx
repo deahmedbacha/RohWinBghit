@@ -19,9 +19,10 @@ import {
     View, Text, TextInput, StyleSheet, TouchableOpacity,
     FlatList, ActivityIndicator, Keyboard, Animated,
 } from 'react-native'
+import { MapPin, X } from 'lucide-react-native'
 import { useGeocoder, GeoSuggestion, GeoResult } from '../../hooks/useGeocoder'
 
-// ── Palette ────────────────────────────────────────────────────────────────
+// Palette
 
 const C = {
     bg: '#0F1923',
@@ -34,7 +35,7 @@ const C = {
     red: '#E74C3C',
 }
 
-// ── SuggestionRow ──────────────────────────────────────────────────────────
+// SuggestionRow
 
 function SuggestionRow({
     item, onPress, isLoading,
@@ -51,7 +52,7 @@ function SuggestionRow({
             activeOpacity={0.7}
         >
             <View style={sr.iconWrap}>
-                <Text style={sr.icon}>📍</Text>
+                <MapPin size={16} color={C.red} />
             </View>
             <View style={sr.textWrap}>
                 <Text style={sr.name} numberOfLines={1}>{item.name}</Text>
@@ -69,14 +70,13 @@ function SuggestionRow({
 const sr = StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', padding: 12, borderBottomWidth: 1, borderColor: C.border },
     iconWrap: { marginRight: 10 },
-    icon: { fontSize: 16 },
     textWrap: { flex: 1 },
     name: { color: C.text, fontSize: 14, fontWeight: '600' },
     addr: { color: C.sub, fontSize: 12, marginTop: 2 },
     spinner: { marginLeft: 8 },
 })
 
-// ── Props ──────────────────────────────────────────────────────────────────
+// Props
 
 interface LocationSearchInputProps {
     label: string
@@ -89,7 +89,7 @@ interface LocationSearchInputProps {
     testID?: string
 }
 
-// ── Component ──────────────────────────────────────────────────────────────
+// Component
 
 export default function LocationSearchInput({
     label, dotColor, value, onSelect,
@@ -201,7 +201,7 @@ export default function LocationSearchInput({
                         style={s.rightIcon}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                        <Text style={s.clearBtn}>✕</Text>
+                        <X size={16} color={C.sub} />
                     </TouchableOpacity>
                 ) : null}
             </View>
@@ -239,7 +239,7 @@ export default function LocationSearchInput({
                         )}
                         ListFooterComponent={
                             <View style={s.attribution}>
-                                <Text style={s.attributionText}>🗺 Mapbox Search</Text>
+                                <Text style={s.attributionText}>Mapbox Search</Text>
                             </View>
                         }
                     />
@@ -285,11 +285,6 @@ const s = StyleSheet.create({
         marginLeft: 8,
         minWidth: 20,
         alignItems: 'center',
-    },
-    clearBtn: {
-        color: C.sub,
-        fontSize: 14,
-        fontWeight: '600',
     },
     error: {
         color: C.red,

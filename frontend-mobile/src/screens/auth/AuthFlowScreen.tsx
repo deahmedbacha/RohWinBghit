@@ -30,9 +30,7 @@ const AuthFlowScreen: React.FC = () => {
     const updateUser = useAuthStore((s) => s.updateUser);
     const user = useAuthStore((s) => s.user);
 
-    // ============================================
     // ÉTAT GLOBAL
-    // ============================================
     const [step, setStep] = useState<Step>(() => {
         if (user && (!user.firstName || user.firstName === 'Utilisateur')) return 'profile';
         return 'onboarding';
@@ -54,9 +52,7 @@ const AuthFlowScreen: React.FC = () => {
         hasLicenseTwoYears: false,
     });
 
-    // ============================================
     // ANIMATIONS DE TRANSITION
-    // ============================================
     const contentOpacity = useRef(new Animated.Value(1)).current;
     const contentTranslateY = useRef(new Animated.Value(0)).current;
     const progress = useRef(new Animated.Value(0)).current;
@@ -108,9 +104,7 @@ const AuthFlowScreen: React.FC = () => {
     }, [step, transitionTo]);
 
 
-    // ============================================
     // HANDLERS LOGIQUE (API)
-    // ============================================
     const handleOnboardingNext = useCallback(() => { transitionTo('role'); }, [transitionTo]);
 
     const handleRoleSelect = useCallback((role: Role) => {
@@ -209,9 +203,7 @@ const AuthFlowScreen: React.FC = () => {
         }
     };
 
-    // ============================================
     // RENDU CONDITIONNEL DES ÉTAPES
-    // ============================================
     const renderStep = (): React.ReactNode => {
         switch (step) {
             case 'onboarding': return <OnboardingStep onNext={handleOnboardingNext} />;

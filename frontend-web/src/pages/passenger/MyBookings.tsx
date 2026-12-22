@@ -11,7 +11,7 @@ import { cn } from '@/utils/cn';
 import DateUtil from '../../utils/dateUtil';
 import { avatarSrc, fallbackToInitials } from '../../utils/media';
 
-/* ── Status config ─────────────────────────────────────────────── */
+/* Status config */
 const STATUS_CONFIG: Record<string, { label: string; dot: string; bg: string; text: string; border: string }> = {
     confirmed: { label: 'Confirmée', dot: 'bg-emerald-400', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
     pending: { label: 'En attente', dot: 'bg-amber-400', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
@@ -20,7 +20,7 @@ const STATUS_CONFIG: Record<string, { label: string; dot: string; bg: string; te
     cancelled: { label: 'Annulée', dot: 'bg-red-400', bg: 'bg-red-50', text: 'text-red-600', border: 'border-red-200' },
 };
 
-/* ── Booking Card ───────────────────────────────────────────────── */
+/* Booking Card */
 const BookingCard = ({
     booking,
     wilayas,
@@ -103,7 +103,7 @@ const BookingCard = ({
 
             <div className="flex flex-col md:flex-row">
 
-                {/* ── LEFT: Driver + Status ── */}
+                {/* LEFT: Driver + Status */}
                 <div className="md:w-52 shrink-0 p-5 flex flex-col justify-between gap-4 border-b md:border-b-0 md:border-r border-dashed border-slate-200 dark:border-slate-700">
                     <div className="flex items-center gap-3">
                         <div className="relative shrink-0">
@@ -134,7 +134,7 @@ const BookingCard = ({
                     </div>
                 </div>
 
-                {/* ── CENTER: Route timeline ── */}
+                {/* CENTER: Route timeline */}
                 <div className="flex-1 p-5 flex flex-col justify-center">
                     {/* Date chip */}
                     <div className="inline-flex items-center gap-1.5 mb-5 px-3 py-1 bg-slate-50 dark:bg-slate-800/50 rounded-full w-fit border border-slate-100 dark:border-slate-800">
@@ -174,7 +174,7 @@ const BookingCard = ({
                     </div>
                 </div>
 
-                {/* ── RIGHT: Price + Actions ── */}
+                {/* RIGHT: Price + Actions */}
                 <div className="md:w-48 shrink-0 p-5 flex flex-col justify-between items-end gap-4 bg-slate-50/50 dark:bg-slate-900/50">
                     {/* Price */}
                     <div className="text-right">
@@ -218,7 +218,7 @@ const BookingCard = ({
     );
 };
 
-/* ── Main Page ──────────────────────────────────────────────────── */
+/* Main Page */
 const MyBookings: React.FC = () => {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -289,7 +289,7 @@ const MyBookings: React.FC = () => {
     return (
         <div className="max-w-4xl mx-auto py-10 px-4 pb-24">
 
-            {/* ── Header ── */}
+            {/* Header */}
             <div className="mb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
                     <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight italic">
@@ -306,7 +306,7 @@ const MyBookings: React.FC = () => {
                 </button>
             </div>
 
-            {/* ── Stats strip ── */}
+            {/* Stats strip */}
             <div className="grid grid-cols-3 gap-3 mb-8">
                 {[
                     { label: 'Total', value: bookings.length, icon: 'confirmation_number', color: 'text-brand-green', bg: 'bg-brand-green/10 dark:bg-brand-green/20' },
@@ -323,7 +323,7 @@ const MyBookings: React.FC = () => {
                 ))}
             </div>
 
-            {/* ── Tabs ── */}
+            {/* Tabs */}
             <div className="flex gap-2 mb-8 overflow-x-auto pb-1 scrollbar-hide">
                 {tabs.map(tab => (
                     <button key={tab.id}
@@ -348,7 +348,7 @@ const MyBookings: React.FC = () => {
                 ))}
             </div>
 
-            {/* ── Content ── */}
+            {/* Content */}
             <div className="space-y-4">
                 {filteredBookings.length > 0 ? (
                     filteredBookings.map((booking: any) => (

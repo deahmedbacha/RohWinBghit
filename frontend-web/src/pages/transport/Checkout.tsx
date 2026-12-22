@@ -32,7 +32,7 @@ const TransportCheckout = () => {
 
   const insufficientBalance = walletBalance < totalPrice;
 
-  const typeLabel = schedule?.type === 'train' ? '🚂 Train' : '🚌 Bus';
+  const typeLabel = schedule?.type === 'train' ? 'Train' : 'Bus';
   const typeIcon = schedule?.type === 'train' ? 'train' : 'directions_bus';
 
   const handleConfirm = async () => {

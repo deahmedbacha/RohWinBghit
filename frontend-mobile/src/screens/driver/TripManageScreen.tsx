@@ -152,7 +152,7 @@ export default function TripManageScreen({ route, navigation }: any) {
         },
     });
 
-    // ── Boarding: a check-in completes → refresh the passenger badges ──
+    // Boarding: a check-in completes → refresh the passenger badges
     useEffect(() => {
         const onCheckinComplete = () => {
             queryClient.invalidateQueries({ queryKey: ['trip-bookings', tripId] });
@@ -167,7 +167,7 @@ export default function TripManageScreen({ route, navigation }: any) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             queryClient.invalidateQueries({ queryKey: ['trip-detail', tripId] });
             queryClient.invalidateQueries({ queryKey: ['driver-trips'] });
-            Alert.alert('Trajet démarré 🚗', 'Bonne route ! Les passagers ont été notifiés.');
+            Alert.alert('Trajet démarré', 'Bonne route ! Les passagers ont été notifiés.');
         },
         onError: (error: any) => {
             const code = error?.response?.data?.errors?.code;
@@ -190,7 +190,7 @@ export default function TripManageScreen({ route, navigation }: any) {
             queryClient.invalidateQueries({ queryKey: ['trip-detail', tripId] });
             queryClient.invalidateQueries({ queryKey: ['trip-bookings', tripId] });
             queryClient.invalidateQueries({ queryKey: ['driver-trips'] });
-            Alert.alert('Trajet terminé ✓', 'Vous pouvez maintenant noter vos passagers.');
+            Alert.alert('Trajet terminé', 'Vous pouvez maintenant noter vos passagers.');
         },
         onError: (error: any) => {
             Alert.alert('Erreur', error?.response?.data?.message || 'Impossible de terminer le trajet.');
@@ -611,7 +611,7 @@ export default function TripManageScreen({ route, navigation }: any) {
                                 <Card key={req.id} variant="outlined" style={{ marginBottom: spacing.sm, padding: spacing.sm }}>
                                     <ListItem
                                         title={`${req.passenger?.firstName} ${req.passenger?.lastName?.[0]}.`}
-                                        subtitle={`${req.seats} place${req.seats > 1 ? 's' : ''} • ⭐ ${req.passenger?.rating?.toFixed(1)}`}
+                                        subtitle={`${req.seats} place${req.seats > 1 ? 's' : ''} ${req.passenger?.rating ? ` • Note ${req.passenger.rating.toFixed(1)}/5` : ''}`}
                                         left={<Avatar uri={req.passenger?.avatarUrl} name={req.passenger?.firstName} size="lg" />}
                                         right={
                                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -724,7 +724,7 @@ export default function TripManageScreen({ route, navigation }: any) {
                                         <Card key={booking.id} variant="outlined" style={{ marginBottom: spacing.xs, padding: 0 }}>
                                             <ListItem
                                                 title={`${firstName} ${lastName ? lastName[0] + '.' : ''}`}
-                                                subtitle={isCheckedIn ? `${seats} place(s) • Embarqué ✓` : `${seats} place(s) réservées`}
+                                                subtitle={isCheckedIn ? `${seats} place(s) • Embarqué` : `${seats} place(s) réservées`}
                                                 left={<Avatar uri={passenger?.avatarUrl} name={firstName} size="md" />}
                                                 right={
                                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>

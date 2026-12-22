@@ -65,7 +65,7 @@ const TAB_INDEX: Record<NonNullable<TripsRouteParams['initialTab']>, number> = {
   cancelled: 2,
 };
 
-// ── Helper: compute arrival time ──────────────────────────────
+// Helper: compute arrival time
 const computeArrivalTime = (trip: any): string | null => {
   // 1. Try direct arrival fields
   const directArrival = trip?.arrival?.time || trip?.estimatedArrival || trip?.estimated_arrival;
@@ -91,7 +91,7 @@ const computeArrivalTime = (trip: any): string | null => {
   return null;
 };
 
-// ── Helper: format duration ──────────────────────────────────
+// Helper: format duration
 const formatDuration = (trip: any): string => {
   let duration = trip?.durationMinutes || trip?.distance?.durationMinutes || trip?.duration_minutes || 0;
   if (duration === 0) {
@@ -109,7 +109,7 @@ const formatDuration = (trip: any): string => {
   return `${m}m`;
 };
 
-// ── Status config ─────────────────────────────────────────────
+// Status config
 const STATUS_CONFIG: Record<string, { color: string; bgColor: string; label: string }> = {
   confirmed: { color: '#16A34A', bgColor: '#DCFCE7', label: 'CONFIRMÉ' },
   pending:   { color: '#D97706', bgColor: '#FEF3C7', label: 'EN ATTENTE' },
@@ -117,7 +117,7 @@ const STATUS_CONFIG: Record<string, { color: string; bgColor: string; label: str
   completed: { color: '#6B7280', bgColor: '#F3F4F6', label: 'TERMINÉ' },
 };
 
-// ── QR Pulse animation component ─────────────────────────────
+// QR Pulse animation component
 const PulsingQrButton = ({ onPress, colors: themeColors }: { onPress: () => void; colors: any }) => {
   const pulse = useSharedValue(1);
 
@@ -155,9 +155,7 @@ const PulsingQrButton = ({ onPress, colors: themeColors }: { onPress: () => void
   );
 };
 
-// ═══════════════════════════════════════════════════════════════
 // MAIN SCREEN
-// ═══════════════════════════════════════════════════════════════
 const TripsScreen = () => {
   const { colors, isDark } = useTheme();
   const route = useRoute<RouteProp<Record<string, TripsRouteParams>, string>>();
@@ -282,7 +280,7 @@ const TripsScreen = () => {
           <View style={[styles.accentBorder, { backgroundColor: statusCfg.color }]} />
 
           <View style={styles.cardInner}>
-            {/* ── HEADER: Date + Status ────────────────────── */}
+            {/* HEADER: Date + Status */}
             <View style={styles.cardHeader}>
               <View style={styles.dateRow}>
                 <Calendar size={13} color={colors.textMuted} />
@@ -297,7 +295,7 @@ const TripsScreen = () => {
               </View>
             </View>
 
-            {/* ── ROUTE SECTION ────────────────────────────── */}
+            {/* ROUTE SECTION */}
             <View style={styles.routeSection}>
               {/* Departure */}
               <View style={styles.routeEnd}>
@@ -336,10 +334,10 @@ const TripsScreen = () => {
               </View>
             </View>
 
-            {/* ── SEPARATOR ───────────────────────────────── */}
+            {/* SEPARATOR */}
             <View style={[styles.separator, { backgroundColor: colors.border + '30' }]} />
 
-            {/* ── FOOTER: Driver + Actions ─────────────────── */}
+            {/* FOOTER: Driver + Actions */}
             <View style={styles.cardFooter}>
               {/* Driver info */}
               <View style={styles.driverRow}>
@@ -385,7 +383,7 @@ const TripsScreen = () => {
               </View>
             </View>
 
-            {/* ── Cancel — upcoming bookings only ─────────── */}
+            {/* Cancel — upcoming bookings only */}
             {['pending', 'confirmed'].includes(item.status) && (
               <TouchableOpacity
                 onPress={() => confirmCancelBooking(item)}
@@ -404,7 +402,7 @@ const TripsScreen = () => {
               </TouchableOpacity>
             )}
 
-            {/* ── Rate the driver — completed trips only ──── */}
+            {/* Rate the driver — completed trips only */}
             {item.status === 'completed' && (
               <TouchableOpacity
                 onPress={() => navigation.navigate('RateUser', {
@@ -434,7 +432,7 @@ const TripsScreen = () => {
     );
   };
 
-  // ── Empty states per tab ──────────────────────────────────
+  // Empty states per tab
   const emptyStates = [
     { icon: <Luggage size={48} color={colors.textMuted} strokeWidth={1.5} />, title: 'Aucun voyage à venir', subtitle: 'Réservez votre prochain trajet et il apparaîtra ici.' },
     { icon: <History size={48} color={colors.textMuted} strokeWidth={1.5} />, title: 'Aucun voyage passé', subtitle: "Vos trajets terminés s'afficheront ici." },
@@ -515,9 +513,7 @@ const TripsScreen = () => {
   );
 };
 
-// ═══════════════════════════════════════════════════════════════
 // STYLES
-// ═══════════════════════════════════════════════════════════════
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerWrapper: { paddingTop: Platform.OS === 'ios' ? 50 : 30, zIndex: 10, overflow: 'hidden' },
@@ -526,7 +522,7 @@ const styles = StyleSheet.create({
   tab: { paddingRight: spacing.xl, paddingVertical: spacing.md, position: 'relative' },
   list: { padding: spacing.xl, paddingBottom: 160 },
 
-  // ── Card ─────────────────────────────────────────────────
+  // Card
   cardOuter: {
     borderRadius: 18,
     marginBottom: spacing.lg,
@@ -544,7 +540,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
 
-  // ── Header ───────────────────────────────────────────────
+  // Header
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -572,7 +568,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  // ── Route ────────────────────────────────────────────────
+  // Route
   routeSection: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -623,13 +619,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
 
-  // ── Separator ────────────────────────────────────────────
+  // Separator
   separator: {
     height: 1,
     marginVertical: spacing.md,
   },
 
-  // ── Footer ───────────────────────────────────────────────
+  // Footer
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',

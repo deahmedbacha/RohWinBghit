@@ -160,7 +160,7 @@ const DriverProfileScreen = () => {
         }
     };
 
-    // ─── Derived data ────────────────────────────────────────────
+    // Derived data
     const displayName = user?.firstName
         ? `${user.firstName} ${user.lastName || ''}`.trim()
         : 'Conducteur';
@@ -215,7 +215,7 @@ const DriverProfileScreen = () => {
                     />
                 }
             >
-                {/* ── Header ────────────────────────────────────── */}
+                {/* Header */}
                 <View style={styles.headerContainer}>
                     <Image
                         source={require('../../Image/full_page_zellige_background_image.png')}
@@ -287,7 +287,7 @@ const DriverProfileScreen = () => {
                     </View>
                 </View>
 
-                {/* ── Stats Card — 2×2 Grid ───────────────────────── */}
+                {/* Stats Card — 2×2 Grid */}
                 <View style={[styles.statsCardOuter]}>
                     <View
                         style={[
@@ -397,7 +397,7 @@ const DriverProfileScreen = () => {
                     </View>
                 </View>
 
-                {/* ── Referral Card ──────────────────────────────── */}
+                {/* Referral Card */}
                 <TouchableOpacity
                     activeOpacity={0.85}
                     onPress={() => handleNavigate('Referral')}
@@ -422,7 +422,7 @@ const DriverProfileScreen = () => {
                     <ChevronRight size={18} color={colors.primary} />
                 </TouchableOpacity>
 
-                {/* ── Menu: Driver Management (live data subtitles) ── */}
+                {/* Menu: Driver Management (live data subtitles) */}
                 <View style={styles.menuContainer}>
                     <MenuSection
                         title="Gestion Conducteur"
@@ -438,7 +438,7 @@ const DriverProfileScreen = () => {
                                 id: 'PublicProfile',
                                 label: 'Mes avis & évaluations',
                                 desc: user?.ratingCount
-                                    ? `${(user.ratingAvg ?? 0).toFixed(1)} ★ · ${user.ratingCount} avis de passagers`
+                                    ? `${(user.ratingAvg ?? 0).toFixed(1)}/5 · ${user.ratingCount} avis de passagers`
                                     : 'Voir ce que disent les passagers',
                                 icon: Star,
                                 color: '#F59E0B',
@@ -670,7 +670,7 @@ const DriverProfileScreen = () => {
     );
 };
 
-// ─── Sub components ──────────────────────────────────────────
+// Sub components
 interface MenuItemDef {
     id: string;
     label: string;

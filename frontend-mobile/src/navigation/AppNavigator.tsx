@@ -13,10 +13,10 @@ const AppNavigator = () => {
     const socketConnected = useRideStore((s) => s.socketConnected);
     const navigationRef = useRef<NavigationContainerRef<any>>(null);
 
-    // 🔥 Establish global singleton Socket.io connection (auto-connects if token exists)
+    // Establish global singleton Socket.io connection (auto-connects if token exists)
     useSocket();
 
-    // 🔔 Register push notification listeners (foreground display + tap navigation)
+    // Register push notification listeners (foreground display + tap navigation)
     useNotificationListeners(navigationRef);
 
     // Started offline with a minimal profile: complete it once connected

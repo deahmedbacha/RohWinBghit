@@ -4,7 +4,7 @@
  * UI/UX Pro Max: Fully themed dark mode, Reanimated transitions,
  * animated step indicator, glassmorphism cards, premium interactions.
  *
- * ⚠️ All API calls, form validation, useWaypoints hook, and mutations
+ * All API calls, form validation, useWaypoints hook, and mutations
  *    are preserved exactly as-is from the original implementation.
  */
 
@@ -60,11 +60,9 @@ import Animated, {
 const { width } = Dimensions.get('window');
 const API_BASE = http.defaults.baseURL?.replace('/api', '') ?? '';
 
-// ═══════════════════════════════════════════════════════════════════════════════
 //  SUB-COMPONENTS
-// ═══════════════════════════════════════════════════════════════════════════════
 
-// ── Animated Step Indicator ──────────────────────────────────────────────────
+// Animated Step Indicator
 
 const STEP_META = [
     { label: 'Route', Icon: MapPin },
@@ -151,7 +149,7 @@ const si = StyleSheet.create({
     line: { flex: 1, height: 2, borderRadius: 1, marginHorizontal: 4 },
 });
 
-// ── Animated Price Counter ──────────────────────────────────────────────────
+// Animated Price Counter
 
 function AnimatedPrice({ value, colors }: { value: number; colors: any }) {
     const animVal = useSharedValue(0);
@@ -193,7 +191,7 @@ function AnimatedPrice({ value, colors }: { value: number; colors: any }) {
     );
 }
 
-// ── Seat Icons Row ──────────────────────────────────────────────────────────
+// Seat Icons Row
 
 function SeatIcons({ filled, total, colors }: { filled: number; total: number; colors: any }) {
     return (
@@ -211,7 +209,7 @@ function SeatIcons({ filled, total, colors }: { filled: number; total: number; c
     );
 }
 
-// ── Success Overlay ─────────────────────────────────────────────────────────
+// Success Overlay
 
 function SuccessOverlay({ visible, colors }: { visible: boolean; colors: any }) {
     const scale = useSharedValue(0);
@@ -260,9 +258,7 @@ function SuccessOverlay({ visible, colors }: { visible: boolean; colors: any }) 
     );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
 //  MAIN SCREEN
-// ═══════════════════════════════════════════════════════════════════════════════
 
 const PublishTripScreenInner = () => {
     const { colors, isDark } = useTheme();
@@ -278,7 +274,7 @@ const PublishTripScreenInner = () => {
     const [step, setStep] = useState(1);
     const [showSuccess, setShowSuccess] = useState(false);
 
-    // ── Reanimated slide transition ──────────────────────────────────────────
+    // Reanimated slide transition
     const slideX = useSharedValue(0);
 
     useEffect(() => {
@@ -289,9 +285,7 @@ const PublishTripScreenInner = () => {
         transform: [{ translateX: slideX.value }],
     }));
 
-    // ══════════════════════════════════════════════════════════════════════════
     //  FORM STATE (unchanged from original)
-    // ══════════════════════════════════════════════════════════════════════════
 
     const [formData, setFormData] = useState(() => {
         const pf = route.params?.prefill;
@@ -328,7 +322,7 @@ const PublishTripScreenInner = () => {
     const [currentLoc, setCurrentLoc] = useState<[number, number] | null>(null);
     const [currentLocResolved, setCurrentLocResolved] = useState<any>(null);
 
-    // ── BottomSheet ──────────────────────────────────────────────────────────
+    // BottomSheet
     const bottomSheetRef = useRef<BottomSheetModal>(null);
     const snapPoints = useMemo(() => ['100%'], []);
     const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
@@ -367,7 +361,7 @@ const PublishTripScreenInner = () => {
         onWaypointsChange: () => {},
     });
 
-    // ── Queries (unchanged) ─────────────────────────────────────────────────
+    // Queries (unchanged)
     const { data: wilayasData } = useQuery({
         queryKey: ['wilayas'],
         queryFn: async () => { const res = await wilayasApi.getAll(); return res.data.data; },
@@ -378,7 +372,7 @@ const PublishTripScreenInner = () => {
         queryFn: async () => { const res = await vehiclesApi.getMyVehicles(); return res.data; },
     });
 
-    // ── Enrich prefilled from/to with coordinates from wilayas API ───────
+    // Enrich prefilled from/to with coordinates from wilayas API
     useEffect(() => {
         if (!wilayasData || !route.params?.prefill) return;
         const pf = route.params.prefill;
@@ -419,7 +413,7 @@ const PublishTripScreenInner = () => {
         }
     }, [vehicles, formData.vehicleId]);
 
-    // ── Vehicle photos cache ────────────────────────────────────────────────
+    // Vehicle photos cache
     const [vehiclePhotos, setVehiclePhotos] = useState<Record<string, string>>({});
     useEffect(() => {
         if (!vehicles?.length) return;
@@ -439,7 +433,7 @@ const PublishTripScreenInner = () => {
         });
     }, [vehicles]);
 
-    // ── Location (unchanged) ────────────────────────────────────────────────
+    // Location (unchanged)
     useEffect(() => {
         (async () => {
             const { status } = await Location.requestForegroundPermissionsAsync();
@@ -454,7 +448,7 @@ const PublishTripScreenInner = () => {
         })();
     }, []);
 
-    // ── Search (unchanged) ──────────────────────────────────────────────────
+    // Search (unchanged)
     useEffect(() => {
         if (searchQuery.length > 0) {
             setIsFetchingPlaces(true);
@@ -503,7 +497,7 @@ const PublishTripScreenInner = () => {
         return [...gps, ...matchingWilayas, ...mapboxResults];
     }, [wilayasData, searchQuery, placesData, currentLoc, currentLocResolved]);
 
-    // ── Route calculation (unchanged) ───────────────────────────────────────
+    // Route calculation (unchanged)
     useEffect(() => {
         const fromLat = formData.from?.latitude ?? formData.from?.lat;
         const fromLng = formData.from?.longitude ?? formData.from?.lng;
@@ -541,7 +535,7 @@ const PublishTripScreenInner = () => {
         return new Date(formData.time.getTime() + routeInfo.durationS * 1000);
     }, [formData.time, routeInfo]);
 
-    // ── Price recalculation (unchanged) ─────────────────────────────────────
+    // Price recalculation (unchanged)
     useEffect(() => {
         if (routeInfo) {
             const selectedVehicle = vehicles?.find((v: any) => v.id === formData.vehicleId);
@@ -552,7 +546,7 @@ const PublishTripScreenInner = () => {
         }
     }, [routeInfo, formData.driverTip, formData.vehicleId, vehicles]);
 
-    // ── Publish mutation (unchanged) ────────────────────────────────────────
+    // Publish mutation (unchanged)
     const publishMutation = useMutation({
         mutationFn: tripsApi.create,
         onSuccess: () => {
@@ -578,7 +572,7 @@ const PublishTripScreenInner = () => {
         },
     });
 
-    // ── Navigation handlers (unchanged) ─────────────────────────────────────
+    // Navigation handlers (unchanged)
     const handleNext = () => {
         if (step === 1 && (!formData.from || !formData.to)) { Alert.alert('Attention', 'Veuillez choisir le départ et la destination.'); return; }
         if (step === 2 && !formData.vehicleId) { Alert.alert('Attention', 'Veuillez sélectionner un véhicule.'); return; }
@@ -590,7 +584,7 @@ const PublishTripScreenInner = () => {
         if (step === 1) navigation.goBack(); else setStep(s => s - 1);
     };
 
-    // ── City selection handler (unchanged) ──────────────────────────────────
+    // City selection handler (unchanged)
     const handleSelectCity = async (item: any) => {
         Keyboard.dismiss();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -619,7 +613,7 @@ const PublishTripScreenInner = () => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     };
 
-    // ── Time picker (unchanged) ─────────────────────────────────────────────
+    // Time picker (unchanged)
     const handleTimePickerChange = (tv: any) => {
         const newD = new Date(formData.time);
         let h = tv.hours;
@@ -637,13 +631,13 @@ const PublishTripScreenInner = () => {
         return { hours: h, minutes: Math.round(m / 5) * 5, period: period as 'AM' | 'PM' };
     }, [formData.time]);
 
-    // ── Swap from/to ────────────────────────────────────────────────────────
+    // Swap from/to
     const handleSwapLocations = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         setFormData(prev => ({ ...prev, from: prev.to, to: prev.from }));
     };
 
-    // ── Publish handler (unchanged) ─────────────────────────────────────────
+    // Publish handler (unchanged)
     const handlePublish = () => {
         if (!formData.from || !formData.to) { Alert.alert('Attention', 'Veuillez sélectionner une ville de départ et une destination.'); return; }
         if (!formData.price || parseInt(formData.price) <= 0) { Alert.alert('Attention', 'Veuillez indiquer un prix valide supérieur à 0 DA.'); return; }
@@ -690,7 +684,7 @@ const PublishTripScreenInner = () => {
         publishMutation.mutate(payload);
     };
 
-    // ── Derived ─────────────────────────────────────────────────────────────
+    // Derived
     const selectedVehicle = vehicles?.find((v: any) => v.id === formData.vehicleId);
     const maxSeats = selectedVehicle ? Math.max(1, (selectedVehicle.seats || 5) - 1) : 7;
 
@@ -703,9 +697,7 @@ const PublishTripScreenInner = () => {
     const durH = routeInfo ? Math.floor(routeInfo.durationS / 3600) : null;
     const durM = routeInfo ? Math.round((routeInfo.durationS % 3600) / 60) : null;
 
-    // ══════════════════════════════════════════════════════════════════════════
     //  STEP RENDERS
-    // ══════════════════════════════════════════════════════════════════════════
 
     const renderStep1 = () => (
         <ScrollView style={gs.stepPage} contentContainerStyle={[gs.scroll, { paddingTop: 32, paddingBottom: insets.bottom + 120 }]} showsVerticalScrollIndicator={false}>
@@ -714,7 +706,7 @@ const PublishTripScreenInner = () => {
                 Définissez l'itinéraire et la date de votre voyage.
             </Typography>
 
-            {/* ── Map ──────────────────────────────────────────────── */}
+            {/* Map */}
             <View style={[gs.mapWrap, { borderColor: colors.border, backgroundColor: isDark ? colors.surfaceElevated : '#F8F8F8' }]}>
                 <Mapbox.MapView
                     style={StyleSheet.absoluteFill}
@@ -763,7 +755,7 @@ const PublishTripScreenInner = () => {
                 )}
             </View>
 
-            {/* ── Location Card ────────────────────────────────────── */}
+            {/* Location Card */}
             {(formData as any).tripRequestId && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.success + '20', padding: 12, borderRadius: 12, marginBottom: 12 }}>
                     <ShieldCheck size={18} color={colors.success} style={{ marginRight: 8 }} />
@@ -837,7 +829,7 @@ const PublishTripScreenInner = () => {
                 </TouchableOpacity>
             </View>
 
-            {/* ── Date & Time Cards ────────────────────────────────── */}
+            {/* Date & Time Cards */}
             <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
                 <TouchableOpacity style={[gs.dtCard, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={() => setShowDatePicker(true)} activeOpacity={0.7}>
                     <View style={[gs.dtIcon, { backgroundColor: colors.primary + '12' }]}><Calendar size={18} color={colors.primary} /></View>
@@ -992,7 +984,7 @@ const PublishTripScreenInner = () => {
                     </View>
                 ))}
 
-                {/* ── Price Section ──────────────────────────────────────── */}
+                {/* Price Section */}
                 <View style={[gs.priceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
                         <Typography variant="micro" color={colors.textMuted} style={{ fontWeight: '800', letterSpacing: 0.5 }}>
@@ -1098,7 +1090,7 @@ const PublishTripScreenInner = () => {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[gs.scroll, { paddingTop: 32, paddingBottom: insets.bottom + 120 }]} style={gs.stepPage}>
                 <Typography variant="sectionTitle" style={{ fontWeight: '800', color: colors.textPrimary }}>Récapitulatif</Typography>
 
-                {/* ── Mini map ──────────────────────────────────────── */}
+                {/* Mini map */}
                 <View style={[gs.miniMap, { borderColor: colors.border }]}>
                     <Mapbox.MapView
                         style={StyleSheet.absoluteFill}
@@ -1125,7 +1117,7 @@ const PublishTripScreenInner = () => {
                     </Mapbox.MapView>
                 </View>
 
-                {/* ── Route Timeline ─────────────────────────────────── */}
+                {/* Route Timeline */}
                 <View style={[gs.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <View style={gs.timeline}>
                         <View style={gs.tlRow}>
@@ -1167,7 +1159,7 @@ const PublishTripScreenInner = () => {
                     </View>
                 </View>
 
-                {/* ── Earnings Card ──────────────────────────────────── */}
+                {/* Earnings Card */}
                 <Typography variant="sectionTitle" style={{ marginTop: 24, marginBottom: 12, fontWeight: '800', color: colors.textPrimary }}>Estimation financière</Typography>
                 <LinearGradient
                     colors={isDark ? ['#0D3B22', '#0A2E1A'] : ['#E8F5E9', '#C8E6C9']}
@@ -1203,7 +1195,7 @@ const PublishTripScreenInner = () => {
                     </View>
                 </LinearGradient>
 
-                {/* ── Checklist ──────────────────────────────────────── */}
+                {/* Checklist */}
                 <View style={[gs.checklistCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                     <View style={gs.checkItem}>
                         <View style={[gs.checkIcon, { backgroundColor: colors.success + '15' }]}><ShieldCheck size={16} color={colors.success} /></View>
@@ -1224,15 +1216,13 @@ const PublishTripScreenInner = () => {
         );
     };
 
-    // ══════════════════════════════════════════════════════════════════════════
     //  RENDER
-    // ══════════════════════════════════════════════════════════════════════════
 
     return (
         <View style={[gs.container, { backgroundColor: colors.background }]}>
             <SuccessOverlay visible={showSuccess} colors={colors} />
 
-            {/* ── Header ──────────────────────────────────────────── */}
+            {/* Header */}
             <View style={[gs.headerWrap, { backgroundColor: colors.surface, borderBottomColor: colors.border, paddingTop: Math.max(insets.top + 10, Platform.OS === 'ios' ? 56 : 40) }]}>
                 <View style={gs.headerTop}>
                     <TouchableOpacity onPress={handleBack} style={[gs.backBtn, { backgroundColor: isDark ? colors.surfaceElevated : '#F9F9F9', borderColor: colors.border }]}>
@@ -1244,7 +1234,7 @@ const PublishTripScreenInner = () => {
                 <StepIndicator step={step} colors={colors} isDark={isDark} />
             </View>
 
-            {/* ── Pages (Reanimated slide) ─────────────────────────── */}
+            {/* Pages (Reanimated slide) */}
             <Animated.View style={[gs.pagesContainer, slideStyle]}>
                 {renderStep1()}
                 {renderStep2()}
@@ -1252,7 +1242,7 @@ const PublishTripScreenInner = () => {
                 {renderStep4()}
             </Animated.View>
 
-            {/* ── Footer Button ────────────────────────────────────── */}
+            {/* Footer Button */}
             {!isBottomSheetOpen && (
                 <View style={[gs.footer, { bottom: insets.bottom + 16 }]}>
                     <TouchableOpacity
@@ -1280,7 +1270,7 @@ const PublishTripScreenInner = () => {
                 </View>
             )}
 
-            {/* ── Bottom Sheet (themed) ───────────────────────────── */}
+            {/* Bottom Sheet (themed) */}
             <BottomSheetModal
                 ref={bottomSheetRef}
                 index={0}
@@ -1346,7 +1336,7 @@ const PublishTripScreenInner = () => {
                 </View>
             </BottomSheetModal>
 
-            {/* ── Date Picker Modal ───────────────────────────────── */}
+            {/* Date Picker Modal */}
             <Modal visible={showDatePicker} transparent animationType="slide">
                 <View style={{ flex: 1, justifyContent: 'flex-end' }}>
                     <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setShowDatePicker(false)}>
@@ -1359,7 +1349,7 @@ const PublishTripScreenInner = () => {
                 </View>
             </Modal>
 
-            {/* ── Time Picker Modal ───────────────────────────────── */}
+            {/* Time Picker Modal */}
             <Modal visible={showTimePicker} transparent animationType="slide">
                 <View style={{ flex: 1, justifyContent: 'flex-end' }}>
                     <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setShowTimePicker(false)}>
@@ -1376,9 +1366,7 @@ const PublishTripScreenInner = () => {
     );
 };
 
-// ═══════════════════════════════════════════════════════════════════════════════
 //  STYLES
-// ═══════════════════════════════════════════════════════════════════════════════
 
 const gs = StyleSheet.create({
     container: { flex: 1 },
@@ -1403,7 +1391,7 @@ const gs = StyleSheet.create({
         justifyContent: 'center', alignItems: 'center', marginLeft: 12,
     },
 
-    // ── Step 1 ────────────────────────────────────────────────
+    // Step 1
     mapWrap: { height: 220, borderRadius: 24, overflow: 'hidden', marginBottom: 20, borderWidth: 1 },
     markerCircle: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
     markerDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: '#FFF' },
@@ -1448,7 +1436,7 @@ const gs = StyleSheet.create({
         borderRadius: 14, marginTop: 12, borderWidth: 1,
     },
 
-    // ── Step 2 ────────────────────────────────────────────────
+    // Step 2
     vCard: {
         width: '100%', height: 180, borderRadius: 24,
         overflow: 'hidden', marginBottom: 14, position: 'relative',
@@ -1484,7 +1472,7 @@ const gs = StyleSheet.create({
         justifyContent: 'center', alignItems: 'center',
     },
 
-    // ── Step 3 ────────────────────────────────────────────────
+    // Step 3
     toggleRow: {
         flexDirection: 'row', alignItems: 'center',
         padding: 18, borderRadius: 20, marginBottom: 10,
@@ -1507,7 +1495,7 @@ const gs = StyleSheet.create({
         marginTop: 16, padding: 14, borderRadius: 14, borderWidth: 1,
     },
 
-    // ── Step 4 ────────────────────────────────────────────────
+    // Step 4
     miniMap: { height: 160, borderRadius: 20, overflow: 'hidden', marginBottom: 20, marginTop: 12, borderWidth: 1 },
     summaryCard: {
         borderRadius: 24, padding: 24, borderWidth: 1, marginBottom: 4,
@@ -1543,18 +1531,16 @@ const gs = StyleSheet.create({
         justifyContent: 'center', alignItems: 'center',
     },
 
-    // ── Bottom Sheet ─────────────────────────────────────────
+    // Bottom Sheet
     searchBox: {
         flexDirection: 'row', alignItems: 'center',
         borderRadius: 16, paddingHorizontal: 16, height: 52,
     },
 });
 
-// ─────────────────────────────────────────────────────────────────
 // ELIGIBILITY GATE — covers every navigation entry point to this
 // screen: a driver without a verified identity AND a verified vehicle
 // cannot publish (the server enforces the same rule on POST /trips)
-// ─────────────────────────────────────────────────────────────────
 const RequirementRow = ({ ok, label, actionLabel, onAction, colors }: {
     ok: boolean; label: string; actionLabel?: string; onAction?: () => void; colors: any;
 }) => (

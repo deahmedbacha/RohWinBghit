@@ -17,15 +17,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { useTheme } from '../context/ThemeContext';
 
-// ── Lazy load expo-av to avoid crashing on Expo Go (no native module) ──
+// Lazy load expo-av to avoid crashing on Expo Go (no native module)
 let Audio: any = null;
 try { Audio = require('expo-av').Audio; } catch { /* expo-av not available */ }
 
 const { width: SCREEN_W } = Dimensions.get('window');
 
-// ─────────────────────────────────────────────────────────────
 // STATUS ICON
-// ─────────────────────────────────────────────────────────────
 const StatusIcon = ({ status, isRead }: { status?: string; isRead: boolean }) => {
     if (status === 'sending') return <ActivityIndicator size={10} color="rgba(255,255,255,0.7)" />;
     if (status === 'failed') return <Text style={{ color: '#ef4444', fontSize: 11, fontWeight: 'bold' }}>!</Text>;
@@ -33,9 +31,7 @@ const StatusIcon = ({ status, isRead }: { status?: string; isRead: boolean }) =>
     return <CheckCheck size={14} color="rgba(255,255,255,0.6)" />;
 };
 
-// ─────────────────────────────────────────────────────────────
 // IMAGE BUBBLE
-// ─────────────────────────────────────────────────────────────
 const ImageBubble = ({ uri, isOwn }: { uri: string; isOwn: boolean }) => {
     const { colors: C, isDark } = useTheme();
     const [fullscreen, setFullscreen] = useState(false);
@@ -71,9 +67,7 @@ const ImageBubble = ({ uri, isOwn }: { uri: string; isOwn: boolean }) => {
     );
 };
 
-// ─────────────────────────────────────────────────────────────
 // AUDIO BUBBLE
-// ─────────────────────────────────────────────────────────────
 const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number; isOwn: boolean }) => {
     const { colors: C, isDark } = useTheme();
     const [sound, setSound] = useState<any>(null);
@@ -173,9 +167,7 @@ const AudioBubble = ({ uri, duration, isOwn }: { uri: string; duration?: number;
     );
 };
 
-// ─────────────────────────────────────────────────────────────
 // LOCATION BUBBLE
-// ─────────────────────────────────────────────────────────────
 const LocationBubble = ({ lat, lng, isOwn }: { lat: number; lng: number; isOwn: boolean }) => {
     const { colors: C, isDark } = useTheme();
     const mapStyle = isDark ? 'dark-v11' : 'streets-v11';
@@ -209,9 +201,7 @@ const LocationBubble = ({ lat, lng, isOwn }: { lat: number; lng: number; isOwn: 
     );
 };
 
-// ─────────────────────────────────────────────────────────────
 // MAIN ChatBubble
-// ─────────────────────────────────────────────────────────────
 interface ChatBubbleProps {
     message: {
         id: string | number;
@@ -355,9 +345,7 @@ export const ChatBubble = ({ message, user, isFirstInGroup = true, isLastInGroup
     );
 };
 
-// ─────────────────────────────────────────────────────────────
 // STYLES
-// ─────────────────────────────────────────────────────────────
 const shadows = {
     xs: {
         shadowColor: '#000',

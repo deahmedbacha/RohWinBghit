@@ -102,7 +102,7 @@ const AddVehicleScreen = () => {
         setForm(prev => ({ ...prev, ...patch }));
     };
 
-    // ── step transition animation ────────────────────────
+    // step transition animation
     const anim = useRef(new Animated.Value(1)).current;
     const goToStep = (next: number) => {
         setError(null);
@@ -118,7 +118,7 @@ const AddVehicleScreen = () => {
         else navigation.goBack();
     };
 
-    // ── photos ───────────────────────────────────────────
+    // photos
     const pickFromLibrary = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
@@ -156,7 +156,7 @@ const AddVehicleScreen = () => {
         setPhotos(prev => prev.filter(p => p.uri !== uri));
     };
 
-    // ── submit ───────────────────────────────────────────
+    // submit
     // If the vehicle was created but the photo upload failed, remember its id
     // so a retry only re-uploads photos instead of creating a duplicate car.
     const createdVehicleIdRef = useRef<string | null>(null);
@@ -195,7 +195,7 @@ const AddVehicleScreen = () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             queryClient.invalidateQueries({ queryKey: ['driver-vehicles'] });
             Alert.alert(
-                'Véhicule ajouté ✓',
+                'Véhicule ajouté',
                 'Votre véhicule et ses photos ont été envoyés. Il sera examiné par un administrateur avant de pouvoir publier des trajets.',
                 [{ text: 'OK', onPress: () => navigation.goBack() }]
             );
@@ -315,7 +315,7 @@ const AddVehicleScreen = () => {
                             </Typography>
                         </View>
 
-                        {/* ─── STEP 1 : essentials ─── */}
+                        {/* STEP 1 : essentials */}
                         {step === 0 && (
                             <View style={styles.formContainer}>
                                 <Input
@@ -381,7 +381,7 @@ const AddVehicleScreen = () => {
                             </View>
                         )}
 
-                        {/* ─── STEP 2 : appearance & comfort ─── */}
+                        {/* STEP 2 : appearance & comfort */}
                         {step === 1 && (
                             <View style={styles.formContainer}>
                                 <View>
@@ -489,7 +489,7 @@ const AddVehicleScreen = () => {
                             </View>
                         )}
 
-                        {/* ─── STEP 3 : photos + recap ─── */}
+                        {/* STEP 3 : photos + recap */}
                         {step === 2 && (
                             <View style={styles.formContainer}>
                                 <View>

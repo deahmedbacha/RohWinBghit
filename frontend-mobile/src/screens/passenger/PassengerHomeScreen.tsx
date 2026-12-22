@@ -20,14 +20,14 @@ import { spacing, shadows } from '../../constants/theme'
 import { Typography, Card, Button, Avatar } from '../../components/index'
 import { VerificationBanner } from '../../components/shared/VerificationBanner'
 
-// ── UTILS ──────────────────────────────────────────────────────────────────
+// UTILS
 
 const fmtEta = (s: number) => {
     if (s < 60) return `${s} sec`
     return `${Math.ceil(s / 60)} min`
 }
 
-// ── SUB-COMPONENTS ─────────────────────────────────────────────────────────
+// SUB-COMPONENTS
 
 const AddressSummary = memo(({ pickup, dropoff }: { pickup: string; dropoff: string }) => {
     const { colors: C } = useTheme()
@@ -118,7 +118,7 @@ const DriverCard = memo(({ onCancel }: { onCancel: () => void }) => {
 
     const statusText: Record<string, string> = {
         matched: `En route · ${driverLoc ? fmtEta(driverLoc.eta) : '...'}`,
-        driver_arriving: 'Votre chauffeur est arrivé ! 📍',
+        driver_arriving: 'Votre chauffeur est arrivé !',
         in_progress: 'Course en cours...',
     }
 
@@ -170,7 +170,9 @@ const SearchingOverlay = memo(({ fare, onCancel }: { fare: number | null; onCanc
 
     return (
         <Card style={{ padding: spacing.lg, alignItems: 'center' }}>
-            <Animated.Text style={[{ fontSize: 48, marginBottom: spacing.sm }, { transform: [{ scale: pulse }] }]}>🔍</Animated.Text>
+            <Animated.View style={{ marginBottom: spacing.sm, transform: [{ scale: pulse }] }}>
+                <Search size={48} color={C.primary} />
+            </Animated.View>
             <Typography variant="h5" style={{ color: C.textPrimary, marginBottom: spacing.xxs }}>Recherche d'un chauffeur...</Typography>
             {fare != null && (
                 <Typography variant="body" style={{ color: C.textSecondary, marginBottom: spacing.md }}>Tarif estimé: {Math.round(fare)} DA</Typography>
@@ -184,7 +186,7 @@ const SearchingOverlay = memo(({ fare, onCancel }: { fare: number | null; onCanc
     )
 })
 
-// ── MAIN SCREEN ────────────────────────────────────────────────────────────
+// MAIN SCREEN
 
 export default function PassengerHomeScreen() {
     const nav = useNavigation<any>()
@@ -258,7 +260,7 @@ export default function PassengerHomeScreen() {
                         </TouchableOpacity>
                     </View>
 
-                    {/* ── Verification Banner ── */}
+                    {/* Verification Banner */}
                     <VerificationBanner />
 
                     <View style={{ flexDirection: 'row', gap: spacing.sm }}>

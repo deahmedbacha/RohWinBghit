@@ -42,7 +42,7 @@ export function useDriverMutations() {
 
   const verifyMutation = useMutation({
     mutationFn: (id: string) => adminApi.verifyDriver(id),
-    onSuccess: () => { invalidate(); toast.success('✅ Conducteur vérifié !') },
+    onSuccess: () => { invalidate(); toast.success('Conducteur vérifié !') },
     onError: () => toast.error('Échec de la vérification'),
   })
 
@@ -58,7 +58,7 @@ export function useDriverMutations() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminApi.deleteDriver(id),
-    onSuccess: () => { invalidate(); toast.success('🗑 Conducteur supprimé') },
+    onSuccess: () => { invalidate(); toast.success('Conducteur supprimé') },
     onError: () => toast.error('Échec de la suppression'),
   })
 

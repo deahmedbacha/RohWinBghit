@@ -15,7 +15,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react-native';
 import { useVerificationV2 } from '../useVerificationV2';
 
-// ─── Mocks ────────────────────────────────────────────────────────────────────
+// Mocks
 
 jest.mock('../../store/authStore', () => ({
     useAuthStore: Object.assign(
@@ -45,7 +45,7 @@ jest.mock('../../constants/config', () => ({ API_URL: 'http://localhost:8080/api
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// Helpers
 
 function fakeFetchSuccess(verificationId = 'verif-123') {
     mockFetch.mockResolvedValueOnce({
@@ -73,7 +73,7 @@ async function flushAll() {
     await jest.runAllTimersAsync();
 }
 
-// ─── Setup / Teardown ─────────────────────────────────────────────────────────
+// Setup / Teardown
 
 beforeEach(() => {
     // doNotFake microtask APIs so Promises resolve naturally while setTimeout is controlled
@@ -85,7 +85,7 @@ afterEach(() => {
     jest.useRealTimers();
 });
 
-// ─── État initial ─────────────────────────────────────────────────────────────
+// État initial
 
 describe('état initial', () => {
     test('step=idle, progress=0, result=null, error=null', () => {
@@ -104,7 +104,7 @@ describe('état initial', () => {
     });
 });
 
-// ─── startVerification ────────────────────────────────────────────────────────
+// startVerification
 
 describe('startVerification', () => {
     test('retourne le verificationId depuis /verification/start', async () => {
@@ -136,7 +136,7 @@ describe('startVerification', () => {
     });
 });
 
-// ─── submit — flow nominal ────────────────────────────────────────────────────
+// submit — flow nominal
 
 describe('submit — flow nominal (approved)', () => {
 
@@ -211,7 +211,7 @@ describe('submit — flow nominal (approved)', () => {
     }, 10_000);
 });
 
-// ─── submit — statuts terminaux ───────────────────────────────────────────────
+// submit — statuts terminaux
 
 describe('submit — statuts terminaux du poll', () => {
     test('rejected → step=done, result.verified=false, reason=Photo floue', async () => {
@@ -264,7 +264,7 @@ describe('submit — statuts terminaux du poll', () => {
     }, 10_000);
 });
 
-// ─── submit — erreurs ─────────────────────────────────────────────────────────
+// submit — erreurs
 
 describe('submit — erreurs', () => {
     test('step=error si le fetch upload échoue (4xx)', async () => {
@@ -330,7 +330,7 @@ describe('submit — erreurs', () => {
     }, 20_000);
 });
 
-// ─── reset ────────────────────────────────────────────────────────────────────
+// reset
 
 describe('reset', () => {
     test("remet l'état à idle depuis error", async () => {

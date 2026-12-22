@@ -1,5 +1,6 @@
 const redisClient = require('../config/redis');
 const { revokeUserSessions } = require('../utils/session.util');
+const logger = require('../config/logger');
 
 /**
  * Real-Time Fraud Detection Engine (Production Grade)
@@ -53,13 +54,13 @@ class FraudDetectionService {
         if (newFlags >= 15 && !user.is_suspended) {
             updatePayload.is_suspended = true;
             await redisClient.set(`fraud:suspended:${userId}`, '1');
-            console.warn(`[FRAUD] User ${userId} HARD BANNED. Flags: ${newFlags}`);
+            logger.warn(`[FRAUD] User ${userId} HARD BANNED. Flags: ${newFlags}`);
         } else if (newFlags >= 10 && newFlags < 15) {
             // Apply 10 minute soft-ban (cooldown) in Redis
             await redisClient.set(`fraud:cooldown:${userId}`, '1', 'EX', 600);
-            console.warn(`[FRAUD] User ${userId} SOFT BANNED (10 mins). Flags: ${newFlags}`);
+            logger.warn(`[FRAUD] User ${userId} SOFT BANNED (10 mins). Flags: ${newFlags}`);
         } else if (newFlags >= 6) {
-            console.warn(`[FRAUD] User ${userId} Priority Reduced. Flags: ${newFlags}`);
+            logger.warn(`[FRAUD] User ${userId} Priority Reduced. Flags: ${newFlags}`);
         }
 
         await this.db('users').where({ id: userId }).update(updatePayload);
@@ -120,7 +121,7 @@ class FraudDetectionService {
                 }
 
                 if (penalty > 0) {
-                    console.log(`[FRAUD DETECTED] Driver ${driverId} anomalous telemetry: ${speedKmh.toFixed(1)}km/h, distance: ${distanceKm.toFixed(2)}km in ${timeDiffSec}s`);
+                    logger.info(`[FRAUD DETECTED] Driver ${driverId} anomalous telemetry: ${speedKmh.toFixed(1)}km/h, distance: ${distanceKm.toFixed(2)}km in ${timeDiffSec}s`);
                     await this.addFraudFlags(driverId, penalty);
                 }
             }
@@ -151,12 +152,12 @@ class FraudDetectionService {
 
         if (reqCount >= 10) {
             // SPAM Fraud + 3 flags
-            console.log(`[FRAUD SPAM] Passenger ${passengerId} made ${reqCount} requests inside 2 mins. HARD FLAG.`);
+            logger.info(`[FRAUD SPAM] Passenger ${passengerId} made ${reqCount} requests inside 2 mins. HARD FLAG.`);
             await this.addFraudFlags(passengerId, 3);
             return { blocked: true, reason: "Too many requests. Temporary cooldown active." };
         } else if (reqCount >= 5) {
             // Suspicious + 1 flag
-            console.log(`[FRAUD SPAM] Passenger ${passengerId} made ${reqCount} requests inside 2 mins. WARNING.`);
+            logger.info(`[FRAUD SPAM] Passenger ${passengerId} made ${reqCount} requests inside 2 mins. WARNING.`);
             await this.addFraudFlags(passengerId, 1);
         }
 

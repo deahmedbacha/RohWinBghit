@@ -1,5 +1,6 @@
 const ngeohash = require('ngeohash');
 const redisClient = require('../config/redis');
+const logger = require('../config/logger');
 
 /**
  * Real-Time Demand Heatmap Service
@@ -99,7 +100,7 @@ class HeatmapService {
             await redisClient.set('heatmap:cached_result', JSON.stringify(filteredZones), 'EX', 35);
 
         } catch (error) {
-            console.error('[HEATMAP WORKER] Compute Error:', error);
+            logger.error('[HEATMAP WORKER] Compute Error', { error: error.message, stack: error.stack });
         }
     }
 
@@ -115,7 +116,7 @@ class HeatmapService {
                 await this.computeHeatmap();
             }
         }, 15000); // Compute every 15 seconds to ensure fluid updates
-        console.log('[Heatmap Worker] Started asynchronous computation cluster (15s ticks).');
+        logger.info('[Heatmap Worker] Started asynchronous computation cluster (15s ticks).');
     }
 }
 

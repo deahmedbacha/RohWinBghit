@@ -10,7 +10,7 @@ import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import axios from 'axios';
 
-// ── Comprehensive Algeria city/wilaya coordinates (no API needed) ──────────────
+// Comprehensive Algeria city/wilaya coordinates (no API needed)
 const ALGERIA_COORDS: Record<string, [number, number]> = {
   'Adrar': [0.2921, 27.8741], 'Chlef': [1.3300, 36.1647], 'Laghouat': [2.8650, 33.8000],
   'Oum El Bouaghi': [7.1108, 35.8789], 'Batna': [6.1735, 35.5550],
@@ -44,7 +44,7 @@ const ALGERIA_COORDS: Record<string, [number, number]> = {
   'Constantine center': [6.6147, 36.3650], 'Annaba center': [7.7669, 36.9000],
 };
 
-// ── Route cache ────────────────────────────────────────────────────────────────
+// Route cache
 const routeCache: Record<string, { duration: number; distance: number }> = {};
 
 const getCoords = (city: string): [number, number] | null => {
@@ -87,7 +87,7 @@ const haversineRoute = (
   return { distanceM: roadKm * 1000, durationSec };
 };
 
-// ── TripCard ───────────────────────────────────────────────────────────────────
+// TripCard
 const TripCard = ({ trip, isSelected, onClick, onReserver, geocodeTrigger }: any) => {
   const [arrivalTime, setArrivalTime] = useState<string | null>(null);
 
@@ -179,7 +179,7 @@ const TripCard = ({ trip, isSelected, onClick, onReserver, geocodeTrigger }: any
   );
 };
 
-// ── MapSearch ──────────────────────────────────────────────────────────────────
+// MapSearch
 const MapSearch = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -222,7 +222,7 @@ const MapSearch = () => {
     },
   });
 
-  // ── Init map ──
+  // Init map
   useEffect(() => {
     if (map.current || !mapContainer.current) return;
 
@@ -252,7 +252,7 @@ const MapSearch = () => {
     };
   }, []);
 
-  // ── Draw or clear route whenever selectedTrip changes ──
+  // Draw or clear route whenever selectedTrip changes
   useEffect(() => {
     if (!selectedTrip) {
       clearRoute();
@@ -265,7 +265,7 @@ const MapSearch = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTrip]);
 
-  // ── Render markers when trips change ──
+  // Render markers when trips change
   useEffect(() => {
     if (!map.current || !trips) return;
     const waitAndRender = () => {
@@ -276,7 +276,7 @@ const MapSearch = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trips]);
 
-  // ── Fit bounds on first load ──
+  // Fit bounds on first load
   useEffect(() => {
     if (!trips || !map.current || selectedTrip) return;
     const wait = () => {

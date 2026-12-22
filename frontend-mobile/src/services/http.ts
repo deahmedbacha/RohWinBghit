@@ -20,7 +20,7 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     return config
 })
 
-// ── Token refresh ────────────────────────────────────────────────────────────
+// Token refresh
 
 let refreshing: Promise<string> | null = null
 

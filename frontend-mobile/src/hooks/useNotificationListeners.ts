@@ -16,7 +16,7 @@ import { useNotificationsStore } from '../store/notificationsStore';
 import { useAuthStore } from '../store/authStore';
 import type { AppNotification } from '../services/notifications.service';
 
-// ── Navigation mapping ────────────────────────────────────────────────────────
+// Navigation mapping
 type Route = { screen: string; params?: Record<string, any> };
 type Role = 'passenger' | 'driver' | 'admin';
 
@@ -63,14 +63,14 @@ export function resolveRoute(type: string, actionUrl: string | null, role: Role 
     }
 }
 
-// ── Hook ──────────────────────────────────────────────────────────────────────
+// Hook
 export function useNotificationListeners(
     navigationRef: React.RefObject<NavigationContainerRef<any>>
 ) {
     const { prependNotification, refreshUnreadCount } = useNotificationsStore();
 
     useEffect(() => {
-        // 1️⃣  Notification received while app is in FOREGROUND
+        // Notification received while app is in FOREGROUND
         const foregroundSub = Notifications.addNotificationReceivedListener(
             (notification) => {
                 if (!useAuthStore.getState().isAuthenticated) return;
@@ -95,7 +95,7 @@ export function useNotificationListeners(
             }
         );
 
-        // 2️⃣  User tapped a notification (background or killed state)
+        // User tapped a notification (background or killed state)
         const responseSub = Notifications.addNotificationResponseReceivedListener(
             (response) => {
                 // Screens of a session: nothing to open when logged out or locked

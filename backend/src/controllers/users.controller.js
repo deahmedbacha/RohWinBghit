@@ -3,6 +3,7 @@ const path = require('path');
  * Users Controller
  */
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 const NotificationService = require('../services/notification.service');
 const JWTUtil = require('../utils/jwt.util');
@@ -135,11 +136,8 @@ class UsersController {
 
     getNotifications = async (req, res) => {
         try {
-            const { page = 1, limit = 30 } = req.query;
-            const result = await NotificationService.getForUser(this.db, req.user.userId, {
-                page: parseInt(page),
-                limit: parseInt(limit),
-            });
+            const { page, limit } = getPagination(req.query, { limit: 30 });
+            const result = await NotificationService.getForUser(this.db, req.user.userId, { page, limit });
             ResponseUtil.success(res, result, 'Notifications retrieved');
         } catch (error) {
             logger.error('Get notifications error', { error: error.message, stack: error.stack });
@@ -281,9 +279,7 @@ class UsersController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // GET /users/me — full profile + derived stats + wallet summary
-    // ─────────────────────────────────────────────────────────────────
     getMe = async (req, res) => {
         try {
             const userId = req.user.userId;
@@ -311,9 +307,7 @@ class UsersController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // GET /users/public/:id — public profile
-    // ─────────────────────────────────────────────────────────────────
     getPublicProfile = async (req, res) => {
         try {
             const targetUserId = req.params.id;
@@ -355,9 +349,7 @@ class UsersController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // GET /users/profile/stats — derived fields only
-    // ─────────────────────────────────────────────────────────────────
     getProfileStats = async (req, res) => {
         try {
             const stats = await this._buildProfileStats(req.user.userId);
@@ -479,9 +471,7 @@ class UsersController {
         };
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // PUT /users/preferences — notifications / language / theme
-    // ─────────────────────────────────────────────────────────────────
     updatePreferences = async (req, res) => {
         try {
             const { notificationsEnabled, language, theme } = req.body;
@@ -505,9 +495,7 @@ class UsersController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // POST /users/phone/request-change — sends OTP to new phone
-    // ─────────────────────────────────────────────────────────────────
     requestPhoneChange = async (req, res) => {
         try {
             const { newPhone } = req.body;
@@ -530,9 +518,7 @@ class UsersController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // POST /users/phone/confirm-change — validates OTP and updates phone
-    // ─────────────────────────────────────────────────────────────────
     confirmPhoneChange = async (req, res) => {
         try {
             const { newPhone, otp } = req.body;
@@ -559,9 +545,7 @@ class UsersController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // POST /auth/sessions/logout-all — invalidate all JWTs for user
-    // ─────────────────────────────────────────────────────────────────
     logoutAllDevices = async (req, res) => {
         try {
             const now = await revokeUserSessions(this.db, req.user.userId);
@@ -581,9 +565,7 @@ class UsersController {
         }
     };
 
-    // ─────────────────────────────────────────────────────────────────
     // GET /users/referral — referral code + total rewards earned
-    // ─────────────────────────────────────────────────────────────────
     getReferralInfo = async (req, res) => {
         try {
             const userId = req.user.userId;

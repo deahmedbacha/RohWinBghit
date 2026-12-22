@@ -138,9 +138,7 @@ class DriverDocumentsController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  ADMIN
-     * ════════════════════════════════════════════════════════════ */
+    /* ADMIN */
 
     /** GET /api/admin/driver-documents?status=pending */
     getAllForAdmin = async (req, res) => {
@@ -194,7 +192,7 @@ class DriverDocumentsController {
                 await NotificationService.dispatch(this.db, {
                     userId: doc.driver_id,
                     type: 'document_approved',
-                    title: 'Document validé ✅',
+                    title: 'Document validé',
                     message: `Votre document « ${label} » a été validé.`,
                     data: { documentId: doc.id, type: doc.type, status },
                     actionUrl: '/driver/documents',
@@ -203,7 +201,7 @@ class DriverDocumentsController {
                 await NotificationService.dispatch(this.db, {
                     userId: doc.driver_id,
                     type: 'document_rejected',
-                    title: 'Document refusé ❌',
+                    title: 'Document refusé',
                     message: `Votre document « ${label} » a été refusé : ${doc.rejection_reason} Merci de le renvoyer.`,
                     data: { documentId: doc.id, type: doc.type, status, reason: doc.rejection_reason },
                     actionUrl: '/driver/documents',

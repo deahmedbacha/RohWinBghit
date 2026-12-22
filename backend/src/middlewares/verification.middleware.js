@@ -1,3 +1,4 @@
+const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
 
 const createRequireVerified = (db) => async (req, res, next) => {
@@ -21,7 +22,7 @@ const createRequireVerified = (db) => async (req, res, next) => {
     }
     next();
   } catch (error) {
-    console.error('requireVerified error:', error);
+    logger.error('requireVerified error', { error: error.message, stack: error.stack });
     return ResponseUtil.error(res, 'Verification check failed', 500);
   }
 };

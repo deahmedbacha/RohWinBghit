@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
+import { CheckCheck } from 'lucide-react-native';
 import { colors, spacing, radius, typography, fontFamilies, fontWeights } from '../../constants/theme';
 import { Typography } from '../common/Typography';
 import { format } from 'date-fns';
@@ -33,7 +34,9 @@ export const MessageBubble = ({ text, isMine, timestamp, status, style }: Messag
             {format(new Date(timestamp), 'HH:mm')}
           </Typography>
           {isMine && status === 'read' && (
-            <Typography style={styles.readTicks}>✓✓</Typography>
+            <View style={styles.readTicks} accessibilityLabel="Lu">
+              <CheckCheck size={14} color={colors.primaryLight} />
+            </View>
           )}
         </View>
       </View>
@@ -103,10 +106,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   readTicks: {
-    fontSize: 10,
-    color: colors.primaryLight,
     marginLeft: 4,
-    letterSpacing: -1,
   }
 });
 

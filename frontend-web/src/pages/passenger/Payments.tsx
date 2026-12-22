@@ -175,7 +175,7 @@ const Payments: React.FC = () => {
                                 const darkText: [number, number, number] = [15, 23, 42];
                                 const mutedText: [number, number, number] = [100, 116, 139];
 
-                                // ── Header band ──
+                                // Header band
                                 doc.setFillColor(...brandGreen);
                                 doc.rect(0, 0, pageWidth, 38, 'F');
 
@@ -203,7 +203,7 @@ const Payments: React.FC = () => {
                                 doc.setFont('helvetica', 'bold');
                                 doc.text(`Solde: ${activeBalance.toLocaleString()} DZD`, pageWidth - 14, 32, { align: 'right' });
 
-                                // ── Summary cards row ──
+                                // Summary cards row
                                 let yPos = 48;
                                 doc.setFillColor(248, 250, 252);
                                 doc.roundedRect(14, yPos, (pageWidth - 38) / 3, 22, 3, 3, 'F');
@@ -230,14 +230,14 @@ const Payments: React.FC = () => {
 
                                 yPos += 30;
 
-                                // ── Section title ──
+                                // Section title
                                 doc.setFontSize(12);
                                 doc.setFont('helvetica', 'bold');
                                 doc.setTextColor(...darkText);
                                 doc.text('Historique des transactions', 14, yPos);
                                 yPos += 6;
 
-                                // ── Table ──
+                                // Table
                                 const tableRows = bookings.map((b: any) => [
                                     `TRX-${(b.id || '').substring(0, 8).toUpperCase()}`,
                                     `${b.trip?.from?.city || '---'}  >  ${b.trip?.to?.city || '---'}`,
@@ -284,7 +284,7 @@ const Payments: React.FC = () => {
                                     },
                                 });
 
-                                // ── Footer ──
+                                // Footer
                                 const finalY = (doc as any).lastAutoTable?.finalY || yPos + 40;
                                 doc.setDrawColor(226, 232, 240);
                                 doc.line(14, finalY + 6, pageWidth - 14, finalY + 6);

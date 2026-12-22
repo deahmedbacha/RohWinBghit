@@ -14,6 +14,7 @@
 'use strict';
 
 const Redis = require('ioredis');
+const logger = require('./logger');
 
 let redisClient = null;
 
@@ -23,7 +24,7 @@ function createRedisClient() {
         retryStrategy(times) {
             // Exponential backoff: 100ms → 200ms → 400ms ... max 3s
             const delay = Math.min(100 * Math.pow(2, times), 3000);
-            console.warn(`[Redis] Reconnecting in ${delay}ms (attempt #${times})`);
+            logger.warn(`[Redis] Reconnecting in ${delay}ms (attempt #${times})`);
             return delay;
         },
         maxRetriesPerRequest: 3,
@@ -32,11 +33,11 @@ function createRedisClient() {
         enableOfflineQueue: false,
     });
 
-    client.on('connect', () => console.log('[Redis] Connected'));
-    client.on('ready', () => console.log('[Redis] Ready'));
-    client.on('error', (err) => console.error('[Redis] Error:', err.message));
-    client.on('close', () => console.warn('[Redis] Connection closed'));
-    client.on('reconnecting', () => console.warn('[Redis] Reconnecting...'));
+    client.on('connect', () => logger.info('[Redis] Connected'));
+    client.on('ready', () => logger.info('[Redis] Ready'));
+    client.on('error', (err) => logger.error('[Redis] Error', { error: err.message }));
+    client.on('close', () => logger.warn('[Redis] Connection closed'));
+    client.on('reconnecting', () => logger.warn('[Redis] Reconnecting...'));
 
     return client;
 }

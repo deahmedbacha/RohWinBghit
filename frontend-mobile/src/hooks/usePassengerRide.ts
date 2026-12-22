@@ -1,10 +1,10 @@
 /**
  * usePassengerRide.ts
- * FIXED: Issues #2, #3, #5, #8
- * #2 — ride:searching: reads p.fare (aligned with server emit)
- * #3 — ride:matched:  reads p.fareDa, p.etaSec, p.vehicle.plateNumber
- * #5 — ride:completed: reads p.fareDa, p.durationSec, p.distanceM
- * #8 — requestRide:   sends pickupAddress/dropoffAddress (server canonical names)
+ * Passenger side of a ride over the socket. Field names used by the server:
+ *  - ride:searching: fare
+ *  - ride:matched: fareDa, etaSec, vehicle.plateNumber
+ *  - ride:completed: fareDa, durationSec, distanceM
+ *  - requestRide sends pickupAddress / dropoffAddress
  */
 
 import { useEffect, useCallback, useRef } from 'react';
@@ -12,7 +12,7 @@ import { useRideStore } from '../store/rideStore';
 import { socketSend, socketOn, socketOff } from './useSocket';
 import http from '../services/http';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// Types
 
 export interface RideRequest {
     pickupLat: number;
@@ -24,7 +24,7 @@ export interface RideRequest {
     paymentMethod: 'cash' | 'cib' | 'edahabia';
 }
 
-// ─── Hook ─────────────────────────────────────────────────────────────────────
+// Hook
 
 export function usePassengerRide() {
     const {
@@ -42,7 +42,7 @@ export function usePassengerRide() {
         return () => { mounted.current = false; };
     }, []);
 
-    // ── C2 FIX: State Recovery on mount / reconnect ──────────────────────────
+    // C2 FIX: State Recovery on mount / reconnect
     // Calls GET /api/rides/active to restore ride state after app reopen
 
     const recoverActiveRide = useCallback(async () => {
@@ -100,7 +100,7 @@ export function usePassengerRide() {
         }
     }, [socketConnected]);
 
-    // ── Register all server → passenger event handlers ────────────────────────
+    // Register all server → passenger event handlers
 
     useEffect(() => {
 
@@ -225,7 +225,7 @@ export function usePassengerRide() {
         };
     }, []);
 
-    // ── Actions ───────────────────────────────────────────────────────────────
+    // Actions
 
     const requestRide = useCallback((req: RideRequest) => {
         resetPassengerRide();
@@ -253,7 +253,7 @@ export function usePassengerRide() {
         resetPassengerRide();
     }, [resetPassengerRide]);
 
-    // ── Derived helpers ───────────────────────────────────────────────────────
+    // Derived helpers
 
     const isSearching = rideStatus === 'searching';
     const isMatched = rideStatus === 'matched' || rideStatus === 'driver_arriving';

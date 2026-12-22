@@ -30,7 +30,7 @@ const VehiclesVerification = () => {
         mutationFn: async (id: string) => { await adminApi.verifyVehicle(id) },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-vehicles'] })
-            toast.success('Véhicule approuvé ✅')
+            toast.success('Véhicule approuvé')
         }
     })
 
@@ -38,7 +38,7 @@ const VehiclesVerification = () => {
         mutationFn: async (id: string) => { await adminApi.rejectVehicle(id) },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['admin-vehicles'] })
-            toast.success('Véhicule rejeté ❌')
+            toast.success('Véhicule rejeté')
         }
     })
 

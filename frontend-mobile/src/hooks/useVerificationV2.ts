@@ -141,9 +141,7 @@ export function useVerificationV2(userRole: 'driver' | 'passenger' = 'passenger'
 }
 
 
-// ────────────────────────────────────────────────────────────────
 // Polling helper
-// ────────────────────────────────────────────────────────────────
 
 async function pollVerificationResult(
     verificationId: string,

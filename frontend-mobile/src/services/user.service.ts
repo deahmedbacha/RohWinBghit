@@ -2,7 +2,7 @@ import http from './http'
 import { uploadMultipart } from './upload'
 
 export const userApi = {
-    // ─── Profile ─────────────────────────────────────────────
+    // Profile
     getMe: () => http.get('/users/me'),
 
     updateProfile: (data: {
@@ -22,14 +22,14 @@ export const userApi = {
 
     uploadAvatar: (formData: FormData) => uploadMultipart('/users/avatar', formData),
 
-    // ─── Preferences ────────────────────────────────────────
+    // Preferences
     updatePreferences: (data: {
         notificationsEnabled?: boolean
         language?: 'fr' | 'ar' | 'en'
         theme?: 'light' | 'dark' | 'system'
     }) => http.put('/users/preferences', data),
 
-    // ─── Security & Phone ───────────────────────────────────
+    // Security & Phone
     requestPhoneChange: (newPhone: string) =>
         http.post('/users/phone/request-change', { newPhone }),
 
@@ -41,17 +41,17 @@ export const userApi = {
     changePassword: (data: { currentPassword: string; newPassword: string }) =>
         http.put('/users/password', data),
 
-    // ─── Referral ────────────────────────────────────────────
+    // Referral
     getReferralInfo: () => http.get('/users/referral'),
 
-    // ─── Notifications (push inbox) ─────────────────────────
+    // Notifications (push inbox)
     getNotifications: (params?: { page?: number; limit?: number }) =>
         http.get('/users/notifications', { params }),
 
     markNotificationAsRead: (id: string) =>
         http.post(`/users/notifications/${id}/read`),
 
-    // ─── Verification docs ─────────────────────────────────
+    // Verification docs
     submitVerification: (data: {
         identityCardFrontUrl?: string
         identityCardBackUrl?: string

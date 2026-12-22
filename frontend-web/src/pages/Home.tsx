@@ -9,7 +9,7 @@ import { WILAYAS_STR } from '../constants/wilayas';
 const heroBg = 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?q=80&w=2000';
 const securityImg = 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?q=80&w=1000';
 
-// ─── Wilaya Select ───────────────────────────────────────────
+// Wilaya Select
 const HeroWilayaSelect: React.FC<{
   placeholder: string; icon: string; value: string; onChange: (name: string) => void;
   wilayas: { code: string; name: string }[];
@@ -55,7 +55,7 @@ const HeroWilayaSelect: React.FC<{
   );
 };
 
-// ─── Date Select ─────────────────────────────────────────────
+// Date Select
 const HeroDateSelect: React.FC<{ value: string; onChange: (d: string) => void }> = ({ value, onChange }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [viewMonth, setViewMonth] = useState(value ? new Date(value) : new Date());
@@ -117,7 +117,7 @@ const HeroDateSelect: React.FC<{ value: string; onChange: (d: string) => void }>
   );
 };
 
-// ─── Seats Select ─────────────────────────────────────────────
+// Seats Select
 const HeroSeatsSelect: React.FC<{ value: number; onChange: (n: number) => void }> = ({ value, onChange }) => {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -149,7 +149,7 @@ const HeroSeatsSelect: React.FC<{ value: number; onChange: (n: number) => void }
   );
 };
 
-// ─── Theme Toggle ─────────────────────────────────────────────
+// Theme Toggle
 const ThemeToggle = () => {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
   const toggle = () => {
@@ -165,7 +165,7 @@ const ThemeToggle = () => {
   );
 };
 
-// ─── Main Home Component ─────────────────────────────────────
+// Main Home Component
 const Home = () => {
   const navigate = useNavigate();
   const [from, setFrom] = useState('');
@@ -200,7 +200,7 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-white dark:bg-slate-950 font-sans transition-colors duration-300">
-      {/* ── HEADER ── */}
+      {/* HEADER */}
       <header className="bg-white/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200/60 dark:border-slate-800/60 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-8">
@@ -224,7 +224,7 @@ const Home = () => {
         </div>
       </header>
 
-      {/* ── HERO ── */}
+      {/* HERO */}
       <section className="relative pt-20 pb-28 overflow-visible">
         {/* Background */}
         <div className="absolute inset-0">
@@ -302,7 +302,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ── DRIVER CTA BANNER ── */}
+      {/* DRIVER CTA BANNER */}
       <section className="bg-brand-green dark:bg-brand-green/90 pt-16 pb-10 relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,white_0%,transparent_70%)]"></div>
@@ -319,7 +319,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ── HOW IT WORKS ── */}
+      {/* HOW IT WORKS */}
       <section className="py-20 bg-slate-50 dark:bg-slate-900/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-14">
@@ -347,7 +347,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ── POPULAR ROUTES ── */}
+      {/* POPULAR ROUTES */}
       <section className="py-16 bg-white dark:bg-slate-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex items-center justify-between mb-8">
@@ -376,7 +376,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ── STATS ── */}
+      {/* STATS */}
       <section className="py-14 bg-slate-50 dark:bg-slate-900/50 border-y border-slate-200/80 dark:border-slate-800/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
@@ -398,7 +398,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ── TRUST SECTION ── */}
+      {/* TRUST SECTION */}
       <section className="py-20 bg-white dark:bg-slate-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col lg:flex-row items-center gap-16">
@@ -450,7 +450,7 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ── FOOTER ── */}
+      {/* FOOTER */}
       <footer className="bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200/80 dark:border-slate-800/60 pt-12 pb-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
@@ -489,7 +489,7 @@ const Home = () => {
             </div>
           </div>
           <div className="border-t border-slate-200/80 dark:border-slate-800/60 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-slate-400 dark:text-slate-500">© 2026 RohWinBghit · Fait avec ❤️ en Algérie</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500">© 2026 RohWinBghit · Fait en Algérie</p>
             <div className="flex items-center gap-3">
               {[
                 { icon: 'group', label: 'Facebook' },

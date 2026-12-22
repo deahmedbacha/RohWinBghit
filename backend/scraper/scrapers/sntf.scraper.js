@@ -258,7 +258,7 @@ async function scrapeSntf(logger) {
 
     try {
         browser = await puppeteer.launch({
-            headless: 'new',
+            headless: true,
             args: [
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
@@ -273,10 +273,10 @@ async function scrapeSntf(logger) {
         page.setDefaultTimeout(PAGE_TIMEOUT);
 
         // Set realistic user agent
-        await page.setUserAgent(
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
-            '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
-        );
+        await page.setUserAgent({
+            userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+                '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        });
 
         logger.info('[SNTF] Navigating to search page...');
         await page.goto(SNTF_SEARCH_URL, {

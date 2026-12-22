@@ -13,6 +13,7 @@
 const NotificationService = require('../services/notification.service');
 const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 
 class NotificationsController {
     constructor({ db }) {
@@ -32,8 +33,7 @@ class NotificationsController {
      */
     async list(req, res) {
         try {
-            const page  = Math.max(1, parseInt(req.query.page)  || 1);
-            const limit = Math.min(50, parseInt(req.query.limit) || 30);
+            const { page, limit } = getPagination(req.query, { limit: 30, max: 50 });
 
             const result = await NotificationService.getForUser(
                 this.db,

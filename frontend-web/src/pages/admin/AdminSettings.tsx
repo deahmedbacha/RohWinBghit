@@ -60,7 +60,7 @@ const AdminSettings = () => {
                 welcomeEmail: toggles.welcomeEmail,
                 bookingNotifications: toggles.bookingNotifications,
             })
-            toast.success('Paramètres enregistrés ✓')
+            toast.success('Paramètres enregistrés')
         } catch {
             toast.error('Erreur lors de la sauvegarde')
         }

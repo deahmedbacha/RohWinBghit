@@ -19,4 +19,11 @@ const createReviewSchema = z.object({
     is_anonymous: z.boolean().optional().default(false),
 });
 
-module.exports = { createReviewSchema };
+// Rides (POST /ratings/ride) — range and length answers come from the controller
+const rateRideSchema = z.object({
+    rideId: z.string().uuid().optional(),
+    score: z.union([z.number(), z.string().max(4)]).optional(),
+    comment: z.string().nullish(),
+});
+
+module.exports = { createReviewSchema, rateRideSchema };

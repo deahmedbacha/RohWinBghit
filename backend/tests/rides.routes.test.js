@@ -1,5 +1,3 @@
-// Fichier rides.routes.test.js
-// À remplir avec les 22 tests (history, active, getById, estimate)
 /**
  * rides.routes.test.js
  * Integration tests — Rides API routes
@@ -23,7 +21,7 @@ const request = require('supertest');
 const { createTestApp } = require('./helpers/createTestApp');
 const { createTestUser, createTestRide, cleanDb } = require('./helpers/dbHelpers');
 
-// ── Mock Mapbox fetch so /estimate never calls the real API ────────────────
+// Mock Mapbox fetch so /estimate never calls the real API
 jest.mock('node-fetch', () => jest.fn(), { virtual: true });
 
 // global.fetch is used inside rides.controller.js (native fetch in Node 18+)
@@ -42,9 +40,7 @@ global.fetch = jest.fn(() =>
 
 let app, db;
 
-// ─────────────────────────────────────────────────────────────────────────────
 // Setup / Teardown
-// ─────────────────────────────────────────────────────────────────────────────
 
 beforeAll(async () => {
     ({ app, db } = await createTestApp());
@@ -61,9 +57,7 @@ afterAll(async () => {
     await require('../src/utils/token-blacklist').disconnect();
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/rides/history
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('GET /api/rides/history', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
@@ -176,9 +170,7 @@ describe('GET /api/rides/history', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/rides/active
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('GET /api/rides/active', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
@@ -233,9 +225,7 @@ describe('GET /api/rides/active', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/rides/:id
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('GET /api/rides/:id', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
@@ -301,9 +291,7 @@ describe('GET /api/rides/:id', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/rides/estimate
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('GET /api/rides/estimate', () => {
     const validParams = 'pickupLat=36.7372&pickupLng=3.0865&dropoffLat=36.7753&dropoffLng=3.0596';

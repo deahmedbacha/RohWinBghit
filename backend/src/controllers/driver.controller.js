@@ -119,7 +119,7 @@ class DriverController {
             const totalGross = parseFloat(revenueResult?.total_revenue || 0);
             const totalNet = Math.round(totalGross * PLATFORM_NET_RATE * 100) / 100;
 
-            // ── Money already pulled out (everything except rejected requests) ──
+            // Money already pulled out (everything except rejected requests)
             const withdrawnResult = await this.db('withdrawal_requests')
                 .where('driver_id', driverId)
                 .whereIn('status', ['paid', 'processing', 'pending'])
@@ -135,7 +135,7 @@ class DriverController {
             const pendingWithdrawals = parseFloat(withdrawnResult?.pending || 0);
             const availableBalance = Math.max(0, Math.round((totalNet - committedWithdrawals) * 100) / 100);
 
-            // ── This-week / this-month net (booked income) ──
+            // This-week / this-month net (booked income)
             const periodRows = await withdrawableBookings(this.db, driverId)
                 .select(
                     this.db.raw("COALESCE(SUM(CASE WHEN bookings.created_at >= date_trunc('week', NOW()) THEN bookings.total_price ELSE 0 END), 0) as week"),
@@ -145,7 +145,7 @@ class DriverController {
             const thisWeekNet = Math.round(parseFloat(periodRows?.week || 0) * PLATFORM_NET_RATE * 100) / 100;
             const thisMonthNet = Math.round(parseFloat(periodRows?.month || 0) * PLATFORM_NET_RATE * 100) / 100;
 
-            // ── Last 7 days, one net bucket per day (for the chart) ──
+            // Last 7 days, one net bucket per day (for the chart)
             // Bucket in JS (Algiers = UTC+1) to avoid GROUP BY on a parameterized
             // timezone expression, which Postgres won't match to the SELECT.
             const ALGIERS_OFFSET_MS = 60 * 60 * 1000;

@@ -2,17 +2,17 @@
 
 import { WILAYAS } from '../constants/wilayas';
 
-// ─── Normalisation ────────────────────────────────────────────────────────────
+// Normalisation
 const normalize = (str: string): string =>
     str
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')              // supprime les accents
         .replace(/['\-]/g, ' ')                       // remplace ' et - par espace
-        .replace(/,?\s*(algeria|algerie|algerie)$/gi, '') // ✅ supprime le pays en fin de chaîne
+        .replace(/,?\s*(algeria|algerie|algerie)$/gi, '') // supprime le pays en fin de chaîne
         .trim();
 
-// ─── Aliases Mapbox → code wilaya ─────────────────────────────────────────────
+// Aliases Mapbox → code wilaya
 const ALIASES: Record<string, string> = {
     'algiers'              : '16',
     'alger'                : '16',
@@ -56,12 +56,12 @@ const ALIASES: Record<string, string> = {
     'tizi ouzou'           : '15',
 };
 
-// ─── Wilayas triées par longueur DESC (évite match partiel) ───────────────────
+// Wilayas triées par longueur DESC (évite match partiel)
 const SORTED_WILAYAS = [...WILAYAS].sort(
     (a, b) => b.name.length - a.name.length
 );
 
-// ─── Fonction principale ──────────────────────────────────────────────────────
+// Fonction principale
 export const extractWilayaFromAddress = (address: string): string | null => {
     if (!address) return null;
 
@@ -89,7 +89,7 @@ export const extractWilayaFromAddress = (address: string): string | null => {
     return null;
 };
 
-// ─── Tests unitaires ──────────────────────────────────────────────────────────
+// Tests unitaires
 if (__DEV__) {
     const testCases = [
         { input: 'Aïn Témouchent, Algeria',          expected: '46' },
@@ -111,11 +111,11 @@ if (__DEV__) {
 
     testCases.forEach(({ input, expected }) => {
         const result = extractWilayaFromAddress(input);
-        const status = result === expected ? '✅' : '❌';
+        const status = result === expected ? 'OK' : 'ÉCHEC';
         if (result === expected) passed++;
         else failed++;
         console.log(`${status} "${input}" → ${result} (expected: ${expected})`);
     });
 
-    console.log(`\n[extractWilaya Tests] ${passed}/${testCases.length} passed${failed > 0 ? ` — ⚠️ ${failed} FAILED` : ' ✅ ALL OK'}`);
+    console.log(`\n[extractWilaya Tests] ${passed}/${testCases.length} passed${failed > 0 ? ` — ${failed} FAILED` : ' ALL OK'}`);
 }

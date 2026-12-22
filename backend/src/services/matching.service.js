@@ -33,7 +33,7 @@ const FraudDetectionService = require('./fraud-detection.service');
 const HeatmapService = require('./heatmap.service');
 const redisClient = require('../config/redis');
 
-// ── Mapbox Directions helper ──────────────────────────────────────────────────
+// Mapbox Directions helper
 const MAPBOX_DIRECTIONS_URL = 'https://api.mapbox.com/directions/v5/mapbox/driving';
 async function fetchMapboxRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
     const token = process.env.MAPBOX_TOKEN;
@@ -61,7 +61,7 @@ async function computeRoute(pickupLng, pickupLat, dropoffLng, dropoffLat) {
     }
 }
 
-// ── Constants ──────────────────────────────────────────────────────────────
+// Constants
 const OFFER_TIMEOUT_MS = 30_000;
 const SEARCH_RADIUS_KM = 10;
 const SEARCH_RADIUS_EXPAND = 15;
@@ -131,7 +131,7 @@ function apiBaseUrl(socket) {
     return `${proto}://${headers.host}`;
 }
 
-// ── Matching Logic ─────────────────────────────────────────────────────────
+// Matching Logic
 
 async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCount = 0, db) {
     // Cancelled by the passenger, or already taken, while we were waiting
@@ -150,7 +150,7 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
 
     if (candidates.length === 0) {
         if (attemptCount < MAX_SEARCH_ATTEMPTS - 1) {
-            console.log(`[Matching] No drivers within ${radius}km for ride ${rideId}. Expanding...`);
+            logger.info(`[Matching] No drivers within ${radius}km for ride ${rideId}. Expanding...`);
             setTimeout(() => {
                 matchNextDriver(rideId, rideData, triedDriverIds, attemptCount + 1, db)
                     .catch((e) => logger.error('[Matching] search error', { error: e.message }));
@@ -158,7 +158,7 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
             return;
         }
 
-        console.log(`[Matching] No drivers found for ride ${rideId}. Cancelling.`);
+        logger.info(`[Matching] No drivers found for ride ${rideId}. Cancelling.`);
         const cancelled = await db('rides').where({ id: rideId, status: 'searching' })
             .update({ status: 'cancelled', cancelled_by: 'system', updated_at: new Date() });
         if (cancelled) emit(rideData.passengerId, 'ride:no_drivers', { rideId });
@@ -183,10 +183,9 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
     });
 
     candidates.sort((a, b) => b.finalScore - a.finalScore);
-    // ------------------------------------------
 
     const driver = candidates[0];
-    console.log(`[Matching] Offering ride ${rideId} to driver ${driver.driverId} (${driver.distanceKm}km away | Score: ${driver.finalScore.toFixed(3)})`);
+    logger.info(`[Matching] Offering ride ${rideId} to driver ${driver.driverId} (${driver.distanceKm}km away | Score: ${driver.finalScore.toFixed(3)})`);
 
     let passengerData;
     try {
@@ -211,7 +210,7 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
     });
 
     const timeout = setTimeout(async () => {
-        console.log(`[Matching] Driver ${driver.driverId} did not respond to ride ${rideId}. Moving on.`);
+        logger.info(`[Matching] Driver ${driver.driverId} did not respond to ride ${rideId}. Moving on.`);
         offerTimeouts.delete(rideId);
         emit(driver.driverId, 'ride:offer_expired', { rideId });
         await matchNextDriver(rideId, rideData, [...triedDriverIds, driver.driverId], attemptCount, db)
@@ -228,7 +227,7 @@ async function matchNextDriver(rideId, rideData, triedDriverIds = [], attemptCou
     });
 }
 
-// ── Message Handler ────────────────────────────────────────────────────────
+// Message Handler
 
 async function handleMessage(socket, userId, role, event, payload, db) {
     try {
@@ -247,7 +246,6 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 return;
             }
         }
-        // ----------------------------------------------
 
         if (role === 'driver') {
             if (event === 'driver:go_online') {
@@ -298,16 +296,16 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     // Update activity tracker
                     await db('users').where({ id: userId }).update({ last_active_at: new Date() });
                     
-                    console.log(`[WS] Driver ${userId} went online`);
+                    logger.info(`[WS] Driver ${userId} went online`);
                 } else {
-                    console.log(`[WS] Driver ${userId} went online (no GPS coords yet).`);
+                    logger.info(`[WS] Driver ${userId} went online (no GPS coords yet).`);
                 }
             }
 
             else if (event === 'driver:go_offline') {
                 socket.leave('drivers');
                 await LocationService.setOffline(userId);
-                console.log(`[WS] Driver ${userId} went offline`);
+                logger.info(`[WS] Driver ${userId} went offline`);
             }
 
             else if (event === 'driver:location_update') {
@@ -317,7 +315,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
 
                 // Fire-and-forget telemetry check (non-blocking)
                 const fraudService = new FraudDetectionService(db);
-                fraudService.checkDriverTelemetry(userId, lat, lng).catch(e => console.error('[FRAUD] Telemetry Error:', e));
+                fraudService.checkDriverTelemetry(userId, lat, lng).catch(e => logger.error('[FRAUD] Telemetry Error', { error: e.message, stack: e.stack }));
 
                 await LocationService.updateLocation(userId, lat, lng);
 
@@ -337,7 +335,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     }
                 }
 
-                // ── Scheduled-trip live tracking ──
+                // Scheduled-trip live tracking
                 // Coords are cached at trip start; on cache miss (server
                 // restarted mid-trip) rebuild lazily from the DB.
                 try {
@@ -389,7 +387,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                         }
                     }
                 } catch (tripTrackErr) {
-                    console.error('[WS] trip tracking relay error:', tripTrackErr.message);
+                    logger.error('[WS] trip tracking relay error', { error: tripTrackErr.message });
                 }
             }
 
@@ -459,7 +457,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                     dropoff: { lat: ride.dropoff_lat, lng: ride.dropoff_lng, address: ride.dropoff_address },
                 });
 
-                console.log(`[WS] Ride ${rideId} matched: driver=${userId}, passenger=${ride.passenger_id}`);
+                logger.info(`[WS] Ride ${rideId} matched: driver=${userId}, passenger=${ride.passenger_id}`);
             }
 
             else if (event === 'ride:decline') {
@@ -539,7 +537,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 emit(ride.passenger_id, 'ride:completed', { rideId, ...fareInfo });
                 emit(userId, 'ride:completed', { rideId, earningsDa: netAmount / 100, ...fareInfo });
 
-                console.log(`[WS] Ride ${rideId} completed. Driver earnings: ${netAmount / 100} DA`);
+                logger.info(`[WS] Ride ${rideId} completed. Driver earnings: ${netAmount / 100} DA`);
             }
 
             else if (event === 'ride:cancel') {
@@ -574,14 +572,14 @@ async function handleMessage(socket, userId, role, event, payload, db) {
                 await LocationService.setAvailable(userId);
                 await redisClient.del(`rwb:driver:${userId}:active_ride`);
 
-                console.log(`[WS] Ride ${rideId} cancelled by driver ${userId}`);
+                logger.info(`[WS] Ride ${rideId} cancelled by driver ${userId}`);
             }
 
             else if (event === 'driver:subscribe_requests') {
                 const wilayaCode = Number(payload.wilayaCode);
                 if (Number.isInteger(wilayaCode) && wilayaCode >= 1 && wilayaCode <= 69) {
                     socket.join(`requests:${wilayaCode}`);
-                    console.log(`[WS] Driver ${userId} subscribed to requests:${wilayaCode}`);
+                    logger.info(`[WS] Driver ${userId} subscribed to requests:${wilayaCode}`);
                 }
             }
 
@@ -591,7 +589,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             }
         } // End of driver block
 
-        // ── PASSENGER EVENTS ────────────────────────────────────────────────
+        // PASSENGER EVENTS
         else if (role === 'passenger') {
             if (event === 'ride:request') {
                 const {
@@ -638,7 +636,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
 
                 // Add to Heatmap (Fire-and-forget)
                 HeatmapService.recordRequest(userId, pickupLat, pickupLng)
-                    .catch(e => console.error('[HEATMAP] Record Error:', e));
+                    .catch(e => logger.error('[HEATMAP] Record Error', { error: e.message, stack: e.stack }));
 
                 // payload.distanceMeters / durationSeconds are ignored on purpose:
                 // a client could otherwise choose its own fare
@@ -709,7 +707,7 @@ async function handleMessage(socket, userId, role, event, payload, db) {
             }
         } // End of passenger block
 
-        // ── UNIVERSAL EVENTS (Both Driver & Passenger) ──────────────────────
+        // UNIVERSAL EVENTS (Both Driver & Passenger)
         if (event === 'chat:send') {
             const { chatId, content, message, mediaUrl, tempId, type, metadata } = payload;
             const msgContent = content || message; // support both keys
@@ -758,12 +756,12 @@ async function handleMessage(socket, userId, role, event, payload, db) {
         }
 
     } catch (err) {
-        console.error(`[WS] handleMessage error for user=${userId} event=${event}:`, err);
+        logger.error(`[WS] handleMessage error for user=${userId} event=${event}`, { error: err.message, stack: err.stack });
         emit(userId, 'app:error', { code: 'SERVER_ERROR', message: 'Internal server error' });
     }
 }
 
-// ── Server Bootstrap ───────────────────────────────────────────────────────
+// Server Bootstrap
 
 let stopRevocationListener = null;
 
@@ -790,7 +788,7 @@ function initWebSocketServer(httpServer, db, { corsOptions = require('../config/
 
     io = new Server(httpServer, options);
 
-    console.log('[Socket.io] Real-time server attached with Redis pub/sub adapter');
+    logger.info('[Socket.io] Real-time server attached with Redis pub/sub adapter');
 
     // Same checks as REST: signature, revocation, account state, role from the DB.
     // The token is only accepted in the auth payload — query strings end up in logs.
@@ -819,7 +817,7 @@ function initWebSocketServer(httpServer, db, { corsOptions = require('../config/
 
     io.on('connection', async (socket) => {
         const { userId, role } = socket.data;
-        console.log(`[Socket.io] Connected: userId=${userId} role=${role}`);
+        logger.info(`[Socket.io] Connected: userId=${userId} role=${role}`);
 
         // Join personal room for 1:1 notifications
         socket.join(`user:${userId}`);
@@ -833,7 +831,7 @@ function initWebSocketServer(httpServer, db, { corsOptions = require('../config/
             }
         });
 
-        // ── HEARTBEAT: refresh presence TTL every 10s ──────────────────────
+        // HEARTBEAT: refresh presence TTL every 10s
         // Handled via client emitting 'heartbeat' event
 
         // Handle generic message schema wrapper for backwards compatibility
@@ -850,7 +848,7 @@ function initWebSocketServer(httpServer, db, { corsOptions = require('../config/
         });
 
         socket.on('disconnect', async () => {
-            console.log(`[Socket.io] Disconnected: userId=${userId} role=${role}`);
+            logger.info(`[Socket.io] Disconnected: userId=${userId} role=${role}`);
             
             // Update presence
             await redisClient.del(`user:online:${userId}`);
@@ -870,11 +868,11 @@ function initWebSocketServer(httpServer, db, { corsOptions = require('../config/
             }
         });
 
-        // ── PRESENCE: mark online in Redis ─────────────────────────────────
+        // PRESENCE: mark online in Redis
         await redisClient.set(`user:online:${userId}`, '1', 'EX', 30);
         await redisClient.set(`user:last_seen:${userId}`, Date.now());
 
-        // ── DELIVERED: bulk mark pending messages as delivered on connect ───
+        // DELIVERED: bulk mark pending messages as delivered on connect
         try {
             const chatModel = new ChatModel(db);
             const delivered = await chatModel.bulkMarkDelivered(userId);
@@ -888,7 +886,7 @@ function initWebSocketServer(httpServer, db, { corsOptions = require('../config/
                 emit(senderId, 'chat:delivered', { messageIds });
             }
         } catch (e) {
-            console.warn('[Socket.io] bulkMarkDelivered error:', e.message);
+            logger.warn('[Socket.io] bulkMarkDelivered error', { error: e.message });
         }
     });
 

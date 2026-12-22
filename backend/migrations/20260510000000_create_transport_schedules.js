@@ -3,7 +3,7 @@
  * Supports the Bus & Train reservation module alongside covoiturage.
  */
 exports.up = async function (knex) {
-    // ── transport_schedules ─────────────────────────────────────────────
+    // transport_schedules
     await knex.schema.createTable('transport_schedules', (t) => {
         t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
         t.string('type', 10).notNullable();                          // 'bus' | 'train'
@@ -34,7 +34,7 @@ exports.up = async function (knex) {
         ON transport_schedules (is_available)
     `);
 
-    // ── transport_bookings ──────────────────────────────────────────────
+    // transport_bookings
     await knex.schema.createTable('transport_bookings', (t) => {
         t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
         t.uuid('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE');

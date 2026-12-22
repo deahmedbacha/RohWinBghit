@@ -45,7 +45,7 @@ export function useUpdateUser() {
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: [QUERY_KEY] })
       qc.invalidateQueries({ queryKey: [QUERY_KEY, 'detail', id] })
-      toast.success('Utilisateur mis à jour ✓')
+      toast.success('Utilisateur mis à jour')
     },
     onError: () => toast.error('Erreur lors de la mise à jour'),
   })
@@ -69,7 +69,7 @@ export function useDeleteUser() {
     mutationFn: (id: string) => adminApi.deleteUser(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [QUERY_KEY] })
-      toast.success('🗑 Utilisateur supprimé')
+      toast.success('Utilisateur supprimé')
     },
     onError: () => toast.error('Impossible de supprimer cet utilisateur'),
   })
@@ -82,7 +82,7 @@ export function useChangeUserRole() {
       adminApi.updateUserRole(id, role),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [QUERY_KEY] })
-      toast.success('Rôle mis à jour ✓')
+      toast.success('Rôle mis à jour')
     },
     onError: () => toast.error('Erreur lors du changement de rôle'),
   })
@@ -94,7 +94,7 @@ export function useVerifyUser() {
     mutationFn: (id: string) => adminApi.verifyUser(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [QUERY_KEY] })
-      toast.success('✅ Utilisateur vérifié')
+      toast.success('Utilisateur vérifié')
     },
     onError: () => toast.error('Échec de la vérification'),
   })
@@ -114,7 +114,7 @@ export function useExportUsers(filters: Partial<UserFilters>) {
       a.download = 'utilisateurs.csv'
       a.click()
       URL.revokeObjectURL(url)
-      toast.success('Export CSV téléchargé ✓')
+      toast.success('Export CSV téléchargé')
     } catch {
       toast.error('Erreur lors de l\'export')
     }

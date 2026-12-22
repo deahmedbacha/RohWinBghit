@@ -274,9 +274,7 @@ const styles = StyleSheet.create({
     },
 });
 
-// ============================================
 // ICON BUTTON
-// ============================================
 
 export interface IconButtonProps {
     icon: React.ElementType<{ size?: number; color?: string;[key: string]: any }>;

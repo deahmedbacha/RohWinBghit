@@ -20,14 +20,14 @@ async function setForeignKey(knex, { table, column, target, onDelete }) {
 }
 
 exports.up = async function (knex) {
-    // ── OTP attempts ───────────────────────────────────────────────────
+    // OTP attempts
     if (!(await knex.schema.hasColumn('otp_verifications', 'attempts'))) {
         await knex.schema.alterTable('otp_verifications', (t) => {
             t.integer('attempts').notNullable().defaultTo(0);
         });
     }
 
-    // ── One earnings row per ride ──────────────────────────────────────
+    // One earnings row per ride
     // The oldest row is kept. Removed duplicates are money records, so they are
     // copied to an archive table first (created only when there are some).
     const duplicates = `
@@ -45,11 +45,11 @@ exports.up = async function (knex) {
     // Not a partial index: NULLs never collide, and ON CONFLICT (ride_id) needs a full one
     await knex.raw('CREATE UNIQUE INDEX IF NOT EXISTS uniq_earnings_ride_id ON earnings(ride_id)');
 
-    // ── Sold trips / schedules cannot be deleted ───────────────────────
+    // Sold trips / schedules cannot be deleted
     await setForeignKey(knex, { table: 'bookings', column: 'trip_id', target: 'trips', onDelete: 'RESTRICT' });
     await setForeignKey(knex, { table: 'transport_bookings', column: 'schedule_id', target: 'transport_schedules', onDelete: 'RESTRICT' });
 
-    // ── Transport commission ───────────────────────────────────────────
+    // Transport commission
     if (!(await knex.schema.hasColumn('transport_bookings', 'commission_amount'))) {
         await knex.schema.alterTable('transport_bookings', (t) => {
             t.decimal('commission_amount', 10, 2).notNullable().defaultTo(0);
@@ -58,7 +58,7 @@ exports.up = async function (knex) {
         await knex.raw("UPDATE transport_bookings SET commission_amount = ROUND(total_price * 0.12) WHERE payment_method = 'wallet'");
     }
 
-    // ── Trip requests ──────────────────────────────────────────────────
+    // Trip requests
     await knex.raw("ALTER TABLE trip_requests ALTER COLUMN status SET DEFAULT 'pending'");
 };
 

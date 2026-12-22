@@ -102,6 +102,14 @@ const TripDetailsScreen = () => {
         },
     });
 
+    // The API returns the 20 latest reviews
+    const driverRating = useMemo(() => {
+        const ratings = (reviews ?? []).map((r: { ratings?: { overall?: number } }) => Number(r.ratings?.overall)).filter((n: number) => n > 0);
+        if (!ratings.length) return reviews ? "Pas encore d'avis" : undefined;
+        const average = ratings.reduce((sum: number, n: number) => sum + n, 0) / ratings.length;
+        return `${average.toFixed(1)}/5 (${ratings.length >= 20 ? '20 derniers' : ratings.length} avis)`;
+    }, [reviews]);
+
     // --- Safe Coordinates Parser ---
     const sfLng = parseFloat(trip?.from?.longitude);
     const sfLat = parseFloat(trip?.from?.latitude);
@@ -523,7 +531,7 @@ const TripDetailsScreen = () => {
                         <ListItem
                             left={<Avatar uri={trip.driver?.avatarUrl} name={trip.driver?.fullName} size="lg" showRing />}
                             title={trip.driver?.fullName || "Conducteur inconnu"}
-                            subtitle="⭐️ 4.9 (156 avis)"
+                            subtitle={driverRating}
                             showChevron
                             borderBottom={false}
                             onPress={() => Alert.alert('À venir', "Le profil public du conducteur sera bientôt disponible.")}
@@ -577,7 +585,7 @@ const TripDetailsScreen = () => {
                 </TouchableOpacity>
             </View>
 
-            {/* FIXED BOTTOM CTA */}
+            {/* Bottom CTA */}
             <View style={[styles.fixedBottom, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 20) }]}>
                 <View style={styles.priceInfoFixed}>
                     <Typography variant="caption" color={colors.textSecondary}>Total pour {seats} place(s)</Typography>

@@ -11,17 +11,16 @@
  * Business logic lives in controllers/ and services/.
  */
 
-console.log('[BOOT] server.js process started');
-
 require('dotenv').config();
+const logger = require('./config/logger');
 
 // Make any early boot crash visible in the logs instead of dying silently.
 process.on('uncaughtException', (err) => {
-    console.error('[FATAL] uncaughtException during boot:', err);
+    logger.error('[FATAL] uncaughtException during boot', { error: err.message, stack: err.stack });
     process.exit(1);
 });
 process.on('unhandledRejection', (err) => {
-    console.error('[FATAL] unhandledRejection during boot:', err);
+    logger.error('[FATAL] unhandledRejection during boot', { error: err?.message ?? String(err), stack: err?.stack });
 });
 
 // Refuse to boot with a configuration that would weaken security
@@ -44,7 +43,7 @@ if (sentryDsn) {
             const { nodeProfilingIntegration } = require('@sentry/profiling-node');
             integrations.push(nodeProfilingIntegration());
         } catch (e) {
-            console.warn('[Sentry] profiling integration unavailable:', e.message);
+            logger.warn('[Sentry] profiling integration unavailable', { error: e.message });
         }
         Sentry.init({
             dsn: sentryDsn,
@@ -53,7 +52,7 @@ if (sentryDsn) {
             profilesSampleRate: 1.0,
         });
     } catch (e) {
-        console.warn('[Sentry] init failed:', e.message);
+        logger.warn('[Sentry] init failed', { error: e.message });
     }
 }
 
@@ -66,17 +65,13 @@ const rateLimit = require('express-rate-limit'); // rate limiting
 const { createServer } = require('http');
 const path = require('path');
 
-// ---------------------------------------------
 // Real-Time Services
-// ---------------------------------------------
 const { initWebSocketServer } = require('./services/matching.service');
 const redis = require('./config/redis');
 const { initWorkers, closeWorkers } = require('./workers');
 const HeatmapService = require('./services/heatmap.service');
 
-// ---------------------------------------------
 // Configuration & Utilities
-// ---------------------------------------------
 const databaseConfig = require('./config/database');
 const { corsOptions } = require('./config/cors');
 const { AVATARS_DIR, VEHICLES_DIR } = require('./config/uploads');
@@ -85,9 +80,7 @@ const { notFoundHandler, globalErrorHandler } = require('./middlewares/error.mid
 const { upload } = require('./middlewares/upload.middleware');
 const { setSafeFileHeaders } = require('./utils/protected-file.util');
 
-// ---------------------------------------------
 // Models
-// ---------------------------------------------
 const UserModel = require('./models/User.model');
 const TripModel = require('./models/Trip.model');
 const BookingModel = require('./models/Booking.model');
@@ -96,9 +89,7 @@ const VehicleModel = require('./models/Vehicle.model');
 const WilayaModel = require('./models/Wilaya.model');
 const ChatModel = require('./models/Chat.model');
 
-// ---------------------------------------------
 // Controllers
-// ---------------------------------------------
 const AuthController = require('./controllers/auth.controller');
 const TripsController = require('./controllers/trips.controller');
 const BookingsController = require('./controllers/bookings.controller');
@@ -122,9 +113,7 @@ const SupportController = require('./controllers/support.controller');
 const NotificationsController = require('./controllers/notifications.controller');
 const TransportController = require('./controllers/transport.controller');
 
-// ---------------------------------------------
 // Route Factories
-// ---------------------------------------------
 const authRoutes = require('./routes/auth.routes');
 const tripsRoutes = require('./routes/trips.routes');
 const tripRequestsRoutes = require('./routes/trip-requests.routes');
@@ -149,9 +138,7 @@ const supportRoutes = require('./routes/support.routes');
 const notificationsRoutes = require('./routes/notifications.routes');
 const transportRoutes = require('./routes/transport.routes');
 
-// =============================================
 // App Setup
-// =============================================
 const app = express();
 
 // Behind Railway's (or any) reverse proxy: trust the first proxy hop so
@@ -171,9 +158,7 @@ const vehicleModel = new VehicleModel(db);
 const wilayaModel = new WilayaModel(db);
 const chatModel = new ChatModel(db);
 
-// =============================================
 // Middleware
-// =============================================
 
 // Security headers — allow cross-origin resource loading for static files (images)
 app.use(helmet({
@@ -242,9 +227,7 @@ app.use('/uploads/verifications', (_req, res) => {
     res.status(403).json({ success: false, message: 'KYC documents are not publicly accessible' });
 });
 
-// =============================================
 // Controller Initialization (Dependency Injection)
-// =============================================
 const deps = { db, redis, userModel, tripModel, bookingModel, reviewModel, vehicleModel, wilayaModel, chatModel, upload };
 
 const authController = new AuthController(deps);
@@ -270,9 +253,7 @@ const supportController = new SupportController(deps);
 const notificationsController = new NotificationsController(deps);
 const transportController = new TransportController(deps);
 
-// =============================================
 // Routes
-// =============================================
 const apiPrefix = process.env.API_PREFIX || '/api';
 
 // Health checks
@@ -318,20 +299,16 @@ app.use(`${apiPrefix}/transport`, transportRoutes(transportController));
 app.use(notFoundHandler);
 app.use(globalErrorHandler);
 
-// =============================================
 // Background Jobs are now handled by BullMQ in src/workers
-// =============================================
 
-// =============================================
 // Start Server
-// =============================================
 const PORT = parseInt(process.env.PORT || '8080', 10);
 
 httpServer.listen(PORT, '0.0.0.0', async () => {
     // Start BullMQ workers
     await initWorkers();
 
-    // ── W5 FIX: Earnings Reconciliation ─────────────────────────────────────
+    // W5 FIX: Earnings Reconciliation
     // Runs once at boot — inserts missing earnings for completed rides.
     // Guards against: server crash between UPDATE rides + INSERT earnings.
     (async () => {
@@ -345,10 +322,10 @@ httpServer.listen(PORT, '0.0.0.0', async () => {
                 .select('r.id', 'r.driver_id', 'r.final_fare', 'r.completed_at');
 
             if (orphanedRides.length === 0) {
-                console.log('[RECONCILE] No orphaned earnings — all good ✅');
+                logger.info('[RECONCILE] No orphaned earnings');
             } else {
                 const FareService = require('./services/fare.service');
-                console.log(`[RECONCILE] Found ${orphanedRides.length} rides missing earnings — backfilling...`);
+                logger.info(`[RECONCILE] Found ${orphanedRides.length} rides missing earnings, backfilling`);
                 for (const ride of orphanedRides) {
                     const { grossAmount, platformFee, netAmount } = FareService.calculateEarnings(ride.final_fare);
                     await db('earnings').insert({
@@ -359,11 +336,11 @@ httpServer.listen(PORT, '0.0.0.0', async () => {
                         net_amount: netAmount,
                         earned_at: ride.completed_at || new Date(),
                     }).onConflict('ride_id').ignore();
-                    console.log(`[RECONCILE] Backfilled earnings for ride ${ride.id} → driver ${ride.driver_id} (net: ${netAmount / 100} DA)`);
+                    logger.info(`[RECONCILE] Backfilled earnings for ride ${ride.id} → driver ${ride.driver_id} (net: ${netAmount / 100} DA)`);
                 }
             }
         } catch (err) {
-            console.error('[RECONCILE] Earnings reconciliation failed:', err.message);
+            logger.error('[RECONCILE] Earnings reconciliation failed', { error: err.message });
         }
     })();
 
@@ -373,17 +350,7 @@ httpServer.listen(PORT, '0.0.0.0', async () => {
     // Boot the global async Demand Heatmap Clustering engine
     HeatmapService.startBackgroundWorker();
 
-    console.log(`
-╔══════════════════════════════════════════════╗
-║     🚗 RohWinBghit Backend Server 🚗        ║
-║                                              ║
-║  🌍 Environment: ${(process.env.NODE_ENV || 'development').padEnd(25)}║
-║  🔗 Port:        ${String(PORT).padEnd(25)}║
-║  📡 API:         http://0.0.0.0:${PORT}/api${' '.repeat(4)}║
-║                                              ║
-║  روح وين بغيت - Go Where You Want           ║
-╚══════════════════════════════════════════════╝
-  `);
+    logger.info(`[BOOT] API listening on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
 });
 
 // Graceful shutdown: stop taking work, let jobs finish, then close connections
@@ -391,7 +358,7 @@ let shuttingDown = false;
 async function shutdown(signal) {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`${signal} received. Shutting down gracefully...`);
+    logger.info(`${signal} received. Shutting down gracefully...`);
     setTimeout(() => process.exit(1), 15000).unref(); // never hang on an open socket
 
     httpServer.close();
@@ -400,10 +367,10 @@ async function shutdown(signal) {
         await closeWorkers();
         await databaseConfig.closeDb();
         redis.disconnect();
-        console.log('Server closed.');
+        logger.info('Server closed.');
         process.exit(0);
     } catch (err) {
-        console.error('Shutdown error:', err.message);
+        logger.error('Shutdown error', { error: err.message });
         process.exit(1);
     }
 }

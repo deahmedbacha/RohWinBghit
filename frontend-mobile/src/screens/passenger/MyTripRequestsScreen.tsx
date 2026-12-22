@@ -128,7 +128,7 @@ export default function MyTripRequestsScreen() {
                             <Avatar size="md" name={`${item.driver_first_name} ${item.driver_last_name}`} uri={item.driver_avatar_url} />
                             <View style={{ marginLeft: spacing.sm, flex: 1 }}>
                                 <Typography variant="bodyBold" style={{ color: C.textPrimary }}>{item.driver_first_name} {item.driver_last_name}</Typography>
-                                <Typography variant="caption" style={{ color: C.textSecondary }}>⭐ {parseFloat(item.driver_rating || "0").toFixed(1)} · Prix: {item.price_per_seat} DA</Typography>
+                                <Typography variant="caption" style={{ color: C.textSecondary }}>{item.driver_rating ? `Note ${parseFloat(item.driver_rating).toFixed(1)}/5 · ` : ''}Prix: {item.price_per_seat} DA</Typography>
                             </View>
                         </View>
                         <View style={styles.actionRow}>

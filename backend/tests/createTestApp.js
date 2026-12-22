@@ -1,5 +1,3 @@
-// Fichier createTestApp.js
-// À remplir avec Express app isolée, sans BullMQ/WebSocket et mocks correspondants
 /**
  * createTestApp.js
  * Builds an isolated Express app for Supertest — zero side-effects:
@@ -20,7 +18,7 @@
 
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 
-// ── Force test environment ─────────────────────────────────────────────────
+// Force test environment
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-rohwinbghit';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-rohwinbghit';
@@ -36,10 +34,10 @@ const helmet = require('helmet');
 const compression = require('compression');
 const knex = require('knex');
 
-// ── DB (test config from database.js) ─────────────────────────────────────
+// DB (test config from database.js)
 const dbConfig = require('../src/config/database');
 
-// ── Models ─────────────────────────────────────────────────────────────────
+// Models
 const UserModel = require('../src/models/User.model');
 const ChatModel = require('../src/models/Chat.model');
 const TripModel = require('../src/models/Trip.model');
@@ -48,7 +46,7 @@ const ReviewModel = require('../src/models/Review.model');
 const VehicleModel = require('../src/models/Vehicle.model');
 const WilayaModel = require('../src/models/Wilaya.model');
 
-// ── Controllers ────────────────────────────────────────────────────────────
+// Controllers
 const AuthController = require('../src/controllers/auth.controller');
 const ChatsController = require('../src/controllers/chats.controller');
 const UsersController = require('../src/controllers/users.controller');
@@ -60,11 +58,13 @@ const BookingsController = require('../src/controllers/bookings.controller');
 const PaymentsController = require('../src/controllers/payments.controller');
 const DriverController = require('../src/controllers/driver.controller');
 const TransportController = require('../src/controllers/transport.controller');
+const TrackController = require('../src/controllers/track.controller');
+const NotificationsController = require('../src/controllers/notifications.controller');
 const RatingsController = require('../src/controllers/ratings.controller');
 const VehicleMediaController = require('../src/controllers/vehicle-media.controller');
 const DriverDocumentsController = require('../src/controllers/driver-documents.controller');
 
-// ── Routes ─────────────────────────────────────────────────────────────────
+// Routes
 const authRoutes = require('../src/routes/auth.routes');
 const chatsRoutes = require('../src/routes/chats.routes');
 const usersRoutes = require('../src/routes/users.routes');
@@ -76,19 +76,21 @@ const bookingsRoutes = require('../src/routes/bookings.routes');
 const paymentsRoutes = require('../src/routes/payments.routes');
 const driverRoutes = require('../src/routes/driver.routes');
 const transportRoutes = require('../src/routes/transport.routes');
+const trackRoutes = require('../src/routes/track.routes');
+const notificationsRoutes = require('../src/routes/notifications.routes');
 const ratingsRoutes = require('../src/routes/ratings.routes');
 const tripRequestsRoutes = require('../src/routes/trip-requests.routes');
 const vehicleMediaRoutes = require('../src/routes/vehicle-media.routes');
 const driverDocumentsRoutes = require('../src/routes/driver-documents.routes');
 
-// ── Error middleware ────────────────────────────────────────────────────────
+// Error middleware
 const { notFoundHandler, globalErrorHandler } = require('../src/middlewares/error.middleware');
 const ResponseUtil = require('../src/utils/response.util');
 
-// ── Uploads: the real middleware (content checks included) ─────────────────
+// Uploads: the real middleware (content checks included)
 const { upload } = require('../src/middlewares/upload.middleware');
 
-// ── Redis stub — prevents real Redis connection in tests ───────────────────
+// Redis stub — prevents real Redis connection in tests
 const redisMock = {
     get: jest.fn().mockResolvedValue(null),
     set: jest.fn().mockResolvedValue('OK'),
@@ -166,6 +168,8 @@ async function createTestApp() {
     app.use('/api/driver/documents', driverDocumentsRoutes(new DriverDocumentsController(deps), { upload }));
     app.use('/api/driver', driverRoutes(new DriverController(deps)));
     app.use('/api/transport', transportRoutes(new TransportController(deps)));
+    app.use('/api/track', trackRoutes(new TrackController(deps)));
+    app.use('/api/notifications', notificationsRoutes(new NotificationsController(deps)));
     app.use('/api/ratings', ratingsRoutes(new RatingsController(deps)));
     app.use('/api/vehicles', vehicleMediaRoutes(new VehicleMediaController(deps), { upload }));
 

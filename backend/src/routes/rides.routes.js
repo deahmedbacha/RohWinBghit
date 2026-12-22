@@ -11,9 +11,11 @@
 const { Router } = require('express');
 const { authenticate, optionalAuth, checkRole } = require('../middlewares/auth.middleware');
 const { userActionLimiter } = require('../middlewares/rate-limit.middleware');
+const requireUuidParams = require('../middlewares/uuid-params.middleware');
 
 module.exports = (controller) => {
     const router = Router();
+    requireUuidParams(router, 'id');
 
     // GET /api/rides/estimate  — fare estimate (Mapbox + surge), open to all roles
     // Moved before authenticate to allow preview without session

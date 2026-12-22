@@ -25,12 +25,12 @@ class EmailService {
   initializeTemplates() {
     return {
       welcome: {
-        subject: 'Bienvenue sur RohWinBghit! 🇩🇿',
+        subject: 'Bienvenue sur RohWinBghit!',
         html: this.getWelcomeTemplate(),
         text: this.getWelcomeTextTemplate()
       },
       bookingConfirmation: {
-        subject: 'Votre réservation est confirmée ✓',
+        subject: 'Votre réservation est confirmée',
         html: this.getBookingConfirmationTemplate(),
         text: this.getBookingConfirmationTextTemplate()
       },
@@ -92,12 +92,9 @@ class EmailService {
 
     // In development/test, log instead of sending
     if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
-      console.log('=== EMAIL ===');
-      console.log('To:', to);
-      console.log('Subject:', subject);
-      console.log('Text:', text);
-      console.log('=============');
-      
+      // console, not the logger: the text can hold a reset link and log files are kept
+      console.log(`[DEV] Email to ${to}: ${subject}\n${text}`);
+
       return {
         messageId: `mock_${Date.now()}`,
         status: 'sent',
@@ -179,7 +176,7 @@ class EmailService {
   getWelcomeTemplate() {
     return `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h1 style="color: #10B981;">Bienvenue sur RohWinBghit! 🚗</h1>
+        <h1 style="color: #10B981;">Bienvenue sur RohWinBghit!</h1>
         <p>Bonjour {{firstName}},</p>
         <p>Merci d'avoir rejoint RohWinBghit, la première plateforme de covoiturage en Algérie!</p>
         <p>Avec RohWinBghit, vous pouvez:</p>
@@ -209,7 +206,7 @@ L'équipe RohWinBghit`;
   getBookingConfirmationTemplate() {
     return `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h1 style="color: #10B981;">Réservation Confirmée! ✓</h1>
+        <h1 style="color: #10B981;">Réservation Confirmée!</h1>
         <p>Votre trajet de <strong>{{from}}</strong> à <strong>{{to}}</strong> est confirmé.</p>
         <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
           <p><strong>Date:</strong> {{date}}</p>
@@ -327,7 +324,7 @@ Ce lien expire dans {{expiresIn}}.`;
   getDriverApprovedTemplate() {
     return `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-        <h1 style="color: #10B981;">Félicitations! 🎉</h1>
+        <h1 style="color: #10B981;">Félicitations!</h1>
         <p>Votre demande pour devenir conducteur a été approuvée!</p>
         <p>Vous pouvez maintenant:</p>
         <ul>
@@ -354,7 +351,7 @@ Accédez à votre tableau de bord: {{dashboardUrl}}`;
         <h1 style="color: #10B981;">Nouvel Avis</h1>
         <p>Vous avez reçu un nouvel avis de {{reviewerName}}.</p>
         <div style="background: #f3f4f6; padding: 20px; border-radius: 8px;">
-          <p><strong>Note:</strong> {{rating}}/5 ⭐</p>
+          <p><strong>Note:</strong> {{rating}}/5</p>
           <p><strong>Commentaire:</strong> {{comment}}</p>
         </div>
         <a href="{{profileUrl}}" style="background: #10B981; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; display: inline-block; margin-top: 20px;">Voir mon profil</a>

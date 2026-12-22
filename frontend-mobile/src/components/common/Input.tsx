@@ -11,9 +11,7 @@ import {
 import { Eye, EyeOff, X } from 'lucide-react-native';
 import { colors, spacing, radius } from '../../constants/theme';
 
-// ============================================
 // TYPES
-// ============================================
 
 export interface InputProps extends Omit<TextInputProps, 'onChangeText'> {
     label?: string;
@@ -33,9 +31,7 @@ export interface InputProps extends Omit<TextInputProps, 'onChangeText'> {
     value?: string;
 }
 
-// ============================================
 // STYLE CONFIGS
-// ============================================
 
 const sizeStyles = {
     sm: { height: 40, padding: spacing.md, fontSize: 13, iconSize: 14, labelSize: 11 },
@@ -43,9 +39,7 @@ const sizeStyles = {
     lg: { height: 56, padding: spacing.xl, fontSize: 16, iconSize: 20, labelSize: 13 },
 } as const;
 
-// ============================================
 // INPUT COMPONENT
-// ============================================
 
 export const Input = React.forwardRef<TextInput, InputProps>(
     (

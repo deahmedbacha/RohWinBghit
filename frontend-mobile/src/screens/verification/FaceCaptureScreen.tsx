@@ -99,7 +99,7 @@ export const FaceCaptureScreen = () => {
             const live = consecutiveLiveRef.current >= 2;
             setIsLive(live);
 
-            // ── Real-time match vs the ID portrait ──
+            // Real-time match vs the ID portrait
             // same person raw >= 0.35; clear impostor < 0.20; the 0.20–0.35
             // ambiguous zone ALSO accumulates (slower) — otherwise a
             // borderline impostor (~0.25) leaves the screen stuck forever
@@ -121,10 +121,10 @@ export const FaceCaptureScreen = () => {
             const matched = matchRaw === null ? true : matchOkRef.current >= 2;
             setIsMatched(matched);
 
-            // ── Early impostor exit: clear mismatches count double, ambiguous
+            // Early impostor exit: clear mismatches count double, ambiguous
             // frames count single — either way the user gets an answer within
             // ~4–8s instead of waiting forever. No upload, straight back to
-            // the ID scan ──
+            // the ID scan
             if (mismatchRef.current >= 10 && !impostorRef.current) {
                 impostorRef.current = true;
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -138,7 +138,7 @@ export const FaceCaptureScreen = () => {
             }
 
             if (live && matched) {
-                setStatusMsg(matchRaw !== null ? 'Visage reconnu ✓' : 'Visage validé ✓');
+                setStatusMsg(matchRaw !== null ? 'Visage reconnu' : 'Visage validé');
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             } else if (live && !matched) {
                 setStatusMsg('Comparaison avec la pièce...');
@@ -169,11 +169,11 @@ export const FaceCaptureScreen = () => {
         return () => { active = false; clearTimeout(timer); };
     }, [checkLiveness, isProcessing]);
 
-    // ── Auto-capture: as soon as the face is live AND matches the ID portrait,
-    // snap and submit without any button press (hands-free, like the ID scan) ──
+    // Auto-capture: as soon as the face is live AND matches the ID portrait,
+    // snap and submit without any button press (hands-free, like the ID scan)
     useEffect(() => {
         if (!isLive || !isMatched || isProcessing || autoCaptureRef.current || impostorRef.current) return;
-        setStatusMsg('Visage reconnu ✓ — capture...');
+        setStatusMsg('Visage reconnu — capture...');
         const timer = setTimeout(() => {
             if (isMountedRef.current && !autoCaptureRef.current && !impostorRef.current) {
                 autoCaptureRef.current = true;

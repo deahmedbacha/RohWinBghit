@@ -8,10 +8,12 @@ const createRequireVerified = require('../middlewares/verification.middleware');
 const { createTripSchema, updateTripSchema, cancelTripSchema } = require('../validators/trip.validator');
 
 const { publishTripRequestSchema } = require('../validators/trip-request.validator');
+const requireUuidParams = require('../middlewares/uuid-params.middleware');
 
 module.exports = (controller, db) => {
     const requireVerified = createRequireVerified(db);
     const router = Router();
+    requireUuidParams(router, 'id');
 
     router.get('/search', optionalAuth, controller.search);
     router.get('/my-trips', authenticate, controller.myTrips);

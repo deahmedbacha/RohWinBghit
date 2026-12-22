@@ -36,7 +36,7 @@ interface AuthState {
   refreshMe: () => Promise<User | null>
 }
 
-// ── Encrypted storage ────────────────────────────────────────────────────────
+// Encrypted storage
 
 const SECURE_OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
 const SESSION_KEYS = ['accessToken', 'refreshToken', 'sessionProfile']

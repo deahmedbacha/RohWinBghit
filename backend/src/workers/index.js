@@ -1,33 +1,24 @@
 const { connection, tripQueue, rideCleanupQueue, surgeQueue } = require('../config/queue');
+const logger = require('../config/logger');
 
 // Load workers so they start processing jobs
 const workers = [require('./trip.worker'), require('./ride-cleanup.worker'), require('./surge.worker')];
 
-/**
- * Initializes all repeating jobs with BullMQ
- */
+const SCHEDULES = [
+    { queue: tripQueue, id: 'trip-status-update', every: 2 * 60 * 1000 },
+    { queue: rideCleanupQueue, id: 'orphaned-rides-cleanup', every: 5 * 60 * 1000 },
+    { queue: surgeQueue, id: 'surge-update', every: 60 * 1000 },
+];
+
+/** Register the repeating jobs. Safe to call on every boot: each id exists once. */
 async function initWorkers() {
-    console.log('--- 🚀 BullMQ Workers Initialized ---');
-
-    // 1. Trip status scheduler (every 2 minutes)
-    await tripQueue.add('trip-status-update', {}, {
-        repeat: { every: 2 * 60 * 1000 },
-        jobId: 'trip-status-update-job' // unique ID to prevent duplicates
-    });
-
-    // 2. Orphaned rides cleanup (every 5 minutes)
-    await rideCleanupQueue.add('orphaned-rides-cleanup', {}, {
-        repeat: { every: 5 * 60 * 1000 },
-        jobId: 'orphaned-rides-cleanup-job'
-    });
-
-    // 3. Surge pricing computation (every 1 minute)
-    await surgeQueue.add('surge-update', {}, {
-        repeat: { every: 60 * 1000 },
-        jobId: 'surge-update-job'
-    });
-
-    console.log('[BullMQ] Scheduled repeating jobs attached.');
+    for (const { queue, id, every } of SCHEDULES) {
+        // Schedules written by BullMQ 5 have another key and would run alongside
+        const existing = await queue.getJobSchedulers();
+        await Promise.all(existing.filter(({ key }) => key !== id).map(({ key }) => queue.removeJobScheduler(key)));
+        await queue.upsertJobScheduler(id, { every }, { name: id });
+    }
+    logger.info('[BullMQ] Repeating jobs scheduled');
 }
 
 /** Let running jobs finish, then release the Redis connections (graceful shutdown). */

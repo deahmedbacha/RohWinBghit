@@ -17,9 +17,7 @@ class VehicleMediaController {
         this.upload = upload;
     }
 
-    /* ════════════════════════════════════════════════════════════
-     *  PHOTOS
-     * ════════════════════════════════════════════════════════════ */
+    /* PHOTOS */
 
     /** POST /vehicles/:id/photos — upload multiple photos */
     uploadPhotos = async (req, res) => {
@@ -111,9 +109,7 @@ class VehicleMediaController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  DOCUMENTS
-     * ════════════════════════════════════════════════════════════ */
+    /* DOCUMENTS */
 
     /** POST /vehicles/:id/documents — upload a certification document */
     uploadDocument = async (req, res) => {
@@ -215,9 +211,7 @@ class VehicleMediaController {
         }
     };
 
-    /* ════════════════════════════════════════════════════════════
-     *  ADMIN — Document Review
-     * ════════════════════════════════════════════════════════════ */
+    /* ADMIN — Document Review */
 
     /** GET /admin/documents?status=pending */
     getAllDocuments = async (req, res) => {

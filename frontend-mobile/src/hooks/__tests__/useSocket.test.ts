@@ -6,14 +6,14 @@
  * Points clés de l'implémentation réelle :
  *   - useSocket() utilise useAuthStore(s => s.accessToken) — sélecteur Zustand
  *   - useSocket() utilise useRideStore(s => s.setSocketConnected) — sélecteur Zustand
- *   - connect() est appelé via setTimeout(300ms) [FIX 1]
+ *   - connect() est appelé via setTimeout(300ms)
  *   - Singleton module-level via socketRef
  */
 
 import { renderHook, act } from '@testing-library/react-hooks';
 import { AppState } from 'react-native';
 
-// ─── Mock socket.io-client ────────────────────────────────────────────────────
+// Mock socket.io-client
 const mockSocketInstance = {
     on: jest.fn(),
     off: jest.fn(),
@@ -30,7 +30,7 @@ jest.mock('socket.io-client', () => ({
     io: jest.fn(() => mockSocketInstance),
 }));
 
-// ─── Mock stores ─────────────────────────────────────────────────────────────
+// Mock stores
 const mockSetConnected = jest.fn();
 
 let mockAuthState: { accessToken: string | null; isAuthenticated: boolean } = {
@@ -55,17 +55,17 @@ jest.mock('../../constants/config', () => ({
     API_URL: 'http://localhost:8080/api',
 }));
 
-// ─── Import after mocks ────────────────────────────────────────────────────
+// Import after mocks
 import { useSocket, socketSend, socketOn, socketOff, isSocketConnected } from '../useSocket';
 import { io } from 'socket.io-client';
 
-// ─── Helper: trigger a socket event registered via .on() ─────────────────────
+// Helper: trigger a socket event registered via .on()
 function triggerSocketEvent(eventName: string, payload?: any) {
     const call = mockSocketInstance.on.mock.calls.find((c: any[]) => c[0] === eventName);
     if (call) call[1](payload);
 }
 
-// ─── Setup / Teardown ─────────────────────────────────────────────────────────
+// Setup / Teardown
 beforeEach(() => {
     // 1. Reset the module-level singleton FIRST so every test starts with socketRef=null
     try {
@@ -90,7 +90,7 @@ afterEach(() => {
     mockSocketInstance.active = false;
 });
 
-// ─── useSocket — connexion initiale ──────────────────────────────────────────
+// useSocket — connexion initiale
 
 describe('useSocket — connexion initiale', () => {
     test('ne crée pas de socket si token est absent', () => {
@@ -102,7 +102,7 @@ describe('useSocket — connexion initiale', () => {
         expect(io).not.toHaveBeenCalled();
     });
 
-    test('[FIX 1] attend 300ms avant de connecter (évite race condition auth)', () => {
+    test('attend 300ms avant de connecter (évite race condition auth)', () => {
         renderHook(() => useSocket());
 
         // Avant l'écoulement du timer → pas encore connecté
@@ -121,7 +121,7 @@ describe('useSocket — connexion initiale', () => {
         );
     });
 
-    test('[FIX 3] ne crée pas de socket dupliqué si déjà connected', () => {
+    test('ne crée pas de socket dupliqué si déjà connected', () => {
         // D'abord on crée un socket (premier renderHook + timer)
         renderHook(() => useSocket());
         act(() => { jest.advanceTimersByTime(300); });
@@ -160,7 +160,7 @@ describe('useSocket — connexion initiale', () => {
     });
 });
 
-// ─── useSocket — session ─────────────────────────────────────────────────────
+// useSocket — session
 
 describe('useSocket — session', () => {
     test('un token sans session ouverte (verrou biométrique) ne connecte rien', () => {
@@ -210,7 +210,7 @@ describe('useSocket — session', () => {
     });
 });
 
-// ─── useSocket — heartbeat ────────────────────────────────────────────────────
+// useSocket — heartbeat
 
 describe('useSocket — heartbeat', () => {
     test('émet heartbeat toutes les 10s si connecté', () => {
@@ -239,7 +239,7 @@ describe('useSocket — heartbeat', () => {
     });
 });
 
-// ─── useSocket — AppState foreground ─────────────────────────────────────────
+// useSocket — AppState foreground
 
 describe('useSocket — AppState foreground', () => {
     test('se reconnecte quand app revient au premier plan (socket déconnecté)', () => {
@@ -267,7 +267,7 @@ describe('useSocket — AppState foreground', () => {
     });
 });
 
-// ─── useSocket — cleanup au unmount ──────────────────────────────────────────
+// useSocket — cleanup au unmount
 
 describe('useSocket — cleanup au unmount', () => {
     test('disconnect() est appelé au unmount', () => {
@@ -283,7 +283,7 @@ describe('useSocket — cleanup au unmount', () => {
     });
 });
 
-// ─── socketSend ──────────────────────────────────────────────────────────────
+// socketSend
 
 describe('socketSend', () => {
     test("émet l'événement si socket connecté", () => {
@@ -309,7 +309,7 @@ describe('socketSend', () => {
     });
 });
 
-// ─── socketOn / socketOff ────────────────────────────────────────────────────
+// socketOn / socketOff
 
 describe('socketOn / socketOff', () => {
     test('socketOn enregistre un listener et reçoit les payloads via onAny', () => {
@@ -358,7 +358,7 @@ describe('socketOn / socketOff', () => {
     });
 });
 
-// ─── isSocketConnected ────────────────────────────────────────────────────────
+// isSocketConnected
 
 describe('isSocketConnected', () => {
     test('retourne false si socket non connecté', () => {

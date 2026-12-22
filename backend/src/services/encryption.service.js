@@ -4,6 +4,7 @@
  */
 
 const crypto = require('crypto');
+const logger = require('../config/logger');
 
 class EncryptionService {
   constructor() {
@@ -78,7 +79,7 @@ class EncryptionService {
         salt: salt.toString('hex')
       };
     } catch (error) {
-      console.error('Encryption error:', error.message);
+      logger.error('Encryption error', { error: error.message });
       throw new Error('Encryption failed');
     }
   }
@@ -118,7 +119,7 @@ class EncryptionService {
 
       return decrypted;
     } catch (error) {
-      console.error('Decryption error:', error.message);
+      logger.error('Decryption error', { error: error.message });
       throw new Error('Decryption failed - data may be corrupted or key is incorrect');
     }
   }

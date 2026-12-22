@@ -3,9 +3,7 @@
  * sizes · gradients · animation · variants · easings
  */
 
-// ============================================
-// 📐 SIZES (icon / button / avatar)
-// ============================================
+// SIZES (icon / button / avatar)
 export const sizes = {
   buttonSm: 40,
   buttonMd: 48,
@@ -26,9 +24,7 @@ export const sizes = {
   avatarXl: 64,
 } as const;
 
-// ============================================
-// 🎨 GRADIENTS
-// ============================================
+// GRADIENTS
 export const gradients = {
   primary:      ['#2E8B4A', '#1B6B3A'] as const,
   primaryHover: ['#1B6B3A', '#145430'] as const,
@@ -38,9 +34,7 @@ export const gradients = {
   dark:         ['#18181B', '#27272A'] as const,
 } as const;
 
-// ============================================
-// ⏱️ ANIMATION
-// ============================================
+// ANIMATION
 export const animation = {
   durations: {
     instant: 0,
@@ -68,9 +62,7 @@ export const animation = {
   },
 } as const;
 
-// ============================================
-// 🎭 COMPONENT VARIANTS
-// ============================================
+// COMPONENT VARIANTS
 export const variants = {
   button: {
     sizes: {
@@ -89,14 +81,10 @@ export const variants = {
   },
 } as const;
 
-// ============================================
-// 🔧 EASINGS (top-level alias)
-// ============================================
+// EASINGS (top-level alias)
 export const easings = animation.easings;
 
-// ============================================
-// 🔮 GLASSMORPHISM
-// ============================================
+// GLASSMORPHISM
 export const glassmorphism = {
   light: {
     backgroundColor: '#FFFFFF',

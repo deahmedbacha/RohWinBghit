@@ -68,7 +68,7 @@ exports.seed = async function (knex) {
     { code: 56, name: 'Djanet', name_fr: 'Djanet', name_ar: 'جانت', latitude: 24.5542, longitude: 9.4847 },
     { code: 57, name: 'El M\'Ghair', name_fr: 'El M\'Ghair', name_ar: 'المغير', latitude: 33.9500, longitude: 5.9167 },
     { code: 58, name: 'El Meniaa', name_fr: 'El Meniaa', name_ar: 'المنيعة', latitude: 30.5833, longitude: 2.8833 },
-    // ── 11 nouvelles wilayas approuvées le 16 novembre 2025 ──
+    // 11 nouvelles wilayas approuvées le 16 novembre 2025
     { code: 59, name: 'Aflou', name_fr: 'Aflou', name_ar: 'أفلو', latitude: 34.1080, longitude: 2.1020 },
     { code: 60, name: 'El Abiodh Sidi Cheikh', name_fr: 'El Abiodh Sidi Cheikh', name_ar: 'الأبيض سيدي الشيخ', latitude: 32.8900, longitude: 0.5440 },
     { code: 61, name: 'El Aricha', name_fr: 'El Aricha', name_ar: 'العريشة', latitude: 34.2167, longitude: -1.2500 },

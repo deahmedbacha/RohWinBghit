@@ -67,7 +67,7 @@ export const CheckinFaceScanScreen = () => {
         if (completeRef.current) return;
         completeRef.current = true;
         setComplete(true);
-        setStatusMsg('Embarquement confirmé ✓');
+        setStatusMsg('Embarquement confirmé');
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setTimeout(() => { if (isMountedRef.current) navigation.goBack(); }, 1600);
     }, [navigation]);
@@ -110,14 +110,14 @@ export const CheckinFaceScanScreen = () => {
             if (data?.sideVerified) {
                 doneRef.current = true;
                 setMySideDone(true);
-                setStatusMsg(`Visage de ${peerLabel} vérifié ✓ — en attente de l'autre vérification...`);
+                setStatusMsg(`Visage de ${peerLabel} vérifié — en attente de l'autre vérification...`);
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 return;
             }
 
             if (data?.matched) {
                 matchOkRef.current += 1;
-                setStatusMsg('Visage reconnu ✓');
+                setStatusMsg('Visage reconnu');
             } else if (!data?.faceDetected) {
                 matchOkRef.current = 0;
                 setStatusMsg(`Cadrez le visage de ${peerLabel}`);

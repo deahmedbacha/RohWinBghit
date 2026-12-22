@@ -2,6 +2,7 @@
  * Chats Controller
  */
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const logger = require('../config/logger');
 const { MessageError } = require('../models/Chat.model');
 const { setSafeFileHeaders } = require('../utils/protected-file.util');
@@ -52,22 +53,19 @@ class ChatsController {
 
     getMessages = async (req, res) => {
         try {
-            const { page = 1, limit = 20 } = req.query;
+            const { limit, offset } = getPagination(req.query);
             const chat = await this.chatModel.findForParticipant(req.params.chatId, req.user.userId);
             if (!chat) {
                 return ResponseUtil.notFound(res, 'Chat not found');
             }
 
-            const result = await this.chatModel.getMessages(req.params.chatId, {
-                limit: parseInt(limit),
-                offset: (parseInt(page) - 1) * parseInt(limit),
-            });
+            const result = await this.chatModel.getMessages(req.params.chatId, { limit, offset });
 
             ResponseUtil.success(res, {
                 messages: result.messages.map((m) => presentMessage(m, apiBaseUrl(req))),
                 pagination: {
                     page: result.page,
-                    limit: parseInt(limit),
+                    limit,
                     total: result.total,
                     hasMore: result.hasMore,
                 }

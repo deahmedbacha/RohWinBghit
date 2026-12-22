@@ -78,7 +78,7 @@ describe('Wallet and cards', () => {
     });
 
     it('refunds are for admins, and a gateway refund is never faked', async () => {
-        const res = await as(passenger, 'post', '/api/payments/refund/x').send({ method: 'cib', transactionId: 't' });
+        const res = await as(passenger, 'post', '/api/payments/refund/11111111-1111-4111-8111-111111111111').send({ method: 'cib', transactionId: 't' });
         expect(res.status).toBe(403);
         for (const Strategy of [CIBStrategy, EdahabiaStrategy]) {
             const strategy = new Strategy();

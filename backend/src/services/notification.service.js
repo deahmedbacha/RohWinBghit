@@ -11,35 +11,30 @@
  *   await notify.create(db, { userId, type, title, message, ... });
  */
 
-let admin;
+const { initializeApp, getApps, cert } = require('firebase-admin/app');
+const { getMessaging } = require('firebase-admin/messaging');
+const logger = require('../config/logger');
 
 /**
- * Lazily initialise Firebase Admin SDK.
- * Skipped gracefully if FIREBASE_SERVICE_ACCOUNT_JSON is not set
- * (e.g. dev without Firebase config).
+ * Firebase messaging client, created on first use.
+ * Null when FIREBASE_SERVICE_ACCOUNT_JSON is not set (e.g. local development).
  */
-function getFirebaseAdmin() {
-    if (admin) return admin;
-
+function getPushClient() {
     try {
-        admin = require('firebase-admin');
-        if (!admin.apps.length) {
+        if (!getApps().length) {
             const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || 'null');
             if (!serviceAccount) {
-                console.warn('[NotificationService] FIREBASE_SERVICE_ACCOUNT_JSON not set — push disabled');
-                admin = null;
+                logger.warn('[NotificationService] FIREBASE_SERVICE_ACCOUNT_JSON not set, push disabled');
                 return null;
             }
             if (serviceAccount.private_key) {
                 serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
             }
-            admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
-            console.log('[NotificationService] Firebase Admin SDK initialised ✅');
+            initializeApp({ credential: cert(serviceAccount) });
         }
-        return admin;
+        return getMessaging();
     } catch (err) {
-        console.error('[NotificationService] Failed to initialise Firebase Admin:', err.message);
-        admin = null;
+        logger.error('[NotificationService] Failed to initialise Firebase', { error: err.message });
         return null;
     }
 }
@@ -139,9 +134,7 @@ const PUSH_PRIORITY = {
 };
 
 class NotificationService {
-    // ─────────────────────────────────────────────────────────────────────
     // Core DB operations (unchanged, backward-compatible)
-    // ─────────────────────────────────────────────────────────────────────
 
     /**
      * Create an in-app notification in the database.
@@ -265,9 +258,7 @@ class NotificationService {
         return count;
     }
 
-    // ─────────────────────────────────────────────────────────────────────
     // Push notification dispatch
-    // ─────────────────────────────────────────────────────────────────────
 
     /**
      * Unified dispatcher — creates the notification in DB (in-app),
@@ -310,7 +301,7 @@ class NotificationService {
                         .update({ push_sent: true, push_sent_at: new Date() });
 
                 } catch (err) {
-                    console.error('[NotificationService] FCM push failed:', err.message);
+                    logger.error('[NotificationService] FCM push failed', { error: err.message });
 
                     // Clean up stale/invalid tokens automatically
                     const staleErrorCodes = [
@@ -321,7 +312,7 @@ class NotificationService {
                         await db('users')
                             .where({ id: user.id })
                             .update({ fcm_token: null, fcm_token_updated_at: null, updated_at: new Date() });
-                        console.warn(`[NotificationService] Stale FCM token removed for user ${user.id}`);
+                        logger.warn(`[NotificationService] Stale FCM token removed for user ${user.id}`);
                     }
 
                     await db('notifications')
@@ -359,8 +350,8 @@ class NotificationService {
      * @param {string} payload.platform - 'ios' | 'android' | null
      */
     static async sendPush(fcmToken, { title, body, type, notificationId, actionUrl, data = {}, platform }) {
-        const firebase = getFirebaseAdmin();
-        if (!firebase) return; // Firebase not configured — skip silently
+        const client = getPushClient();
+        if (!client) return; // Firebase not configured — skip silently
 
         const priority = PUSH_PRIORITY[type] || 'normal';
 
@@ -403,12 +394,10 @@ class NotificationService {
             },
         };
 
-        return firebase.messaging().send(message);
+        return client.send(message);
     }
 
-    // ─────────────────────────────────────────────────────────────────────
     // Formatting
-    // ─────────────────────────────────────────────────────────────────────
 
     /**
      * Format a notification DB row to camelCase

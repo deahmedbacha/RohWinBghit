@@ -219,7 +219,7 @@ const EditVehicleScreen = () => {
                                 </Typography>
                             </View>
                             <Typography variant="micro" style={{ color: C.textSecondary, fontStyle: 'italic', lineHeight: 18 }}>
-                                💡 Ce code est la version cryptée. Pour corriger l'affichage, effacez ce code et tapez votre vraie plaque.
+                                Ce code est la version cryptée. Pour corriger l'affichage, effacez ce code et tapez votre vraie plaque.
                             </Typography>
                         </Card>
                     )}

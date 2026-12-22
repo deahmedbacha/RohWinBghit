@@ -1,5 +1,3 @@
-// Fichier chats.routes.test.js
-// À remplir avec les 20 tests (list, initiate, getMessages, sendMessage, markAsRead)
 /**
  * chats.routes.test.js
  * Integration tests — Chats API routes
@@ -52,9 +50,7 @@ afterAll(async () => {
     await require('../src/utils/token-blacklist').disconnect();
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/chats
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('GET /api/chats', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
@@ -88,9 +84,7 @@ describe('GET /api/chats', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // POST /api/chats/initiate
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('POST /api/chats/initiate', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
@@ -188,13 +182,11 @@ describe('POST /api/chats/initiate', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/chats/:chatId/messages
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('GET /api/chats/:chatId/messages', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
-        const res = await request(app).get('/api/chats/fake-chat-id/messages');
+        const res = await request(app).get('/api/chats/11111111-1111-4111-8111-111111111111/messages');
         expect(res.status).toBe(401);
     });
 
@@ -254,14 +246,12 @@ describe('GET /api/chats/:chatId/messages', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // POST /api/chats/:chatId/messages
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('POST /api/chats/:chatId/messages', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
         const res = await request(app)
-            .post('/api/chats/fake/messages')
+            .post('/api/chats/11111111-1111-4111-8111-111111111111/messages')
             .send({ content: 'hello' });
         expect(res.status).toBe(401);
     });
@@ -354,13 +344,11 @@ describe('POST /api/chats/:chatId/messages', () => {
     });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
 // POST /api/chats/:chatId/read
-// ─────────────────────────────────────────────────────────────────────────────
 
 describe('POST /api/chats/:chatId/read', () => {
     it('401 — unauthenticated request returns unauthorized', async () => {
-        const res = await request(app).post('/api/chats/fake/read');
+        const res = await request(app).post('/api/chats/11111111-1111-4111-8111-111111111111/read');
         expect(res.status).toBe(401);
     });
 

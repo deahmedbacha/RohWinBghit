@@ -51,14 +51,10 @@ import { socketSend, socketOn, socketOff, isSocketConnected } from '../hooks/use
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../context/ThemeContext';
 
-// ─────────────────────────────────────────────────────────────
 // CONSTANTES
-// ─────────────────────────────────────────────────────────────
 const SEND_TIMEOUT_MS = 15_000;
 
-// ─────────────────────────────────────────────────────────────
 // HELPERS
-// ─────────────────────────────────────────────────────────────
 
 /** Normalise le cache — supporte tableau brut ET objet { messages, pagination } */
 const getMsgs = (old: any): any[] =>
@@ -70,9 +66,7 @@ const setMsgs = (old: any, msgs: any[]): any =>
         ? { ...old, messages: msgs }
         : msgs;
 
-// ─────────────────────────────────────────────────────────────
 // TYPING BUBBLE
-// ─────────────────────────────────────────────────────────────
 const TypingBubble = React.memo(() => {
     const dot1 = useRef(new Animated.Value(0)).current;
     const dot2 = useRef(new Animated.Value(0)).current;
@@ -109,9 +103,7 @@ const TypingBubble = React.memo(() => {
     );
 });
 
-// ─────────────────────────────────────────────────────────────
 // FAILED ROW
-// ─────────────────────────────────────────────────────────────
 const FailedMessageRow = React.memo(({ msg, onRetry }: { msg: any; onRetry: (msg: any) => void }) => {
     const { colors } = useTheme();
     return (
@@ -130,9 +122,7 @@ const FailedMessageRow = React.memo(({ msg, onRetry }: { msg: any; onRetry: (msg
     );
 });
 
-// ─────────────────────────────────────────────────────────────
 // MAIN SCREEN
-// ─────────────────────────────────────────────────────────────
 const ChatDetailScreen = () => {
     const route = useRoute();
     const navigation = useNavigation<any>();
@@ -142,7 +132,7 @@ const ChatDetailScreen = () => {
     const initialChatId = params.chatId;
     const initialOtherUser = params.otherUser;
 
-    // ── States (TOUS les hooks avant tout return conditionnel) ─
+    // States (TOUS les hooks avant tout return conditionnel) ─
     const [chatId, setChatId] = useState<string | null>(initialChatId ?? null);
     const [otherUser, setOtherUser] = useState<any>(
         initialOtherUser && typeof initialOtherUser === 'object'
@@ -168,21 +158,17 @@ const ChatDetailScreen = () => {
     const sendTimeouts = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
     const initiating = useRef(false);
 
-    // ── Voice Recording ───────────────────────────────────────
+    // Voice Recording
     const [isRecording, setIsRecording] = useState(false);
     const [recordingDuration, setRecordingDuration] = useState(0);
     const recordingRef = useRef<any>(null);
     const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const recordingAnim = useRef(new Animated.Value(1)).current;
 
-    // ─────────────────────────────────────────────────────────
-    // FIX BUG #1 : guard APRÈS tous les hooks
-    // ─────────────────────────────────────────────────────────
+    // Guard après tous les hooks
     const isFatalError = !receiverId && !initialChatId;
 
-    // ─────────────────────────────────────────────────────────
     // Fetch profil si nom absent
-    // ─────────────────────────────────────────────────────────
     useEffect(() => {
         if (isFatalError) return;
         const rid = otherUser?.id || receiverId;
@@ -202,9 +188,7 @@ const ChatDetailScreen = () => {
         }
     }, [otherUser?.id, receiverId, isFatalError]);
 
-    // ─────────────────────────────────────────────────────────
     // Initiation du chat
-    // ─────────────────────────────────────────────────────────
     useEffect(() => {
         // Wait for accessToken to safely avoid HTTP 401 on fast mounts
         if (!accessToken || isFatalError || chatId || !receiverId || initiating.current) return;
@@ -225,10 +209,8 @@ const ChatDetailScreen = () => {
             });
     }, [receiverId, chatId, isFatalError, tripId, accessToken]);
 
-    // ─────────────────────────────────────────────────────────
     // SOCKET BINDINGS
     // join + read dans le même effect → pas de race condition
-    // ─────────────────────────────────────────────────────────
     useEffect(() => {
         if (!currentUser?.id || !chatId) return;
 
@@ -344,10 +326,8 @@ const ChatDetailScreen = () => {
         };
     }, [currentUser?.id, chatId, otherUser?.id]);
 
-    // ─────────────────────────────────────────────────────────
     // FETCH MESSAGES INITIAUX
-    // FIX BUG #2 : staleTime Infinity — socket est source de vérité
-    // ─────────────────────────────────────────────────────────
+    // staleTime Infinity : le socket est la source de vérité
     const { data: messagesData, isLoading } = useQuery({
         queryKey: ['messages', chatId],
         queryFn: async () => {
@@ -355,7 +335,7 @@ const ChatDetailScreen = () => {
             return res.data.data; // { messages: [], pagination: {} }
         },
         enabled: !!chatId && !isFatalError,
-        staleTime: Infinity,       // FIX : socket est source de vérité
+        staleTime: Infinity,
         gcTime: 5 * 60 * 1000,
     });
 
@@ -368,9 +348,7 @@ const ChatDetailScreen = () => {
 
     const messages: any[] = getMsgs(messagesData);
 
-    // ─────────────────────────────────────────────────────────
     // PAGINATION — scroll vers le haut
-    // ─────────────────────────────────────────────────────────
     const loadOlderMessages = useCallback(async () => {
         if (!hasMore || isLoadingMore || !chatId) return;
         setIsLoadingMore(true);
@@ -393,9 +371,7 @@ const ChatDetailScreen = () => {
         }
     }, [hasMore, isLoadingMore, chatId, page, queryClient]);
 
-    // ─────────────────────────────────────────────────────────
     // ENVOI DE MESSAGE
-    // ─────────────────────────────────────────────────────────
     const sendMessageMutation = useMutation({
         mutationFn: async ({ content, tempId, type = 'text' }: { content: string; tempId: string; type?: string }) => {
             if (!chatId) return Promise.reject('Chat non initialisé');
@@ -452,9 +428,7 @@ const ChatDetailScreen = () => {
         },
     });
 
-    // ─────────────────────────────────────────────────────────
     // RETRY
-    // ─────────────────────────────────────────────────────────
     const retryMessage = useCallback((failedMsg: any) => {
         queryClient.setQueryData(['messages', chatId], (old: any) =>
             setMsgs(old, getMsgs(old).filter((m: any) => String(m.id) !== String(failedMsg.id)))
@@ -463,10 +437,8 @@ const ChatDetailScreen = () => {
         sendMessageMutation.mutate({ content: failedMsg.content, tempId, type: failedMsg.type || 'text' });
     }, [chatId, queryClient, sendMessageMutation]);
 
-    // ─────────────────────────────────────────────────────────
     // UPLOAD IMAGE
-    // FIX BUG #3 : deux tempId distincts (placeholder vs socket)
-    // ─────────────────────────────────────────────────────────
+    // Deux tempId distincts (placeholder vs socket)
     const uploadAndSendImage = useCallback(async (uri: string) => {
         if (!chatId) return;
 
@@ -538,9 +510,7 @@ const ChatDetailScreen = () => {
         }
     }, [uploadAndSendImage]);
 
-    // ─────────────────────────────────────────────────────────
     // VOICE RECORDING
-    // ─────────────────────────────────────────────────────────
     const startRecording = useCallback(async () => {
         try {
             if (!Audio) return; // expo-av not available (Expo Go)
@@ -665,9 +635,7 @@ const ChatDetailScreen = () => {
         }
     }, [recordingDuration, chatId, currentUser?.id, receiverId, queryClient, recordingAnim]);
 
-    // ─────────────────────────────────────────────────────────
     // SEND LOCATION
-    // ─────────────────────────────────────────────────────────
     const sendLocation = useCallback(async () => {
         try {
             setShowAttach(false);
@@ -715,9 +683,7 @@ const ChatDetailScreen = () => {
 
 
 
-    // ─────────────────────────────────────────────────────────
     // TRI + DEDUPLICATION
-    // ─────────────────────────────────────────────────────────
     const displayName = useMemo(() => {
         if (!otherUser) return 'Utilisateur';
         const fName = otherUser.firstName || otherUser.first_name || otherUser.firstname;
@@ -759,9 +725,7 @@ const ChatDetailScreen = () => {
             : sortedMessages,
         [sortedMessages, isTyping]);
 
-    // ─────────────────────────────────────────────────────────
     // RENDER MESSAGE
-    // ─────────────────────────────────────────────────────────
     const renderMessage = useCallback(({ item, index }: { item: any; index: number }) => {
         if (item.type === 'typing') return <TypingBubble />;
 
@@ -784,9 +748,7 @@ const ChatDetailScreen = () => {
         );
     }, [sortedMessages, currentUser, retryMessage]);
 
-    // ─────────────────────────────────────────────────────────
     // ATTACH MENU
-    // ─────────────────────────────────────────────────────────
     const toggleAttach = useCallback(() => {
         Animated.spring(attachAnim, {
             toValue: showAttach ? 0 : 1,
@@ -796,9 +758,7 @@ const ChatDetailScreen = () => {
         setShowAttach(v => !v);
     }, [showAttach, attachAnim]);
 
-    // ─────────────────────────────────────────────────────────
     // TYPING EVENTS
-    // ─────────────────────────────────────────────────────────
     const handleChangeText = useCallback((text: string) => {
         setMessage(text);
         if (!chatId || !receiverId) return;
@@ -809,9 +769,7 @@ const ChatDetailScreen = () => {
         }, 1000);
     }, [chatId, receiverId]);
 
-    // ─────────────────────────────────────────────────────────
     // SCROLL — pagination en haut + auto-scroll en bas
-    // ─────────────────────────────────────────────────────────
     const handleScroll = useCallback((e: any) => {
         const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
         isNearBottom.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 100;
@@ -820,9 +778,7 @@ const ChatDetailScreen = () => {
         }
     }, [hasMore, isLoadingMore, loadOlderMessages]);
 
-    // ─────────────────────────────────────────────────────────
-    // FIX BUG #1 : guard APRÈS tous les hooks
-    // ─────────────────────────────────────────────────────────
+    // Guard après tous les hooks
     if (isFatalError) {
         return (
             <SafeAreaView style={[styles.centered, { backgroundColor: C.background }]}>
@@ -837,9 +793,7 @@ const ChatDetailScreen = () => {
         );
     }
 
-    // ─────────────────────────────────────────────────────────
     // LOADER INITIAL
-    // ─────────────────────────────────────────────────────────
     if (!chatId) {
         return (
             <SafeAreaView style={[styles.centered, { backgroundColor: C.background }]}>
@@ -851,9 +805,7 @@ const ChatDetailScreen = () => {
         );
     }
 
-    // ─────────────────────────────────────────────────────────
     // RENDER PRINCIPAL
-    // ─────────────────────────────────────────────────────────
     return (
         <SafeAreaView style={[styles.safeArea, { backgroundColor: C.background }]} edges={['top', 'bottom']}>
             <KeyboardAvoidingView
@@ -1094,9 +1046,7 @@ const ChatDetailScreen = () => {
     );
 };
 
-// ─────────────────────────────────────────────────────────────
 // STYLES
-// ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
     safeArea: { flex: 1 },
     centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },

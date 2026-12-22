@@ -127,6 +127,14 @@ function credentialLimiter(name, field = 'email') {
     ];
 }
 
+/** Public endpoints without an account to key on. Mind shared carrier addresses. */
+function ipLimiter(name, { max }) {
+    return createLimiter({
+        name: `${name}:ip`, windowMs: 15 * MINUTES, max, key: byIp,
+        message: 'Trop de tentatives. Veuillez réessayer dans 15 minutes.',
+    });
+}
+
 /** Authenticated endpoints that are guessable (codes) or costly (paid APIs). */
 function userActionLimiter(name, { max = 10, ipMax = 50 } = {}) {
     const message = 'Trop de requêtes. Veuillez réessayer dans quelques minutes.';
@@ -141,5 +149,6 @@ module.exports = {
     createLimiter,
     otpLimiter,
     credentialLimiter,
+    ipLimiter,
     userActionLimiter,
 };

@@ -1,5 +1,3 @@
-// Fichier createTestApp.js
-// À remplir avec Express app isolée, sans BullMQ/WebSocket et mocks correspondants
 /**
  * createTestApp.js
  * Builds an isolated Express app for Supertest — zero side-effects:
@@ -20,7 +18,7 @@
 
 require('dotenv').config({ path: require('path').join(__dirname, '../../.env') });
 
-// ── Force test environment ─────────────────────────────────────────────────
+// Force test environment
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret-rohwinbghit';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret-rohwinbghit';
@@ -36,10 +34,10 @@ const helmet = require('helmet');
 const compression = require('compression');
 const knex = require('knex');
 
-// ── DB (test config from database.js) ─────────────────────────────────────
+// DB (test config from database.js)
 const dbConfig = require('../../src/config/database');
 
-// ── Models ─────────────────────────────────────────────────────────────────
+// Models
 const UserModel = require('../../src/models/User.model');
 const ChatModel = require('../../src/models/Chat.model');
 const TripModel = require('../../src/models/Trip.model');
@@ -48,26 +46,26 @@ const ReviewModel = require('../../src/models/Review.model');
 const VehicleModel = require('../../src/models/Vehicle.model');
 const WilayaModel = require('../../src/models/Wilaya.model');
 
-// ── Controllers ────────────────────────────────────────────────────────────
+// Controllers
 const AuthController = require('../../src/controllers/auth.controller');
 const ChatsController = require('../../src/controllers/chats.controller');
 const UsersController = require('../../src/controllers/users.controller');
 const RidesController = require('../../src/controllers/rides.controller');
 
-// ── Routes ─────────────────────────────────────────────────────────────────
+// Routes
 const authRoutes = require('../../src/routes/auth.routes');
 const chatsRoutes = require('../../src/routes/chats.routes');
 const usersRoutes = require('../../src/routes/users.routes');
 const ridesRoutes = require('../../src/routes/rides.routes');
 
-// ── Error middleware ────────────────────────────────────────────────────────
+// Error middleware
 const { notFoundHandler, globalErrorHandler } = require('../../src/middlewares/error.middleware');
 const ResponseUtil = require('../../src/utils/response.util');
 
-// ── Uploads: the real middleware (content checks included) ─────────────────
+// Uploads: the real middleware (content checks included)
 const { upload } = require('../../src/middlewares/upload.middleware');
 
-// ── Redis stub — prevents real Redis connection in tests ───────────────────
+// Redis stub — prevents real Redis connection in tests
 const redisMock = {
     get: jest.fn().mockResolvedValue(null),
     set: jest.fn().mockResolvedValue('OK'),

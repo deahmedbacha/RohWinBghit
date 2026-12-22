@@ -1,13 +1,9 @@
 /**
- * ═══════════════════════════════════════════════════════════════════════════
  * PREMIUM DESIGN TOKENS - VTC/Covoiturage Premium
  * Adapté du design React Native vers Next.js
- * ═══════════════════════════════════════════════════════════════════════════
  */
 
-// ============================================
-// 🎨 COLORS
-// ============================================
+// COLORS
 
 export const colors = {
     // Primary - Emerald Green
@@ -63,9 +59,7 @@ export const colors = {
     cream: '#F9FFF9',
 } as const;
 
-// ============================================
-// 📐 SIZES
-// ============================================
+// SIZES
 
 export const sizes = {
     buttonSm: 40,
@@ -73,9 +67,7 @@ export const sizes = {
     buttonLg: 60,
 } as const;
 
-// ============================================
-// 🎨 GRADIENTS
-// ============================================
+// GRADIENTS
 
 export const gradients = {
     primary: ['#46C96B', '#32A855'] as const,
@@ -84,9 +76,7 @@ export const gradients = {
     dark: ['#232323', '#1A1A1A'] as const,
 } as const;
 
-// ============================================
-// 📏 SPACING
-// ============================================
+// SPACING
 
 export const spacing = {
     xs: 4,
@@ -100,9 +90,7 @@ export const spacing = {
     screenBase: 20,
 } as const;
 
-// ============================================
-// ⭕ BORDER RADIUS
-// ============================================
+// BORDER RADIUS
 
 export const radius = {
     xs: 4,
@@ -115,9 +103,7 @@ export const radius = {
     full: 999,
 } as const;
 
-// ============================================
-// 🌑 SHADOWS - Green-tinted premium shadows
-// ============================================
+// SHADOWS - Green-tinted premium shadows
 
 export const shadows = {
     none: { boxShadow: 'none' },
@@ -133,9 +119,7 @@ export const shadows = {
     inner: { boxShadow: 'inset 0 2px 4px 0 rgba(70, 201, 107, 0.06)' },
 } as const;
 
-// ============================================
-// 🔤 TYPOGRAPHY
-// ============================================
+// TYPOGRAPHY
 
 export const typography = {
     hero: { fontSize: 32, fontWeight: 800 as const, lineHeight: 40, letterSpacing: -0.5 },
@@ -153,9 +137,7 @@ export const typography = {
     micro: { fontSize: 11, fontWeight: 500 as const, lineHeight: 16 },
 } as const;
 
-// ============================================
-// ⏱️ ANIMATION
-// ============================================
+// ANIMATION
 
 export const animation = {
     durations: {

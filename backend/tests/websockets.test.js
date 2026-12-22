@@ -382,7 +382,7 @@ describe('Events Socket.IO backend', () => {
 
     describe('app:error', () => {
         describe('cas nominal', () => {
-            it('app:error → format valide { message, code } lors d\'erreurs (FIX 2)', async () => {
+            it('app:error → format valide { message, code } lors d\'erreurs', async () => {
                 const { user } = await seedDriver(db);
                 const socket = await connectAs(url, user);
                 

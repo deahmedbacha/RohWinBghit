@@ -11,18 +11,14 @@ import { Typography } from '../common/Typography';
 import { useTheme } from '../../context/ThemeContext';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 
-// ─────────────────────────────────────────────────────────────
 // Constants
-// ─────────────────────────────────────────────────────────────
 const MONTHS = [
   'Janvier','Février','Mars','Avril','Mai','Juin',
   'Juillet','Août','Septembre','Octobre','Novembre','Décembre',
 ];
 const DAYS_FR = ['L','M','M','J','V','S','D'];
 
-// ─────────────────────────────────────────────────────────────
 // Types
-// ─────────────────────────────────────────────────────────────
 export interface CalendarPickerProps {
   /** Currently selected date, or null */
   selectedDate: Date | null;
@@ -31,9 +27,7 @@ export interface CalendarPickerProps {
   onChange: (date: Date) => void;
 }
 
-// ─────────────────────────────────────────────────────────────
 // Helpers
-// ─────────────────────────────────────────────────────────────
 const getDaysInMonth = (year: number, month: number): number =>
   new Date(year, month + 1, 0).getDate();
 
@@ -47,9 +41,7 @@ const isSameDay = (a: Date, b: Date): boolean =>
   a.getMonth()    === b.getMonth() &&
   a.getDate()     === b.getDate();
 
-// ─────────────────────────────────────────────────────────────
 // CalendarPicker — mirrors .cal-* classes from design-system.html
-// ─────────────────────────────────────────────────────────────
 const CalendarPicker = memo(({
   selectedDate,
   minDate,
@@ -153,9 +145,7 @@ const CalendarPicker = memo(({
 
 CalendarPicker.displayName = 'CalendarPicker';
 
-// ─────────────────────────────────────────────────────────────
 // Styles
-// ─────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   calendar: {
     borderRadius: radius.xl,

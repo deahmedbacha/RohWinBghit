@@ -31,7 +31,7 @@ import Animated, {
 
 const API_BASE = http.defaults.baseURL?.replace('/api', '') ?? '';
 
-// ── Photo Manager Modal ────────────────────────────────────────────────────────
+// Photo Manager Modal
 
 function PhotoModal({
     visible, vehicle, onClose, onRefresh,
@@ -154,7 +154,7 @@ function PhotoModal({
     );
 }
 
-// ── Vehicle Card ───────────────────────────────────────────────────────────────
+// Vehicle Card
 
 function VehicleCard({
     item, index, onPhotos, onEdit, onDelete,
@@ -286,7 +286,7 @@ function VehicleCard({
     );
 }
 
-// ── Empty State ────────────────────────────────────────────────────────────────
+// Empty State
 
 function EmptyState() {
     const { colors } = useTheme();
@@ -316,7 +316,7 @@ function EmptyState() {
     );
 }
 
-// ── Main Screen ────────────────────────────────────────────────────────────────
+// Main Screen
 
 const DriverVehiclesScreen = () => {
     const { colors, isDark } = useTheme();
@@ -433,7 +433,7 @@ const DriverVehiclesScreen = () => {
     );
 };
 
-// ── Styles ──────────────────────────────────────────────────────────────────────
+// Styles
 
 const pm = StyleSheet.create({
     emptyWrap: { alignItems: 'center', paddingVertical: 40 },

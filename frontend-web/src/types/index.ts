@@ -311,9 +311,7 @@ export interface BookingFormData {
   paymentMethod: string
 }
 
-// ============================================
 // API Request Types (for services)
-// ============================================
 
 // Auth
 export interface LoginRequest {

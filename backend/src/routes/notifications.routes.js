@@ -12,9 +12,13 @@
 
 const express = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
+const validate = require('../middlewares/validate.middleware');
+const requireUuidParams = require('../middlewares/uuid-params.middleware');
+const { pushTokenSchema } = require('../validators/notification.validator');
 
 module.exports = (notificationsController) => {
     const router = express.Router();
+    requireUuidParams(router, 'id');
 
     // All notifications routes require a valid JWT
     router.use(authenticate);
@@ -23,7 +27,7 @@ module.exports = (notificationsController) => {
     // to avoid ":id" capturing "unread" or "read-all"
     router.get('/unread',      notificationsController.unreadCount);
     router.patch('/read-all',  notificationsController.markAllRead);
-    router.post('/token',      notificationsController.registerToken);
+    router.post('/token',      validate(pushTokenSchema), notificationsController.registerToken);
     router.delete('/token',    notificationsController.unregisterToken);
 
     // Parameterised routes

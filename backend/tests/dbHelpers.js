@@ -1,5 +1,3 @@
-// Fichier dbHelpers.js
-// À remplir avec createTestUser(), createTestRide(), createTestChat(), cleanDb()
 /**
  * dbHelpers.js
  * Seed helpers for test isolation.
@@ -17,7 +15,7 @@
 const bcrypt = require('bcryptjs');
 const JWTUtil = require('../src/utils/jwt.util');
 
-// ── Users ──────────────────────────────────────────────────────────────────
+// Users
 
 /**
  * Insert a user directly into the DB (bypasses controller validation).
@@ -48,7 +46,7 @@ async function createTestUser(db, overrides = {}) {
     return { user, accessToken, refreshToken };
 }
 
-// ── Rides ──────────────────────────────────────────────────────────────────
+// Rides
 
 async function createTestRide(db, overrides = {}) {
     const defaults = {
@@ -74,7 +72,7 @@ async function createTestRide(db, overrides = {}) {
     return ride;
 }
 
-// ── Chats ──────────────────────────────────────────────────────────────────
+// Chats
 
 async function createTestChat(db, user1Id, user2Id, tripId = null) {
     // Use findOrCreate logic: check if chat already exists
@@ -111,7 +109,7 @@ async function createTestMessage(db, chatId, senderId, overrides = {}) {
     return msg;
 }
 
-// ── Cleanup ─────────────────────────────────────────────────────────────────
+// Cleanup
 
 /**
  * Truncate test tables in FK-safe order.

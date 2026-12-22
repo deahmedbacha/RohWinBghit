@@ -164,7 +164,7 @@ const HomeScreen = () => {
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: false })}
         scrollEventThrottle={16}
       >
-        {/* ═══ HEADER ═══ */}
+        {/* HEADER */}
         <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           <View style={styles.headerRow}>
             {/* Left: Text brand + greeting */}
@@ -216,10 +216,10 @@ const HomeScreen = () => {
           )}
         </View>
 
-        {/* ═══ VERIFICATION BANNER ═══ */}
+        {/* VERIFICATION BANNER */}
         <VerificationBanner />
 
-        {/* ═══ HERO SEARCH CARD ═══ */}
+        {/* HERO SEARCH CARD */}
         <View style={styles.searchSection}>
           <BlurBox
             intensity={isDark ? 25 : 50}
@@ -324,7 +324,7 @@ const HomeScreen = () => {
           </BlurBox>
         </View>
 
-        {/* ═══ DEMANDES DE TRAJET ═══ */}
+        {/* DEMANDES DE TRAJET */}
         <View style={{ paddingHorizontal: spacing.sp5, marginTop: spacing.sp5 }}>
           <View style={{ flexDirection: 'row', gap: spacing.sp3 }}>
             <TouchableOpacity
@@ -385,7 +385,7 @@ const HomeScreen = () => {
           </View>
         </View>
 
-        {/* ═══ DÉPARTS IMMINENTS ═══ */}
+        {/* DÉPARTS IMMINENTS */}
         <View style={styles.tripsSection}>
           <View style={styles.sectionHeader}>
             <View>
@@ -441,7 +441,7 @@ const HomeScreen = () => {
         <View style={{ height: 120 }} />
       </Animated.ScrollView>
 
-      {/* ═══ MODALS ═══ */}
+      {/* MODALS */}
       <Modal
         visible={modalVisible}
         variant="bottomSheet"
@@ -512,9 +512,7 @@ const HomeScreen = () => {
   );
 };
 
-/* ═══════════════════════════════════════════════════════════════════
- * STYLES
- * ═══════════════════════════════════════════════════════════════════ */
+/* STYLES */
 
 const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   root: {
@@ -525,7 +523,7 @@ const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     paddingBottom: 100,
   },
 
-  // ── HEADER ──
+  // HEADER
   header: {
     paddingHorizontal: spacing.sp6,
     paddingBottom: spacing.sp2,
@@ -566,7 +564,7 @@ const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderColor: isDark ? 'rgba(255,255,255,0.08)' : colors.border,
   },
 
-  // ── WEATHER ──
+  // WEATHER
   weatherRow: {
     marginTop: spacing.sp3,
   },
@@ -584,7 +582,7 @@ const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: fontWeights.semiBold,
   },
 
-  // ── SEARCH CARD ──
+  // SEARCH CARD
   searchSection: {
     paddingHorizontal: spacing.sp5,
     marginTop: spacing.sp4,
@@ -686,7 +684,7 @@ const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     fontWeight: fontWeights.bold,
   },
 
-  // ── TRIPS SECTION ──
+  // TRIPS SECTION
   tripsSection: {
     paddingHorizontal: spacing.sp5,
     marginTop: spacing.sp7,
@@ -724,7 +722,7 @@ const makeStyles = (colors: any, isDark: boolean) => StyleSheet.create({
     borderStyle: 'dashed',
   },
 
-  // ── MODAL ITEMS ──
+  // MODAL ITEMS
   wilayaItem: {
     flexDirection: 'row',
     alignItems: 'center',

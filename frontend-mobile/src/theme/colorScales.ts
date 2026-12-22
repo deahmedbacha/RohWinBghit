@@ -4,9 +4,7 @@
  * This is the typed color palette used by all components.
  */
 
-// ============================================
-// 🎨 BASE COLORS INTERFACE
-// ============================================
+// BASE COLORS INTERFACE
 export interface BaseColors {
   primary: string;
   primaryDark: string;
@@ -65,9 +63,7 @@ export interface BaseColors {
 
 export type ThemeColors = BaseColors;
 
-// ============================================
-// ☀️  LIGHT PALETTE
-// ============================================
+// LIGHT PALETTE
 export const lightColors: BaseColors = {
   primary: '#2E8B4A',
   primaryDark: '#1B6B3A',
@@ -129,9 +125,7 @@ export const lightColors: BaseColors = {
   backgroundLight: '#FFFFFF',
 };
 
-// ============================================
-// 🌙 DARK PALETTE
-// ============================================
+// DARK PALETTE
 export const darkColors: BaseColors = {
   primary: '#2E8B4A',
   primaryDark: '#1B6B3A',

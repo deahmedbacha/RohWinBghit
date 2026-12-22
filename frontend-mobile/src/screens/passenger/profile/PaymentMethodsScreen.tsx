@@ -75,7 +75,7 @@ const PaymentMethodsScreen = () => {
             setCode('');
             queryClient.invalidateQueries({ queryKey: ['wallet'] });
             queryClient.invalidateQueries({ queryKey: ['wallet-history'] });
-            Alert.alert('Recharge réussie 🎉', `+${amount} DZD ajoutés à votre portefeuille.`);
+            Alert.alert('Recharge réussie', `+${amount} DZD ajoutés à votre portefeuille.`);
         },
         onError: (e: any) => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -108,7 +108,7 @@ const PaymentMethodsScreen = () => {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 queryClient.invalidateQueries({ queryKey: ['wallet'] });
                 queryClient.invalidateQueries({ queryKey: ['wallet-history'] });
-                Alert.alert('Recharge réussie 🎉', `+${amount.toLocaleString('fr-FR')} DZD ajoutés à votre portefeuille.`);
+                Alert.alert('Recharge réussie', `+${amount.toLocaleString('fr-FR')} DZD ajoutés à votre portefeuille.`);
             } else {
                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
                 Alert.alert('Paiement non confirmé', "Le paiement n'a pas été confirmé. Si vous avez été débité, le solde sera mis à jour sous peu.");

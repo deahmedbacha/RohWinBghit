@@ -48,7 +48,7 @@ const TripManagement = () => {
             bookingsApi.updateStatus(bookingId, status),
         onSuccess: (_response, variables) => {
             if (variables.status === 'confirmed') {
-                toast.success('Réservation acceptée ! ✅', {
+                toast.success('Réservation acceptée !', {
                     style: { borderRadius: '1rem', background: '#00A651', color: '#fff' }
                 });
             } else {

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { View, StyleSheet, Animated, Easing } from 'react-native';
+import { Check, Phone, Shield } from 'lucide-react-native';
 import { spacing, radius, shadows, animation as animations } from '../../../constants/theme';
 import { useTheme } from '../../../context/ThemeContext';
 import { Typography, Input, Button } from '../../../components/index';
@@ -123,7 +124,7 @@ const PhoneStep: React.FC<PhoneStepProps> = ({ phone, setPhone, selectedRole, on
 
             <Animated.View style={[styles.headerContainer, { opacity: titleOpacity, transform: [{ translateY: titleTranslateY }] }]}>
                 <View style={[styles.badgeContainer, { backgroundColor: colors.primary + '15' }]}>
-                    <Typography style={{ fontSize: 12 }}>📞</Typography>
+                    <Phone size={12} color={colors.primary} />
                     <Typography variant="caption" style={[styles.badgeText, { color: colors.primary }]}>Vérification requise</Typography>
                 </View>
                 <Typography variant="h1" style={[styles.title, { color: colors.textPrimary, fontSize: 36, letterSpacing: -0.5 }]}>Mon numéro</Typography>
@@ -143,14 +144,14 @@ const PhoneStep: React.FC<PhoneStepProps> = ({ phone, setPhone, selectedRole, on
                     hint={phone.length > 0 && !isValid ? "Le numéro doit commencer par 5, 6 ou 7" : undefined}
                     leftIcon={
                         <View style={styles.prefixWrapper}>
-                            <Typography style={styles.flag}>🇩🇿</Typography>
+                            <Typography style={[styles.flag, { color: colors.textSecondary }]}>DZ</Typography>
                             <Typography variant="bodyMedium" style={{ fontWeight: '700', color: colors.textPrimary }}>+213</Typography>
                         </View>
                     }
                     rightIcon={
                         isValid ? (
                             <View style={[styles.validCheck, { backgroundColor: colors.success }]}>
-                                <Typography style={{ color: colors.white, fontSize: 12, fontWeight: 'bold' }}>✓</Typography>
+                                <Check size={14} color={colors.white} strokeWidth={3} />
                             </View>
                         ) : undefined
                     }
@@ -176,7 +177,7 @@ const PhoneStep: React.FC<PhoneStepProps> = ({ phone, setPhone, selectedRole, on
 
             <Animated.View style={[{ alignItems: 'center', marginBottom: spacing.md }, { opacity: buttonOpacity }]}>
                 <View style={[styles.securityBadge, { backgroundColor: colors.borderLight }]}>
-                    <Typography style={{ fontSize: 14 }}>🛡</Typography>
+                    <Shield size={14} color={colors.textSecondary} />
                     <Typography variant="caption" style={{ color: colors.textSecondary }}>Vos données sont protégées et chiffrées</Typography>
                 </View>
             </Animated.View>
@@ -204,7 +205,7 @@ const getStyles = (colors: any, spacing: any, radius: any) => StyleSheet.create(
     card: { borderRadius: radius.xl, padding: spacing.xl, overflow: 'hidden', position: 'relative' },
     cardCornerDecoration: { position: 'absolute', top: -30, right: -30, width: 80, height: 80, borderRadius: 40 },
     prefixWrapper: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingRight: spacing.sm, borderRightWidth: 1, borderRightColor: colors.borderLight, marginRight: spacing.sm },
-    flag: { fontSize: 18 },
+    flag: { fontSize: 14, fontWeight: '700' },
     validCheck: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
     errorText: { fontSize: 12, marginTop: spacing.xs, fontWeight: '500' },
     buttonContainer: { marginBottom: spacing.lg },

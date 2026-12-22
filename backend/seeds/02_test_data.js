@@ -7,7 +7,7 @@ const bcrypt = require('bcryptjs');
  * All IDs are dynamic (no hardcoded UUIDs).
  */
 exports.seed = async function (knex) {
-  // ── Clean slate (reverse FK order) ────────────────────────────────────
+  // Clean slate (reverse FK order)
   await knex('reviews').del();
   await knex('bookings').del();
   await knex('trip_waypoints').del();
@@ -18,9 +18,7 @@ exports.seed = async function (knex) {
 
   const password = await bcrypt.hash('password123', 10);
 
-  // ════════════════════════════════════════════════════════════════════════
   // 1. USERS — 1 admin + 5 drivers + 4 passengers = 10 users
-  // ════════════════════════════════════════════════════════════════════════
   const usersData = [
     // Admin
     { first_name: 'Admin', last_name: 'System', email: 'admin@rohwinbghit.com', phone: '550000001', password, role: 'admin', is_verified: true, is_active: true, wilaya_code: 16, city: 'Alger Centre' },
@@ -56,9 +54,7 @@ exports.seed = async function (knex) {
     userMap['mobile@rohwinbghit.com'],
   ];
 
-  // ════════════════════════════════════════════════════════════════════════
   // 2. WALLETS — one per user
-  // ════════════════════════════════════════════════════════════════════════
   const walletsData = users.map(u => ({
     user_id: u.id,
     balance: u.role === 'passenger' ? 5000.00 : 0,
@@ -66,9 +62,7 @@ exports.seed = async function (knex) {
   }));
   await knex('wallets').insert(walletsData);
 
-  // ════════════════════════════════════════════════════════════════════════
   // 3. VEHICLES — one per driver (some have 2)
-  // ════════════════════════════════════════════════════════════════════════
   const vehiclesData = [
     { owner_id: drivers[0].id, make: 'Dacia', model: 'Logan', year: 2023, color: 'Gris', license_plate_encrypted: 'ENC-00216-01234', vehicle_type: 'standard', seats: 4, has_ac: true, is_verified: true, is_active: true },
     { owner_id: drivers[0].id, make: 'Renault', model: 'Clio 5', year: 2024, color: 'Blanc', license_plate_encrypted: 'ENC-00216-05678', vehicle_type: 'comfort', seats: 4, has_ac: true, has_wifi: true, is_verified: true, is_active: true },
@@ -80,9 +74,7 @@ exports.seed = async function (knex) {
 
   const vehicles = await knex('vehicles').insert(vehiclesData).returning('*');
 
-  // ════════════════════════════════════════════════════════════════════════
   // 4. TRIPS — 55 trips across popular routes for the next 2 weeks
-  // ════════════════════════════════════════════════════════════════════════
   const popularRoutes = [
     { fw: 16, fc: 'Alger Centre',  tw: 31, tc: 'Oran Centre',       price: 2500, dist: 430, dur: 270 },
     { fw: 31, fc: 'Oran Centre',   tw: 16, tc: 'Alger Centre',       price: 2500, dist: 430, dur: 270 },
@@ -165,9 +157,7 @@ exports.seed = async function (knex) {
   const trips = await knex('trips').insert(tripsData).returning('*');
   console.log(`  -> ${trips.length} trips created`);
 
-  // ════════════════════════════════════════════════════════════════════════
   // 5. TRIP_WAYPOINTS — add waypoints to some long-distance trips
-  // ════════════════════════════════════════════════════════════════════════
   const longTrips = trips.filter(t =>
     (t.from_wilaya_id === 16 && t.to_wilaya_id === 31) ||
     (t.from_wilaya_id === 16 && t.to_wilaya_id === 25)
@@ -196,9 +186,7 @@ exports.seed = async function (knex) {
     console.log(`  -> ${waypointsData.length} waypoints created`);
   }
 
-  // ════════════════════════════════════════════════════════════════════════
   // 6. BOOKINGS — passengers book some trips
-  // ════════════════════════════════════════════════════════════════════════
   const bookableTrips = trips.slice(0, 12);
   const bookingsData = [];
 
@@ -225,9 +213,7 @@ exports.seed = async function (knex) {
     await knex('trips').where('id', b.trip_id).decrement('available_seats', b.num_seats);
   }
 
-  // ════════════════════════════════════════════════════════════════════════
   // 7. REVIEWS — completed bookings get reviews
-  // ════════════════════════════════════════════════════════════════════════
   const completedBookings = bookings.filter(b => b.status === 'completed');
   const reviewsData = [];
 
@@ -256,9 +242,7 @@ exports.seed = async function (knex) {
     console.log(`  -> ${reviewsData.length} reviews created`);
   }
 
-  // ════════════════════════════════════════════════════════════════════════
   // 8. GIFT CARDS
-  // ════════════════════════════════════════════════════════════════════════
   const nextMonth = new Date();
   nextMonth.setMonth(nextMonth.getMonth() + 1);
   const lastMonth = new Date();
@@ -281,5 +265,5 @@ exports.seed = async function (knex) {
   ]);
   console.log('  -> 12 gift cards created');
 
-  console.log('\n✅ Seed complete!');
+  console.log('\nSeed complete!');
 };

@@ -32,7 +32,7 @@ export const fontWeights = {
  * import in the codebase breaks after the migration.
  */
 export const typography = {
-  // ── Core scale ────────────────────────────────────────────────
+  // Core scale
   display:  { fontSize: 40, fontWeight: fontWeights.extraBold, lineHeight: 48, letterSpacing: -0.8 },
   h1:       { fontSize: 32, fontWeight: fontWeights.extraBold, lineHeight: 40, letterSpacing: -0.6 },
   h2:       { fontSize: 26, fontWeight: fontWeights.extraBold, lineHeight: 33, letterSpacing: -0.4 },
@@ -49,7 +49,7 @@ export const typography = {
   price:    { fontSize: 18, fontWeight: fontWeights.extraBold, lineHeight: 24, letterSpacing: -0.3 },
   time:     { fontSize: 28, fontWeight: fontWeights.extraBold, lineHeight: 34, letterSpacing: -0.5 },
 
-  // ── Legacy aliases (backward compat) ──────────────────────────
+  // Legacy aliases (backward compat)
   bodyMedium:    { fontSize: 14, fontWeight: fontWeights.medium,   lineHeight: 22 },
   bodyLarge:     { fontSize: 15, fontWeight: fontWeights.regular,  lineHeight: 24 },
   bodyLargeBold: { fontSize: 15, fontWeight: fontWeights.semiBold, lineHeight: 24 },
@@ -58,7 +58,7 @@ export const typography = {
   captionBold:   { fontSize: 13, fontWeight: fontWeights.semiBold, lineHeight: 18 },
   microBold:     { fontSize: 11, fontWeight: fontWeights.semiBold, lineHeight: 16 },
 
-  // ── Named styles ──────────────────────────────────────────────
+  // Named styles
   hero:         { fontSize: 32, fontWeight: fontWeights.extraBold, lineHeight: 40, letterSpacing: -0.5 },
   sectionTitle: { fontSize: 24, fontWeight: fontWeights.bold,      lineHeight: 32, letterSpacing: -0.3 },
   cardTitle:    { fontSize: 18, fontWeight: fontWeights.semiBold,  lineHeight: 26 },

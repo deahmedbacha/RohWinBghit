@@ -35,7 +35,7 @@ import { Image } from 'expo-image';
 
 const SCREEN_W = Dimensions.get('window').width;
 
-// ── Types ──────────────────────────────────────────────────────────────────
+// Types
 
 interface TodaySummary {
     grossDa: number;
@@ -64,7 +64,7 @@ interface RideEarning {
     dropoffLabel: string;
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────
+// Helpers
 
 function buildChartData(hourly: HourlyBucket[]) {
     const values = Array.from({ length: 24 }, (_, h) => {
@@ -85,7 +85,7 @@ function formatTime(iso: string) {
     }
 }
 
-// ── Main Screen ────────────────────────────────────────────────────────────
+// Main Screen
 
 const EarningsScreen = () => {
     const { colors: C, isDark } = useTheme();
@@ -314,7 +314,9 @@ const EarningsScreen = () => {
                 }
                 ListEmptyComponent={
                     <View style={styles.emptyWrap}>
-                        <Typography style={{ fontSize: 48, marginBottom: 16 }}>🚗</Typography>
+                        <View style={{ marginBottom: 16 }}>
+                            <Car size={48} color={C.textSecondary} />
+                        </View>
                         <Typography variant="h4" style={{ color: C.textPrimary, textAlign: 'center' }}>
                             Aucune course aujourd'hui.
                         </Typography>

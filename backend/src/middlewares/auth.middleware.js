@@ -5,6 +5,7 @@
 const JWTUtil = require('../utils/jwt.util');
 const ResponseUtil = require('../utils/response.util');
 const { isTokenPreLogoutAll, getAccountState } = require('../utils/session.util');
+const logger = require('../config/logger');
 
 const bearerToken = (req) => {
     const header = req.headers.authorization;
@@ -56,7 +57,7 @@ const authenticate = async (req, res, next) => {
         req.user = user;
         req.token = token;
     } catch (error) {
-        console.error('[auth.middleware] session check failed:', error.message);
+        logger.error('[auth.middleware] session check failed', { error: error.message });
         return ResponseUtil.error(res, 'Authentication temporarily unavailable', 503);
     }
     return next();

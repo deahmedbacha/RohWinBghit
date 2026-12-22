@@ -1,5 +1,5 @@
 # Scraper Dockerfile — Puppeteer + Chromium
-FROM node:20-slim
+FROM node:24-slim
 
 # Install Chromium and required dependencies
 RUN apt-get update && apt-get install -y \
@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Tell Puppeteer to skip downloading Chromium — we use the system one
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
 WORKDIR /app

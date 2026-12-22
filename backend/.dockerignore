@@ -9,21 +9,9 @@ uploads
 logs
 coverage
 
-# Test data, tests and one-off maintenance scripts
+# Test data and tests
 seeds
 tests
-test*.js
-mock_kyc.js
-reset_*.js
-check*.js
-debug_*.js
-fix*.js
-reseed_*.js
-seed-*.js
-add_*.js
-update_trip_coords.js
-clear-and-scrape.js
-create-transport-tables.js
 jest*.config.js
 
 # Built as their own images

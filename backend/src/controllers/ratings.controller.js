@@ -13,6 +13,7 @@
 'use strict';
 
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const logger = require('../config/logger');
 
 const MIN_SCORE = 1;
@@ -26,7 +27,7 @@ class RatingsController {
         this.getUser = this.getUser.bind(this);
     }
 
-    // ── Private helpers ──────────────────────────────────────────────────────
+    // Private helpers
 
     /** Recomputes rating_avg + rating_count for a user inside a transaction */
     async _refreshUserRating(trx, userId) {
@@ -76,7 +77,7 @@ class RatingsController {
         return revieweeId;
     }
 
-    // ── POST /api/ratings/ride ───────────────────────────────────────────────
+    // POST /api/ratings/ride
     /**
      * Submit a rating (passenger→driver or driver→passenger).
      * Body: { rideId, score (1-5), comment? }
@@ -146,7 +147,7 @@ class RatingsController {
         }
     }
 
-    // ── GET /api/ratings/ride/:rideId ────────────────────────────────────────
+    // GET /api/ratings/ride/:rideId
     /**
      * Returns all ratings for a ride + whether the current user already rated.
      * Used by the modal to check duplicate before rendering.
@@ -197,7 +198,7 @@ class RatingsController {
         }
     }
 
-    // ── GET /api/ratings/user/:userId ────────────────────────────────────────
+    // GET /api/ratings/user/:userId
     /**
      * Paginated rating history for a user's profile page.
      * ?page=1&limit=10
@@ -205,9 +206,7 @@ class RatingsController {
     async getUser(req, res) {
         try {
             const { userId } = req.params;
-            const page = Math.max(1, parseInt(req.query.page || '1', 10));
-            const limit = Math.min(50, parseInt(req.query.limit || '10', 10));
-            const offset = (page - 1) * limit;
+            const { page, limit, offset } = getPagination(req.query, { limit: 10, max: 50 });
 
             const user = await this.db('users')
                 .where('id', userId)

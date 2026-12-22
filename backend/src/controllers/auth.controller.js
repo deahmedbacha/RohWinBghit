@@ -443,12 +443,12 @@ class AuthController {
                 await NotificationService.create(this.db, {
                     userId: user.id,
                     type: 'welcome',
-                    title: 'Bienvenue sur RohWinBghit ! 🚀',
+                    title: 'Bienvenue sur RohWinBghit !',
                     message: 'Nous sommes ravis de t\'avoir parmi nous. Ton compte a été créé avec succès.',
                     actionUrl: '/',
                     channel: 'in_app' // Since they don't have an FCM token at this exact millisecond
                 });
-            } catch (err) { console.warn('Welcome notification skipped:', err.message); }
+            } catch (err) { logger.warn('Welcome notification skipped', { error: err.message }); }
 
             ResponseUtil.created(res, { user, ...tokens }, 'Bienvenue ! Inscription terminée.');
         } catch (error) {

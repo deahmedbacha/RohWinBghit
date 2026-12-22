@@ -59,7 +59,7 @@ const RateUserScreen = () => {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             queryClient.invalidateQueries({ queryKey: ['can-review', bookingId] });
             queryClient.invalidateQueries({ queryKey: ['userReviews', reviewee?.id] });
-            Alert.alert('Merci ! ⭐', 'Votre évaluation a été enregistrée.', [
+            Alert.alert('Merci !', 'Votre évaluation a été enregistrée.', [
                 { text: 'OK', onPress: () => navigation.goBack() },
             ]);
         },

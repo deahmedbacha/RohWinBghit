@@ -25,7 +25,7 @@ export interface WalletTransaction {
 }
 
 export const paymentsApi = {
-    // ── Wallet ─────────────────────────────────────────────
+    // Wallet
     getWallet: () => http.get('/payments/wallet'),
 
     getWalletHistory: (params?: { page?: number; limit?: number }) =>
@@ -37,7 +37,7 @@ export const paymentsApi = {
     redeemGiftCard: (code: string) =>
         http.post('/payments/redeem-giftcard', { code }),
 
-    // ── Chargily Pay V2 (Edahabia / CIB) ───────────────────
+    // Chargily Pay V2 (Edahabia / CIB)
     // Card details are only ever typed on Chargily's page, never in the app.
     // Crée une session de paiement hébergée et renvoie { sessionId, checkoutUrl }.
     createChargilyCheckout: (data: {

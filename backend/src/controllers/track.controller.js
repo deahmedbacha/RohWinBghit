@@ -10,6 +10,16 @@ const ResponseUtil = require('../utils/response.util');
 
 const STALE_MS = 60 * 1000;            // GPS older than this → "signal perdu"
 const EXPIRE_AFTER_MS = 24 * 60 * 60 * 1000; // link dies 24h after completion
+// A trip the driver never closed stops being public three days after departure
+const ABANDONED_AFTER_MS = 72 * 60 * 60 * 1000;
+
+const elapsedSince = (date) => Date.now() - new Date(date).getTime();
+
+function isExpired(trip) {
+    if (trip.status === 'cancelled') return true;
+    if (trip.status === 'completed' && trip.completed_at) return elapsedSince(trip.completed_at) > EXPIRE_AFTER_MS;
+    return elapsedSince(trip.departure_time) > ABANDONED_AFTER_MS;
+}
 
 class TrackController {
     constructor({ db, redis }) {
@@ -42,8 +52,7 @@ class TrackController {
 
             if (!trip) return ResponseUtil.notFound(res, 'Lien de suivi invalide');
 
-            if (trip.status === 'completed' && trip.completed_at
-                && Date.now() - new Date(trip.completed_at).getTime() > EXPIRE_AFTER_MS) {
+            if (isExpired(trip)) {
                 return ResponseUtil.success(res, { expired: true }, 'Lien expiré');
             }
 

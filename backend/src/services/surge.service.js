@@ -15,6 +15,7 @@
 'use strict';
 
 const redis = require('../config/redis');
+const logger = require('../config/logger');
 
 // Demand-based surge thresholds
 const THRESHOLDS = [
@@ -101,7 +102,7 @@ class SurgeService {
         // Write to Redis (60s TTL — worker refreshes every 60s)
         await redis.set(SURGE_CACHE_KEY, multiplier.toFixed(2), 'EX', 60);
 
-        console.log(
+        logger.info(
             `[Surge] demand=${demandIndex.toFixed(2)} (${activeSearches} searches / ${onlineDrivers} drivers) → ${multiplier}×`
         );
 

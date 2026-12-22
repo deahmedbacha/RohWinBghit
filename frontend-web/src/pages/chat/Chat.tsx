@@ -22,7 +22,7 @@ const ChatLayout: React.FC<{ user: any, noLayout?: boolean, children: React.Reac
     return <React.Fragment>{children}</React.Fragment>;
 };
 
-/* ── Helper: format date label for message groups ───────────── */
+/* Helper: format date label for message groups */
 const formatDateLabel = (dateStr: string) => {
     const d = new Date(dateStr);
     if (isToday(d)) return "Aujourd'hui";
@@ -30,7 +30,7 @@ const formatDateLabel = (dateStr: string) => {
     return format(d, 'EEEE dd MMMM', { locale: fr });
 };
 
-/* ── Helper: group messages by date ─────────────────────────── */
+/* Helper: group messages by date */
 const groupMessagesByDate = (msgs: any[]) => {
     const groups: { date: string; messages: any[] }[] = [];
     let currentDate = '';
@@ -246,7 +246,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
         <ChatLayout user={user} noLayout={noLayout}>
             <div className="max-w-6xl mx-auto px-4 py-6 pb-24">
 
-                {/* ── Page Header ──────────────────────────────── */}
+                {/* Page Header */}
                 <div className="mb-6">
                     <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight italic">
                         Mes <span className="text-brand-green">Messages</span>
@@ -256,10 +256,10 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                     </p>
                 </div>
 
-                {/* ── Main Container ──────────────────────────── */}
+                {/* Main Container */}
                 <div className="h-[calc(100vh-14rem)] flex gap-4 overflow-hidden">
 
-                    {/* ═══ Conversations List ═══════════════════ */}
+                    {/* Conversations List */}
                     <div className={`w-full md:w-[340px] shrink-0 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden ${isMobileListVisible ? 'block' : 'hidden md:flex'}`}>
 
                         {/* Search bar */}
@@ -363,7 +363,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                         </div>
                     </div>
 
-                    {/* ═══ Chat Window ═══════════════════════════ */}
+                    {/* Chat Window */}
                     <div className={`flex-1 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col relative ${!isMobileListVisible ? 'block' : 'hidden md:flex'}`}>
 
                         {/* Subtle background pattern */}
@@ -371,7 +371,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
 
                         {activeChat ? (
                             <>
-                                {/* ── Chat Header ──────────────────────── */}
+                                {/* Chat Header */}
                                 <div className="relative z-20 px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl flex items-center justify-between">
                                     <div className="flex items-center gap-3.5 min-w-0">
                                         {/* Back button (mobile) */}
@@ -414,7 +414,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                     </div>
                                 </div>
 
-                                {/* ── Messages Area ────────────────────── */}
+                                {/* Messages Area */}
                                 <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6 relative z-10">
                                     {messagesLoading ? (
                                         <div className="flex justify-center items-center h-full">
@@ -430,7 +430,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                             <div className="w-16 h-16 rounded-3xl bg-brand-green/5 dark:bg-brand-green/10 flex items-center justify-center mb-4 border border-brand-green/10 dark:border-brand-green/20">
                                                 <span className="material-symbols-outlined text-3xl text-brand-green">waving_hand</span>
                                             </div>
-                                            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">Dites bonjour ! 👋</h3>
+                                            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1">Dites bonjour !</h3>
                                             <p className="text-xs text-slate-400 dark:text-slate-500 max-w-[220px] leading-relaxed">
                                                 Commencez la conversation avec {activeChat.otherUser?.fullName?.split(' ')[0] || 'votre contact'}.
                                             </p>
@@ -510,7 +510,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                     <div ref={messagesEndRef} />
                                 </div>
 
-                                {/* ── Input Area ───────────────────────── */}
+                                {/* Input Area */}
                                 <div className="relative z-20 p-4 border-t border-slate-100 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl">
                                     {isUploading && (
                                         <div className="absolute inset-0 bg-white/60 dark:bg-slate-900/60 backdrop-blur-md z-30 flex items-center justify-center gap-2">
@@ -594,7 +594,7 @@ const Chat: React.FC<ChatProps> = ({ noLayout }) => {
                                 </div>
                             </>
                         ) : (
-                            /* ── Empty State (no chat selected) ─────── */
+                            /* Empty State (no chat selected) */
                             <div className="flex-1 flex flex-col items-center justify-center text-center px-10 relative z-10">
                                 <div className="w-24 h-24 rounded-[2rem] bg-slate-50 dark:bg-slate-800/50 flex items-center justify-center mb-6 border border-slate-100 dark:border-slate-800 shadow-sm">
                                     <span className="material-symbols-outlined text-5xl text-slate-300 dark:text-slate-600">forum</span>

@@ -8,7 +8,7 @@ import { cn } from '@/utils/cn';
 import { WILAYAS } from '../../constants/wilayas';
 import { avatarSrc, fallbackToInitials } from '../../utils/media';
 
-// ─── Wilaya Select ───────────────────────────────────────────
+// Wilaya Select
 const WilayaSelect: React.FC<{
     label: string; icon: string; placeholder: string;
     value: number | null; onChange: (code: number | null, name: string) => void; wilayas: any[];
@@ -65,7 +65,7 @@ const WilayaSelect: React.FC<{
     );
 };
 
-// ─── Date Select ─────────────────────────────────────────────
+// Date Select
 const DateSelect: React.FC<{ date: string; onChange: (d: string) => void }> = ({ date, onChange }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [viewMonth, setViewMonth] = useState(date ? new Date(date) : new Date());
@@ -139,7 +139,7 @@ const DateSelect: React.FC<{ date: string; onChange: (d: string) => void }> = ({
     );
 };
 
-// ─── Seats Select ────────────────────────────────────────────
+// Seats Select
 const SeatsSelect: React.FC<{ seats: number; onChange: (n: number) => void }> = ({ seats, onChange }) => {
     const [isOpen, setIsOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
@@ -172,7 +172,7 @@ const SeatsSelect: React.FC<{ seats: number; onChange: (n: number) => void }> = 
     );
 };
 
-// ─── Main Component ──────────────────────────────────────────
+// Main Component
 const SearchTrips: React.FC = () => {
     const navigate = useNavigate();
     const [fromWilayaId, setFromWilayaId] = useState<number | null>(null);

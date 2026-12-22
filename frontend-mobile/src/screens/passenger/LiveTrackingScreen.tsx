@@ -30,7 +30,7 @@ const LiveTrackingScreen = () => {
     const firstFixRef = useRef(false);
     const { user } = useAuthStore();
 
-    // ── Trip (origin/destination) + route geometry ──────────────────────
+    // Trip (origin/destination) + route geometry
     const { data: trip } = useQuery({
         queryKey: ['trip-detail', tripId],
         queryFn: async () => {
@@ -132,7 +132,7 @@ const LiveTrackingScreen = () => {
             const res = await tripsApi.getShareLink(tripId);
             const url = res.data?.data?.url;
             if (url) {
-                await Share.share({ message: `🚗 Suivez mon trajet en direct sur RohWinBghit :\n${url}` });
+                await Share.share({ message: `Suivez mon trajet en direct sur RohWinBghit :\n${url}` });
             }
         } catch (e: any) {
             Alert.alert('Suivi indisponible', e?.response?.data?.message || 'Le lien sera disponible une fois le trajet démarré.');
@@ -287,7 +287,7 @@ const LiveTrackingScreen = () => {
                 </View>
 
                 <Typography variant="h2" style={{ fontWeight: '900', marginTop: 10 }}>
-                    {arrived ? 'Bien arrivé ✓' : driverLocation ? 'Trajet en cours' : 'Acquisition du signal GPS...'}
+                    {arrived ? 'Bien arrivé' : driverLocation ? 'Trajet en cours' : 'Acquisition du signal GPS...'}
                 </Typography>
 
                 {/* Route summary */}

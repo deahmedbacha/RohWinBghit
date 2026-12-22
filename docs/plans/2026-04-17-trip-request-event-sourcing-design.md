@@ -210,11 +210,11 @@ stateDiagram-v2
 
 | Depuis \ Vers | open | matching | offering | matched | cancelled | expired | no_match |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **open**      | —  | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ |
-| **matching**  | ❌ | —  | ✅ | ❌ | ✅ | ✅ | ✅ |
-| **offering**  | ❌ | ❌ | ✅*| ✅ | ✅ | ✅ | ❌ |
-| **matched**   | ❌ | ❌ | ❌ | —  | ❌ | ❌ | ❌ |
-| *terminaux*   | ❌ | ❌ | ❌ | ❌ | — | — | — |
+| **open**      | —  | oui | non | non | oui | non | non |
+| **matching**  | non | —  | oui | non | oui | oui | oui |
+| **offering**  | non | non | oui*| oui | oui | oui | non |
+| **matched**   | non | non | non | —  | non | non | non |
+| *terminaux*   | non | non | non | non | — | — | — |
 
 \* transition réflexive autorisée (événements informationnels : `DRIVER_VIEWED`, `DRIVER_DECLINED` sans changement de statut).
 
@@ -236,11 +236,11 @@ Dans un scénario à 2 conducteurs D1 et D2 qui reçoivent la même notification
 
 | Critère | **Option A : `SELECT … FOR UPDATE SKIP LOCKED`** (PostgreSQL natif) | Option B : Redis `SETNX` sur `rwb:trip_req_lock:{id}` |
 |---|---|---|
-| Atomicité avec l'INSERT booking | ✅ même transaction | ❌ lock externe, besoin d'une 2ᵉ source de vérité |
-| Gestion plantage serveur | ✅ rollback auto libère le lock | ⚠️ TTL obligatoire sinon deadlock |
-| Divergence possible DB ↔ cache | ✅ aucune | ❌ Redis KO ≠ PG KO |
-| Performance sous charge | ✅ `SKIP LOCKED` évite la famine | ✅ très rapide |
-| Déjà présent dans la stack | ✅ (Knex + PG) | ✅ (ioredis) |
+| Atomicité avec l'INSERT booking | même transaction | Non : lock externe, besoin d'une 2ᵉ source de vérité |
+| Gestion plantage serveur | rollback auto libère le lock | TTL obligatoire sinon deadlock |
+| Divergence possible DB ↔ cache | aucune | Non : Redis KO ≠ PG KO |
+| Performance sous charge | `SKIP LOCKED` évite la famine | très rapide |
+| Déjà présent dans la stack | Oui (Knex + PG) | Oui (ioredis) |
 | Complexité opérationnelle | Faible | Moyenne |
 
 ### 4.3 Décision : Option A (PostgreSQL `FOR UPDATE SKIP LOCKED`)
@@ -320,7 +320,7 @@ acceptTripRequest = async (req, res) => {
         await NotificationService.dispatch(this.db, {
             userId: result.tripReq.passenger_id,
             type: 'trip_request_matched',
-            title: 'Conducteur trouvé ✅',
+            title: 'Conducteur trouvé',
             data: { booking_id: result.booking.id },
         });
         await MatchingService.cancelPendingWaves(id);
@@ -476,7 +476,7 @@ sequenceDiagram
         D1 ->> API : POST /accept { trip_id }
         API ->> DB : BEGIN
         API ->> DB : SELECT FOR UPDATE SKIP LOCKED (trip_requests)
-        DB  -->> API : row acquise ✅
+        DB  -->> API : row acquise
         API ->> DB : INSERT bookings + UPDATE trips.available_seats
         API ->> DB : UPDATE status='matched'
         API ->> Log : DRIVER_ACCEPTED + MATCHED
@@ -489,7 +489,7 @@ sequenceDiagram
         API -->> D4 : 409 ALREADY_MATCHED
     end
 
-    API ->> FCM : push(Pax) "Conducteur trouvé ✅"
+    API ->> FCM : push(Pax) "Conducteur trouvé"
     API ->> Rdx : DEL rwb:tr_timeout:{id}
     API ->> DB  : UPDATE trip_request_waves SET cancelled_at=NOW() WHERE scheduled_next IS NOT NULL
 

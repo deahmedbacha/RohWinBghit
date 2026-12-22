@@ -8,14 +8,14 @@
 
 
 
-// ── States ──────────────────────────────────────────────────
+// States
 export { LoadingState, EmptyState, ErrorState } from './common/States';
 
-// ── Common ──────────────────────────────────────────────────
+// Common
 export { Typography } from './common/Typography';
 
 
-// ── UI ──────────────────────────────────────────────────────
+// UI
 // TODO: move Card to common/
 export { default as Card } from './ui/Card';
 // TODO: move Modal to common/
@@ -30,12 +30,12 @@ export { default as ListItem } from './ui/ListItem';
 export { default as Section } from './ui/Section';
 export { default as MessageBubble } from './ui/MessageBubble';
 
-// ── Domain / Cards ──────────────────────────────────────────
+// Domain / Cards
 export { default as TripCardV2 } from './cards/TripCardV2';
 export { default as VehicleCard } from './cards/VehicleCard';
 export { default as TicketCard } from './cards/TicketCard';
 
-// ── Date & Time ─────────────────────────────────────────────
+// Date & Time
 export { default as CalendarPicker } from './datetime/CalendarPicker';
 export type { CalendarPickerProps }  from './datetime/CalendarPicker';
 

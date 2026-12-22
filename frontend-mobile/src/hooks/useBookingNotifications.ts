@@ -18,8 +18,8 @@ export function useBookingNotifications() {
             numSeats: number;
         }) => {
             Alert.alert(
-                'Nouvelle Réservation ! 🔔',
-                `${p.passengerName} a réservé ${p.numSeats} place(s) pour votre trajet ${p.fromCity} ➔ ${p.toCity}.`,
+                'Nouvelle Réservation !',
+                `${p.passengerName} a réservé ${p.numSeats} place(s) pour votre trajet ${p.fromCity} → ${p.toCity}.`,
                 [{ text: 'Voir mes trajets', onPress: () => navigation.navigate('DriverTrips') }, { text: 'OK' }]
             );
         };
@@ -30,8 +30,8 @@ export function useBookingNotifications() {
             toCity: string;
         }) => {
             Alert.alert(
-                'Réservation Annulée ⚠️',
-                `${p.passengerName} a annulé sa réservation pour le trajet ${p.fromCity} ➔ ${p.toCity}.`,
+                'Réservation Annulée',
+                `${p.passengerName} a annulé sa réservation pour le trajet ${p.fromCity} → ${p.toCity}.`,
                 [{ text: 'OK' }]
             );
         };
@@ -44,8 +44,8 @@ export function useBookingNotifications() {
         }) => {
             // Only show if driver is online
             Alert.alert(
-                'Nouvelle Demande de Trajet ! 📣',
-                `${p.passengerName} cherche un trajet pour le ${p.date}. Wilaya ${p.fromWilayaCode} ➔ ${p.toWilayaCode}.`,
+                'Nouvelle Demande de Trajet !',
+                `${p.passengerName} cherche un trajet pour le ${p.date}. Wilaya ${p.fromWilayaCode} → ${p.toWilayaCode}.`,
                 [
                     { text: 'Ignorer' },
                     { text: 'Voir les demandes', onPress: () => navigation.navigate('TripRequests') }

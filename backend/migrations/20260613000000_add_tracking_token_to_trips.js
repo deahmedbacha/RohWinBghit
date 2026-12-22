@@ -1,6 +1,6 @@
 /**
  * Public live-tracking share link: unguessable token minted when the trip
- * starts. Kept after completion so shared links show "Bien arrivé ✓".
+ * starts. Kept after completion so shared links show "Bien arrivé".
  */
 exports.up = async (knex) => {
     await knex.schema.alterTable('trips', (t) => {

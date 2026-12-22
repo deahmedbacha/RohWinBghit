@@ -16,7 +16,7 @@ const path = require('path');
 const { scrapeSogral } = require('./scrapers/sogral.scraper');
 const { scrapeSntf } = require('./scrapers/sntf.scraper');
 
-// ── Logger ──────────────────────────────────────────────────────────────
+// Logger
 const logger = winston.createLogger({
     level: process.env.LOG_LEVEL || 'info',
     format: winston.format.combine(
@@ -42,7 +42,7 @@ const fs = require('fs');
 const logsDir = path.join(__dirname, 'logs');
 if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
 
-// ── PostgreSQL Pool ─────────────────────────────────────────────────────
+// PostgreSQL Pool
 const pool = new Pool({
     host: process.env.DB_HOST || 'localhost',
     port: parseInt(process.env.DB_PORT || '5432'),
@@ -53,7 +53,7 @@ const pool = new Pool({
     idleTimeoutMillis: 30000,
 });
 
-// ── Save Schedules to DB ────────────────────────────────────────────────
+// Save Schedules to DB
 async function saveSchedules(schedules) {
     if (!schedules || schedules.length === 0) {
         logger.info('[DB] No schedules to save');
@@ -120,12 +120,10 @@ async function saveSchedules(schedules) {
     return inserted;
 }
 
-// ── Run All Scrapers ────────────────────────────────────────────────────
+// Run All Scrapers
 async function runAllScrapers() {
     const startTime = Date.now();
-    logger.info('═══════════════════════════════════════════════');
-    logger.info('🚌🚂 Starting transport schedule scraping...');
-    logger.info('═══════════════════════════════════════════════');
+    logger.info('Starting transport schedule scraping...');
 
     let totalSchedules = 0;
 
@@ -135,9 +133,9 @@ async function runAllScrapers() {
         const busSchedules = await scrapeSogral(logger);
         const busSaved = await saveSchedules(busSchedules);
         totalSchedules += busSchedules.length;
-        logger.info(`[SOGRAL] ✅ Done — ${busSchedules.length} scraped, ${busSaved} saved`);
+        logger.info(`[SOGRAL] Done — ${busSchedules.length} scraped, ${busSaved} saved`);
     } catch (err) {
-        logger.error(`[SOGRAL] ❌ Scraper failed: ${err.message}`, { stack: err.stack });
+        logger.error(`[SOGRAL] Scraper failed: ${err.message}`, { stack: err.stack });
     }
 
     // 2. SNTF (Train)
@@ -146,27 +144,25 @@ async function runAllScrapers() {
         const trainSchedules = await scrapeSntf(logger);
         const trainSaved = await saveSchedules(trainSchedules);
         totalSchedules += trainSchedules.length;
-        logger.info(`[SNTF] ✅ Done — ${trainSchedules.length} scraped, ${trainSaved} saved`);
+        logger.info(`[SNTF] Done — ${trainSchedules.length} scraped, ${trainSaved} saved`);
     } catch (err) {
-        logger.error(`[SNTF] ❌ Scraper failed: ${err.message}`, { stack: err.stack });
+        logger.error(`[SNTF] Scraper failed: ${err.message}`, { stack: err.stack });
     }
 
     const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-    logger.info('═══════════════════════════════════════════════');
-    logger.info(`✅ Scraping complete: ${totalSchedules} total schedules in ${elapsed}s`);
-    logger.info('═══════════════════════════════════════════════');
+    logger.info(`Scraping complete: ${totalSchedules} total schedules in ${elapsed}s`);
 }
 
-// ── Startup ─────────────────────────────────────────────────────────────
+// Startup
 async function main() {
-    logger.info('🚀 RohWinBghit Transport Scraper starting...');
+    logger.info('RohWinBghit Transport Scraper starting...');
 
     // Verify DB connection
     try {
         const client = await pool.connect();
         await client.query('SELECT 1');
         client.release();
-        logger.info('[DB] PostgreSQL connection verified ✅');
+        logger.info('[DB] PostgreSQL connection verified');
     } catch (err) {
         logger.error(`[DB] Cannot connect to PostgreSQL: ${err.message}`);
         logger.error('[DB] Retrying in 10 seconds...');
@@ -176,7 +172,7 @@ async function main() {
             const client = await pool.connect();
             await client.query('SELECT 1');
             client.release();
-            logger.info('[DB] PostgreSQL connection verified on retry ✅');
+            logger.info('[DB] PostgreSQL connection verified on retry');
         } catch (retryErr) {
             logger.error(`[DB] Still cannot connect: ${retryErr.message}. Exiting.`);
             process.exit(1);
@@ -193,7 +189,7 @@ async function main() {
     });
 
     logger.info('[CRON] Scheduled scraping every 2 hours (0 */2 * * *)');
-    logger.info('🟢 Scraper running — waiting for next scheduled run...');
+    logger.info('Scraper running — waiting for next scheduled run...');
 }
 
 // Export for manual triggering

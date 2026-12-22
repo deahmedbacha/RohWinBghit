@@ -16,7 +16,7 @@ const { io: ioc } = require('socket.io-client');
 const bcrypt = require('bcryptjs');
 const JWTUtil = require('../../src/utils/jwt.util');
 
-// ── Socket client factory ──────────────────────────────────────────────────
+// Socket client factory
 
 /**
  * Connect a socket.io client authenticated as the given user.
@@ -44,7 +44,7 @@ function connectAs(url, user, opts = {}) {
     });
 }
 
-// ── Event wait helpers ─────────────────────────────────────────────────────
+// Event wait helpers
 
 /**
  * Returns a Promise that resolves with the payload of the next `event`
@@ -84,7 +84,7 @@ function waitForAny(socket, events, timeoutMs = 4000) {
     });
 }
 
-// ── DB seed helpers ────────────────────────────────────────────────────────
+// DB seed helpers
 
 async function seedUser(db, overrides = {}) {
     const defaults = {
@@ -135,7 +135,7 @@ async function seedPassenger(db, overrides = {}) {
     return { user };
 }
 
-// ── DB cleanup ─────────────────────────────────────────────────────────────
+// DB cleanup
 
 async function cleanDb(db) {
     await db.raw('SET session_replication_role = replica');
@@ -149,7 +149,7 @@ async function cleanDb(db) {
     await db.raw('SET session_replication_role = DEFAULT');
 }
 
-// ── Disconnect helper ──────────────────────────────────────────────────────
+// Disconnect helper
 
 function disconnect(...sockets) {
     sockets.forEach((s) => { if (s?.connected) s.disconnect(); });

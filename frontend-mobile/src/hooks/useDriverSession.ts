@@ -1,9 +1,8 @@
 /**
  * useDriverSession.ts
- * FIXED: Issues #1, #6, W3
- * #1  — goOnline: fetches GPS first, sends { vehicleId, lat, lng }
- * #6  — ride:confirmed: reads p.pickup.lat / p.pickup.lng (not p.pickupCoords)
- * W3  — completeTrip: wraps GPS restart in try/catch with user-visible Alert
+ * Driver side of a ride over the socket.
+ *  - goOnline fetches the GPS position first, then sends { vehicleId, lat, lng }
+ *  - ride:confirmed carries p.pickup.lat / p.pickup.lng
  */
 
 import { useEffect, useCallback, useRef } from 'react';
@@ -13,10 +12,10 @@ import { useRideStore } from '../store/rideStore';
 import { socketSend, socketOn, socketOff } from './useSocket';
 import http from '../services/http';
 
-// ─── Config ───────────────────────────────────────────────────────────────────
+// Config
 const LOCATION_INTERVAL_MS = 2_000;
 
-// ─── Hook ─────────────────────────────────────────────────────────────────────
+// Hook
 
 export function useDriverSession() {
     const {
@@ -33,7 +32,7 @@ export function useDriverSession() {
     const offerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const currentVehicleId = useRef<string | null>(null);
 
-    // ── Location streaming ────────────────────────────────────────────────────
+    // Location streaming
 
     const startLocationStream = useCallback(async (): Promise<boolean> => {
         const { status } = await Location.requestForegroundPermissionsAsync();
@@ -69,7 +68,7 @@ export function useDriverSession() {
         }
     }, []);
 
-    // ── Offer timer ───────────────────────────────────────────────────────────
+    // Offer timer
 
     const clearOfferTimer = useCallback(() => {
         if (offerTimer.current) {
@@ -87,7 +86,7 @@ export function useDriverSession() {
         }, msLeft);
     }, [clearOfferTimer, setIncomingOffer, setOfferStatus]);
 
-    // ── Server → Driver event handlers ───────────────────────────────────────
+    // Server → Driver event handlers
 
     useEffect(() => {
 
@@ -202,7 +201,7 @@ export function useDriverSession() {
         };
     }, []);
 
-    // ── C3 FIX: State Recovery — fetch active ride from REST on mount/reconnect ──
+    // C3 FIX: State Recovery — fetch active ride from REST on mount/reconnect
 
     const hasRecoveredDriver = useRef(false);
 
@@ -252,7 +251,7 @@ export function useDriverSession() {
         }
     }, [socketConnected]);
 
-    // ── Actions ───────────────────────────────────────────────────────────────
+    // Actions
 
     // FIX #1 — fetch current GPS position and send with driver:go_online
     const goOnline = useCallback(async (vehicleId: string) => {
@@ -358,7 +357,7 @@ export function useDriverSession() {
         }
     }, [stopLocationStream, startLocationStream, setActiveRideId, setPassenger, setPickupCoords, setDriverStatus]);
 
-    // ── C1 FIX: Driver cancel an on-demand ride ───────────────────────────────
+    // C1 FIX: Driver cancel an on-demand ride
     const cancelRide = useCallback((rideId: string, reason?: string) => {
         socketSend('ride:cancel', { rideId, reason: reason ?? 'Annulé par le chauffeur.' });
         stopLocationStream();
@@ -369,7 +368,7 @@ export function useDriverSession() {
         setDriverStatus('online');
     }, [stopLocationStream, setActiveRideId, setPassenger, setPickupCoords, setActiveRideStatus, setDriverStatus]);
 
-    // ── Derived state ─────────────────────────────────────────────────────────
+    // Derived state
 
     const isOnline = driverStatus === 'online';
     const isBusy = driverStatus === 'busy';

@@ -3,6 +3,7 @@
  */
 const logger = require('../config/logger');
 const ResponseUtil = require('../utils/response.util');
+const { getPagination } = require('../utils/pagination.util');
 const pickAllowedFields = require('../utils/pick-fields.util');
 
 const REVIEW_CREATE_FIELDS = [
@@ -87,17 +88,14 @@ class ReviewsController {
                 updated_at: new Date(),
             });
         } catch (e) {
-            console.error('[Reviews] rating aggregate refresh failed:', e.message);
+            logger.error('[Reviews] rating aggregate refresh failed', { error: e.message });
         }
     };
 
     getByUser = async (req, res) => {
         try {
-            const { page = 1, limit = 20 } = req.query;
-            const reviews = await this.reviewModel.findByRevieweeId(req.params.userId, {
-                limit: parseInt(limit),
-                offset: (parseInt(page) - 1) * parseInt(limit),
-            });
+            const { limit, offset } = getPagination(req.query);
+            const reviews = await this.reviewModel.findByRevieweeId(req.params.userId, { limit, offset });
             ResponseUtil.success(res, reviews, 'Reviews retrieved');
         } catch (error) {
             logger.error('Get reviews error', { error: error.message, stack: error.stack });

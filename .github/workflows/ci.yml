@@ -53,10 +53,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: ${{ matrix.dir }}/package-lock.json
 
@@ -171,7 +171,7 @@ jobs:
         run: |
           if [ -z "$SSH_KEY" ] || [ -z "$SSH_USER" ] || [ -z "$SSH_HOST" ]; then
             echo "skip=true" >> $GITHUB_OUTPUT
-            echo "⚠️  SSH secrets not configured — skipping VPS deploy"
+            echo "SSH secrets not configured — skipping VPS deploy"
           else
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
@@ -188,34 +188,34 @@ jobs:
           script: |
             set -e
 
-            echo "━━━ [1/4] Pull nouvelle image ━━━"
+            echo "[1/4] Pull nouvelle image"
             IMAGE="ghcr.io/${{ github.repository }}/backend:latest"
             docker pull "$IMAGE"
 
-            echo "━━━ [2/4] Migrations DB ━━━"
+            echo "[2/4] Migrations DB"
             cd ~/rohwinbghit
             docker compose run --rm backend npx knex migrate:latest --knexfile knexfile.js
 
-            echo "━━━ [3/4] Redémarrage conteneurs ━━━"
+            echo "[3/4] Redémarrage conteneurs"
             docker compose up -d --no-deps backend
 
-            echo "━━━ [4/4] Health check ━━━"
+            echo "[4/4] Health check"
             for i in $(seq 1 10); do
               STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/health || echo "000")
               if [ "$STATUS" = "200" ]; then
-                echo "✅ Backend healthy (tentative $i)"
+                echo "Backend healthy (tentative $i)"
                 break
               fi
-              echo "⏳ Attente... ($i/10) — HTTP $STATUS"
+              echo "Attente... ($i/10) — HTTP $STATUS"
               sleep 3
             done
 
             if [ "$STATUS" != "200" ]; then
-              echo "❌ Health check échoué après 30s"
+              echo "Health check échoué après 30s"
               exit 1
             fi
 
-            echo "🚀 Deploy terminé — $(date)"
+            echo "Deploy terminé — $(date)"
 
   eas-update:
     name: "EAS — OTA Update mobile"
@@ -227,10 +227,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: frontend-mobile/package-lock.json
 
@@ -260,7 +260,7 @@ jobs:
           HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
-            echo "⚠️  EXPO_TOKEN not set — skipping EAS update"
+            echo "EXPO_TOKEN not set — skipping EAS update"
             exit 0
           fi
           eas update \
@@ -279,7 +279,7 @@ jobs:
         env:
           HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          echo "## 📊 Résumé CI/CD — RohWinBghit" >> $GITHUB_STEP_SUMMARY
+          echo "## Résumé CI/CD — RohWinBghit" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Job | Statut |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|--------|" >> $GITHUB_STEP_SUMMARY

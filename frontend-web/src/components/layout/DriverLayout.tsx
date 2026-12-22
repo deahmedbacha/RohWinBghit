@@ -179,7 +179,7 @@ const DriverLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
                         <div className="flex items-center gap-4 pl-4 border-l border-slate-100 dark:border-slate-800 md:border-none md:pl-0">
                             <div className="hidden md:block text-right">
                                 <p className="text-sm font-black text-slate-900 dark:text-white leading-none mb-1">{user?.firstName} {user?.lastName}</p>
-                                <p className="text-[10px] font-black text-brand-green uppercase tracking-widest leading-none">Vérifié ✅</p>
+                                <p className="text-[10px] font-black text-brand-green uppercase tracking-widest leading-none">Vérifié</p>
                             </div>
                             <div className="w-12 h-12 rounded-[1.25rem] bg-indigo-50 dark:bg-slate-800 border-2 border-white dark:border-slate-700 shadow-xl overflow-hidden cursor-pointer hover:scale-110 active:scale-95 transition-all transition-duration-500 ring-4 ring-slate-50 dark:ring-slate-900">
                                 <img

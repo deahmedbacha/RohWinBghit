@@ -46,7 +46,7 @@ const ALGIERS: [number, number] = [3.0865, 36.7372]
 const fmtDA = (da: number) => `${Math.round(da).toLocaleString('fr-DZ')} DA`
 const fmtDist = (m: number) => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`
 
-// ── Animated Status Dot ────────────────────────────────────────────────────────
+// Animated Status Dot
 
 function PulsingDot({ color, isActive }: { color: string; isActive: boolean }) {
     const pulse = useSharedValue(1)
@@ -86,7 +86,7 @@ function PulsingDot({ color, isActive }: { color: string; isActive: boolean }) {
     )
 }
 
-// ── Offer Countdown ────────────────────────────────────────────────────────────
+// Offer Countdown
 
 function OfferCountdown({ expiresAt }: { expiresAt: number }) {
     const { colors } = useTheme()
@@ -121,7 +121,7 @@ function OfferCountdown({ expiresAt }: { expiresAt: number }) {
     )
 }
 
-// ── Offer Card ─────────────────────────────────────────────────────────────────
+// Offer Card
 
 function OfferCard() {
     const { colors } = useTheme()
@@ -183,7 +183,7 @@ function OfferCard() {
     )
 }
 
-// ── Active Trip Card ───────────────────────────────────────────────────────────
+// Active Trip Card
 
 function ActiveTripCard() {
     const { colors } = useTheme()
@@ -235,7 +235,7 @@ function ActiveTripCard() {
     )
 }
 
-// ── Earnings Bottom Card ───────────────────────────────────────────────────────
+// Earnings Bottom Card
 
 function EarningsCard() {
     const { colors, isDark } = useTheme()
@@ -366,7 +366,7 @@ function EarningsCard() {
     )
 }
 
-// ── Quick Action Pills ─────────────────────────────────────────────────────────
+// Quick Action Pills
 
 function QuickActions() {
     const { colors, isDark } = useTheme()
@@ -435,7 +435,7 @@ function QuickActions() {
     )
 }
 
-// ── Main Screen ────────────────────────────────────────────────────────────────
+// Main Screen
 
 const DriverDashboardScreen = () => {
     const navigation = useNavigation<any>()
@@ -461,7 +461,7 @@ const DriverDashboardScreen = () => {
     const cameraRef = useRef<MapboxCameraRef>(null)
     const [toggling, setToggling] = useState(false)
 
-    // ── DEMAND HEATMAP STATE ──────────────────────────────────
+    // DEMAND HEATMAP STATE
     const [heatmapData, setHeatmapData] = useState<any[]>([])
     const [showHeatmap, setShowHeatmap] = useState(false)
     const heatmapInterval = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -735,7 +735,7 @@ const DriverDashboardScreen = () => {
 
             {/* UI Overlay */}
             <View style={[s.uiOverlay, { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 90 }]}>
-                {/* ── Top: Glassmorphism Header ── */}
+                {/* Top: Glassmorphism Header */}
                 <BlurBox intensity={90} tint={isDark ? "dark" : "light"} style={[s.header, { borderColor: isDark ? colors.border : 'rgba(255,255,255,0.8)' }]}>
                     <View style={s.headerLeft}>
                         <Typography variant="h3" style={{ fontWeight: '800' }}>Bonjour, {user?.firstName || 'Partenaire'}</Typography>
@@ -784,13 +784,13 @@ const DriverDashboardScreen = () => {
                     </View>
                 </BlurBox>
 
-                {/* ── Verification Banner ── */}
+                {/* Verification Banner */}
                 <VerificationBanner />
 
-                {/* ── Middle: Spacer to push content to edges ── */}
+                {/* Middle: Spacer to push content to edges */}
                 <View style={{ flex: 1 }} />
 
-                {/* ── Bottom: Offer/Trip/Idle + Quick Actions + Earnings ── */}
+                {/* Bottom: Offer/Trip/Idle + Quick Actions + Earnings */}
                 <View style={s.bottomPanel}>
                     {hasOffer && <OfferCard />}
                     {isOnActiveRide && <ActiveTripCard />}
@@ -803,7 +803,7 @@ const DriverDashboardScreen = () => {
     )
 }
 
-// ── Styles ──────────────────────────────────────────────────────────────────────
+// Styles
 
 const cd = StyleSheet.create({
     wrap: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
